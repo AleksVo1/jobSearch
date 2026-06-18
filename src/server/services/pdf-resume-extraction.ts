@@ -1,3 +1,5 @@
+import { DOMMatrixPolyfill } from "@/server/services/dom-matrix-polyfill";
+
 function normalizeExtractedText(text: string) {
   return text
     .replace(/\u0000/g, " ")
@@ -13,17 +15,7 @@ async function ensurePdfRuntimeGlobals() {
     return;
   }
 
-  const runtimeRequire = eval("require") as NodeRequire;
-  const geometry = runtimeRequire("@napi-rs/canvas/geometry.js") as {
-    DOMMatrix: typeof DOMMatrix;
-    DOMPoint: typeof DOMPoint;
-  };
-
-  globalThis.DOMMatrix = geometry.DOMMatrix;
-
-  if (typeof globalThis.DOMPoint === "undefined") {
-    globalThis.DOMPoint = geometry.DOMPoint;
-  }
+  globalThis.DOMMatrix = DOMMatrixPolyfill as unknown as typeof DOMMatrix;
 }
 
 export async function extractTextFromPdfBuffer(buffer: Buffer) {
