@@ -1,0 +1,98 @@
+import { revalidatePath } from "next/cache";
+
+import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  hideVacancy,
+  listHiddenVacancies,
+  listSavedVacancyIds,
+  saveVacancy,
+  unhideVacancy,
+} from "@/server/services/vacancy-library-service";
+
+export const dynamic = "force-dynamic";
+
+export default async function HiddenPage() {
+  const [items, savedIds] = await Promise.all([
+    listHiddenVacancies(),
+    listSavedVacancyIds(),
+  ]);
+
+  async function saveAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await saveVacancy(id);
+    revalidatePath("/saved");
+    revalidatePath("/hidden");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function hideAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await hideVacancy(id);
+    revalidatePath("/hidden");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function unhideAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await unhideVacancy(id);
+    revalidatePath("/hidden");
+    revalidatePath("/vacancies");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
+        <Card className="border-none bg-[linear-gradient(135deg,#3f0d12_0%,#a61e4d_50%,#fda4af_100%)] text-white ring-0">
+          <CardHeader>
+            <Badge variant="secondary">Hidden vacancies</Badge>
+            <CardTitle className="text-3xl">Filter out roles you do not want to see again</CardTitle>
+            <CardDescription className="max-w-2xl text-white/78">
+              Hidden vacancies are removed from the main feed until you restore them here.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle>Total hidden</CardTitle>
+          </CardHeader>
+          <CardContent className="text-3xl font-semibold">{items.length}</CardContent>
+        </Card>
+      </section>
+
+      <section className="grid gap-4">
+        {items.length > 0 ? (
+          items.map((vacancy) => (
+            <VacancyCardWithActions
+              key={vacancy.id}
+              vacancy={vacancy}
+              isSaved={savedIds.includes(vacancy.id)}
+              isHidden
+              saveAction={saveAction}
+              hideAction={hideAction}
+              unhideAction={unhideAction}
+            />
+          ))
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>No hidden vacancies</CardTitle>
+              <CardDescription>
+                Hidden vacancies from the live feed will appear here for recovery.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        )}
+      </section>
+    </div>
+  );
+}

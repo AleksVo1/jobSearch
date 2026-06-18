@@ -1,7 +1,17 @@
 import Link from "next/link";
+import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
-import { ArrowUpRightIcon, Building2Icon, Clock3Icon, MapPinIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BookmarkCheckIcon,
+  BookmarkIcon,
+  Building2Icon,
+  Clock3Icon,
+  EyeIcon,
+  EyeOffIcon,
+  MapPinIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +20,13 @@ import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
 import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
+import {
+  getVacancyLibraryState,
+  hideVacancy,
+  saveVacancy,
+  unhideVacancy,
+  unsaveVacancy,
+} from "@/server/services/vacancy-library-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 export default async function VacancyDetailsPage({
@@ -18,10 +35,11 @@ export default async function VacancyDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [vacancy, cachedResumeMatch, cachedCoverLetter] = await Promise.all([
+  const [vacancy, cachedResumeMatch, cachedCoverLetter, libraryState] = await Promise.all([
     getVacancyById(id),
     getCachedResumeMatchForVacancy(id),
     getCachedCoverLetterForVacancy(id),
+    getVacancyLibraryState(id),
   ]);
 
   if (!vacancy) {
@@ -29,6 +47,38 @@ export default async function VacancyDetailsPage({
   }
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
+
+  async function saveAction() {
+    "use server";
+    await saveVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/saved");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function unsaveAction() {
+    "use server";
+    await unsaveVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/saved");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function hideAction() {
+    "use server";
+    await hideVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/hidden");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function unhideAction() {
+    "use server";
+    await unhideVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/hidden");
+    revalidatePath(`/vacancies/${id}`);
+  }
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -65,6 +115,36 @@ export default async function VacancyDetailsPage({
               Open original vacancy
               <ArrowUpRightIcon data-icon="inline-end" />
             </Button>
+            {libraryState.isSaved ? (
+              <form action={unsaveAction}>
+                <Button type="submit" variant="outline">
+                  <BookmarkCheckIcon data-icon="inline-start" />
+                  Unsave
+                </Button>
+              </form>
+            ) : (
+              <form action={saveAction}>
+                <Button type="submit" variant="outline">
+                  <BookmarkIcon data-icon="inline-start" />
+                  Save
+                </Button>
+              </form>
+            )}
+            {libraryState.isHidden ? (
+              <form action={unhideAction}>
+                <Button type="submit" variant="ghost">
+                  <EyeIcon data-icon="inline-start" />
+                  Unhide
+                </Button>
+              </form>
+            ) : (
+              <form action={hideAction}>
+                <Button type="submit" variant="ghost">
+                  <EyeOffIcon data-icon="inline-start" />
+                  Hide
+                </Button>
+              </form>
+            )}
             <Button variant="outline" render={<Link href="/vacancies" />}>
               Back to vacancies
             </Button>

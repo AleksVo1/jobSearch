@@ -1,7 +1,12 @@
+import type { ReactNode } from "react";
 import { formatDistanceToNow } from "date-fns";
 import {
   ArrowUpRightIcon,
   Building2Icon,
+  BookmarkIcon,
+  BookmarkCheckIcon,
+  EyeIcon,
+  EyeOffIcon,
   MapPinIcon,
   RadarIcon,
 } from "lucide-react";
@@ -23,6 +28,80 @@ function trimDescription(description: string, maxLength = 280) {
 }
 
 export function VacancyCard({ vacancy }: { vacancy: VacancyRecord }) {
+  return <VacancyCardBase vacancy={vacancy} />;
+}
+
+export function VacancyCardWithActions({
+  vacancy,
+  isSaved = false,
+  isHidden = false,
+  saveAction,
+  unsaveAction,
+  hideAction,
+  unhideAction,
+}: {
+  vacancy: VacancyRecord;
+  isSaved?: boolean;
+  isHidden?: boolean;
+  saveAction?: (formData: FormData) => Promise<void>;
+  unsaveAction?: (formData: FormData) => Promise<void>;
+  hideAction?: (formData: FormData) => Promise<void>;
+  unhideAction?: (formData: FormData) => Promise<void>;
+}) {
+  const actions = (
+    <>
+      {isSaved ? (
+        <form action={unsaveAction}>
+          <input type="hidden" name="id" value={vacancy.id} />
+          <Button type="submit" variant="outline" size="sm">
+            <BookmarkCheckIcon data-icon="inline-start" />
+            Unsave
+          </Button>
+        </form>
+      ) : (
+        saveAction && (
+          <form action={saveAction}>
+            <input type="hidden" name="id" value={vacancy.id} />
+            <Button type="submit" variant="outline" size="sm">
+              <BookmarkIcon data-icon="inline-start" />
+              Save
+            </Button>
+          </form>
+        )
+      )}
+
+      {isHidden ? (
+        <form action={unhideAction}>
+          <input type="hidden" name="id" value={vacancy.id} />
+          <Button type="submit" variant="ghost" size="sm">
+            <EyeIcon data-icon="inline-start" />
+            Unhide
+          </Button>
+        </form>
+      ) : (
+        hideAction && (
+          <form action={hideAction}>
+            <input type="hidden" name="id" value={vacancy.id} />
+            <Button type="submit" variant="ghost" size="sm">
+              <EyeOffIcon data-icon="inline-start" />
+              Hide
+            </Button>
+          </form>
+        )
+      )}
+    </>
+  );
+
+  return <VacancyCardBase vacancy={vacancy} actions={actions} />;
+}
+
+function VacancyCardBase({
+  vacancy,
+  actions,
+}: {
+  vacancy: VacancyRecord;
+  actions?: ReactNode;
+}) {
   const freshness = vacancy.publishedAt ?? vacancy.discoveredAt;
 
   return (
@@ -97,7 +176,8 @@ export function VacancyCard({ vacancy }: { vacancy: VacancyRecord }) {
             ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
             : "Salary not specified"}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {actions}
           <Button variant="outline" size="sm" render={<a href={`/vacancies/${vacancy.id}`} />}>
             Details
           </Button>

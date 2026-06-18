@@ -8,6 +8,7 @@ import type {
 } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { vacancies } from "@/lib/db/schema";
+import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service";
 
 export interface VacancyListFilters {
   search?: string;
@@ -33,6 +34,7 @@ function isMissingVacanciesTableError(error: unknown) {
 export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
   const conditions = [];
+  const hiddenVacancyIds = await listHiddenVacancyIds();
 
   if (filters.search?.trim()) {
     const term = `%${filters.search.trim()}%`;
@@ -64,6 +66,10 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
 
   if (filters.onlyRelevant ?? true) {
     conditions.push(eq(vacancies.isRelevant, true));
+  }
+
+  if (hiddenVacancyIds.length > 0) {
+    conditions.push(sql`${vacancies.id} <> ALL(${hiddenVacancyIds})`);
   }
 
   try {

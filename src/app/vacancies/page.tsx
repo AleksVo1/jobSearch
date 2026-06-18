@@ -1,8 +1,18 @@
+import { revalidatePath } from "next/cache";
+
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { VacancyCard } from "@/components/vacancies/vacancy-card";
+import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { listVacancies, getVacancyFacetCounts, getVacancyStats } from "@/server/services/vacancy-query-service";
+import {
+  hideVacancy,
+  listHiddenVacancyIds,
+  listSavedVacancyIds,
+  saveVacancy,
+  unhideVacancy,
+  unsaveVacancy,
+} from "@/server/services/vacancy-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +30,7 @@ export default async function VacanciesPage({
     typeof params.workFormat === "string" ? params.workFormat : undefined;
   const source = typeof params.source === "string" ? params.source : undefined;
 
-  const [vacancyItems, stats, facets] = await Promise.all([
+  const [vacancyItems, stats, facets, savedIds, hiddenIds] = await Promise.all([
     listVacancies({
       search,
       qaType: qaType as never,
@@ -31,7 +41,49 @@ export default async function VacanciesPage({
     }),
     getVacancyStats(),
     getVacancyFacetCounts(),
+    listSavedVacancyIds(),
+    listHiddenVacancyIds(),
   ]);
+
+  async function saveAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await saveVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/saved");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function unsaveAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await unsaveVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/saved");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function hideAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await hideVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/hidden");
+    revalidatePath(`/vacancies/${id}`);
+  }
+
+  async function unhideAction(formData: FormData) {
+    "use server";
+    const id = formData.get("id");
+    if (typeof id !== "string") return;
+    await unhideVacancy(id);
+    revalidatePath("/vacancies");
+    revalidatePath("/hidden");
+    revalidatePath(`/vacancies/${id}`);
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -76,7 +128,16 @@ export default async function VacanciesPage({
           <div className="grid gap-4">
             {vacancyItems.length > 0 ? (
               vacancyItems.map((vacancy) => (
-                <VacancyCard key={vacancy.id} vacancy={vacancy} />
+                <VacancyCardWithActions
+                  key={vacancy.id}
+                  vacancy={vacancy}
+                  isSaved={savedIds.includes(vacancy.id)}
+                  isHidden={hiddenIds.includes(vacancy.id)}
+                  saveAction={saveAction}
+                  unsaveAction={unsaveAction}
+                  hideAction={hideAction}
+                  unhideAction={unhideAction}
+                />
               ))
             ) : (
               <Card>
