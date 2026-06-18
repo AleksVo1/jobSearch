@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { Vacancy } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { vacancies, vacancySourceLinks } from "@/lib/db/schema";
+import { createNotificationForVacancy } from "@/server/services/notification-service";
 
 export interface VacancyPersistenceResult {
   action: "created" | "updated" | "duplicate";
@@ -114,6 +115,15 @@ export async function persistVacancy(
     sourceUrl: vacancy.vacancyUrl,
     originalSourceUrl: vacancy.originalSourceUrl,
   });
+
+  if (vacancy.isRelevant) {
+    await createNotificationForVacancy({
+      vacancyId: created.id,
+      vacancyTitle: vacancy.title,
+      companyName: vacancy.companyName,
+      vacancyUrl: vacancy.vacancyUrl,
+    });
+  }
 
   return {
     action: "created",
