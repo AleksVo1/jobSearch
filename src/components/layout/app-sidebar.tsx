@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   BellIcon,
   Building2Icon,
@@ -71,7 +72,7 @@ export function AppSidebar() {
               {primaryNav.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
-                    render={<a href={item.href} />}
+                    render={<Link href={item.href} />}
                     tooltip={item.title}
                   >
                     <item.icon />
@@ -90,7 +91,7 @@ export function AppSidebar() {
               {systemNav.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
-                    render={<a href={item.href} />}
+                    render={<Link href={item.href} />}
                     tooltip={item.title}
                   >
                     <item.icon />

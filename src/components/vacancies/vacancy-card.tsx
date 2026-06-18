@@ -117,9 +117,12 @@ function VacancyCardBase({
               <Badge variant="outline">{vacancy.workFormat}</Badge>
             </div>
             <CardTitle className="text-lg leading-tight text-slate-950">
-              <a href={`/vacancies/${vacancy.id}`} className="hover:underline">
+              <Link
+                href={`/vacancies/${vacancy.id}`}
+                className="hover:underline"
+              >
                 {vacancy.title}
-              </a>
+              </Link>
             </CardTitle>
           </div>
 
