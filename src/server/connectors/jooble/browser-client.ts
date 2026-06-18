@@ -16,7 +16,7 @@ const LOCAL_CHROME_CANDIDATES = [
 ].filter((value): value is string => Boolean(value));
 
 function buildSearchUrl(params: JoobleSearchParams) {
-  const url = new URL("https://jooble.org/SearchResult");
+  const url = new URL("https://ua.jooble.org/SearchResult");
   url.searchParams.set("ukw", params.keywords);
   url.searchParams.set("rgns", params.location);
 

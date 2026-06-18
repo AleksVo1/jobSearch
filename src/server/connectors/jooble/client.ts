@@ -1,6 +1,6 @@
 import type { JoobleVacancyPayload } from "@/server/connectors/jooble/mapper";
 
-const JOOBLE_BASE_URL = "https://jooble.org/api";
+const JOOBLE_BASE_URL = "https://ua.jooble.org/api";
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 export interface JoobleSearchParams {
