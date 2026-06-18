@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { format } from "date-fns";
+import { ArrowUpRightIcon, Building2Icon, Clock3Icon, MapPinIcon } from "lucide-react";
+
+import { AppShell } from "@/components/layout/app-shell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getVacancyById } from "@/server/services/vacancy-query-service";
+
+export default async function VacancyDetailsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const vacancy = await getVacancyById(id);
+
+  if (!vacancy) {
+    notFound();
+  }
+
+  const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
+
+  return (
+    <AppShell>
+      <div className="mx-auto flex max-w-5xl flex-col gap-6">
+        <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1e293b_48%,#0f766e_100%)] text-white ring-0">
+          <CardHeader className="gap-4">
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="secondary">{vacancy.source}</Badge>
+              <Badge variant="secondary">{vacancy.qaType}</Badge>
+              <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
+              <Badge variant="secondary">{vacancy.workFormat}</Badge>
+            </div>
+            <CardTitle className="text-3xl">{vacancy.title}</CardTitle>
+            <div className="flex flex-wrap gap-4 text-sm text-white/80">
+              <span className="inline-flex items-center gap-1.5">
+                <Building2Icon className="size-4" />
+                {vacancy.companyName}
+              </span>
+              {vacancy.locationNormalized && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPinIcon className="size-4" />
+                  {vacancy.locationNormalized}
+                </span>
+              )}
+              {publishedAt && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock3Icon className="size-4" />
+                  {format(publishedAt, "PPP p")}
+                </span>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" render={<a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" />}>
+              Open original vacancy
+              <ArrowUpRightIcon data-icon="inline-end" />
+            </Button>
+            <Button variant="outline" render={<Link href="/vacancies" />}>
+              Back to vacancies
+            </Button>
+          </CardContent>
+        </Card>
+
+        <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <Card>
+            <CardHeader>
+              <CardTitle>Description</CardTitle>
+            </CardHeader>
+            <CardContent className="prose prose-slate max-w-none text-sm leading-7">
+              <div dangerouslySetInnerHTML={{ __html: vacancy.description || "<p>No description provided.</p>" }} />
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 self-start">
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>Match score</CardTitle>
+              </CardHeader>
+              <CardContent className="text-3xl font-semibold">
+                {vacancy.relevanceScore}/100
+              </CardContent>
+            </Card>
+
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>Technologies</CardTitle>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {vacancy.technologies.length > 0 ? (
+                  vacancy.technologies.map((technology) => (
+                    <Badge key={technology} variant="outline">
+                      {technology}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-sm text-muted-foreground">
+                    No technologies extracted yet.
+                  </span>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>Metadata</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Relevant</span>
+                  <Badge variant={vacancy.isRelevant ? "default" : "outline"}>
+                    {String(vacancy.isRelevant)}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Employment</span>
+                  <span>{vacancy.employmentType ?? "Not specified"}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">Salary</span>
+                  <span>
+                    {vacancy.salaryCurrency && vacancy.salaryMin
+                      ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
+                      : "Not specified"}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+      </div>
+    </AppShell>
+  );
+}
