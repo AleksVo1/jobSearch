@@ -1,0 +1,254 @@
+import crypto from "node:crypto";
+
+import { and, eq } from "drizzle-orm";
+
+import { type CoverLetterResult, coverLetterResultSchema } from "@/features/ai/cover-letter";
+import { getDb } from "@/lib/db";
+import { coverLetters, vacancies } from "@/lib/db/schema";
+import {
+  createAiOutput,
+  getAiOutputByHash,
+} from "@/server/services/ai-output-service";
+import { generateCoverLetter } from "@/server/services/openai-service";
+import {
+  ensureResumeExtractedText,
+  getActiveResume,
+} from "@/server/services/resume-service";
+import { getVacancyById } from "@/server/services/vacancy-query-service";
+
+const DEFAULT_OWNER_KEY = "default";
+
+function buildCoverLetterInputHash(input: {
+  vacancy: typeof vacancies.$inferSelect;
+  resumeId: string;
+  resumeUpdatedAt: Date;
+  resumeText: string;
+  language: "en";
+}) {
+  return crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify({
+        type: "cover_letter",
+        vacancyId: input.vacancy.id,
+        vacancyUpdatedAt: input.vacancy.updatedAt.toISOString(),
+        vacancyTitle: input.vacancy.title,
+        companyName: input.vacancy.companyName,
+        vacancyDescription: input.vacancy.description,
+        resumeId: input.resumeId,
+        resumeUpdatedAt: input.resumeUpdatedAt.toISOString(),
+        resumeText: input.resumeText,
+        language: input.language,
+      })
+    )
+    .digest("hex");
+}
+
+function isMissingCoverLettersTableError(error: unknown) {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return (
+    error.message.includes('relation "cover_letters" does not exist') ||
+    error.message.includes("DATABASE_URL is not configured")
+  );
+}
+
+function parseStoredCoverLetter(value: unknown) {
+  const parsed = coverLetterResultSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+async function getCoverLetterRecordByHash(inputHash: string, ownerKey = DEFAULT_OWNER_KEY) {
+  const db = getDb();
+
+  try {
+    const [item] = await db
+      .select()
+      .from(coverLetters)
+      .where(and(eq(coverLetters.ownerKey, ownerKey), eq(coverLetters.inputHash, inputHash)))
+      .limit(1);
+
+    return item ?? null;
+  } catch (error) {
+    if (isMissingCoverLettersTableError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+async function saveGeneratedCoverLetter(input: {
+  vacancyId: string;
+  resumeId: string;
+  aiOutputId?: string | null;
+  inputHash: string;
+  language: "en";
+  content: string;
+  ownerKey?: string;
+}) {
+  const db = getDb();
+  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+
+  try {
+    const [created] = await db
+      .insert(coverLetters)
+      .values({
+        ownerKey,
+        vacancyId: input.vacancyId,
+        resumeId: input.resumeId,
+        aiOutputId: input.aiOutputId ?? null,
+        inputHash: input.inputHash,
+        language: input.language,
+        status: "saved",
+        content: input.content,
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    if (created) {
+      return created;
+    }
+
+    return getCoverLetterRecordByHash(input.inputHash, ownerKey);
+  } catch (error) {
+    if (isMissingCoverLettersTableError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export async function markCoverLetterCopied(id: string) {
+  const db = getDb();
+
+  try {
+    const [updated] = await db
+      .update(coverLetters)
+      .set({
+        status: "copied",
+        copiedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(coverLetters.id, id))
+      .returning();
+
+    return updated ?? null;
+  } catch (error) {
+    if (isMissingCoverLettersTableError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export async function getCoverLetterForVacancy(vacancyId: string) {
+  const vacancy = await getVacancyById(vacancyId);
+
+  if (!vacancy) {
+    throw new Error("Vacancy not found.");
+  }
+
+  const activeResume = await getActiveResume();
+
+  if (!activeResume) {
+    throw new Error("Upload and activate a resume before generating a cover letter.");
+  }
+
+  const resumeText = await ensureResumeExtractedText(activeResume);
+  const inputHash = buildCoverLetterInputHash({
+    vacancy,
+    resumeId: activeResume.id,
+    resumeUpdatedAt: activeResume.updatedAt,
+    resumeText,
+    language: "en",
+  });
+
+  const cachedRecord = await getCoverLetterRecordByHash(inputHash);
+  const cachedAiOutput = await getAiOutputByHash("cover_letter", inputHash);
+  const cachedResult = parseStoredCoverLetter(cachedAiOutput?.output);
+
+  if (cachedRecord && cachedResult) {
+    return {
+      cached: true,
+      coverLetterId: cachedRecord.id,
+      resumeId: activeResume.id,
+      result: cachedResult,
+    };
+  }
+
+  const generated = await generateCoverLetter({
+    resumeText,
+    vacancyTitle: vacancy.title,
+    companyName: vacancy.companyName,
+    vacancyDescription: vacancy.description,
+  });
+
+  const aiOutput = await createAiOutput({
+    type: "cover_letter",
+    vacancyId: vacancy.id,
+    resumeId: activeResume.id,
+    inputHash,
+    model: generated.model,
+    rawText: generated.rawText,
+    output: generated.result as unknown as Record<string, unknown>,
+  });
+
+  const record = await saveGeneratedCoverLetter({
+    vacancyId: vacancy.id,
+    resumeId: activeResume.id,
+    aiOutputId: aiOutput?.id,
+    inputHash,
+    language: generated.result.language,
+    content: generated.result.content,
+  });
+
+  return {
+    cached: false,
+    coverLetterId: record?.id ?? null,
+    resumeId: activeResume.id,
+    result: generated.result satisfies CoverLetterResult,
+  };
+}
+
+export async function getCachedCoverLetterForVacancy(vacancyId: string) {
+  const vacancy = await getVacancyById(vacancyId);
+  const activeResume = await getActiveResume();
+
+  if (!vacancy || !activeResume) {
+    return null;
+  }
+
+  const resumeText = activeResume.extractedText?.trim();
+
+  if (!resumeText) {
+    return null;
+  }
+
+  const inputHash = buildCoverLetterInputHash({
+    vacancy,
+    resumeId: activeResume.id,
+    resumeUpdatedAt: activeResume.updatedAt,
+    resumeText,
+    language: "en",
+  });
+
+  const [record, cachedAiOutput] = await Promise.all([
+    getCoverLetterRecordByHash(inputHash),
+    getAiOutputByHash("cover_letter", inputHash),
+  ]);
+  const result = parseStoredCoverLetter(cachedAiOutput?.output);
+
+  if (!record || !result) {
+    return null;
+  }
+
+  return {
+    coverLetterId: record.id,
+    result,
+  };
+}
