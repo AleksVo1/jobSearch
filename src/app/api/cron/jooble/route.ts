@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getCronEnv } from "@/env";
+import { JoobleApiError } from "@/server/connectors/jooble/client";
 import { runJoobleSync } from "@/server/cron/run-jooble-sync";
 
 function isAuthorized(request: NextRequest) {
@@ -34,6 +35,16 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result);
   } catch (error) {
+    if (error instanceof JoobleApiError) {
+      return NextResponse.json(
+        {
+          error: error.message,
+          code: error.code,
+        },
+        { status: error.status ?? 500 }
+      );
+    }
+
     return NextResponse.json(
       {
         error: error instanceof Error ? error.message : "Jooble sync failed",

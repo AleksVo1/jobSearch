@@ -1,4 +1,3 @@
-import { getJoobleEnv } from "@/env";
 import type { JoobleVacancyPayload } from "@/server/connectors/jooble/mapper";
 
 const JOOBLE_BASE_URL = "https://jooble.org/api";
@@ -31,12 +30,19 @@ export class JoobleApiError extends Error {
 export async function searchJoobleVacancies(
   params: JoobleSearchParams
 ): Promise<JoobleSearchResponse> {
-  const { JOOBLE_API_KEY } = getJoobleEnv();
+  const apiKey = process.env.JOOBLE_API_KEY?.trim();
+  if (!apiKey) {
+    throw new JoobleApiError(
+      "JOOBLE_API_KEY is missing",
+      "jooble_api_key_missing"
+    );
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${JOOBLE_BASE_URL}/${JOOBLE_API_KEY}`, {
+    const response = await fetch(`${JOOBLE_BASE_URL}/${apiKey}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

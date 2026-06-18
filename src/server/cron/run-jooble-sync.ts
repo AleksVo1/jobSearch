@@ -3,6 +3,7 @@ import {
   JoobleApiError,
   searchJoobleVacancies,
 } from "@/server/connectors/jooble/client";
+import { searchJoobleVacanciesByBrowser } from "@/server/connectors/jooble/browser-client";
 import {
   completeParserRun,
   createParserRun,
@@ -34,14 +35,35 @@ export async function runJoobleSync(options: JoobleSyncOptions = {}) {
     errorCount: 0,
   };
 
-  try {
-    for (let page = 1; page <= pages; page += 1) {
-      const response = await searchJoobleVacancies({
+  async function loadPage(page: number) {
+    try {
+      return await searchJoobleVacancies({
         keywords,
         location,
         page,
         resultOnPage,
       });
+    } catch (error) {
+      if (
+        error instanceof JoobleApiError &&
+        ((error.code === "jooble_http_error" && error.status === 403) ||
+          error.code === "jooble_api_key_missing")
+      ) {
+        return searchJoobleVacanciesByBrowser({
+          keywords,
+          location,
+          page,
+          resultOnPage,
+        });
+      }
+
+      throw error;
+    }
+  }
+
+  try {
+    for (let page = 1; page <= pages; page += 1) {
+      const response = await loadPage(page);
 
       stats.fetchedCount += response.jobs.length;
 
@@ -103,7 +125,8 @@ export async function runJoobleSync(options: JoobleSyncOptions = {}) {
             : undefined,
       retryable:
         normalizedError.code === "jooble_timeout" ||
-        normalizedError.code === "jooble_network_error",
+        normalizedError.code === "jooble_network_error" ||
+        normalizedError.code === "jooble_browser_error",
     });
 
     await completeParserRun(run.id, {
