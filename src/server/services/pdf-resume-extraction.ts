@@ -28,7 +28,7 @@ async function ensurePdfWorker() {
   }
 
   const { createRequire } = await import("node:module");
-  const require = createRequire(import.meta.url);
+  const require = createRequire(process.cwd() + "/package.json");
   const pdfParseEntry = require.resolve("pdf-parse");
   const workerPath = join(dirname(pdfParseEntry), "../web/pdf.worker.mjs");
   const { PDFParse } = await import("pdf-parse");
