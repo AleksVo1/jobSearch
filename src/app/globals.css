@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../../node_modules/tw-animate-css/dist/tw-animate.css";
 @import "../../node_modules/shadcn/dist/tailwind.css";
+@source "../**/*.{js,jsx,ts,tsx,mdx}";
 
 @custom-variant dark (&:is(.dark *));
 

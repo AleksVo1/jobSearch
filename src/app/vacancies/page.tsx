@@ -1,4 +1,3 @@
-import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { VacancyCard } from "@/components/vacancies/vacancy-card";
@@ -35,8 +34,7 @@ export default async function VacanciesPage({
   ]);
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
         <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
           <Card className="border-none bg-[radial-gradient(circle_at_top_left,#eff6ff_0%,#dbeafe_35%,#f8fafc_100%)] ring-1 ring-sky-200/70">
             <CardHeader>
@@ -136,7 +134,6 @@ export default async function VacanciesPage({
             </Card>
           </div>
         </section>
-      </div>
-    </AppShell>
+    </div>
   );
 }

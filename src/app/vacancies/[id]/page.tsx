@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import { ArrowUpRightIcon, Building2Icon, Clock3Icon, MapPinIcon } from "lucide-react";
 
-import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,8 +23,7 @@ export default async function VacancyDetailsPage({
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
 
   return (
-    <AppShell>
-      <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
         <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1e293b_48%,#0f766e_100%)] text-white ring-0">
           <CardHeader className="gap-4">
             <div className="flex flex-wrap gap-2">
@@ -131,7 +129,6 @@ export default async function VacancyDetailsPage({
             </Card>
           </div>
         </section>
-      </div>
-    </AppShell>
+    </div>
   );
 }

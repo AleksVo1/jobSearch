@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
-import { AppShell } from "@/components/layout/app-shell";
 import { ResumeList } from "@/components/resume/resume-list";
 import { ResumeUploadForm } from "@/components/resume/resume-upload-form";
 import { Badge } from "@/components/ui/badge";
@@ -65,8 +64,7 @@ export default async function ResumePage({
   }
 
   return (
-    <AppShell>
-      <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
         <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
           <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_48%,#67e8f9_100%)] text-white ring-0">
             <CardHeader>
@@ -109,7 +107,6 @@ export default async function ResumePage({
         <ResumeUploadForm action={uploadResumeAction} />
 
         <ResumeList items={resumes} />
-      </div>
-    </AppShell>
+    </div>
   );
 }
