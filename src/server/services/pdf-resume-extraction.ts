@@ -8,9 +8,28 @@ function normalizeExtractedText(text: string) {
     .trim();
 }
 
+async function ensurePdfRuntimeGlobals() {
+  if (typeof globalThis.DOMMatrix !== "undefined") {
+    return;
+  }
+
+  const runtimeRequire = eval("require") as NodeRequire;
+  const geometry = runtimeRequire("@napi-rs/canvas/geometry.js") as {
+    DOMMatrix: typeof DOMMatrix;
+    DOMPoint: typeof DOMPoint;
+  };
+
+  globalThis.DOMMatrix = geometry.DOMMatrix;
+
+  if (typeof globalThis.DOMPoint === "undefined") {
+    globalThis.DOMPoint = geometry.DOMPoint;
+  }
+}
+
 export async function extractTextFromPdfBuffer(buffer: Buffer) {
   // Load the PDF parser only when extraction is requested so page renders
   // do not fail in runtimes that lack optional canvas-related globals.
+  await ensurePdfRuntimeGlobals();
   const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: buffer });
 
