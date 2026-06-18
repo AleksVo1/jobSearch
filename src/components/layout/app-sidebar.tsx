@@ -1,5 +1,6 @@
 import {
   BellIcon,
+  Building2Icon,
   BriefcaseBusinessIcon,
   EyeOffIcon,
   FileTextIcon,
@@ -37,6 +38,7 @@ const primaryNav = [
 
 const systemNav = [
   { title: "Sources", href: "/sources", icon: Link2Icon },
+  { title: "Greenhouse Boards", href: "/greenhouse-companies", icon: Building2Icon },
   { title: "Parser Runs", href: "/parser-runs", icon: ShieldCheckIcon },
   { title: "Settings", href: "/settings", icon: Settings2Icon },
 ];
