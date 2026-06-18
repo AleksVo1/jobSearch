@@ -1,10 +1,10 @@
 import {
-  getConfiguredGreenhouseBoards,
   GreenhouseApiError,
   type GreenhouseBoardConfig,
   searchGreenhouseVacancies,
 } from "@/server/connectors/greenhouse/client";
 import { mapGreenhouseVacancy } from "@/server/connectors/greenhouse/mapper";
+import { getGreenhouseBoardsForSync } from "@/server/services/greenhouse-company-service";
 import {
   completeParserRun,
   createParserRun,
@@ -18,7 +18,7 @@ export interface GreenhouseSyncOptions {
 }
 
 export async function runGreenhouseSync(options: GreenhouseSyncOptions = {}) {
-  const boards = options.boards ?? getConfiguredGreenhouseBoards();
+  const boards = options.boards ?? (await getGreenhouseBoardsForSync());
   const run = await createParserRun("greenhouse", options.triggerType ?? "manual");
 
   const stats = {

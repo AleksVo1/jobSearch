@@ -3,6 +3,7 @@ import { desc, sql } from "drizzle-orm";
 import { vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { parserErrors, parserRuns, vacancies } from "@/lib/db/schema";
+import { countConfiguredGreenhouseBoards } from "@/server/services/greenhouse-company-service";
 
 type SourceMode = "api" | "direct" | "planned";
 type SourceState = "healthy" | "warning" | "error" | "idle" | "planned";
@@ -120,8 +121,6 @@ function isSourceConfigured(source: VacancySource) {
   switch (source) {
     case "jooble":
       return Boolean(process.env.JOOBLE_API_KEY?.trim());
-    case "greenhouse":
-      return Boolean(process.env.GREENHOUSE_BOARDS?.trim());
     case "dou":
     case "arbeitnow":
       return true;
@@ -170,7 +169,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
-    const [runs, errors, counts] = await Promise.all([
+    const [runs, errors, counts, greenhouseBoardCount] = await Promise.all([
       db
         .select()
         .from(parserRuns)
@@ -186,6 +185,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         })
         .from(vacancies)
         .groupBy(vacancies.source),
+      countConfiguredGreenhouseBoards(),
     ]);
 
     return sourceDefinitions.map((definition) => {
@@ -198,7 +198,10 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         ) ?? null;
       const countEntry =
         counts.find((item) => item.source === definition.source) ?? null;
-      const configured = isSourceConfigured(definition.source);
+      const configured =
+        definition.source === "greenhouse"
+          ? greenhouseBoardCount > 0
+          : isSourceConfigured(definition.source);
 
       return {
         ...definition,
@@ -220,9 +223,13 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
     });
   } catch (error) {
     if (isMissingOperationalTablesError(error)) {
+      const greenhouseBoardCount = await countConfiguredGreenhouseBoards();
       return sourceDefinitions.map((definition) => ({
         ...definition,
-        configured: isSourceConfigured(definition.source),
+        configured:
+          definition.source === "greenhouse"
+            ? greenhouseBoardCount > 0
+            : isSourceConfigured(definition.source),
         state: definition.mode === "planned" ? "planned" : "idle",
         lastRunAt: null,
         lastSuccessAt: null,
