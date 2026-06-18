@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
@@ -111,10 +111,15 @@ export default async function VacancyDetailsPage({
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" render={<a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" />}>
+            <a
+              href={vacancy.vacancyUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ variant: "secondary" })}
+            >
               Open original vacancy
               <ArrowUpRightIcon data-icon="inline-end" />
-            </Button>
+            </a>
             {libraryState.isSaved ? (
               <form action={unsaveAction}>
                 <Button type="submit" variant="outline">
@@ -145,9 +150,12 @@ export default async function VacancyDetailsPage({
                 </Button>
               </form>
             )}
-            <Button variant="outline" render={<Link href="/vacancies" />}>
+            <Link
+              href="/vacancies"
+              className={buttonVariants({ variant: "outline" })}
+            >
               Back to vacancies
-            </Button>
+            </Link>
           </CardContent>
         </Card>
 

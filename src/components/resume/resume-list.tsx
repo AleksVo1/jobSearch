@@ -2,8 +2,9 @@ import { formatDistanceToNow } from "date-fns";
 import { ExternalLinkIcon, FileTextIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/common/empty-state";
 import { resumes } from "@/lib/db/schema";
 
 type ResumeRecord = typeof resumes.$inferSelect;
@@ -15,11 +16,10 @@ function formatBytes(bytes: number) {
 export function ResumeList({ items }: { items: ResumeRecord[] }) {
   if (items.length === 0) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>No resumes uploaded yet</CardTitle>
-        </CardHeader>
-      </Card>
+      <EmptyState
+        title="No resumes uploaded yet"
+        description="Upload a PDF resume to unlock resume matching and cover letter generation for saved vacancies."
+      />
     );
   }
 
@@ -47,14 +47,15 @@ export function ResumeList({ items }: { items: ResumeRecord[] }) {
             <span>{item.detectedSkills.length} detected skills</span>
           </CardContent>
           <CardFooter className="justify-end">
-            <Button
-              size="sm"
-              variant="outline"
-              render={<a href={item.fileUrl} target="_blank" rel="noreferrer" />}
+            <a
+              href={item.fileUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ size: "sm", variant: "outline" })}
             >
               Open file
               <ExternalLinkIcon data-icon="inline-end" />
-            </Button>
+            </a>
           </CardFooter>
         </Card>
       ))}

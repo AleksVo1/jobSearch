@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
@@ -124,7 +127,7 @@ export default async function VacanciesPage({
           source={source}
         />
 
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
             {vacancyItems.length > 0 ? (
               vacancyItems.map((vacancy) => (
@@ -140,18 +143,30 @@ export default async function VacanciesPage({
                 />
               ))
             ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle>No vacancies found</CardTitle>
-                  <CardDescription>
-                    Try widening the search or resetting one of the filters.
-                  </CardDescription>
-                </CardHeader>
-              </Card>
+              <EmptyState
+                title="No vacancies found"
+                description="Try widening the search, switching the source, or resetting the active filters to return to the live feed."
+                action={
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/vacancies"
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      Reset filters
+                    </Link>
+                    <Link
+                      href="/sources"
+                      className={buttonVariants({ size: "sm" })}
+                    >
+                      Check source health
+                    </Link>
+                  </div>
+                }
+              />
             )}
           </div>
 
-          <div className="grid gap-4 self-start">
+          <div className="grid gap-4 self-start xl:sticky xl:top-6">
             <Card size="sm">
               <CardHeader>
                 <CardTitle>Sources</CardTitle>

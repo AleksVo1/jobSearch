@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRightIcon, BellRingIcon, DatabaseZapIcon, SearchCheckIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -61,10 +61,15 @@ export default async function DashboardPage() {
               <Badge variant="secondary">Greenhouse</Badge>
               <Badge variant="secondary">DOU</Badge>
             </div>
-            <Button variant="secondary" render={<Link href="/vacancies" />}>
+            <Link
+              href="/vacancies"
+              className={buttonVariants({
+                variant: "secondary",
+              })}
+            >
               Open vacancy feed
               <ArrowUpRightIcon data-icon="inline-end" />
-            </Button>
+            </Link>
           </CardContent>
         </Card>
 

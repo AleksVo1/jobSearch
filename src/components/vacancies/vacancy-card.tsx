@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import {
   ArrowUpRightIcon,
@@ -12,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
@@ -178,13 +179,21 @@ function VacancyCardBase({
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           {actions}
-          <Button variant="outline" size="sm" render={<a href={`/vacancies/${vacancy.id}`} />}>
+          <Link
+            href={`/vacancies/${vacancy.id}`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
             Details
-          </Button>
-          <Button size="sm" render={<a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" />}>
+          </Link>
+          <a
+            href={vacancy.vacancyUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ size: "sm" })}
+          >
             Open
             <ArrowUpRightIcon data-icon="inline-end" />
-          </Button>
+          </a>
         </div>
       </CardFooter>
     </Card>

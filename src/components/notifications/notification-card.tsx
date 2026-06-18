@@ -2,7 +2,7 @@ import { formatDistanceToNow } from "date-fns";
 import { BellRingIcon, CheckCheckIcon, EyeOffIcon, ExternalLinkIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { notifications } from "@/lib/db/schema";
 
@@ -40,14 +40,15 @@ export function NotificationCard({
       </CardContent>
 
       <CardFooter className="flex flex-wrap gap-2 justify-between">
-        <Button
-          size="sm"
-          variant="outline"
-          render={<a href={notification.vacancyUrl} target="_blank" rel="noreferrer" />}
+        <a
+          href={notification.vacancyUrl}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ size: "sm", variant: "outline" })}
         >
           Open vacancy
           <ExternalLinkIcon data-icon="inline-end" />
-        </Button>
+        </a>
         <div className="flex gap-2">
           {!notification.isRead && (
             <form action={markReadAction}>

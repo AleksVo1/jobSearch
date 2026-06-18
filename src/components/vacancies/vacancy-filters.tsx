@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   experienceLevels,
   qaTypes,
@@ -57,8 +58,12 @@ export function VacancyFilters({
   workFormat,
   source,
 }: VacancyFiltersProps) {
+  const activeFilterCount = [search, qaType, experienceLevel, workFormat, source].filter(
+    (value) => value && value !== "all"
+  ).length;
+
   return (
-    <form className="grid gap-3 rounded-2xl border bg-card p-4 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))_auto] lg:items-end">
+    <form className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))_auto] lg:items-end">
       <label className="flex flex-col gap-2">
         <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
           Search
@@ -96,24 +101,30 @@ export function VacancyFilters({
         options={[...vacancySources]}
       />
 
-      <div className="flex items-center gap-2 lg:justify-end">
-        <Button type="submit" className="h-9">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
+        <Button type="submit" className="h-9 sm:flex-1 lg:flex-none">
           Apply
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-9"
-          render={<Link href="/vacancies" />}
+        <Link
+          href="/vacancies"
+          className={cn(
+            buttonVariants({
+              variant: "outline",
+            }),
+            "h-9 sm:flex-1 lg:flex-none"
+          )}
         >
           Reset
-        </Button>
+        </Link>
       </div>
 
-      <div className="lg:col-span-full flex flex-wrap gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-full">
         <Badge variant="outline">Relevant-only feed</Badge>
         <Badge variant="outline">Server-rendered</Badge>
         <Badge variant="outline">Neon-backed</Badge>
+        {activeFilterCount > 0 ? (
+          <Badge variant="secondary">{activeFilterCount} active filters</Badge>
+        ) : null}
       </div>
     </form>
   );
