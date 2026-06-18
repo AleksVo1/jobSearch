@@ -1,0 +1,79 @@
+export const vacancySources = [
+  "jooble",
+  "arbeitnow",
+  "dou",
+  "greenhouse",
+  "djinni",
+] as const;
+
+export const qaTypes = ["manual", "automation", "mixed", "unknown"] as const;
+
+export const experienceLevels = [
+  "trainee",
+  "junior",
+  "middle",
+  "senior",
+  "lead",
+  "unknown",
+] as const;
+
+export const workFormats = [
+  "remote",
+  "hybrid",
+  "office",
+  "unknown",
+] as const;
+
+export type VacancySource = (typeof vacancySources)[number];
+export type QaType = (typeof qaTypes)[number];
+export type ExperienceLevel = (typeof experienceLevels)[number];
+export type WorkFormat = (typeof workFormats)[number];
+
+export interface RawVacancy<TPayload = unknown> {
+  source: VacancySource;
+  externalId?: string | null;
+  title?: string | null;
+  companyName?: string | null;
+  description?: string | null;
+  vacancyUrl?: string | null;
+  originalSourceUrl?: string | null;
+  location?: string | null;
+  salaryText?: string | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryCurrency?: string | null;
+  employmentType?: string | null;
+  publishedAt?: string | number | Date | null;
+  technologies?: string[] | null;
+  payload?: TPayload;
+}
+
+export interface NormalizedSalary {
+  raw: string | null;
+  min: number | null;
+  max: number | null;
+  currency: string | null;
+}
+
+export interface Vacancy {
+  source: VacancySource;
+  externalId: string;
+  title: string;
+  companyName: string;
+  description: string;
+  vacancyUrl: string;
+  originalSourceUrl: string | null;
+  locationRaw: string | null;
+  locationNormalized: string | null;
+  salary: NormalizedSalary;
+  employmentType: string | null;
+  qaType: QaType;
+  experienceLevel: ExperienceLevel;
+  workFormat: WorkFormat;
+  technologies: string[];
+  relevanceScore: number;
+  isRelevant: boolean;
+  contentHash: string;
+  publishedAt: Date | null;
+  payload: unknown;
+}
