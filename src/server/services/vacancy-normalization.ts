@@ -31,6 +31,36 @@ function cleanText(input: string | null | undefined) {
   return input?.replace(/\s+/g, " ").trim() ?? "";
 }
 
+function canonicalizeUrl(input: string | null | undefined) {
+  const value = cleanText(input);
+  if (!value) {
+    return "";
+  }
+
+  try {
+    const url = new URL(value);
+    const removableParams = [
+      "utm_source",
+      "utm_medium",
+      "utm_campaign",
+      "utm_term",
+      "utm_content",
+      "gh_jid",
+    ];
+
+    for (const param of removableParams) {
+      url.searchParams.delete(param);
+    }
+
+    url.hash = "";
+    const normalizedPath = url.pathname.replace(/\/+$/, "") || "/";
+
+    return `${url.hostname.toLowerCase()}${normalizedPath}${url.search}`;
+  } catch {
+    return value.toLowerCase().replace(/[?#].*$/, "").replace(/\/+$/, "");
+  }
+}
+
 function buildHaystack(...values: Array<string | null | undefined>) {
   return ` ${values.map((value) => cleanText(value).toLowerCase()).join(" ")} `;
 }
@@ -89,12 +119,14 @@ export function normalizeSalary(raw: RawVacancy): NormalizedSalary {
 }
 
 export function buildVacancyContentHash(raw: RawVacancy) {
+  const canonicalUrl =
+    canonicalizeUrl(raw.originalSourceUrl) || canonicalizeUrl(raw.vacancyUrl);
   const normalizedPayload = [
-    raw.source,
     cleanText(raw.title).toLowerCase(),
     cleanText(raw.companyName).toLowerCase(),
+    cleanText(raw.location).toLowerCase(),
+    canonicalUrl,
     cleanText(raw.description).toLowerCase(),
-    cleanText(raw.vacancyUrl).toLowerCase(),
   ].join("|");
 
   return createHash("sha256").update(normalizedPayload).digest("hex");
