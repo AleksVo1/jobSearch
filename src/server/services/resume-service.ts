@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import { resumes } from "@/lib/db/schema";
+import { extractTextFromPdfBuffer } from "@/server/services/pdf-resume-extraction";
 
 const DEFAULT_OWNER_KEY = "default";
 
@@ -39,6 +40,7 @@ export async function saveUploadedResume(input: {
   fileName: string;
   fileUrl: string;
   fileSizeBytes: number;
+  extractedText: string;
   ownerKey?: string;
 }) {
   const db = getDb();
@@ -62,7 +64,7 @@ export async function saveUploadedResume(input: {
           fileType: "pdf",
           fileUrl: input.fileUrl,
           fileSizeBytes: input.fileSizeBytes,
-          extractedText: null,
+          extractedText: input.extractedText,
           detectedSkills: [],
           isActive: true,
         })
@@ -77,4 +79,56 @@ export async function saveUploadedResume(input: {
 
     throw error;
   }
+}
+
+export async function getActiveResume(ownerKey = DEFAULT_OWNER_KEY) {
+  const items = await listResumes(ownerKey);
+  return items.find((item) => item.isActive) ?? null;
+}
+
+export async function updateResumeExtractedText(
+  id: string,
+  extractedText: string
+) {
+  const db = getDb();
+
+  try {
+    const [updated] = await db
+      .update(resumes)
+      .set({
+        extractedText,
+        updatedAt: new Date(),
+      })
+      .where(eq(resumes.id, id))
+      .returning();
+
+    return updated ?? null;
+  } catch (error) {
+    if (isMissingResumesTableError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export async function ensureResumeExtractedText(
+  resume: typeof resumes.$inferSelect
+) {
+  if (resume.extractedText?.trim()) {
+    return resume.extractedText;
+  }
+
+  const response = await fetch(resume.fileUrl);
+
+  if (!response.ok) {
+    throw new Error("Failed to download the active resume PDF.");
+  }
+
+  const arrayBuffer = await response.arrayBuffer();
+  const extractedText = await extractTextFromPdfBuffer(Buffer.from(arrayBuffer));
+
+  await updateResumeExtractedText(resume.id, extractedText);
+
+  return extractedText;
 }

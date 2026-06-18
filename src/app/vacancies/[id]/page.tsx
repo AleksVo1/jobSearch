@@ -6,6 +6,8 @@ import { ArrowUpRightIcon, Building2Icon, Clock3Icon, MapPinIcon } from "lucide-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
+import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 export default async function VacancyDetailsPage({
@@ -14,7 +16,10 @@ export default async function VacancyDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const vacancy = await getVacancyById(id);
+  const [vacancy, cachedResumeMatch] = await Promise.all([
+    getVacancyById(id),
+    getCachedResumeMatchForVacancy(id),
+  ]);
 
   if (!vacancy) {
     notFound();
@@ -129,6 +134,8 @@ export default async function VacancyDetailsPage({
             </Card>
           </div>
         </section>
+
+        <ResumeMatchBlock vacancyId={vacancy.id} initialResult={cachedResumeMatch} />
     </div>
   );
 }

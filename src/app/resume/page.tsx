@@ -9,6 +9,7 @@ import {
   resumeMetadataSchema,
   validatePdfResumeFile,
 } from "@/features/resume/schemas";
+import { extractTextFromPdfFile } from "@/server/services/pdf-resume-extraction";
 import { listResumes, saveUploadedResume } from "@/server/services/resume-service";
 import { uploadResumePdf } from "@/server/storage/blob-resume-storage";
 
@@ -36,6 +37,7 @@ export default async function ResumePage({
 
     try {
       validatePdfResumeFile(maybeFile);
+      const extractedText = await extractTextFromPdfFile(maybeFile);
       const blob = await uploadResumePdf(maybeFile);
 
       const metadata = resumeMetadataSchema.parse({
@@ -49,6 +51,7 @@ export default async function ResumePage({
         fileName: metadata.fileName,
         fileUrl: metadata.fileUrl,
         fileSizeBytes: metadata.fileSizeBytes,
+        extractedText,
       });
 
       revalidatePath("/resume");

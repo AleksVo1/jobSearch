@@ -23,6 +23,8 @@ const cronEnvSchema = z.object({
 
 const aiEnvSchema = z.object({
   OPENAI_API_KEY: z.string().min(1, "OPENAI_API_KEY is required"),
+  OPENAI_MODEL: z.string().min(1).optional(),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
 });
 
 const storageEnvSchema = z.object({
@@ -57,7 +59,13 @@ export function getCronEnv() {
 }
 
 export function getAiEnv() {
-  return aiEnvSchema.parse(process.env);
+  const env = aiEnvSchema.parse(process.env);
+
+  return {
+    OPENAI_API_KEY: env.OPENAI_API_KEY,
+    OPENAI_MODEL: env.OPENAI_MODEL ?? "gpt-5-mini",
+    OPENAI_TIMEOUT_MS: env.OPENAI_TIMEOUT_MS ?? 30_000,
+  };
 }
 
 export function getStorageEnv() {
