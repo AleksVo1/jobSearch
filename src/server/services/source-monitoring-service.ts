@@ -78,11 +78,11 @@ const sourceDefinitions: SourceDefinition[] = [
   {
     source: "djinni",
     name: "Djinni",
-    description: "Planned source. Parser is intentionally not enabled yet.",
-    mode: "planned",
+    description: "HTML source with rate limiting and structured data parsing.",
+    mode: "direct",
     priority: 3,
-    enabledByDefault: false,
-    cronPath: null,
+    enabledByDefault: true,
+    cronPath: "/api/cron/djinni",
   },
   {
     source: "arbeitnow",
@@ -123,9 +123,8 @@ function isSourceConfigured(source: VacancySource) {
       return Boolean(process.env.JOOBLE_API_KEY?.trim());
     case "dou":
     case "arbeitnow":
-      return true;
     case "djinni":
-      return false;
+      return true;
     default:
       return false;
   }

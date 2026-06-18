@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { runArbeitnowSync } from "@/server/cron/run-arbeitnow-sync";
+import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runGreenhouseSync } from "@/server/cron/run-greenhouse-sync";
 import { runJoobleSync } from "@/server/cron/run-jooble-sync";
@@ -48,6 +49,7 @@ export default async function SettingsPage({
       if (source === "arbeitnow") await runArbeitnowSync({ triggerType: "manual" });
       if (source === "dou") await runDouSync({ triggerType: "manual" });
       if (source === "greenhouse") await runGreenhouseSync({ triggerType: "manual" });
+      if (source === "djinni") await runDjinniSync({ triggerType: "manual" });
 
       revalidatePath("/sources");
       revalidatePath("/parser-runs");
