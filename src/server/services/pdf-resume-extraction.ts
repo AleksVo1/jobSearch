@@ -1,5 +1,3 @@
-import { PDFParse } from "pdf-parse";
-
 function normalizeExtractedText(text: string) {
   return text
     .replace(/\u0000/g, " ")
@@ -11,6 +9,9 @@ function normalizeExtractedText(text: string) {
 }
 
 export async function extractTextFromPdfBuffer(buffer: Buffer) {
+  // Load the PDF parser only when extraction is requested so page renders
+  // do not fail in runtimes that lack optional canvas-related globals.
+  const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data: buffer });
 
   const result = await parser.getText();
