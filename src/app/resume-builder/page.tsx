@@ -1,8 +1,16 @@
 import { ResumeBuilderWorkspace } from "@/components/resume-builder/resume-builder-workspace";
 import { emptyResumeBuilderData } from "@/features/resume-builder/types";
+import { getOrCreateLatestResumeBuilderDraft } from "@/server/services/resume-builder-service";
 
 export const dynamic = "force-dynamic";
 
-export default function ResumeBuilderPage() {
-  return <ResumeBuilderWorkspace resume={emptyResumeBuilderData} />;
+export default async function ResumeBuilderPage() {
+  const draft = await getOrCreateLatestResumeBuilderDraft();
+
+  return (
+    <ResumeBuilderWorkspace
+      title={draft.document.title}
+      resume={draft.activeVersion?.data ?? emptyResumeBuilderData}
+    />
+  );
 }

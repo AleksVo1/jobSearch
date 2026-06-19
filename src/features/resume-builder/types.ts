@@ -1,3 +1,38 @@
+export const resumeBuilderDocumentStatuses = [
+  "draft",
+  "active",
+  "archived",
+] as const;
+
+export type ResumeBuilderDocumentStatus =
+  (typeof resumeBuilderDocumentStatuses)[number];
+
+export const resumeBuilderVersionSources = [
+  "manual",
+  "imported_pdf",
+  "ai_improved",
+  "tailored_to_vacancy",
+] as const;
+
+export type ResumeBuilderVersionSource =
+  (typeof resumeBuilderVersionSources)[number];
+
+export const resumeBuilderImportStatuses = [
+  "uploaded",
+  "text_extracted",
+  "parsed",
+  "applied",
+  "failed",
+] as const;
+
+export type ResumeBuilderImportStatus =
+  (typeof resumeBuilderImportStatuses)[number];
+
+export const resumeBuilderExportFormats = ["pdf"] as const;
+
+export type ResumeBuilderExportFormat =
+  (typeof resumeBuilderExportFormats)[number];
+
 export interface ResumeBuilderPersonalInfo {
   firstName: string;
   lastName: string;
@@ -74,6 +109,37 @@ export interface ResumeBuilderData {
   languages: ResumeBuilderLanguageItem[];
   certifications: ResumeBuilderCertificationItem[];
   projects: ResumeBuilderProjectItem[];
+}
+
+export interface ResumeBuilderDocumentSummary {
+  id: string;
+  ownerKey: string;
+  title: string;
+  targetRole: string | null;
+  status: ResumeBuilderDocumentStatus;
+  templateId: string;
+  atsScore: number | null;
+  activeVersionId: string | null;
+  lastAtsCheckId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ResumeBuilderVersionRecord {
+  id: string;
+  documentId: string;
+  ownerKey: string;
+  versionName: string;
+  data: ResumeBuilderData;
+  source: ResumeBuilderVersionSource;
+  vacancyId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ResumeBuilderDocumentRecord {
+  document: ResumeBuilderDocumentSummary;
+  activeVersion: ResumeBuilderVersionRecord | null;
 }
 
 export const emptyResumeBuilderData: ResumeBuilderData = {

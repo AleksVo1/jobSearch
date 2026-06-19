@@ -81,6 +81,26 @@ export const coverLetterStatusEnum = pgEnum("cover_letter_status", [
   "copied",
 ]);
 
+export const resumeBuilderDocumentStatusEnum = pgEnum(
+  "resume_builder_document_status",
+  ["draft", "active", "archived"]
+);
+
+export const resumeBuilderVersionSourceEnum = pgEnum(
+  "resume_builder_version_source",
+  ["manual", "imported_pdf", "ai_improved", "tailored_to_vacancy"]
+);
+
+export const resumeBuilderImportStatusEnum = pgEnum(
+  "resume_builder_import_status",
+  ["uploaded", "text_extracted", "parsed", "applied", "failed"]
+);
+
+export const resumeBuilderExportFormatEnum = pgEnum(
+  "resume_builder_export_format",
+  ["pdf"]
+);
+
 export const vacancies = pgTable(
   "vacancies",
   {
@@ -437,6 +457,139 @@ export const coverLetters = pgTable(
     uniqueIndex("cover_letters_owner_hash_uq").on(table.ownerKey, table.inputHash),
     index("cover_letters_vacancy_idx").on(table.vacancyId),
     index("cover_letters_resume_idx").on(table.resumeId),
+  ]
+);
+
+export const resumeBuilderDocuments = pgTable(
+  "resume_builder_documents",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    title: text("title").notNull(),
+    targetRole: text("target_role"),
+    status: resumeBuilderDocumentStatusEnum("status")
+      .notNull()
+      .default("draft"),
+    templateId: text("template_id").notNull().default("ats-classic"),
+    atsScore: integer("ats_score"),
+    activeVersionId: uuid("active_version_id"),
+    lastAtsCheckId: uuid("last_ats_check_id"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("resume_builder_documents_owner_updated_idx").on(
+      table.ownerKey,
+      table.updatedAt
+    ),
+    index("resume_builder_documents_owner_status_idx").on(
+      table.ownerKey,
+      table.status
+    ),
+  ]
+);
+
+export const resumeBuilderVersions = pgTable(
+  "resume_builder_versions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => resumeBuilderDocuments.id, { onDelete: "cascade" }),
+    ownerKey: text("owner_key").notNull().default("default"),
+    versionName: text("version_name").notNull(),
+    data: jsonb("data").notNull(),
+    source: resumeBuilderVersionSourceEnum("source").notNull().default("manual"),
+    vacancyId: uuid("vacancy_id").references(() => vacancies.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("resume_builder_versions_document_created_idx").on(
+      table.documentId,
+      table.createdAt
+    ),
+    index("resume_builder_versions_owner_document_idx").on(
+      table.ownerKey,
+      table.documentId
+    ),
+  ]
+);
+
+export const resumeBuilderImports = pgTable(
+  "resume_builder_imports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    documentId: uuid("document_id").references(() => resumeBuilderDocuments.id, {
+      onDelete: "set null",
+    }),
+    fileName: text("file_name").notNull(),
+    fileUrl: text("file_url").notNull(),
+    fileSizeBytes: integer("file_size_bytes").notNull(),
+    extractedText: text("extracted_text").notNull().default(""),
+    parsedJson: jsonb("parsed_json"),
+    status: resumeBuilderImportStatusEnum("status")
+      .notNull()
+      .default("uploaded"),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("resume_builder_imports_owner_created_idx").on(
+      table.ownerKey,
+      table.createdAt
+    ),
+    index("resume_builder_imports_document_idx").on(table.documentId),
+  ]
+);
+
+export const resumeBuilderExports = pgTable(
+  "resume_builder_exports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => resumeBuilderDocuments.id, { onDelete: "cascade" }),
+    versionId: uuid("version_id")
+      .notNull()
+      .references(() => resumeBuilderVersions.id, { onDelete: "cascade" }),
+    fileUrl: text("file_url").notNull(),
+    fileName: text("file_name").notNull(),
+    fileSizeBytes: integer("file_size_bytes").notNull(),
+    format: resumeBuilderExportFormatEnum("format").notNull().default("pdf"),
+    atsScore: integer("ats_score"),
+    inputHash: text("input_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("resume_builder_exports_version_hash_uq").on(
+      table.versionId,
+      table.inputHash
+    ),
+    index("resume_builder_exports_owner_created_idx").on(
+      table.ownerKey,
+      table.createdAt
+    ),
+    index("resume_builder_exports_document_idx").on(table.documentId),
   ]
 );
 

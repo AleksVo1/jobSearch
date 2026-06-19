@@ -1,0 +1,340 @@
+import { and, desc, eq } from "drizzle-orm";
+
+import {
+  resumeBuilderDataSchema,
+  resumeBuilderDocumentRecordSchema,
+  resumeBuilderDocumentSummarySchema,
+  resumeBuilderVersionRecordSchema,
+} from "@/features/resume-builder/schemas";
+import { emptyResumeBuilderData } from "@/features/resume-builder/types";
+import type {
+  ResumeBuilderData,
+  ResumeBuilderDocumentRecord,
+  ResumeBuilderVersionSource,
+} from "@/features/resume-builder/types";
+import { getDb } from "@/lib/db";
+import {
+  resumeBuilderDocuments,
+  resumeBuilderVersions,
+} from "@/lib/db/schema";
+
+const DEFAULT_OWNER_KEY = "default";
+const DEFAULT_TEMPLATE_ID = "ats-classic";
+
+function isMissingResumeBuilderTablesError(error: unknown) {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  return (
+    error.message.includes("DATABASE_URL is not configured") ||
+    error.message.includes('relation "resume_builder_documents" does not exist') ||
+    error.message.includes('relation "resume_builder_versions" does not exist')
+  );
+}
+
+function mapDocumentSummary(
+  row: typeof resumeBuilderDocuments.$inferSelect
+) {
+  return resumeBuilderDocumentSummarySchema.parse({
+    id: row.id,
+    ownerKey: row.ownerKey,
+    title: row.title,
+    targetRole: row.targetRole,
+    status: row.status,
+    templateId: row.templateId,
+    atsScore: row.atsScore,
+    activeVersionId: row.activeVersionId,
+    lastAtsCheckId: row.lastAtsCheckId,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
+}
+
+function mapVersion(row: typeof resumeBuilderVersions.$inferSelect) {
+  return resumeBuilderVersionRecordSchema.parse({
+    id: row.id,
+    documentId: row.documentId,
+    ownerKey: row.ownerKey,
+    versionName: row.versionName,
+    data: resumeBuilderDataSchema.parse(row.data),
+    source: row.source,
+    vacancyId: row.vacancyId,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
+}
+
+function createFallbackDocumentRecord(): ResumeBuilderDocumentRecord {
+  return resumeBuilderDocumentRecordSchema.parse({
+    document: {
+      id: "00000000-0000-0000-0000-000000000001",
+      ownerKey: DEFAULT_OWNER_KEY,
+      title: "New ATS Resume",
+      targetRole: "Manual QA Engineer",
+      status: "draft",
+      templateId: DEFAULT_TEMPLATE_ID,
+      atsScore: null,
+      activeVersionId: "00000000-0000-0000-0000-000000000002",
+      lastAtsCheckId: null,
+      createdAt: new Date(0).toISOString(),
+      updatedAt: new Date(0).toISOString(),
+    },
+    activeVersion: {
+      id: "00000000-0000-0000-0000-000000000002",
+      documentId: "00000000-0000-0000-0000-000000000001",
+      ownerKey: DEFAULT_OWNER_KEY,
+      versionName: "Initial draft",
+      data: emptyResumeBuilderData,
+      source: "manual",
+      vacancyId: null,
+      createdAt: new Date(0).toISOString(),
+      updatedAt: new Date(0).toISOString(),
+    },
+  });
+}
+
+export async function listResumeBuilderDocuments(ownerKey = DEFAULT_OWNER_KEY) {
+  const db = getDb();
+
+  try {
+    const rows = await db
+      .select()
+      .from(resumeBuilderDocuments)
+      .where(eq(resumeBuilderDocuments.ownerKey, ownerKey))
+      .orderBy(desc(resumeBuilderDocuments.updatedAt))
+      .limit(20);
+
+    return rows.map((row) => mapDocumentSummary(row));
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return [];
+    }
+
+    throw error;
+  }
+}
+
+export async function getResumeBuilderDocumentById(
+  id: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const db = getDb();
+
+  try {
+    const [documentRow] = await db
+      .select()
+      .from(resumeBuilderDocuments)
+      .where(
+        and(
+          eq(resumeBuilderDocuments.id, id),
+          eq(resumeBuilderDocuments.ownerKey, ownerKey)
+        )
+      )
+      .limit(1);
+
+    if (!documentRow) {
+      return null;
+    }
+
+    const [versionRow] = documentRow.activeVersionId
+      ? await db
+          .select()
+          .from(resumeBuilderVersions)
+          .where(
+            and(
+              eq(resumeBuilderVersions.id, documentRow.activeVersionId),
+              eq(resumeBuilderVersions.ownerKey, ownerKey)
+            )
+          )
+          .limit(1)
+      : [];
+
+    return resumeBuilderDocumentRecordSchema.parse({
+      document: mapDocumentSummary(documentRow),
+      activeVersion: versionRow ? mapVersion(versionRow) : null,
+    });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export async function createResumeBuilderDraft(input?: {
+  ownerKey?: string;
+  title?: string;
+  targetRole?: string | null;
+  data?: ResumeBuilderData;
+  versionName?: string;
+  source?: ResumeBuilderVersionSource;
+}) {
+  const db = getDb();
+  const ownerKey = input?.ownerKey ?? DEFAULT_OWNER_KEY;
+  const data = resumeBuilderDataSchema.parse(input?.data ?? emptyResumeBuilderData);
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [documentRow] = await tx
+        .insert(resumeBuilderDocuments)
+        .values({
+          ownerKey,
+          title: input?.title?.trim() || "New ATS Resume",
+          targetRole: input?.targetRole?.trim() || data.personalInfo.jobTitle || null,
+          status: "draft",
+          templateId: DEFAULT_TEMPLATE_ID,
+          atsScore: null,
+          lastAtsCheckId: null,
+          activeVersionId: null,
+        })
+        .returning();
+
+      const [versionRow] = await tx
+        .insert(resumeBuilderVersions)
+        .values({
+          documentId: documentRow.id,
+          ownerKey,
+          versionName: input?.versionName?.trim() || "Initial draft",
+          data,
+          source: input?.source ?? "manual",
+          vacancyId: null,
+        })
+        .returning();
+
+      const [updatedDocumentRow] = await tx
+        .update(resumeBuilderDocuments)
+        .set({
+          activeVersionId: versionRow.id,
+          updatedAt: new Date(),
+        })
+        .where(eq(resumeBuilderDocuments.id, documentRow.id))
+        .returning();
+
+      return resumeBuilderDocumentRecordSchema.parse({
+        document: mapDocumentSummary(updatedDocumentRow),
+        activeVersion: mapVersion(versionRow),
+      });
+    });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return createFallbackDocumentRecord();
+    }
+
+    throw error;
+  }
+}
+
+export async function getOrCreateLatestResumeBuilderDraft(
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const db = getDb();
+
+  try {
+    const [documentRow] = await db
+      .select()
+      .from(resumeBuilderDocuments)
+      .where(
+        and(
+          eq(resumeBuilderDocuments.ownerKey, ownerKey),
+          eq(resumeBuilderDocuments.status, "draft")
+        )
+      )
+      .orderBy(desc(resumeBuilderDocuments.updatedAt))
+      .limit(1);
+
+    if (!documentRow) {
+      return createResumeBuilderDraft({ ownerKey });
+    }
+
+    const [versionRow] = documentRow.activeVersionId
+      ? await db
+          .select()
+          .from(resumeBuilderVersions)
+          .where(eq(resumeBuilderVersions.id, documentRow.activeVersionId))
+          .limit(1)
+      : [];
+
+    return resumeBuilderDocumentRecordSchema.parse({
+      document: mapDocumentSummary(documentRow),
+      activeVersion: versionRow ? mapVersion(versionRow) : null,
+    });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return createFallbackDocumentRecord();
+    }
+
+    throw error;
+  }
+}
+
+export async function saveResumeBuilderDraft(input: {
+  documentId: string;
+  data: ResumeBuilderData;
+  ownerKey?: string;
+  versionName?: string;
+  source?: ResumeBuilderVersionSource;
+  title?: string;
+  targetRole?: string | null;
+}) {
+  const db = getDb();
+  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const data = resumeBuilderDataSchema.parse(input.data);
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [documentRow] = await tx
+        .select()
+        .from(resumeBuilderDocuments)
+        .where(
+          and(
+            eq(resumeBuilderDocuments.id, input.documentId),
+            eq(resumeBuilderDocuments.ownerKey, ownerKey)
+          )
+        )
+        .limit(1);
+
+      if (!documentRow) {
+        throw new Error("Resume builder document not found.");
+      }
+
+      const [versionRow] = await tx
+        .insert(resumeBuilderVersions)
+        .values({
+          documentId: input.documentId,
+          ownerKey,
+          versionName: input.versionName?.trim() || "Draft save",
+          data,
+          source: input.source ?? "manual",
+          vacancyId: null,
+        })
+        .returning();
+
+      const [updatedDocumentRow] = await tx
+        .update(resumeBuilderDocuments)
+        .set({
+          title: input.title?.trim() || documentRow.title,
+          targetRole:
+            input.targetRole?.trim() ||
+            data.personalInfo.jobTitle ||
+            documentRow.targetRole,
+          activeVersionId: versionRow.id,
+          updatedAt: new Date(),
+        })
+        .where(eq(resumeBuilderDocuments.id, input.documentId))
+        .returning();
+
+      return resumeBuilderDocumentRecordSchema.parse({
+        document: mapDocumentSummary(updatedDocumentRow),
+        activeVersion: mapVersion(versionRow),
+      });
+    });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return createFallbackDocumentRecord();
+    }
+
+    throw error;
+  }
+}

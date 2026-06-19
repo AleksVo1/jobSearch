@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-export function ResumeBuilderTopBar() {
+export function ResumeBuilderTopBar({ title }: { title: string }) {
   return (
     <Card className="border-none bg-[linear-gradient(135deg,#fff7ed_0%,#fef3c7_40%,#e0f2fe_100%)] ring-1 ring-amber-200/80">
       <CardContent className="flex flex-col gap-4 py-1 md:flex-row md:items-center md:justify-between">
@@ -25,7 +25,7 @@ export function ResumeBuilderTopBar() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
               <FileTextIcon className="size-5 text-amber-700" />
-              <span className="truncate">New ATS Resume</span>
+              <span className="truncate">{title}</span>
             </div>
             <p className="text-sm text-slate-600">
               Structured editor for ATS-safe PDF resumes. Save draft, review preview, and export from one flow.
