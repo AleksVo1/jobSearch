@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import type { ComponentType, ReactNode } from "react";
-import NextImage from "next/image";
 
 import {
   BriefcaseBusinessIcon,
@@ -364,7 +363,9 @@ export function ResumeBuilderEditorPanel({
 
           {resume.personalInfo.photoUrl ? (
             <div className="mt-4 flex items-center gap-4">
-              <NextImage
+              {/* Blob URLs are already public and small here; avoid Next image host allowlists. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src={resume.personalInfo.photoUrl}
                 alt="Resume portrait preview"
                 className="size-20 rounded-full border border-slate-200 object-cover"

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { startTransition, useDeferredValue } from "react";
+import { startTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { AtsCheckResult } from "@/features/ats/types";
@@ -52,8 +52,9 @@ export function ResumeBuilderWorkspace({
   const [atsTemplateWarning, setAtsTemplateWarning] = React.useState<string | null>(null);
   const [aiSuggestions, setAiSuggestions] =
     React.useState<ResumeBuilderAiSuggestions | null>(null);
-  const deferredDraft = useDeferredValue(draft);
-  const deferredTemplateId = useDeferredValue(selectedTemplateId);
+  const [previewDraft, setPreviewDraft] = React.useState(resume);
+  const [previewTemplateId, setPreviewTemplateId] =
+    React.useState<"ats-classic" | "modern-two-column">(templateId);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
     const messages: string[] = [];
@@ -143,6 +144,17 @@ export function ResumeBuilderWorkspace({
   }, [isDirty, saveDraft]);
 
   React.useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      startTransition(() => {
+        setPreviewDraft(draft);
+        setPreviewTemplateId(selectedTemplateId);
+      });
+    }, 850);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [draft, selectedTemplateId]);
+
+  React.useEffect(() => {
     const timeoutId = window.setTimeout(async () => {
       try {
         const response = await fetch(
@@ -153,8 +165,8 @@ export function ResumeBuilderWorkspace({
               "content-type": "application/json",
             },
             body: JSON.stringify({
-              data: deferredDraft,
-              templateId: deferredTemplateId,
+              data: previewDraft,
+              templateId: previewTemplateId,
             }),
           }
         );
@@ -185,7 +197,7 @@ export function ResumeBuilderWorkspace({
     }, 700);
 
     return () => window.clearTimeout(timeoutId);
-  }, [deferredDraft, deferredTemplateId, documentId]);
+  }, [documentId, previewDraft, previewTemplateId]);
 
   const handleDownloadPdf = React.useCallback(async () => {
     setIsExporting(true);
@@ -382,8 +394,8 @@ export function ResumeBuilderWorkspace({
         </section>
         <section className={cn(activeTab !== "preview" && "hidden")}>
           <ResumeBuilderPreviewPanel
-            resume={deferredDraft}
-            templateId={deferredTemplateId}
+            resume={previewDraft}
+            templateId={previewTemplateId}
             pageCount={layoutPageCount}
             warning={layoutWarning}
             atsWarning={atsTemplateWarning}
@@ -396,6 +408,7 @@ export function ResumeBuilderWorkspace({
           <ResumeBuilderAiPanel
             suggestions={aiSuggestions}
             isGenerating={isGeneratingAi}
+            canApplyExperience={draft.workExperience.length > 0}
             onGenerate={() => void handleGenerateAi()}
             onApplyAll={() => {
               if (!aiSuggestions) {

@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export function ResumeBuilderAiPanel({
   suggestions,
   isGenerating,
+  canApplyExperience,
   onGenerate,
   onApplyAll,
   onApplySummary,
@@ -20,6 +21,7 @@ export function ResumeBuilderAiPanel({
 }: {
   suggestions: ResumeBuilderAiSuggestions | null;
   isGenerating: boolean;
+  canApplyExperience: boolean;
   onGenerate: () => void;
   onApplyAll: () => void;
   onApplySummary: () => void;
@@ -94,7 +96,12 @@ export function ResumeBuilderAiPanel({
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <p className="font-medium text-slate-900">Experience Bullet Suggestions</p>
-                <Button type="button" variant="outline" onClick={onApplyExperience}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onApplyExperience}
+                  disabled={!canApplyExperience}
+                >
                   <CheckIcon data-icon="inline-start" />
                   Apply To Resume
                 </Button>
