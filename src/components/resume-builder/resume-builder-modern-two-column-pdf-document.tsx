@@ -14,11 +14,6 @@ function joinParts(values: Array<string | null | undefined>) {
   return values.map((value) => value?.trim()).filter(Boolean).join(" | ");
 }
 
-function withIcon(icon: string, value: string) {
-  const normalized = value.trim();
-  return normalized ? `${icon} ${normalized}` : "";
-}
-
 function truncateText(text: string, limit: number) {
   const normalized = text.trim();
   if (normalized.length <= limit) {
@@ -50,6 +45,9 @@ function createStyles(isCompact: boolean) {
     headerText: {
       flex: 1,
     },
+    titleBlock: {
+      marginBottom: isCompact ? 10 : 12,
+    },
     photo: {
       width: isCompact ? 74 : 84,
       height: isCompact ? 74 : 84,
@@ -59,17 +57,44 @@ function createStyles(isCompact: boolean) {
     name: {
       fontSize: isCompact ? 29 : 33,
       fontFamily: "Helvetica-Bold",
-      marginBottom: isCompact ? 7 : 9,
+      marginBottom: isCompact ? 8 : 10,
     },
     role: {
       fontSize: isCompact ? 13 : 15,
       color: "#2563eb",
-      marginBottom: isCompact ? 8 : 10,
+      marginBottom: 0,
     },
     contacts: {
       fontSize: isCompact ? 8.8 : 9.4,
       color: "#475569",
-      marginBottom: 2,
+      marginBottom: 0,
+    },
+    contactRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: isCompact ? 3 : 4,
+    },
+    contactBadge: {
+      minWidth: isCompact ? 14 : 16,
+      height: isCompact ? 14 : 16,
+      paddingHorizontal: isCompact ? 3 : 4,
+      borderRadius: 3,
+      backgroundColor: "#dbeafe",
+      borderWidth: 1,
+      borderColor: "#93c5fd",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    contactBadgeText: {
+      fontSize: isCompact ? 6.9 : 7.4,
+      fontFamily: "Helvetica-Bold",
+      color: "#1d4ed8",
+    },
+    contactValue: {
+      flex: 1,
+      fontSize: isCompact ? 8.8 : 9.4,
+      color: "#475569",
     },
     columns: {
       flexDirection: "row",
@@ -93,13 +118,24 @@ function createStyles(isCompact: boolean) {
     sidebarSection: {
       marginBottom: isCompact ? 8 : 12,
     },
+    sectionTitleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: isCompact ? 4 : 6,
+    },
+    sectionBadge: {
+      width: isCompact ? 10 : 11,
+      height: isCompact ? 10 : 11,
+      borderRadius: 2,
+      backgroundColor: "#2563eb",
+    },
     sectionTitle: {
       fontSize: isCompact ? 9.6 : 10.4,
       textTransform: "uppercase",
       letterSpacing: 1,
       color: "#475569",
       fontFamily: "Helvetica-Bold",
-      marginBottom: isCompact ? 4 : 6,
     },
     body: {
       fontSize: isCompact ? 9.4 : 10,
@@ -178,6 +214,26 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
     ["Processes", resume.skills.processes],
     ["Other", [...resume.skills.databases, ...resume.skills.other]],
   ] as const;
+  const contactItems = [
+    { icon: "L", value: resume.personalInfo.location.trim(), href: null },
+    { icon: "@", value: resume.personalInfo.email.trim(), href: null },
+    { icon: "T", value: resume.personalInfo.phone.trim(), href: null },
+    {
+      icon: "in",
+      value: resume.personalInfo.linkedin.trim(),
+      href: resume.personalInfo.linkedin.trim() || null,
+    },
+    {
+      icon: "gh",
+      value: resume.personalInfo.github.trim(),
+      href: resume.personalInfo.github.trim() || null,
+    },
+    {
+      icon: "web",
+      value: resume.personalInfo.portfolio.trim(),
+      href: resume.personalInfo.portfolio.trim() || null,
+    },
+  ].filter((item) => item.value);
 
   return (
     <Document title="Modern Resume">
@@ -190,49 +246,49 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
             />
           ) : null}
           <View style={styles.headerText}>
-            <Text style={styles.name}>
-              {[resume.personalInfo.firstName, resume.personalInfo.lastName]
-                .map((value) => value.trim())
-                .filter(Boolean)
-                .join(" ") || "Your Name"}
-            </Text>
-            <Text style={styles.role}>
-              {resume.personalInfo.jobTitle.trim() || "QA Engineer"}
-            </Text>
-            {[
-              withIcon("⌂", resume.personalInfo.location),
-              withIcon("@", resume.personalInfo.email),
-              withIcon("T", resume.personalInfo.phone),
-            ]
-              .filter(Boolean)
-              .map((item) => (
-                <Text key={item} style={styles.contacts}>
-                  {item}
-                </Text>
-              ))}
-            {[
-              withIcon("in", resume.personalInfo.linkedin),
-              withIcon("gh", resume.personalInfo.github),
-              withIcon("web", resume.personalInfo.portfolio),
-            ]
-              .filter(Boolean)
-              .map((item) => (
-                <Link key={item} src={item} style={[styles.contacts, styles.link]}>
-                  {item}
-                </Link>
-              ))}
+            <View style={styles.titleBlock}>
+              <Text style={styles.name}>
+                {[resume.personalInfo.firstName, resume.personalInfo.lastName]
+                  .map((value) => value.trim())
+                  .filter(Boolean)
+                  .join(" ") || "Your Name"}
+              </Text>
+              <Text style={styles.role}>
+                {resume.personalInfo.jobTitle.trim() || "QA Engineer"}
+              </Text>
+            </View>
+            {contactItems.map((item) => (
+              <View key={`${item.icon}-${item.value}`} style={styles.contactRow}>
+                <View style={styles.contactBadge}>
+                  <Text style={styles.contactBadgeText}>{item.icon}</Text>
+                </View>
+                {item.href ? (
+                  <Link src={item.href} style={[styles.contactValue, styles.link]}>
+                    {item.value}
+                  </Link>
+                ) : (
+                  <Text style={styles.contactValue}>{item.value}</Text>
+                )}
+              </View>
+            ))}
           </View>
         </View>
 
         <View style={styles.columns}>
           <View style={styles.mainColumn}>
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Professional Summary</Text>
+              <View style={styles.sectionTitleRow}>
+                <View style={styles.sectionBadge} />
+                <Text style={styles.sectionTitle}>Professional Summary</Text>
+              </View>
               <Text style={styles.body}>{summary}</Text>
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Work Experience</Text>
+              <View style={styles.sectionTitleRow}>
+                <View style={styles.sectionBadge} />
+                <Text style={styles.sectionTitle}>Work Experience</Text>
+              </View>
               {workExperience.length > 0 ? (
                 workExperience.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
@@ -262,7 +318,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {projects.length > 0 ? (
               <View style={styles.section}>
-                <Text style={styles.sectionTitle}>Projects</Text>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Projects</Text>
+                </View>
                 {projects.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.itemTitle}>
@@ -280,7 +339,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
           <View style={styles.sidebar}>
             <View style={styles.sidebarSection}>
-              <Text style={styles.sectionTitle}>◆ Skills</Text>
+              <View style={styles.sectionTitleRow}>
+                <View style={styles.sectionBadge} />
+                <Text style={styles.sectionTitle}>Skills</Text>
+              </View>
               {skillGroups
                 .filter(([, values]) => values.length > 0)
                 .map(([label, values]) => (
@@ -293,7 +355,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {resume.languages.length > 0 ? (
               <View style={styles.sidebarSection}>
-                <Text style={styles.sectionTitle}>◇ Languages</Text>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Languages</Text>
+                </View>
                 {resume.languages.map((item) => (
                   <Text key={item.id} style={[styles.sidebarBody, styles.iconLine]}>
                     {joinParts([item.language, item.level])}
@@ -304,7 +369,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {resume.education.length > 0 ? (
               <View style={styles.sidebarSection}>
-                <Text style={styles.sectionTitle}>□ Education</Text>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Education</Text>
+                </View>
                 {resume.education.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.skillLabel}>
@@ -325,7 +393,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {certifications.length > 0 ? (
               <View style={styles.sidebarSection}>
-                <Text style={styles.sectionTitle}>◈ Certifications</Text>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Certifications</Text>
+                </View>
                 {certifications.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.skillLabel}>{item.name}</Text>

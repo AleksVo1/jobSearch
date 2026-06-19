@@ -18,7 +18,8 @@ import {
   resumeMatchResultSchema,
 } from "@/features/ai/resume-match";
 import {
-  resumeBuilderDataSchema,
+  normalizeResumeBuilderData,
+  resumeBuilderImportParseDataSchema,
 } from "@/features/resume-builder/schemas";
 import {
   resumeBuilderAiSuggestionsSchema,
@@ -261,7 +262,7 @@ export async function generateResumeBuilderImportParse(input: {
       },
     ],
     responseFormat: zodResponseFormat(
-      resumeBuilderDataSchema,
+      resumeBuilderImportParseDataSchema,
       "resume_builder_import"
     ),
   });
@@ -272,9 +273,11 @@ export async function generateResumeBuilderImportParse(input: {
     throw new Error("OpenAI did not return parsed builder data.");
   }
 
+  const normalized = normalizeResumeBuilderData(message.parsed);
+
   return {
-    result: message.parsed as ResumeBuilderData,
-    rawText: message.content ?? JSON.stringify(message.parsed),
+    result: normalized as ResumeBuilderData,
+    rawText: message.content ?? JSON.stringify(normalized),
     model: completion.model,
   };
 }
