@@ -17,6 +17,7 @@ interface VacancyFiltersProps {
   experienceLevel?: string;
   workFormat?: string;
   source?: string;
+  sort?: string;
 }
 
 function SelectField({
@@ -57,13 +58,14 @@ export function VacancyFilters({
   experienceLevel,
   workFormat,
   source,
+  sort,
 }: VacancyFiltersProps) {
   const activeFilterCount = [search, qaType, experienceLevel, workFormat, source].filter(
     (value) => value && value !== "all"
   ).length;
 
-  return (
-    <form className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))_auto] lg:items-end">
+  const filterFields = (
+    <>
       <label className="flex flex-col gap-2">
         <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
           Search
@@ -71,7 +73,7 @@ export function VacancyFilters({
         <Input
           name="search"
           defaultValue={search ?? ""}
-          placeholder="QA, Playwright, mobile, remote..."
+          placeholder="search"
           className="h-9"
         />
       </label>
@@ -100,6 +102,12 @@ export function VacancyFilters({
         label="Source"
         options={[...vacancySources]}
       />
+      <SelectField
+        name="sort"
+        value={sort}
+        label="Added"
+        options={["newest", "oldest"]}
+      />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
         <Button type="submit" className="h-9 sm:flex-1 lg:flex-none">
@@ -117,12 +125,33 @@ export function VacancyFilters({
           Reset
         </Link>
       </div>
+    </>
+  );
 
-      <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-full">
-        {activeFilterCount > 0 ? (
-          <Badge variant="secondary">{activeFilterCount} active filters</Badge>
-        ) : null}
-      </div>
-    </form>
+  return (
+    <>
+      <details className="rounded-2xl border bg-card p-4 shadow-sm lg:hidden">
+        <summary className="cursor-pointer list-none text-sm font-semibold text-slate-950">
+          Search and filters
+        </summary>
+        <form className="mt-4 grid gap-4">
+          {filterFields}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            {activeFilterCount > 0 ? (
+              <Badge variant="secondary">{activeFilterCount} active filters</Badge>
+            ) : null}
+          </div>
+        </form>
+      </details>
+
+      <form className="hidden gap-4 rounded-2xl border bg-card p-4 shadow-sm lg:grid lg:grid-cols-[1.4fr_repeat(5,minmax(0,1fr))_auto] lg:items-end">
+        {filterFields}
+        <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-full">
+          {activeFilterCount > 0 ? (
+            <Badge variant="secondary">{activeFilterCount} active filters</Badge>
+          ) : null}
+        </div>
+      </form>
+    </>
   );
 }

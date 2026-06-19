@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 import type {
   ExperienceLevel,
@@ -18,6 +18,7 @@ export interface VacancyListFilters {
   source?: VacancySource | "all";
   onlyRelevant?: boolean;
   limit?: number;
+  sort?: "newest" | "oldest";
 }
 
 function isMissingVacanciesTableError(error: unknown) {
@@ -35,6 +36,8 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
   const conditions = [];
   const hiddenVacancyIds = await listHiddenVacancyIds();
+  const sortBy = filters.sort ?? "newest";
+  const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 100));
 
   if (filters.search?.trim()) {
     const term = `%${filters.search.trim()}%`;
@@ -78,10 +81,12 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
       .from(vacancies)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(
-        desc(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`),
-        desc(vacancies.createdAt)
+        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt),
+        sortBy === "oldest"
+          ? asc(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`)
+          : desc(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`)
       )
-      .limit(filters.limit ?? 24);
+      .limit(pageLimit);
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
       return [];

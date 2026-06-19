@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { listVacancies, getVacancyFacetCounts, getVacancyStats } from "@/server/services/vacancy-query-service";
+import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import {
   hideVacancy,
   listHiddenVacancyIds,
@@ -32,6 +33,14 @@ export default async function VacanciesPage({
   const workFormat =
     typeof params.workFormat === "string" ? params.workFormat : undefined;
   const source = typeof params.source === "string" ? params.source : undefined;
+  const sort =
+    typeof params.sort === "string" && params.sort === "oldest"
+      ? "oldest"
+      : "newest";
+  const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
+  const visibleLimit = Number.isFinite(limitParam)
+    ? Math.max(10, Math.min(limitParam, 100))
+    : 10;
 
   const [vacancyItems, stats, facets, savedIds, hiddenIds] = await Promise.all([
     listVacancies({
@@ -41,12 +50,30 @@ export default async function VacanciesPage({
       workFormat: workFormat as never,
       source: source as never,
       onlyRelevant: true,
+      sort,
+      limit: visibleLimit + 1,
     }),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listSavedVacancyIds(),
     listHiddenVacancyIds(),
   ]);
+  const hasMore = vacancyItems.length > visibleLimit;
+  const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
+  const cachedResumeMatches = await listCachedResumeMatchesForVacancies(visibleVacancies);
+
+  const buildVacanciesUrl = (nextLimit: number) => {
+    const query = new URLSearchParams();
+    if (search) query.set("search", search);
+    if (qaType && qaType !== "all") query.set("qaType", qaType);
+    if (experienceLevel && experienceLevel !== "all") query.set("experienceLevel", experienceLevel);
+    if (workFormat && workFormat !== "all") query.set("workFormat", workFormat);
+    if (source && source !== "all") query.set("source", source);
+    if (sort !== "newest") query.set("sort", sort);
+    query.set("limit", String(nextLimit));
+
+    return `/vacancies?${query.toString()}`;
+  };
 
   async function saveAction(formData: FormData) {
     "use server";
@@ -93,12 +120,11 @@ export default async function VacanciesPage({
         <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
           <Card className="border-none bg-[radial-gradient(circle_at_top_left,#eff6ff_0%,#dbeafe_35%,#f8fafc_100%)] ring-1 ring-sky-200/70">
             <CardHeader>
-              <Badge variant="secondary">Live Vacancy Feed</Badge>
               <CardTitle className="text-3xl text-slate-950">
-                Relevant QA vacancies from connected sources
+                Relevant vacancies from connected sources
               </CardTitle>
               <CardDescription className="max-w-2xl text-slate-600">
-                The feed is now backed by Neon data, source connectors, QA relevance scoring, and cross-source deduplication.
+                Browse the latest roles from your connected sources in one clean list.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -125,15 +151,17 @@ export default async function VacanciesPage({
           experienceLevel={experienceLevel}
           workFormat={workFormat}
           source={source}
+          sort={sort}
         />
 
         <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
           <div className="grid gap-4">
-            {vacancyItems.length > 0 ? (
-              vacancyItems.map((vacancy) => (
+            {visibleVacancies.length > 0 ? (
+              visibleVacancies.map((vacancy) => (
                 <VacancyCardWithActions
                   key={vacancy.id}
                   vacancy={vacancy}
+                  score={cachedResumeMatches.get(vacancy.id)?.matchPercentage}
                   isSaved={savedIds.includes(vacancy.id)}
                   isHidden={hiddenIds.includes(vacancy.id)}
                   saveAction={saveAction}
@@ -164,9 +192,20 @@ export default async function VacanciesPage({
                 }
               />
             )}
+
+            {hasMore ? (
+              <div className="flex justify-center pt-2">
+                <Link
+                  href={buildVacanciesUrl(visibleLimit + 10)}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  Load more
+                </Link>
+              </div>
+            ) : null}
           </div>
 
-          <div className="grid gap-4 self-start xl:sticky xl:top-6">
+          <div className="grid gap-4 self-start xl:sticky xl:top-24">
             <Card size="sm">
               <CardHeader>
                 <CardTitle>Sources</CardTitle>

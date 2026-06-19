@@ -12,11 +12,10 @@ export function AppHeader() {
 
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-lg font-semibold">
-            AI Resume Job Search Service
+            Job search workspace
           </h1>
           <p className="text-sm text-muted-foreground">
-            Base infrastructure for parsers, vacancies, resume analysis, and
-            cover letters.
+            Track new vacancies, compare them with your resume, and keep the best opportunities in one place.
           </p>
         </div>
 

@@ -4,6 +4,8 @@ import type { Vacancy } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { vacancies, vacancySourceLinks } from "@/lib/db/schema";
 import { createNotificationForVacancy } from "@/server/services/notification-service";
+import { getActiveResume } from "@/server/services/resume-service";
+import { getResumeMatchForVacancyUsingResume } from "@/server/services/resume-match-service";
 
 export interface VacancyPersistenceResult {
   action: "created" | "updated" | "duplicate";
@@ -123,6 +125,18 @@ export async function persistVacancy(
       companyName: vacancy.companyName,
       vacancyUrl: vacancy.vacancyUrl,
     });
+
+    const activeResume = await getActiveResume();
+    if (activeResume) {
+      try {
+        await getResumeMatchForVacancyUsingResume(created.id, activeResume);
+      } catch (error) {
+        console.error("Could not precompute resume match for vacancy", {
+          vacancyId: created.id,
+          error,
+        });
+      }
+    }
   }
 
   return {

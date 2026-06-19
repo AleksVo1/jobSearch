@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
 
+import { and, eq, inArray } from "drizzle-orm";
+
 import {
   type ResumeMatchResult,
   resumeMatchResultSchema,
 } from "@/features/ai/resume-match";
-import { vacancies } from "@/lib/db/schema";
+import { getDb } from "@/lib/db";
+import { aiOutputs, vacancies } from "@/lib/db/schema";
 import {
   createAiOutput,
   getAiOutputByHash,
@@ -43,6 +46,10 @@ function buildResumeMatchInputHash(input: {
 function parseStoredResumeMatch(value: unknown) {
   const parsed = resumeMatchResultSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
+}
+
+function isMissingAiOutputsTableError(error: unknown) {
+  return error instanceof Error && error.message.includes('relation "ai_outputs" does not exist');
 }
 
 export async function getResumeMatchForVacancyUsingResume(
@@ -132,4 +139,69 @@ export async function getCachedResumeMatchForVacancy(vacancyId: string) {
   const cached = await getAiOutputByHash("resume_match", inputHash);
 
   return parseStoredResumeMatch(cached?.output);
+}
+
+export async function listCachedResumeMatchesForVacancies(
+  vacancyList: Array<typeof vacancies.$inferSelect>
+) {
+  if (vacancyList.length === 0) {
+    return new Map<string, ResumeMatchResult>();
+  }
+
+  const activeResume = await getActiveResume();
+  if (!activeResume) {
+    return new Map<string, ResumeMatchResult>();
+  }
+
+  const resumeText = activeResume.extractedText?.trim();
+  if (!resumeText) {
+    return new Map<string, ResumeMatchResult>();
+  }
+
+  const db = getDb();
+  const vacancyHashes = vacancyList.map((vacancy) => ({
+    vacancyId: vacancy.id,
+    inputHash: buildResumeMatchInputHash({
+      vacancy,
+      resumeId: activeResume.id,
+      resumeUpdatedAt: activeResume.updatedAt,
+      resumeText,
+    }),
+  }));
+
+  try {
+    const rows = await db
+      .select({
+        inputHash: aiOutputs.inputHash,
+        output: aiOutputs.output,
+      })
+      .from(aiOutputs)
+      .where(
+        and(
+          eq(aiOutputs.type, "resume_match"),
+          inArray(
+            aiOutputs.inputHash,
+            vacancyHashes.map((item) => item.inputHash)
+          )
+        )
+      );
+
+    const results = new Map<string, ResumeMatchResult>();
+    const rowMap = new Map(rows.map((row) => [row.inputHash, row.output]));
+
+    for (const item of vacancyHashes) {
+      const parsed = parseStoredResumeMatch(rowMap.get(item.inputHash));
+      if (parsed) {
+        results.set(item.vacancyId, parsed);
+      }
+    }
+
+    return results;
+  } catch (error) {
+    if (isMissingAiOutputsTableError(error)) {
+      return new Map<string, ResumeMatchResult>();
+    }
+
+    throw error;
+  }
 }

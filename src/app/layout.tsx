@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI Resume Job Search Service",
-  description: "AI-powered QA job search service",
+  title: "Job Search Workspace",
+  description: "Track vacancies, compare them with your resume, and manage your applications.",
 };
 
 export default function RootLayout({

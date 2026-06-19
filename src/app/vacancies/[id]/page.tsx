@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
@@ -115,21 +116,32 @@ export default async function VacancyDetailsPage({
               href={vacancy.vacancyUrl}
               target="_blank"
               rel="noreferrer"
-              className={buttonVariants({ variant: "secondary" })}
+              className={cn(
+                buttonVariants({ variant: "secondary" }),
+                "bg-white text-slate-950 hover:bg-white/90"
+              )}
             >
               Open original vacancy
               <ArrowUpRightIcon data-icon="inline-end" />
             </a>
             {libraryState.isSaved ? (
               <form action={unsaveAction}>
-                <Button type="submit" variant="outline">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                >
                   <BookmarkCheckIcon data-icon="inline-start" />
                   Unsave
                 </Button>
               </form>
             ) : (
               <form action={saveAction}>
-                <Button type="submit" variant="outline">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                >
                   <BookmarkIcon data-icon="inline-start" />
                   Save
                 </Button>
@@ -137,14 +149,22 @@ export default async function VacancyDetailsPage({
             )}
             {libraryState.isHidden ? (
               <form action={unhideAction}>
-                <Button type="submit" variant="ghost">
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  className="text-white hover:bg-white/15 hover:text-white"
+                >
                   <EyeIcon data-icon="inline-start" />
                   Unhide
                 </Button>
               </form>
             ) : (
               <form action={hideAction}>
-                <Button type="submit" variant="ghost">
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  className="text-white hover:bg-white/15 hover:text-white"
+                >
                   <EyeOffIcon data-icon="inline-start" />
                   Hide
                 </Button>
@@ -152,7 +172,10 @@ export default async function VacancyDetailsPage({
             )}
             <Link
               href="/vacancies"
-              className={buttonVariants({ variant: "outline" })}
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
+              )}
             >
               Back to vacancies
             </Link>
