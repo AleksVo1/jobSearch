@@ -309,10 +309,6 @@ export function ResumeBuilderWorkspace({
     }
   }, [documentId, draft]);
 
-  const atsStatusLabel = atsCheck
-    ? atsCheck.status.replace("_", " ")
-    : "Not checked";
-
   return (
     <div className="flex flex-col gap-6">
       <ResumeBuilderTopBar
@@ -321,8 +317,6 @@ export function ResumeBuilderWorkspace({
         isSaving={isSaving}
         isExporting={isExporting}
         isChecking={isChecking}
-        atsScore={atsCheck?.score ?? null}
-        atsStatusLabel={atsStatusLabel}
         saveLabel={saveLabel}
         density={draft.layout.density}
         onTemplateChange={(nextTemplateId) => {
@@ -362,7 +356,7 @@ export function ResumeBuilderWorkspace({
         }}
       />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
         {tabs.map((tab) => (
           <Button
             key={tab.id}

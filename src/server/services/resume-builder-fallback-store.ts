@@ -59,7 +59,7 @@ function createDocumentRecord(input?: {
   const document = resumeBuilderDocumentSummarySchema.parse({
     id: documentId,
     ownerKey,
-    title: input?.title?.trim() || "New ATS Resume",
+    title: input?.title?.trim() || "My Resume",
     targetRole,
     status: "draft",
     templateId: input?.templateId ?? DEFAULT_TEMPLATE_ID,

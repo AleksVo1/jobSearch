@@ -192,7 +192,7 @@ export async function createResumeBuilderDraft(input?: {
         .insert(resumeBuilderDocuments)
         .values({
           ownerKey,
-          title: input?.title?.trim() || "New ATS Resume",
+          title: input?.title?.trim() || "My Resume",
           targetRole: input?.targetRole?.trim() || data.personalInfo.jobTitle || null,
           status: "draft",
           templateId: input?.templateId ?? DEFAULT_TEMPLATE_ID,

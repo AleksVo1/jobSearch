@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   BellIcon,
   Building2Icon,
@@ -26,6 +29,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 const primaryNav = [
@@ -46,6 +50,15 @@ const systemNav = [
 ];
 
 export function AppSidebar() {
+  const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  const handleNavigate = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
+
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="gap-3 px-3 py-4 group-data-[collapsible=icon]:px-2">
@@ -69,8 +82,10 @@ export function AppSidebar() {
               {primaryNav.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
+                    isActive={pathname === item.href}
                     render={<Link href={item.href} />}
                     tooltip={item.title}
+                    onClick={handleNavigate}
                   >
                     <item.icon />
                     <span>{item.title}</span>
@@ -88,8 +103,10 @@ export function AppSidebar() {
               {systemNav.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton
+                    isActive={pathname === item.href}
                     render={<Link href={item.href} />}
                     tooltip={item.title}
+                    onClick={handleNavigate}
                   >
                     <item.icon />
                     <span>{item.title}</span>

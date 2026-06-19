@@ -121,6 +121,19 @@
   * {
     @apply border-border outline-ring/50;
     }
+  button,
+  [role="button"],
+  a[href],
+  summary,
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="submit"],
+  input[type="button"],
+  select {
+    cursor: pointer;
+    }
   body {
     @apply bg-background text-foreground;
     }
