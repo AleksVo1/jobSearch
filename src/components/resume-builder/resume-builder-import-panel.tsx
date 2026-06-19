@@ -26,6 +26,7 @@ export function ResumeBuilderImportPanel({
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [record, setRecord] = React.useState<ImportRecord | null>(null);
   const [isUploading, setIsUploading] = React.useState(false);
+  const [isParsing, setIsParsing] = React.useState(false);
   const [isApplying, setIsApplying] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
 
@@ -59,11 +60,45 @@ export function ResumeBuilderImportPanel({
       }
 
       setRecord(payload.importRecord);
-      setMessage("Import parsed. Review before applying.");
+      setMessage("Upload complete. Parsing extracted text...");
+      await handleParse(payload.importRecord.id);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Import failed.");
     } finally {
       setIsUploading(false);
+    }
+  };
+
+  const handleParse = async (importId = record?.id) => {
+    if (!importId) {
+      setMessage("Import record is missing.");
+      return;
+    }
+
+    setIsParsing(true);
+
+    try {
+      const response = await fetch(
+        `/api/resume-builder/imports/${importId}/parse`,
+        {
+          method: "POST",
+        }
+      );
+
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; importRecord?: ImportRecord }
+        | null;
+
+      if (!response.ok || !payload?.importRecord) {
+        throw new Error(payload?.error ?? "Parse failed.");
+      }
+
+      setRecord(payload.importRecord);
+      setMessage("Import parsed. Review before applying.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Parse failed.");
+    } finally {
+      setIsParsing(false);
     }
   };
 
@@ -138,9 +173,13 @@ export function ResumeBuilderImportPanel({
               className="block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
             />
           </label>
-          <Button type="button" onClick={() => void handleUpload()} disabled={isUploading}>
+          <Button
+            type="button"
+            onClick={() => void handleUpload()}
+            disabled={isUploading || isParsing}
+          >
             <FileUpIcon data-icon="inline-start" />
-            {isUploading ? "Parsing..." : "Upload PDF"}
+            {isUploading ? "Uploading..." : isParsing ? "Parsing..." : "Upload PDF"}
           </Button>
         </div>
 
@@ -189,8 +228,17 @@ export function ResumeBuilderImportPanel({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
+                variant="outline"
+                onClick={() => void handleParse()}
+                disabled={isParsing}
+              >
+                <SparklesIcon data-icon="inline-start" />
+                {isParsing ? "Parsing..." : "Parse Again"}
+              </Button>
+              <Button
+                type="button"
                 onClick={() => void handleApply()}
-                disabled={!parsed || isApplying}
+                disabled={!parsed || isApplying || isParsing}
               >
                 <SparklesIcon data-icon="inline-start" />
                 {isApplying ? "Applying..." : "Apply To Builder"}

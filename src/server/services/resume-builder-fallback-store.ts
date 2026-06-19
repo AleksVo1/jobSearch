@@ -246,7 +246,7 @@ export function createFallbackResumeBuilderImport(input: {
   fileUrl: string;
   fileSizeBytes: number;
   extractedText: string;
-  parsedJson: ResumeBuilderData;
+  parsedJson: ResumeBuilderData | null;
 }) {
   const createdAt = nowIso();
   const record = resumeBuilderImportRecordSchema.parse({
@@ -257,8 +257,8 @@ export function createFallbackResumeBuilderImport(input: {
     fileUrl: input.fileUrl,
     fileSizeBytes: input.fileSizeBytes,
     extractedText: input.extractedText,
-    parsedJson: resumeBuilderDataSchema.parse(input.parsedJson),
-    status: "parsed",
+    parsedJson: input.parsedJson ? resumeBuilderDataSchema.parse(input.parsedJson) : null,
+    status: input.parsedJson ? "parsed" : "text_extracted",
     errorMessage: null,
     createdAt,
     updatedAt: createdAt,
@@ -272,6 +272,33 @@ export function createFallbackResumeBuilderImport(input: {
 export function getFallbackResumeBuilderImport(importId: string) {
   const record = imports.get(importId);
   return record ? resumeBuilderImportRecordSchema.parse(record) : null;
+}
+
+export function updateFallbackResumeBuilderImport(input: {
+  importId: string;
+  status: "text_extracted" | "parsed" | "failed" | "applied";
+  parsedJson?: ResumeBuilderData | null;
+  errorMessage?: string | null;
+}) {
+  const existing = imports.get(input.importId);
+
+  if (!existing) {
+    return null;
+  }
+
+  const updated = resumeBuilderImportRecordSchema.parse({
+    ...existing,
+    status: input.status,
+    parsedJson:
+      input.parsedJson === undefined ? existing.parsedJson : input.parsedJson,
+    errorMessage:
+      input.errorMessage === undefined ? existing.errorMessage : input.errorMessage,
+    updatedAt: nowIso(),
+  });
+
+  imports.set(input.importId, updated);
+
+  return updated;
 }
 
 export function markFallbackResumeBuilderImportApplied(importId: string) {

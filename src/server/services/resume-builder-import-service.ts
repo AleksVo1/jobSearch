@@ -8,6 +8,7 @@ import {
   createFallbackResumeBuilderImport,
   getFallbackResumeBuilderImport,
   markFallbackResumeBuilderImportApplied,
+  updateFallbackResumeBuilderImport,
 } from "@/server/services/resume-builder-fallback-store";
 import { generateResumeBuilderImportParse } from "@/server/services/openai-service";
 import { saveResumeBuilderDraft } from "@/server/services/resume-builder-service";
@@ -94,9 +95,6 @@ export async function createResumeBuilderImport(input: {
 }) {
   const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
   const normalizedText = ensureTextBasedPdf(input.extractedText);
-  const parsed = await generateResumeBuilderImportParse({
-    resumeText: normalizedText,
-  });
   const db = getDb();
 
   try {
@@ -109,8 +107,8 @@ export async function createResumeBuilderImport(input: {
         fileUrl: input.fileUrl,
         fileSizeBytes: input.fileSizeBytes,
         extractedText: normalizedText,
-        parsedJson: parsed.result,
-        status: "parsed",
+        parsedJson: null,
+        status: "text_extracted",
         errorMessage: null,
       })
       .returning();
@@ -124,8 +122,103 @@ export async function createResumeBuilderImport(input: {
         fileUrl: input.fileUrl,
         fileSizeBytes: input.fileSizeBytes,
         extractedText: normalizedText,
-        parsedJson: parsed.result,
+        parsedJson: null,
       });
+    }
+
+    throw error;
+  }
+}
+
+export async function parseResumeBuilderImport(
+  importId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const importRecord = await getResumeBuilderImportById(importId, ownerKey);
+
+  if (!importRecord) {
+    throw new Error("Import record not found.");
+  }
+
+  if (importRecord.parsedJson && importRecord.status === "parsed") {
+    return importRecord;
+  }
+
+  try {
+    const parsed = await generateResumeBuilderImportParse({
+      resumeText: ensureTextBasedPdf(importRecord.extractedText),
+    });
+    const db = getDb();
+
+    try {
+      const [updated] = await db
+        .update(resumeBuilderImports)
+        .set({
+          parsedJson: parsed.result,
+          status: "parsed",
+          errorMessage: null,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(resumeBuilderImports.id, importId),
+            eq(resumeBuilderImports.ownerKey, ownerKey)
+          )
+        )
+        .returning();
+
+      return updated ? mapImport(updated) : importRecord;
+    } catch (error) {
+      if (isMissingResumeBuilderImportsTableError(error)) {
+        const updated = updateFallbackResumeBuilderImport({
+          importId,
+          status: "parsed",
+          parsedJson: parsed.result,
+          errorMessage: null,
+        });
+
+        if (!updated) {
+          throw new Error("Import record not found.");
+        }
+
+        return updated;
+      }
+
+      throw error;
+    }
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to parse builder import.";
+
+    try {
+      const db = getDb();
+      await db
+        .update(resumeBuilderImports)
+        .set({
+          status: "failed",
+          errorMessage: message,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(resumeBuilderImports.id, importId),
+            eq(resumeBuilderImports.ownerKey, ownerKey)
+          )
+        );
+    } catch (updateError) {
+      if (
+        isMissingResumeBuilderImportsTableError(updateError) ||
+        (updateError instanceof Error &&
+          updateError.message.includes("DATABASE_URL is not configured"))
+      ) {
+        updateFallbackResumeBuilderImport({
+          importId,
+          status: "failed",
+          errorMessage: message,
+        });
+      } else {
+        throw updateError;
+      }
     }
 
     throw error;
