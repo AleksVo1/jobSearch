@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { getLatestAtsCheckForResume, runAtsCheckForResume } from "@/server/services/ats-check-service";
+import {
+  getCurrentAtsCheckForResume,
+  runAtsCheckForResume,
+} from "@/server/services/ats-check-service";
 
 export async function GET(
   _request: Request,
@@ -9,7 +12,7 @@ export async function GET(
   const { id } = await context.params;
 
   try {
-    const atsCheck = await getLatestAtsCheckForResume(id);
+    const atsCheck = await getCurrentAtsCheckForResume(id);
 
     if (!atsCheck) {
       return NextResponse.json({ atsCheck: null }, { status: 404 });

@@ -1,5 +1,5 @@
 import { ResumeAtsCheckCard } from "@/components/resume/resume-ats-check-card";
-import { getLatestAtsCheckForResume } from "@/server/services/ats-check-service";
+import { getCurrentAtsCheckForResume } from "@/server/services/ats-check-service";
 import { listResumes } from "@/server/services/resume-service";
 import { listVacancies } from "@/server/services/vacancy-query-service";
 
@@ -9,7 +9,7 @@ export default async function ResumePage() {
   const resumes = await listResumes();
   const activeResume = resumes.find((item) => item.isActive);
   const initialAtsCheck = activeResume
-    ? await getLatestAtsCheckForResume(activeResume.id)
+    ? await getCurrentAtsCheckForResume(activeResume.id)
     : null;
   const vacancies = await listVacancies({ limit: 100, onlyRelevant: false });
 

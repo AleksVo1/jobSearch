@@ -21,6 +21,7 @@ import {
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
+const ATS_CHECK_VERSION = "v2";
 const QA_KEYWORDS = [
   "manual testing",
   "functional testing",
@@ -164,6 +165,7 @@ function buildInputHash(input: {
     .createHash("sha256")
     .update(
       JSON.stringify({
+        atsCheckVersion: ATS_CHECK_VERSION,
         resumeId: input.resumeId,
         fileName: input.fileName,
         fileType: input.fileType,
@@ -612,6 +614,35 @@ export async function getLatestAtsCheckForResume(
 
     throw error;
   }
+}
+
+export async function getCurrentAtsCheckForResume(
+  resumeId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const resume = await getResumeById(resumeId, ownerKey);
+
+  if (!resume) {
+    return null;
+  }
+
+  const cached = await getLatestAtsCheckForResume(resume.id, ownerKey);
+
+  if (!cached) {
+    return null;
+  }
+
+  const extractedText = await ensureResumeExtractedText(resume);
+  const inputHash = buildInputHash({
+    resumeId: resume.id,
+    fileName: resume.fileName,
+    fileType: resume.fileType,
+    fileSizeBytes: resume.fileSizeBytes,
+    updatedAt: resume.updatedAt,
+    extractedText,
+  });
+
+  return cached.inputHash === inputHash ? cached : null;
 }
 
 export async function runAtsCheckForResume(
