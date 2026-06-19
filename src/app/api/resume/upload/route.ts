@@ -46,6 +46,7 @@ export async function POST(request: Request) {
         fileName: savedResume.fileName,
         fileType: savedResume.fileType,
         fileSizeBytes: savedResume.fileSizeBytes,
+        fileUrl: savedResume.fileUrl,
       },
     });
   } catch (error) {

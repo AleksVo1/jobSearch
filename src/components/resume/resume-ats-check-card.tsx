@@ -23,6 +23,7 @@ interface ResumeSummary {
   fileName: string;
   fileType: ResumeFileType;
   fileSizeBytes: number;
+  fileUrl: string;
 }
 
 interface VacancyOption {
@@ -267,7 +268,14 @@ export function ResumeAtsCheckCard({
 
         {resume ? (
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-700">
-            <span>Файл: {resume.fileName}</span>
+            <a
+              href={resume.fileUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-sky-700 underline-offset-4 hover:underline"
+            >
+              Файл: {resume.fileName}
+            </a>
             <Badge variant="outline">{resume.fileType.toUpperCase()}</Badge>
             <Badge variant="outline">{formatBytes(resume.fileSizeBytes)}</Badge>
           </div>

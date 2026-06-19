@@ -23,6 +23,7 @@ export default async function ResumePage() {
                 fileName: activeResume.fileName,
                 fileType: activeResume.fileType,
                 fileSizeBytes: activeResume.fileSizeBytes,
+                fileUrl: activeResume.fileUrl,
               }
             : null
         }

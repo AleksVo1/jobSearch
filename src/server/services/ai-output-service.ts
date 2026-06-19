@@ -3,17 +3,59 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { aiOutputs } from "@/lib/db/schema";
 
-type AiOutputType = (typeof aiOutputs.$inferInsert)["type"];
+type AiOutputType = "vacancy_summary" | "resume_match" | "cover_letter" | "resume_ats_improvements";
 
-function isMissingAiOutputsTableError(error: unknown) {
-  if (!(error instanceof Error)) {
-    return false;
+function getErrorChain(error: unknown) {
+  const chain: unknown[] = [];
+  let current = error;
+
+  while (current) {
+    chain.push(current);
+
+    if (
+      typeof current === "object" &&
+      current !== null &&
+      "cause" in current
+    ) {
+      current = (current as { cause?: unknown }).cause;
+      continue;
+    }
+
+    break;
   }
 
-  return (
-    error.message.includes('relation "ai_outputs" does not exist') ||
-    error.message.includes("DATABASE_URL is not configured")
-  );
+  return chain;
+}
+
+function isMissingAiOutputsTableError(error: unknown) {
+  return getErrorChain(error).some((item) => {
+    if (!(item instanceof Error)) {
+      return false;
+    }
+
+    const errorWithCode = item as Error & { code?: unknown };
+
+    return (
+      item.message.includes('relation "ai_outputs" does not exist') ||
+      item.message.includes("DATABASE_URL is not configured") ||
+      errorWithCode.code === "42P01"
+    );
+  });
+}
+
+function isUnsupportedAiOutputTypeError(error: unknown) {
+  return getErrorChain(error).some((item) => {
+    if (!(item instanceof Error)) {
+      return false;
+    }
+
+    const errorWithCode = item as Error & { code?: unknown };
+
+    return (
+      item.message.includes("invalid input value for enum") ||
+      errorWithCode.code === "22P02"
+    );
+  });
 }
 
 export async function getAiOutputByHash(type: AiOutputType, inputHash: string) {
@@ -28,7 +70,10 @@ export async function getAiOutputByHash(type: AiOutputType, inputHash: string) {
 
     return item ?? null;
   } catch (error) {
-    if (isMissingAiOutputsTableError(error)) {
+    if (
+      isMissingAiOutputsTableError(error) ||
+      isUnsupportedAiOutputTypeError(error)
+    ) {
       return null;
     }
 
@@ -71,7 +116,10 @@ export async function createAiOutput(input: {
 
     return getAiOutputByHash(input.type, input.inputHash);
   } catch (error) {
-    if (isMissingAiOutputsTableError(error)) {
+    if (
+      isMissingAiOutputsTableError(error) ||
+      isUnsupportedAiOutputTypeError(error)
+    ) {
       return null;
     }
 
