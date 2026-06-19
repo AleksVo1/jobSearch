@@ -243,7 +243,7 @@ export function ResumeAtsCheckCard({
           </CardDescription>
         </div>
 
-        <div className="grid gap-4 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
+        <div className="mx-auto grid w-full max-w-3xl gap-4 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
           <label className="block">
             <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
               Resume Upload
@@ -267,7 +267,7 @@ export function ResumeAtsCheckCard({
         </div>
 
         {resume ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-700">
+          <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-700">
             <a
               href={resume.fileUrl}
               target="_blank"

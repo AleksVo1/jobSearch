@@ -161,7 +161,7 @@ export function ResumeBuilderImportPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-end">
+        <div className="mx-auto grid w-full max-w-3xl gap-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-end">
           <label className="block">
             <input
               ref={fileInputRef}
@@ -182,13 +182,13 @@ export function ResumeBuilderImportPanel({
         </div>
 
         {message ? (
-          <div className="rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700">
+          <div className="mx-auto w-full max-w-3xl rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700">
             {message}
           </div>
         ) : null}
 
         {record ? (
-          <div className="space-y-4 rounded-xl bg-white/70 p-4 ring-1 ring-slate-200/80">
+          <div className="mx-auto w-full max-w-3xl space-y-4 rounded-xl bg-white/70 p-4 ring-1 ring-slate-200/80">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{record.fileName}</Badge>
               <Badge variant="secondary">{record.status}</Badge>
