@@ -105,7 +105,7 @@ export const resumeBuilderCertificationItemImportSchema = z.object({
   issuer: z.string().trim().max(200).default(""),
   date: z.string().trim().max(50).default(""),
   credentialUrl: resumeBuilderCredentialUrlSchema,
-  url: z.string().trim().max(500).optional(),
+  url: z.string().trim().max(500).default(""),
 });
 
 export const resumeBuilderProjectItemSchema = z.object({
