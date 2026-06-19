@@ -80,12 +80,10 @@ function joinCommaSeparated(values: string[]) {
 }
 
 export function ResumeBuilderEditorPanel({
-  documentId,
   resume,
   validationMessages,
   onChange,
 }: {
-  documentId: string;
   resume: ResumeBuilderData;
   validationMessages: string[];
   onChange: (next: ResumeBuilderData) => void;
@@ -103,14 +101,6 @@ export function ResumeBuilderEditorPanel({
     projects: true,
   });
   const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
-
-  const populatedCoreSections = [
-    Boolean(resume.personalInfo.firstName || resume.personalInfo.lastName),
-    Boolean(resume.summary),
-    Object.values(resume.skills).some((items) => items.length > 0),
-    resume.workExperience.length > 0,
-    resume.education.length > 0,
-  ].filter(Boolean).length;
 
   const handlePhotoUpload = async () => {
     const file = fileInputRef.current?.files?.[0];
@@ -167,12 +157,6 @@ export function ResumeBuilderEditorPanel({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">{populatedCoreSections}/5 core sections started</Badge>
-            <Badge variant="secondary">Autosave enabled</Badge>
-            <Badge variant="secondary">A4 text-based PDF</Badge>
-            <Badge variant="secondary">{documentId.slice(0, 8)}...</Badge>
-          </div>
           {validationMessages.length > 0 ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <p className="font-medium">Builder checks</p>

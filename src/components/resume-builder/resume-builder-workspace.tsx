@@ -382,7 +382,6 @@ export function ResumeBuilderWorkspace({
       <div className="flex flex-col gap-6">
         <section className={cn(activeTab !== "edit" && "hidden")}>
           <ResumeBuilderEditorPanel
-            documentId={documentId}
             resume={draft}
             validationMessages={validationMessages}
             onChange={(next) => {
