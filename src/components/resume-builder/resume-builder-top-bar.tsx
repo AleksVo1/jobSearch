@@ -10,7 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-export function ResumeBuilderTopBar({ title }: { title: string }) {
+export function ResumeBuilderTopBar({
+  title,
+  isSaving,
+  saveLabel,
+  onSave,
+}: {
+  title: string;
+  isSaving: boolean;
+  saveLabel: string;
+  onSave: () => void;
+}) {
   return (
     <Card className="border-none bg-[linear-gradient(135deg,#fff7ed_0%,#fef3c7_40%,#e0f2fe_100%)] ring-1 ring-amber-200/80">
       <CardContent className="flex flex-col gap-4 py-1 md:flex-row md:items-center md:justify-between">
@@ -30,13 +40,16 @@ export function ResumeBuilderTopBar({ title }: { title: string }) {
             <p className="text-sm text-slate-600">
               Structured editor for ATS-safe PDF resumes. Save draft, review preview, and export from one flow.
             </p>
+            <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+              {saveLabel}
+            </p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline">
+          <Button variant="outline" type="button" onClick={onSave} disabled={isSaving}>
             <SaveIcon data-icon="inline-start" />
-            Save Draft
+            {isSaving ? "Saving..." : "Save Draft"}
           </Button>
           <Button variant="outline">
             <SparklesIcon data-icon="inline-start" />

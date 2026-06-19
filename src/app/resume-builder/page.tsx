@@ -9,6 +9,7 @@ export default async function ResumeBuilderPage() {
 
   return (
     <ResumeBuilderWorkspace
+      documentId={draft.document.id}
       title={draft.document.title}
       resume={draft.activeVersion?.data ?? emptyResumeBuilderData}
     />

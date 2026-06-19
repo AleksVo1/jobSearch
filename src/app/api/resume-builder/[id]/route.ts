@@ -1,0 +1,67 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
+import {
+  getResumeBuilderDocumentById,
+  saveResumeBuilderDraft,
+} from "@/server/services/resume-builder-service";
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  try {
+    const document = await getResumeBuilderDocumentById(id);
+
+    if (!document) {
+      return NextResponse.json({ error: "Resume builder document not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ document });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to load resume builder document.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  try {
+    const body = (await request.json()) as {
+      title?: string;
+      data?: unknown;
+    };
+
+    const data = resumeBuilderDataSchema.parse(body.data);
+    const document = await saveResumeBuilderDraft({
+      documentId: id,
+      title: body.title,
+      data,
+    });
+
+    return NextResponse.json({ document });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to save resume builder draft.",
+      },
+      { status: 400 }
+    );
+  }
+}
