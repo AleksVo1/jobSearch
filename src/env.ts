@@ -63,7 +63,7 @@ export function getAiEnv() {
 
   return {
     OPENAI_API_KEY: env.OPENAI_API_KEY,
-    OPENAI_MODEL: env.OPENAI_MODEL ?? "gpt-5-mini",
+    OPENAI_MODEL: env.OPENAI_MODEL ?? "gpt-4.1-mini",
     OPENAI_TIMEOUT_MS: env.OPENAI_TIMEOUT_MS ?? 30_000,
   };
 }

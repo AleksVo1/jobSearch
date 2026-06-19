@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import OpenAI, { APIError } from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 
 import { getAiEnv } from "@/env";
@@ -12,6 +12,41 @@ import {
 } from "@/features/ai/resume-match";
 
 let client: OpenAI | null = null;
+
+const PRIMARY_FALLBACK_MODEL = "gpt-4.1-mini";
+
+function isModelAccessError(error: unknown) {
+  return (
+    error instanceof APIError &&
+    error.status === 403 &&
+    typeof error.message === "string" &&
+    error.message.toLowerCase().includes("does not have access to model")
+  );
+}
+
+async function parseStructuredCompletion(input: {
+  model: string;
+  messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[];
+  responseFormat: ReturnType<typeof zodResponseFormat>;
+}) {
+  try {
+    return await getClient().chat.completions.parse({
+      model: input.model,
+      messages: input.messages,
+      response_format: input.responseFormat,
+    });
+  } catch (error) {
+    if (input.model === PRIMARY_FALLBACK_MODEL || !isModelAccessError(error)) {
+      throw error;
+    }
+
+    return getClient().chat.completions.parse({
+      model: PRIMARY_FALLBACK_MODEL,
+      messages: input.messages,
+      response_format: input.responseFormat,
+    });
+  }
+}
 
 function getClient() {
   if (!client) {
@@ -32,7 +67,7 @@ export async function generateResumeMatch(input: {
   vacancyDescription: string;
 }) {
   const env = getAiEnv();
-  const completion = await getClient().chat.completions.parse({
+  const completion = await parseStructuredCompletion({
     model: env.OPENAI_MODEL,
     messages: [
       {
@@ -59,7 +94,7 @@ export async function generateResumeMatch(input: {
         ].join("\n"),
       },
     ],
-    response_format: zodResponseFormat(resumeMatchResultSchema, "resume_match"),
+    responseFormat: zodResponseFormat(resumeMatchResultSchema, "resume_match"),
   });
 
   const message = completion.choices[0]?.message;
@@ -82,7 +117,7 @@ export async function generateCoverLetter(input: {
   vacancyDescription: string;
 }) {
   const env = getAiEnv();
-  const completion = await getClient().chat.completions.parse({
+  const completion = await parseStructuredCompletion({
     model: env.OPENAI_MODEL,
     messages: [
       {
@@ -109,7 +144,7 @@ export async function generateCoverLetter(input: {
         ].join("\n"),
       },
     ],
-    response_format: zodResponseFormat(coverLetterResultSchema, "cover_letter"),
+    responseFormat: zodResponseFormat(coverLetterResultSchema, "cover_letter"),
   });
 
   const message = completion.choices[0]?.message;
