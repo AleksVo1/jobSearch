@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BellIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,11 @@ export function AppHeader() {
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            render={<Link href="/notifications" />}
+          >
             <BellIcon data-icon="inline-start" />
             Notifications
           </Button>
