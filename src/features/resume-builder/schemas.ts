@@ -24,13 +24,14 @@ export const resumeBuilderPersonalInfoSchema = z.object({
   photoUrl: z
     .string()
     .trim()
-    .max(500)
+    .max(1_500_000)
     .refine(
       (value) =>
         !value ||
         value.startsWith("https://") ||
-        value.startsWith("http://"),
-      "Photo URL must start with http:// or https://"
+        value.startsWith("http://") ||
+        value.startsWith("data:image/"),
+      "Photo URL must start with http://, https://, or data:image/"
     )
     .default(""),
 });

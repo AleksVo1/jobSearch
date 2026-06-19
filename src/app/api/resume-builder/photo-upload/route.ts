@@ -31,12 +31,14 @@ export async function POST(request: Request) {
     const blob = await uploadResumeBuilderPhoto(maybeFile);
     return NextResponse.json({ photoUrl: blob.url });
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Photo upload failed.",
-      },
-      { status: 400 }
-    );
+    const buffer = Buffer.from(await maybeFile.arrayBuffer());
+    const photoUrl = `data:${maybeFile.type};base64,${buffer.toString("base64")}`;
+
+    return NextResponse.json({
+      photoUrl,
+      storage: "inline",
+      warning:
+        error instanceof Error ? error.message : "Blob upload failed.",
+    });
   }
 }

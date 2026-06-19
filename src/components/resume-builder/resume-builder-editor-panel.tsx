@@ -137,8 +137,12 @@ export function ResumeBuilderEditorPanel({
           ...resume.personalInfo,
           photoUrl: payload.photoUrl,
         },
+        layout: {
+          ...resume.layout,
+          showPhotoInPdf: true,
+        },
       });
-      setPhotoMessage("Photo uploaded. Toggle 'Show photo in PDF' to use it.");
+      setPhotoMessage("Photo uploaded and enabled for PDF.");
     } catch (error) {
       setPhotoMessage(
         error instanceof Error ? error.message : "Photo upload failed."

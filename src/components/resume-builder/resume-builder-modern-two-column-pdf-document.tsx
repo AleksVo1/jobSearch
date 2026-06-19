@@ -22,45 +22,58 @@ function truncateText(text: string, limit: number) {
   return `${normalized.slice(0, limit).trimEnd()}...`;
 }
 
+function formatDateRange(item: {
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+}) {
+  const start = item.startDate.trim();
+  const end = item.isCurrent ? "Present" : item.endDate.trim();
+
+  return [start, end].filter(Boolean).join(" - ");
+}
+
 function createStyles(isCompact: boolean) {
   return StyleSheet.create({
     page: {
-      paddingTop: isCompact ? 30 : 34,
-      paddingBottom: isCompact ? 30 : 36,
-      paddingHorizontal: isCompact ? 30 : 34,
+      paddingTop: isCompact ? 26 : 32,
+      paddingBottom: isCompact ? 28 : 34,
+      paddingHorizontal: isCompact ? 28 : 34,
       fontFamily: "Helvetica",
-      fontSize: isCompact ? 9.4 : 10,
-      lineHeight: isCompact ? 1.33 : 1.45,
+      fontSize: isCompact ? 9.1 : 9.8,
+      lineHeight: isCompact ? 1.26 : 1.36,
       color: "#0f172a",
       backgroundColor: "#ffffff",
     },
     header: {
       flexDirection: "row",
-      gap: 18,
-      marginBottom: isCompact ? 14 : 18,
-      paddingBottom: isCompact ? 10 : 12,
-      borderBottomWidth: 1,
-      borderBottomColor: "#cbd5e1",
+      gap: 16,
+      marginBottom: isCompact ? 12 : 16,
+      padding: isCompact ? 12 : 14,
+      borderRadius: 12,
+      backgroundColor: "#eff6ff",
+      borderWidth: 1,
+      borderColor: "#bfdbfe",
     },
     headerText: {
       flex: 1,
     },
     titleBlock: {
-      marginBottom: isCompact ? 10 : 12,
+      marginBottom: isCompact ? 7 : 9,
     },
     photo: {
-      width: isCompact ? 74 : 84,
-      height: isCompact ? 74 : 84,
-      borderRadius: 42,
+      width: isCompact ? 68 : 78,
+      height: isCompact ? 68 : 78,
+      borderRadius: 39,
       objectFit: "cover",
     },
     name: {
-      fontSize: isCompact ? 29 : 33,
+      fontSize: isCompact ? 24 : 29,
       fontFamily: "Helvetica-Bold",
-      marginBottom: isCompact ? 8 : 10,
+      marginBottom: isCompact ? 4 : 6,
     },
     role: {
-      fontSize: isCompact ? 13 : 15,
+      fontSize: isCompact ? 11.5 : 13.5,
       color: "#2563eb",
       marginBottom: 0,
     },
@@ -73,7 +86,7 @@ function createStyles(isCompact: boolean) {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      marginBottom: isCompact ? 3 : 4,
+      marginBottom: isCompact ? 2 : 3,
     },
     contactBadge: {
       minWidth: isCompact ? 14 : 16,
@@ -98,25 +111,25 @@ function createStyles(isCompact: boolean) {
     },
     columns: {
       flexDirection: "row",
-      gap: isCompact ? 22 : 24,
+      gap: isCompact ? 18 : 22,
       alignItems: "flex-start",
     },
     mainColumn: {
-      width: "64%",
+      width: "66%",
     },
     sidebar: {
-      width: "36%",
+      width: "34%",
       backgroundColor: "#eff6ff",
-      borderRadius: 10,
-      paddingTop: isCompact ? 12 : 14,
-      paddingBottom: isCompact ? 12 : 14,
-      paddingHorizontal: isCompact ? 10 : 12,
+      borderRadius: 8,
+      paddingTop: isCompact ? 10 : 12,
+      paddingBottom: isCompact ? 10 : 12,
+      paddingHorizontal: isCompact ? 9 : 11,
     },
     section: {
-      marginBottom: isCompact ? 10 : 14,
+      marginBottom: isCompact ? 8 : 11,
     },
     sidebarSection: {
-      marginBottom: isCompact ? 8 : 12,
+      marginBottom: isCompact ? 7 : 10,
     },
     sectionTitleRow: {
       flexDirection: "row",
@@ -131,24 +144,24 @@ function createStyles(isCompact: boolean) {
       backgroundColor: "#2563eb",
     },
     sectionTitle: {
-      fontSize: isCompact ? 9.6 : 10.4,
+      fontSize: isCompact ? 9.1 : 10,
       textTransform: "uppercase",
       letterSpacing: 1,
       color: "#475569",
       fontFamily: "Helvetica-Bold",
     },
     body: {
-      fontSize: isCompact ? 9.4 : 10,
+      fontSize: isCompact ? 9.1 : 9.8,
     },
     sidebarBody: {
       fontSize: isCompact ? 8.7 : 9.2,
       color: "#0f172a",
     },
     itemBlock: {
-      marginBottom: isCompact ? 6 : 9,
+      marginBottom: isCompact ? 5 : 7,
     },
     itemTitle: {
-      fontSize: isCompact ? 9.5 : 10.1,
+      fontSize: isCompact ? 9.3 : 10,
       fontFamily: "Helvetica-Bold",
       marginBottom: 1,
     },
@@ -159,7 +172,7 @@ function createStyles(isCompact: boolean) {
     bullet: {
       flexDirection: "row",
       gap: 5,
-      marginTop: isCompact ? 1 : 2,
+      marginTop: 1,
     },
     bulletDot: {
       width: 7,
@@ -167,7 +180,12 @@ function createStyles(isCompact: boolean) {
     },
     bulletText: {
       flex: 1,
-      fontSize: isCompact ? 9.4 : 10,
+      fontSize: isCompact ? 9.1 : 9.7,
+    },
+    earlierText: {
+      fontSize: isCompact ? 8.6 : 9.1,
+      color: "#475569",
+      marginTop: isCompact ? 2 : 3,
     },
     skillGroup: {
       marginBottom: isCompact ? 5 : 7,
@@ -197,7 +215,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
   const showPhoto = resume.layout.showPhotoInPdf && resume.personalInfo.photoUrl.trim();
   const summary = resume.summary.trim()
     ? isCompact
-      ? truncateText(resume.summary, 360)
+      ? truncateText(resume.summary, 300)
       : resume.summary.trim()
     : "";
   const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
@@ -205,12 +223,14 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
     .filter(Boolean)
     .join(" ");
   const jobTitle = resume.personalInfo.jobTitle.trim();
-  const workExperience = resume.workExperience.map((item) => ({
+  const visibleExperience = resume.workExperience.slice(0, isCompact ? 5 : 6);
+  const earlierExperience = resume.workExperience.slice(isCompact ? 5 : 6);
+  const workExperience = visibleExperience.map((item) => ({
     ...item,
-    bullets: item.bullets.slice(0, isCompact ? 4 : 8),
+    bullets: item.bullets.slice(0, isCompact ? 3 : 4),
   }));
-  const projects = resume.projects.slice(0, isCompact ? 2 : 4);
-  const certifications = resume.certifications.slice(0, isCompact ? 4 : 6);
+  const projects = resume.projects.slice(0, isCompact ? 1 : 2);
+  const certifications = resume.certifications.slice(0, isCompact ? 3 : 5);
   const skillGroups = [
     ["Testing", resume.skills.testing],
     ["Tools", resume.skills.tools],
@@ -301,9 +321,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                     <Text style={styles.itemMeta}>
                       {joinParts([
                         item.location,
-                        `${item.startDate} - ${
-                          item.isCurrent ? "Present" : item.endDate
-                        }`,
+                        formatDateRange(item),
                       ])}
                     </Text>
                     {item.bullets.map((bullet, index) => (
@@ -314,6 +332,15 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                     ))}
                   </View>
                 ))}
+                {earlierExperience.length > 0 ? (
+                  <Text style={styles.earlierText}>
+                    Earlier experience:{" "}
+                    {earlierExperience
+                      .map((item) => joinParts([item.position, item.company]))
+                      .filter(Boolean)
+                      .join("; ")}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
 
