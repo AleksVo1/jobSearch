@@ -43,11 +43,11 @@ function createStyles(isCompact: boolean) {
     name: {
       fontSize: isCompact ? 20 : 22,
       fontFamily: "Helvetica-Bold",
-      marginBottom: 4,
+      marginBottom: isCompact ? 7 : 9,
     },
     jobTitle: {
       fontSize: isCompact ? 10.3 : 11.5,
-      marginBottom: isCompact ? 4 : 6,
+      marginBottom: isCompact ? 6 : 8,
     },
     contactRow: {
       flexDirection: "row",

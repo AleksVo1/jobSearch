@@ -48,12 +48,12 @@ const systemNav = [
 export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="gap-3 px-3 py-4">
-        <div className="flex items-center gap-3 rounded-xl bg-sidebar-primary px-3 py-3 text-sidebar-primary-foreground">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-white/14">
-            <BriefcaseBusinessIcon />
+      <SidebarHeader className="gap-3 px-3 py-4 group-data-[collapsible=icon]:px-2">
+        <div className="flex items-center gap-3 rounded-xl bg-sidebar-primary px-3 py-3 text-sidebar-primary-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/14 group-data-[collapsible=icon]:size-8">
+            <BriefcaseBusinessIcon className="size-5" />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-semibold">
               QA Job Search
             </span>

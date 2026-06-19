@@ -14,6 +14,11 @@ function joinParts(values: Array<string | null | undefined>) {
   return values.map((value) => value?.trim()).filter(Boolean).join(" | ");
 }
 
+function withIcon(icon: string, value: string) {
+  const normalized = value.trim();
+  return normalized ? `${icon} ${normalized}` : "";
+}
+
 function truncateText(text: string, limit: number) {
   const normalized = text.trim();
   if (normalized.length <= limit) {
@@ -54,12 +59,12 @@ function createStyles(isCompact: boolean) {
     name: {
       fontSize: isCompact ? 29 : 33,
       fontFamily: "Helvetica-Bold",
-      marginBottom: 3,
+      marginBottom: isCompact ? 7 : 9,
     },
     role: {
       fontSize: isCompact ? 13 : 15,
       color: "#2563eb",
-      marginBottom: 6,
+      marginBottom: isCompact ? 8 : 10,
     },
     contacts: {
       fontSize: isCompact ? 8.8 : 9.4,
@@ -136,6 +141,9 @@ function createStyles(isCompact: boolean) {
       fontFamily: "Helvetica-Bold",
       marginBottom: 1,
     },
+    iconLine: {
+      marginBottom: isCompact ? 2 : 3,
+    },
     link: {
       color: "#2563eb",
       textDecoration: "none",
@@ -192,11 +200,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
               {resume.personalInfo.jobTitle.trim() || "QA Engineer"}
             </Text>
             {[
-              resume.personalInfo.location,
-              resume.personalInfo.email,
-              resume.personalInfo.phone,
+              withIcon("⌂", resume.personalInfo.location),
+              withIcon("@", resume.personalInfo.email),
+              withIcon("T", resume.personalInfo.phone),
             ]
-              .map((item) => item.trim())
               .filter(Boolean)
               .map((item) => (
                 <Text key={item} style={styles.contacts}>
@@ -204,11 +211,10 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                 </Text>
               ))}
             {[
-              resume.personalInfo.linkedin,
-              resume.personalInfo.github,
-              resume.personalInfo.portfolio,
+              withIcon("in", resume.personalInfo.linkedin),
+              withIcon("gh", resume.personalInfo.github),
+              withIcon("web", resume.personalInfo.portfolio),
             ]
-              .map((item) => item.trim())
               .filter(Boolean)
               .map((item) => (
                 <Link key={item} src={item} style={[styles.contacts, styles.link]}>
@@ -274,7 +280,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
           <View style={styles.sidebar}>
             <View style={styles.sidebarSection}>
-              <Text style={styles.sectionTitle}>Skills</Text>
+              <Text style={styles.sectionTitle}>◆ Skills</Text>
               {skillGroups
                 .filter(([, values]) => values.length > 0)
                 .map(([label, values]) => (
@@ -287,9 +293,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {resume.languages.length > 0 ? (
               <View style={styles.sidebarSection}>
-                <Text style={styles.sectionTitle}>Languages</Text>
+                <Text style={styles.sectionTitle}>◇ Languages</Text>
                 {resume.languages.map((item) => (
-                  <Text key={item.id} style={styles.sidebarBody}>
+                  <Text key={item.id} style={[styles.sidebarBody, styles.iconLine]}>
                     {joinParts([item.language, item.level])}
                   </Text>
                 ))}
@@ -298,7 +304,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {resume.education.length > 0 ? (
               <View style={styles.sidebarSection}>
-                <Text style={styles.sectionTitle}>Education</Text>
+                <Text style={styles.sectionTitle}>□ Education</Text>
                 {resume.education.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.skillLabel}>
@@ -319,7 +325,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
             {certifications.length > 0 ? (
               <View style={styles.sidebarSection}>
-                <Text style={styles.sectionTitle}>Certifications</Text>
+                <Text style={styles.sectionTitle}>◈ Certifications</Text>
                 {certifications.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.skillLabel}>{item.name}</Text>

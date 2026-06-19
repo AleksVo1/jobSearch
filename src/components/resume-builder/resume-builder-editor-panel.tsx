@@ -98,6 +98,9 @@ export function ResumeBuilderEditorPanel({
     summary: true,
     skills: true,
     experience: true,
+    languages: true,
+    certifications: true,
+    projects: true,
   });
   const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
 
@@ -824,6 +827,10 @@ export function ResumeBuilderEditorPanel({
         title="Languages"
         description="Add plain language + level pairs."
         icon={LanguagesIcon}
+        isOpen={sectionOpen.languages}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, languages: !current.languages }))
+        }
       >
         <div className="flex justify-end">
           <Button
@@ -899,6 +906,13 @@ export function ResumeBuilderEditorPanel({
         title="Certifications"
         description="Certificate URL is optional, but valid links are shown in Modern Two Column PDF."
         icon={ShieldCheckIcon}
+        isOpen={sectionOpen.certifications}
+        onToggle={() =>
+          setSectionOpen((current) => ({
+            ...current,
+            certifications: !current.certifications,
+          }))
+        }
       >
         <div className="flex justify-end">
           <Button
@@ -1014,6 +1028,10 @@ export function ResumeBuilderEditorPanel({
         title="Projects"
         description="Projects are optional and shown mainly in Modern Two Column."
         icon={FolderKanbanIcon}
+        isOpen={sectionOpen.projects}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, projects: !current.projects }))
+        }
       >
         <div className="flex justify-end">
           <Button

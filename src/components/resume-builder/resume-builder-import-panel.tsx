@@ -155,7 +155,7 @@ export function ResumeBuilderImportPanel({
   return (
     <Card className="border-none bg-[linear-gradient(135deg,#eff6ff_0%,#ecfccb_100%)] ring-1 ring-sky-200/80">
       <CardHeader>
-        <CardTitle>Import From Old PDF</CardTitle>
+        <CardTitle>Import PDF Resume</CardTitle>
         <CardDescription>
           Upload a text-based PDF resume, parse it into builder fields, review the result, then apply it to the current draft.
         </CardDescription>
@@ -164,7 +164,7 @@ export function ResumeBuilderImportPanel({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <label className="flex-1">
             <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-600">
-              Old PDF resume
+              PDF resume
             </span>
             <input
               ref={fileInputRef}
