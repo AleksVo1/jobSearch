@@ -25,11 +25,15 @@ function SelectField({
   value,
   label,
   options,
+  includeAll = true,
+  defaultValue,
 }: {
   name: string;
   value?: string;
   label: string;
   options: string[];
+  includeAll?: boolean;
+  defaultValue?: string;
 }) {
   return (
     <label className="flex flex-col gap-2">
@@ -38,10 +42,10 @@ function SelectField({
       </span>
       <select
         name={name}
-        defaultValue={value ?? "all"}
+        defaultValue={value ?? defaultValue ?? (includeAll ? "all" : options[0])}
         className="h-9 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <option value="all">All</option>
+        {includeAll ? <option value="all">All</option> : null}
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
@@ -107,6 +111,8 @@ export function VacancyFilters({
         value={sort}
         label="Added"
         options={["newest", "oldest"]}
+        includeAll={false}
+        defaultValue="newest"
       />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">

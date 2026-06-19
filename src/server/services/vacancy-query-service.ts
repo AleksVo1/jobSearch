@@ -81,10 +81,10 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
       .from(vacancies)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(
-        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt),
         sortBy === "oldest"
           ? asc(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`)
-          : desc(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`)
+          : desc(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`),
+        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt)
       )
       .limit(pageLimit);
   } catch (error) {

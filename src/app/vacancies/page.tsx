@@ -72,7 +72,7 @@ export default async function VacanciesPage({
     if (sort !== "newest") query.set("sort", sort);
     query.set("limit", String(nextLimit));
 
-    return `/vacancies?${query.toString()}`;
+    return `/vacancies?${query.toString()}#vacancy-list`;
   };
 
   async function saveAction(formData: FormData) {
@@ -155,7 +155,7 @@ export default async function VacanciesPage({
         />
 
         <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-          <div className="grid gap-4">
+          <div id="vacancy-list" className="grid scroll-mt-24 gap-4">
             {visibleVacancies.length > 0 ? (
               visibleVacancies.map((vacancy) => (
                 <VacancyCardWithActions

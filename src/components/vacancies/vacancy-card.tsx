@@ -4,13 +4,17 @@ import {
   ArrowUpRightIcon,
   BookmarkIcon,
   BookmarkCheckIcon,
+  Building2Icon,
+  ChevronDownIcon,
   EyeIcon,
   EyeOffIcon,
+  MapPinIcon,
   RadarIcon,
 } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
 
@@ -102,6 +106,10 @@ function VacancyCardBase({
   actions?: ReactNode;
 }) {
   const displayScore = score ?? vacancy.relevanceScore;
+  const salaryText =
+    vacancy.salaryCurrency && vacancy.salaryMin
+      ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
+      : "Salary not specified";
 
   return (
     <Card className="overflow-hidden border-none bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.96))] shadow-sm ring-1 ring-slate-200/80">
@@ -128,6 +136,40 @@ function VacancyCardBase({
           </div>
         </div>
       </CardHeader>
+
+      <CardContent className="pt-0">
+        <details className="rounded-xl border border-slate-200/80 bg-white/70">
+          <summary className="flex list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-slate-900">
+            <span>Vacancy details</span>
+            <ChevronDownIcon className="size-4 text-slate-500 transition-transform details-open:rotate-180" />
+          </summary>
+          <div className="space-y-4 border-t border-slate-200/80 px-4 py-4 text-sm text-slate-700">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="inline-flex items-center gap-2">
+                <Building2Icon className="size-4 text-slate-500" />
+                <span>{vacancy.companyName}</span>
+              </div>
+              <div className="inline-flex items-center gap-2">
+                <MapPinIcon className="size-4 text-slate-500" />
+                <span>{vacancy.locationNormalized ?? "Location not specified"}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Badge>{vacancy.source}</Badge>
+              <Badge variant="outline">{vacancy.qaType}</Badge>
+              <Badge variant="outline">{vacancy.experienceLevel}</Badge>
+              <Badge variant="outline">{vacancy.workFormat}</Badge>
+            </div>
+
+            <div className="text-sm text-slate-600">{salaryText}</div>
+
+            <p className="leading-6">
+              {vacancy.description || "No description provided yet."}
+            </p>
+          </div>
+        </details>
+      </CardContent>
 
       <CardFooter className="justify-end">
         <div className="flex flex-wrap items-center justify-end gap-2">
