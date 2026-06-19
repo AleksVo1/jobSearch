@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { ArrowUpRightIcon, BellRingIcon, DatabaseZapIcon, SearchCheckIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  BellRingIcon,
+  DatabaseZapIcon,
+  SearchCheckIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,26 +23,26 @@ export default async function DashboardPage() {
   const stats = await getVacancyStats();
   const statusCards = [
     {
-      title: "Total vacancies",
-      description: "All deduplicated vacancies currently stored in Neon.",
+      title: "Open roles",
+      description: "All vacancies available in the app right now.",
       icon: DatabaseZapIcon,
       status: String(stats.total),
     },
     {
-      title: "Relevant QA",
-      description: "Vacancies that passed the current QA relevance filter.",
+      title: "Good matches",
+      description: "Roles that look most relevant for QA candidates.",
       icon: SearchCheckIcon,
       status: String(stats.relevant),
     },
     {
       title: "Remote",
-      description: "Openings detected as fully remote or remote-first.",
+      description: "Remote-friendly roles currently available.",
       icon: ArrowUpRightIcon,
       status: String(stats.remote),
     },
     {
-      title: "Fresh 24h",
-      description: "Recently published or discovered vacancies from all sources.",
+      title: "New today",
+      description: "Recently added vacancies you may want to check first.",
       icon: BellRingIcon,
       status: String(stats.fresh24h),
     },
@@ -50,14 +55,13 @@ export default async function DashboardPage() {
           <CardHeader>
             <CardTitle className="text-2xl">Vacancy UI is now connected to live data</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
-              Connected sources feed Neon, QA filtering scores results, and the app now exposes a real vacancy list and detail view instead of static placeholders.
+              The app now shows a real vacancy list and detail view, so you can browse live openings instead of static placeholders.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="flex flex-wrap gap-2">
               <Badge variant="secondary">Jooble</Badge>
-              <Badge variant="secondary">Arbeitnow</Badge>
-              <Badge variant="secondary">Greenhouse</Badge>
+              <Badge variant="secondary">Djinni</Badge>
               <Badge variant="secondary">DOU</Badge>
             </div>
             <Link
@@ -76,14 +80,14 @@ export default async function DashboardPage() {
           <CardHeader>
             <CardTitle>Live product summary</CardTitle>
             <CardDescription>
-              Connected sources feed Neon, QA filtering scores results, and the app now exposes a real vacancy list and detail view instead of static placeholders.
+              The dashboard reflects live openings, helpful filters, and a real vacancy detail flow.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
-            <p>Vacancies are pulled from connected sources and stored in Neon.</p>
-            <p>QA relevance scoring helps surface the most relevant openings first.</p>
-            <p>Duplicate vacancies are merged using normalized fingerprints.</p>
-            <p>The feed and detail pages are rendered from live application data.</p>
+            <p>Browse current openings from connected job sources.</p>
+            <p>See the best-fit roles first with QA-focused sorting.</p>
+            <p>Review each vacancy in a dedicated detail page.</p>
+            <p>Move from search to application faster with a live feed.</p>
           </CardContent>
         </Card>
       </section>
