@@ -6,6 +6,10 @@ import { createElement } from "react";
 import { resumeBuilderExportRecordSchema } from "@/features/resume-builder/schemas";
 import { getDb } from "@/lib/db";
 import { resumeBuilderExports } from "@/lib/db/schema";
+import {
+  createFallbackResumeBuilderExport,
+  getFallbackResumeBuilderExport,
+} from "@/server/services/resume-builder-fallback-store";
 import { ResumeBuilderPdfDocument } from "@/components/resume-builder/resume-builder-pdf-document";
 import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
 import { uploadResumeBuilderPdf } from "@/server/storage/blob-resume-builder-storage";
@@ -146,6 +150,16 @@ export async function exportResumeBuilderPdf(input: {
     return mapExportRecord(created);
   } catch (error) {
     if (isMissingResumeBuilderExportsTableError(error)) {
+      const existing = getFallbackResumeBuilderExport({
+        ownerKey,
+        versionId: document.activeVersion.id,
+        inputHash,
+      });
+
+      if (existing) {
+        return existing;
+      }
+
       const pdfBuffer = await renderToBuffer(
         createElement(ResumeBuilderPdfDocument, {
           resume: document.activeVersion.data,
@@ -159,18 +173,15 @@ export async function exportResumeBuilderPdf(input: {
         content: pdfBuffer,
       });
 
-      return resumeBuilderExportRecordSchema.parse({
-        id: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      return createFallbackResumeBuilderExport({
         ownerKey,
         documentId: document.document.id,
         versionId: document.activeVersion.id,
         fileUrl: blob.url,
         fileName,
         fileSizeBytes: pdfBuffer.byteLength,
-        format: "pdf",
         atsScore: document.document.atsScore,
         inputHash,
-        createdAt: new Date().toISOString(),
       });
     }
 

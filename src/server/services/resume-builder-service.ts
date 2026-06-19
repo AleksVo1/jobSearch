@@ -9,7 +9,6 @@ import {
 import { emptyResumeBuilderData } from "@/features/resume-builder/types";
 import type {
   ResumeBuilderData,
-  ResumeBuilderDocumentRecord,
   ResumeBuilderVersionSource,
 } from "@/features/resume-builder/types";
 import { getDb } from "@/lib/db";
@@ -17,6 +16,16 @@ import {
   resumeBuilderDocuments,
   resumeBuilderVersions,
 } from "@/lib/db/schema";
+import {
+  createFallbackResumeBuilderDraft,
+  deleteFallbackResumeBuilderDocument,
+  duplicateFallbackResumeBuilderDocument,
+  getFallbackResumeBuilderDocumentById,
+  getOrCreateFallbackResumeBuilderDraft,
+  listFallbackResumeBuilderDocuments,
+  saveFallbackResumeBuilderDraft,
+  setActiveFallbackResumeBuilderDocument,
+} from "@/server/services/resume-builder-fallback-store";
 
 const DEFAULT_OWNER_KEY = "default";
 const DEFAULT_TEMPLATE_ID = "ats-classic";
@@ -94,38 +103,6 @@ function mapVersion(row: typeof resumeBuilderVersions.$inferSelect) {
   });
 }
 
-function createFallbackDocumentRecord(): ResumeBuilderDocumentRecord {
-  const fallbackDocumentId = "00000000-0000-0000-0000-000000000000";
-  const fallbackVersionId = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-
-  return resumeBuilderDocumentRecordSchema.parse({
-    document: {
-      id: fallbackDocumentId,
-      ownerKey: DEFAULT_OWNER_KEY,
-      title: "New ATS Resume",
-      targetRole: "Manual QA Engineer",
-      status: "draft",
-      templateId: DEFAULT_TEMPLATE_ID,
-      atsScore: null,
-      activeVersionId: fallbackVersionId,
-      lastAtsCheckId: null,
-      createdAt: new Date(0).toISOString(),
-      updatedAt: new Date(0).toISOString(),
-    },
-    activeVersion: {
-      id: fallbackVersionId,
-      documentId: fallbackDocumentId,
-      ownerKey: DEFAULT_OWNER_KEY,
-      versionName: "Initial draft",
-      data: emptyResumeBuilderData,
-      source: "manual",
-      vacancyId: null,
-      createdAt: new Date(0).toISOString(),
-      updatedAt: new Date(0).toISOString(),
-    },
-  });
-}
-
 export async function listResumeBuilderDocuments(ownerKey = DEFAULT_OWNER_KEY) {
   const db = getDb();
 
@@ -140,7 +117,7 @@ export async function listResumeBuilderDocuments(ownerKey = DEFAULT_OWNER_KEY) {
     return rows.map((row) => mapDocumentSummary(row));
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return [];
+      return listFallbackResumeBuilderDocuments(ownerKey);
     }
 
     throw error;
@@ -188,7 +165,7 @@ export async function getResumeBuilderDocumentById(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return null;
+      return getFallbackResumeBuilderDocumentById(id);
     }
 
     throw error;
@@ -251,7 +228,7 @@ export async function createResumeBuilderDraft(input?: {
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return createFallbackDocumentRecord();
+      return createFallbackResumeBuilderDraft(input);
     }
 
     throw error;
@@ -294,7 +271,7 @@ export async function getOrCreateLatestResumeBuilderDraft(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return createFallbackDocumentRecord();
+      return getOrCreateFallbackResumeBuilderDraft(ownerKey);
     }
 
     throw error;
@@ -364,7 +341,7 @@ export async function saveResumeBuilderDraft(input: {
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return createFallbackDocumentRecord();
+      return saveFallbackResumeBuilderDraft(input);
     }
 
     throw error;
@@ -391,7 +368,7 @@ export async function deleteResumeBuilderDocument(
     return deleted ? mapDocumentSummary(deleted) : null;
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return null;
+      return deleteFallbackResumeBuilderDocument(documentId, ownerKey);
     }
 
     throw error;
@@ -402,20 +379,28 @@ export async function duplicateResumeBuilderDocument(
   documentId: string,
   ownerKey = DEFAULT_OWNER_KEY
 ) {
-  const source = await getResumeBuilderDocumentById(documentId, ownerKey);
+  try {
+    const source = await getResumeBuilderDocumentById(documentId, ownerKey);
 
-  if (!source) {
-    throw new Error("Resume builder document not found.");
+    if (!source) {
+      throw new Error("Resume builder document not found.");
+    }
+
+    return createResumeBuilderDraft({
+      ownerKey,
+      title: `${source.document.title} Copy`,
+      targetRole: source.document.targetRole,
+      data: source.activeVersion?.data ?? emptyResumeBuilderData,
+      versionName: "Duplicated draft",
+      source: "manual",
+    });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return duplicateFallbackResumeBuilderDocument(documentId, ownerKey);
+    }
+
+    throw error;
   }
-
-  return createResumeBuilderDraft({
-    ownerKey,
-    title: `${source.document.title} Copy`,
-    targetRole: source.document.targetRole,
-    data: source.activeVersion?.data ?? emptyResumeBuilderData,
-    versionName: "Duplicated draft",
-    source: "manual",
-  });
 }
 
 export async function setActiveResumeBuilderDocument(
@@ -478,7 +463,7 @@ export async function setActiveResumeBuilderDocument(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return createFallbackDocumentRecord();
+      return setActiveFallbackResumeBuilderDocument(documentId, ownerKey);
     }
 
     throw error;

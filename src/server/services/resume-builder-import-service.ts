@@ -4,6 +4,11 @@ import { resumeBuilderImportRecordSchema } from "@/features/resume-builder/schem
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { getDb } from "@/lib/db";
 import { resumeBuilderImports } from "@/lib/db/schema";
+import {
+  createFallbackResumeBuilderImport,
+  getFallbackResumeBuilderImport,
+  markFallbackResumeBuilderImportApplied,
+} from "@/server/services/resume-builder-fallback-store";
 import { generateResumeBuilderImportParse } from "@/server/services/openai-service";
 import { saveResumeBuilderDraft } from "@/server/services/resume-builder-service";
 
@@ -66,30 +71,6 @@ function mapImport(row: typeof resumeBuilderImports.$inferSelect) {
   });
 }
 
-function createFallbackImportRecord(input: {
-  documentId: string;
-  fileName: string;
-  fileUrl: string;
-  fileSizeBytes: number;
-  extractedText: string;
-  parsedJson: ResumeBuilderData;
-}) {
-  return resumeBuilderImportRecordSchema.parse({
-    id: "00000000-0000-0000-0000-000000000000",
-    ownerKey: DEFAULT_OWNER_KEY,
-    documentId: input.documentId,
-    fileName: input.fileName,
-    fileUrl: input.fileUrl,
-    fileSizeBytes: input.fileSizeBytes,
-    extractedText: input.extractedText,
-    parsedJson: input.parsedJson,
-    status: "parsed",
-    errorMessage: null,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
-}
-
 function ensureTextBasedPdf(extractedText: string) {
   const normalized = extractedText.trim();
   const words = normalized.split(/\s+/).filter(Boolean).length;
@@ -137,7 +118,7 @@ export async function createResumeBuilderImport(input: {
     return mapImport(created);
   } catch (error) {
     if (isMissingResumeBuilderImportsTableError(error)) {
-      return createFallbackImportRecord({
+      return createFallbackResumeBuilderImport({
         documentId: input.documentId,
         fileName: input.fileName,
         fileUrl: input.fileUrl,
@@ -173,7 +154,7 @@ export async function getResumeBuilderImportById(
     return row ? mapImport(row) : null;
   } catch (error) {
     if (isMissingResumeBuilderImportsTableError(error)) {
-      return null;
+      return getFallbackResumeBuilderImport(id);
     }
 
     throw error;
@@ -209,7 +190,9 @@ export async function applyResumeBuilderImport(
       })
       .where(eq(resumeBuilderImports.id, importId));
   } catch (error) {
-    if (!isMissingResumeBuilderImportsTableError(error)) {
+    if (isMissingResumeBuilderImportsTableError(error)) {
+      markFallbackResumeBuilderImportApplied(importId);
+    } else {
       throw error;
     }
   }

@@ -7,6 +7,10 @@ export const dynamic = "force-dynamic";
 export default async function ResumeBuilderPage() {
   const draft = await getOrCreateLatestResumeBuilderDraft();
 
+  if (!draft) {
+    throw new Error("Resume builder draft is not available.");
+  }
+
   return (
     <ResumeBuilderWorkspace
       documentId={draft.document.id}
