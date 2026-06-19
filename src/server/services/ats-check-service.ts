@@ -44,12 +44,46 @@ const QA_KEYWORDS = [
   "ci/cd",
 ] as const;
 
+function getErrorChain(error: unknown) {
+  const chain: unknown[] = [];
+  let current = error;
+
+  while (current) {
+    chain.push(current);
+
+    if (
+      typeof current === "object" &&
+      current !== null &&
+      "cause" in current
+    ) {
+      current = (current as { cause?: unknown }).cause;
+      continue;
+    }
+
+    break;
+  }
+
+  return chain;
+}
+
 function isMissingAtsChecksTableError(error: unknown) {
-  return (
-    error instanceof Error &&
-    (error.message.includes('relation "ats_checks" does not exist') ||
-      error.message.includes("DATABASE_URL is not configured"))
-  );
+  return getErrorChain(error).some((item) => {
+    if (!(item instanceof Error)) {
+      return false;
+    }
+
+    const errorWithCode = item as Error & { code?: unknown };
+    const pgCode =
+      typeof errorWithCode.code === "string"
+        ? errorWithCode.code
+        : null;
+
+    return (
+      item.message.includes('relation "ats_checks" does not exist') ||
+      item.message.includes("DATABASE_URL is not configured") ||
+      pgCode === "42P01"
+    );
+  });
 }
 
 function normalizeText(value: string) {
