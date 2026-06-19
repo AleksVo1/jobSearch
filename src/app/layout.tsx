@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Job Search Workspace",
   description: "Track vacancies, compare them with your resume, and manage your applications.",
+  icons: {
+    icon: "/site-logo.png",
+    shortcut: "/site-logo.png",
+    apple: "/site-logo.png",
+  },
 };
 
 export default function RootLayout({
