@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { pdf } from "@react-pdf/renderer";
 
 import { Button } from "@/components/ui/button";
 import type { AtsCheckResult } from "@/features/ats/types";
@@ -10,7 +9,6 @@ import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { cn } from "@/lib/utils";
 import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
 import { ResumeBuilderEditorPanel } from "@/components/resume-builder/resume-builder-editor-panel";
-import { ResumeBuilderPdfDocument } from "@/components/resume-builder/resume-builder-pdf-document";
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
 import { ResumeBuilderTopBar } from "@/components/resume-builder/resume-builder-top-bar";
 
@@ -130,15 +128,37 @@ export function ResumeBuilderWorkspace({
     setIsExporting(true);
 
     try {
-      const blob = await pdf(
-        <ResumeBuilderPdfDocument resume={draft} />
-      ).toBlob();
-      const blobUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = blobUrl;
-      anchor.download = `${title.trim() || "ats-resume"}.pdf`;
-      anchor.click();
-      URL.revokeObjectURL(blobUrl);
+      const saveResponse = await fetch(`/api/resume-builder/${documentId}`, {
+        method: "PUT",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          title,
+          data: draft,
+        }),
+      });
+
+      if (!saveResponse.ok) {
+        throw new Error("Could not save the latest draft before export.");
+      }
+
+      const exportResponse = await fetch(
+        `/api/resume-builder/${documentId}/export-pdf`,
+        {
+          method: "POST",
+        }
+      );
+
+      const payload = (await exportResponse.json().catch(() => null)) as
+        | { error?: string; downloadUrl?: string }
+        | null;
+
+      if (!exportResponse.ok || !payload?.downloadUrl) {
+        throw new Error(payload?.error ?? "PDF export failed");
+      }
+
+      window.open(payload.downloadUrl, "_blank", "noopener,noreferrer");
     } catch (error) {
       setSaveLabel(
         error instanceof Error ? error.message : "PDF export failed"
@@ -146,7 +166,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsExporting(false);
     }
-  }, [draft, title]);
+  }, [documentId, draft, title]);
 
   const handleRunAtsCheck = React.useCallback(async () => {
     setIsChecking(true);
