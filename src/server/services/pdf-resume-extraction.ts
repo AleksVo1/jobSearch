@@ -1,6 +1,4 @@
 import { DOMMatrixPolyfill } from "@/server/services/dom-matrix-polyfill";
-import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 function normalizeExtractedText(text: string) {
   return text
@@ -27,13 +25,12 @@ async function ensurePdfWorker() {
     return;
   }
 
-  const { createRequire } = await import("node:module");
-  const require = createRequire(process.cwd() + "/package.json");
-  const pdfParseEntry = require.resolve("pdf-parse");
-  const workerPath = join(dirname(pdfParseEntry), "../web/pdf.worker.mjs");
-  const { PDFParse } = await import("pdf-parse");
-
-  PDFParse.setWorker(pathToFileURL(workerPath).href);
+  // pdfjs-dist does not ship a typed subpath for the worker module.
+  // @ts-expect-error Untyped worker entrypoint is loaded intentionally at runtime.
+  const workerModule = await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
+  globalThis.pdfjsWorker = {
+    WorkerMessageHandler: workerModule.WorkerMessageHandler,
+  };
   workerConfigured = true;
 }
 
