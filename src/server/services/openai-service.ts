@@ -17,6 +17,10 @@ import {
   type ResumeMatchResult,
   resumeMatchResultSchema,
 } from "@/features/ai/resume-match";
+import {
+  resumeBuilderDataSchema,
+} from "@/features/resume-builder/schemas";
+import type { ResumeBuilderData } from "@/features/resume-builder/types";
 
 let client: OpenAI | null = null;
 
@@ -220,6 +224,53 @@ export async function generateResumeAtsImprovements(input: {
 
   return {
     result: message.parsed as AtsAiImprovementResult,
+    rawText: message.content ?? JSON.stringify(message.parsed),
+    model: completion.model,
+  };
+}
+
+export async function generateResumeBuilderImportParse(input: {
+  resumeText: string;
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You convert raw resume text into structured ATS-safe resume builder data.",
+          "Use only facts from the provided resume text.",
+          "Do not invent experience, dates, tools, links, responsibilities, education, certifications, projects, or language levels.",
+          "If a field is unclear, leave it empty.",
+          "Return valid JSON only.",
+          "Prefer QA-relevant grouping for skills: testing, tools, databases, automation, mobile, processes, other.",
+          "For experience bullets, keep concise factual statements from the resume.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          "Parse this resume text into structured builder data:",
+          "",
+          input.resumeText,
+        ].join("\n"),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      resumeBuilderDataSchema,
+      "resume_builder_import"
+    ),
+  });
+
+  const message = completion.choices[0]?.message;
+
+  if (!message?.parsed) {
+    throw new Error("OpenAI did not return parsed builder data.");
+  }
+
+  return {
+    result: message.parsed as ResumeBuilderData,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
   };

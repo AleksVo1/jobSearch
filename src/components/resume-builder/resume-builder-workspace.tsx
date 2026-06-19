@@ -9,6 +9,7 @@ import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { cn } from "@/lib/utils";
 import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
 import { ResumeBuilderEditorPanel } from "@/components/resume-builder/resume-builder-editor-panel";
+import { ResumeBuilderImportPanel } from "@/components/resume-builder/resume-builder-import-panel";
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
 import { ResumeBuilderTopBar } from "@/components/resume-builder/resume-builder-top-bar";
 
@@ -215,6 +216,15 @@ export function ResumeBuilderWorkspace({
         onSave={() => void saveDraft()}
         onDownload={() => void handleDownloadPdf()}
         onRunAtsCheck={() => void handleRunAtsCheck()}
+      />
+
+      <ResumeBuilderImportPanel
+        documentId={documentId}
+        onApplied={(data) => {
+          setDraft(data);
+          setIsDirty(true);
+          setSaveLabel("Imported data applied");
+        }}
       />
 
       <div className="flex gap-2 md:hidden">
