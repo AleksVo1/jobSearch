@@ -1,9 +1,14 @@
 import {
+  Circle,
   Document,
   Image as PdfImage,
+  Line,
   Link,
   Page,
+  Path,
+  Rect,
   StyleSheet,
+  Svg,
   Text,
   View,
 } from "@react-pdf/renderer";
@@ -59,7 +64,7 @@ function createStyles(isCompact: boolean) {
       flex: 1,
     },
     titleBlock: {
-      marginBottom: isCompact ? 7 : 9,
+      marginBottom: isCompact ? 8 : 10,
     },
     photo: {
       width: isCompact ? 68 : 78,
@@ -70,10 +75,12 @@ function createStyles(isCompact: boolean) {
     name: {
       fontSize: isCompact ? 24 : 29,
       fontFamily: "Helvetica-Bold",
-      marginBottom: isCompact ? 4 : 6,
+      lineHeight: 1.04,
+      marginBottom: isCompact ? 6 : 8,
     },
     role: {
       fontSize: isCompact ? 11.5 : 13.5,
+      lineHeight: 1.18,
       color: "#2563eb",
       marginBottom: 0,
     },
@@ -89,20 +96,14 @@ function createStyles(isCompact: boolean) {
       marginBottom: isCompact ? 2 : 3,
     },
     contactBadge: {
-      minWidth: isCompact ? 14 : 16,
-      height: isCompact ? 14 : 16,
-      paddingHorizontal: isCompact ? 3 : 4,
-      borderRadius: 3,
+      width: isCompact ? 16 : 18,
+      height: isCompact ? 16 : 18,
+      borderRadius: 4,
       backgroundColor: "#dbeafe",
       borderWidth: 1,
       borderColor: "#93c5fd",
       alignItems: "center",
       justifyContent: "center",
-    },
-    contactBadgeText: {
-      fontSize: isCompact ? 6.9 : 7.4,
-      fontFamily: "Helvetica-Bold",
-      color: "#1d4ed8",
     },
     contactValue: {
       flex: 1,
@@ -205,6 +206,96 @@ function createStyles(isCompact: boolean) {
   });
 }
 
+function ContactIcon({
+  kind,
+}: {
+  kind: "location" | "email" | "phone" | "linkedin" | "github" | "portfolio";
+}) {
+  const stroke = "#1d4ed8";
+
+  if (kind === "location") {
+    return (
+      <Svg width="11" height="11" viewBox="0 0 24 24">
+        <Path
+          d="M12 21s-6-4.35-6-10a6 6 0 1 1 12 0c0 5.65-6 10-6 10z"
+          stroke={stroke}
+          strokeWidth="1.8"
+          fill="none"
+        />
+        <Circle cx="12" cy="11" r="2.2" fill={stroke} />
+      </Svg>
+    );
+  }
+
+  if (kind === "email") {
+    return (
+      <Svg width="11" height="11" viewBox="0 0 24 24">
+        <Rect
+          x="3.5"
+          y="6"
+          width="17"
+          height="12"
+          rx="2"
+          stroke={stroke}
+          strokeWidth="1.8"
+          fill="none"
+        />
+        <Path d="M4.5 8l7.5 5.5L19.5 8" stroke={stroke} strokeWidth="1.8" fill="none" />
+      </Svg>
+    );
+  }
+
+  if (kind === "phone") {
+    return (
+      <Svg width="11" height="11" viewBox="0 0 24 24">
+        <Path
+          d="M7.5 4.5h3l1.2 3.2-1.7 1.7a13 13 0 0 0 4.5 4.5l1.7-1.7 3.3 1.2v3c0 .8-.7 1.5-1.5 1.5C10.6 18.9 5.1 13.4 5.1 6c0-.8.7-1.5 1.5-1.5z"
+          stroke={stroke}
+          strokeWidth="1.6"
+          fill="none"
+        />
+      </Svg>
+    );
+  }
+
+  if (kind === "linkedin") {
+    return (
+      <Svg width="11" height="11" viewBox="0 0 24 24">
+        <Rect
+          x="4"
+          y="4"
+          width="16"
+          height="16"
+          rx="3"
+          stroke={stroke}
+          strokeWidth="1.8"
+          fill="none"
+        />
+        <Rect x="7" y="10" width="2.4" height="6.5" fill={stroke} />
+        <Circle cx="8.2" cy="7.7" r="1.2" fill={stroke} />
+        <Path d="M12 10v6.5M12 12.2c.6-1.1 1.6-1.8 3-1.8 1.8 0 3 1.2 3 3.4v2.7" stroke={stroke} strokeWidth="1.8" fill="none" />
+      </Svg>
+    );
+  }
+
+  if (kind === "github") {
+    return (
+      <Svg width="11" height="11" viewBox="0 0 24 24">
+        <Circle cx="12" cy="12" r="7.5" stroke={stroke} strokeWidth="1.8" fill="none" />
+        <Path d="M9.5 18v-2.2c0-.9-.4-1.5-1.2-1.9M14.5 18v-2.2c0-.9.4-1.5 1.2-1.9M9 10.2c.8-1 2-1.5 3-1.5s2.2.5 3 1.5M9.8 12.5h.1M14.1 12.5h.1" stroke={stroke} strokeWidth="1.6" fill="none" />
+      </Svg>
+    );
+  }
+
+  return (
+    <Svg width="11" height="11" viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="7.5" stroke={stroke} strokeWidth="1.8" fill="none" />
+      <Path d="M4.5 12h15M12 4.5a12.5 12.5 0 0 1 0 15M12 4.5a12.5 12.5 0 0 0 0 15" stroke={stroke} strokeWidth="1.4" fill="none" />
+      <Line x1="12" y1="4.5" x2="12" y2="19.5" stroke={stroke} strokeWidth="1.4" />
+    </Svg>
+  );
+}
+
 export function ResumeBuilderModernTwoColumnPdfDocument({
   resume,
 }: {
@@ -240,21 +331,21 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
     ["Other", [...resume.skills.databases, ...resume.skills.other]],
   ] as const;
   const contactItems = [
-    { icon: "L", value: resume.personalInfo.location.trim(), href: null },
-    { icon: "@", value: resume.personalInfo.email.trim(), href: null },
-    { icon: "T", value: resume.personalInfo.phone.trim(), href: null },
+    { kind: "location" as const, value: resume.personalInfo.location.trim(), href: null },
+    { kind: "email" as const, value: resume.personalInfo.email.trim(), href: null },
+    { kind: "phone" as const, value: resume.personalInfo.phone.trim(), href: null },
     {
-      icon: "in",
+      kind: "linkedin" as const,
       value: resume.personalInfo.linkedin.trim(),
       href: resume.personalInfo.linkedin.trim() || null,
     },
     {
-      icon: "gh",
+      kind: "github" as const,
       value: resume.personalInfo.github.trim(),
       href: resume.personalInfo.github.trim() || null,
     },
     {
-      icon: "web",
+      kind: "portfolio" as const,
       value: resume.personalInfo.portfolio.trim(),
       href: resume.personalInfo.portfolio.trim() || null,
     },
@@ -279,9 +370,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
               </View>
             ) : null}
             {contactItems.map((item) => (
-              <View key={`${item.icon}-${item.value}`} style={styles.contactRow}>
+              <View key={`${item.kind}-${item.value}`} style={styles.contactRow}>
                 <View style={styles.contactBadge}>
-                  <Text style={styles.contactBadgeText}>{item.icon}</Text>
+                  <ContactIcon kind={item.kind} />
                 </View>
                 {item.href ? (
                   <Link src={item.href} style={[styles.contactValue, styles.link]}>
