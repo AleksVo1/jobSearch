@@ -172,10 +172,10 @@ export default async function VacancyDetailsPage({
           <div className="grid gap-4 self-start">
             <Card size="sm">
               <CardHeader>
-                <CardTitle>Match score</CardTitle>
+                <CardTitle>Match with active resume</CardTitle>
               </CardHeader>
               <CardContent className="text-3xl font-semibold">
-                {vacancy.relevanceScore}/100
+                {cachedResumeMatch ? `${cachedResumeMatch.matchPercentage}/100` : "—"}
               </CardContent>
             </Card>
 
@@ -202,16 +202,21 @@ export default async function VacancyDetailsPage({
               <CardHeader>
                 <CardTitle>Metadata</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Relevant</span>
-                  <Badge variant={vacancy.isRelevant ? "default" : "outline"}>
-                    {String(vacancy.isRelevant)}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Employment</span>
-                  <span>{vacancy.employmentType ?? "Not specified"}</span>
+                <CardContent className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Relevant</span>
+                    <Badge variant={vacancy.isRelevant ? "default" : "outline"}>
+                      {String(vacancy.isRelevant)}
+                    </Badge>
+                  </div>
+                  {!cachedResumeMatch && (
+                    <p className="text-muted-foreground">
+                      Upload and activate a resume to see the resume match score.
+                    </p>
+                  )}
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-muted-foreground">Employment</span>
+                    <span>{vacancy.employmentType ?? "Not specified"}</span>
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-muted-foreground">Salary</span>

@@ -135,7 +135,7 @@ function VacancyCardBase({
             )}
           >
             <RadarIcon className="size-3.5" />
-            {vacancy.relevanceScore}/100
+            QA score {vacancy.relevanceScore}/100
           </div>
         </div>
 
