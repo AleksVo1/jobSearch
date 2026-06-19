@@ -161,22 +161,20 @@ export function ResumeBuilderImportPanel({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <label className="flex-1">
-            <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-600">
-              PDF resume
-            </span>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-end">
+          <label className="block">
             <input
               ref={fileInputRef}
               type="file"
               accept="application/pdf,.pdf"
-              className="block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+              className="block h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
             />
           </label>
           <Button
             type="button"
             onClick={() => void handleUpload()}
             disabled={isUploading || isParsing}
+            className="h-10 w-full"
           >
             <FileUpIcon data-icon="inline-start" />
             {isUploading ? "Uploading..." : isParsing ? "Parsing..." : "Upload PDF"}
@@ -195,34 +193,6 @@ export function ResumeBuilderImportPanel({
               <Badge variant="secondary">{record.fileName}</Badge>
               <Badge variant="secondary">{record.status}</Badge>
               {parsed ? <Badge variant="secondary">Structured data ready</Badge> : null}
-            </div>
-
-            {parsed ? (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">
-                  <p className="font-medium text-slate-900">Summary</p>
-                  <p>{parsed.summary ? "Detected" : "Empty"}</p>
-                </div>
-                <div className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">
-                  <p className="font-medium text-slate-900">Skills</p>
-                  <p>{Object.values(parsed.skills).flat().length} items</p>
-                </div>
-                <div className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">
-                  <p className="font-medium text-slate-900">Experience</p>
-                  <p>{parsed.workExperience.length} roles</p>
-                </div>
-                <div className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">
-                  <p className="font-medium text-slate-900">Education</p>
-                  <p>{parsed.education.length} entries</p>
-                </div>
-              </div>
-            ) : null}
-
-            <div className="rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-700">
-              <p className="mb-2 font-medium text-slate-900">Extracted text preview</p>
-              <p className="line-clamp-6 whitespace-pre-wrap">
-                {record.extractedText.slice(0, 800)}
-              </p>
             </div>
 
             <div className="flex flex-wrap gap-2">

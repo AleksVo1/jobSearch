@@ -85,7 +85,7 @@ export function ResumeAtsCheckCard({
     const file = fileInputRef.current?.files?.[0];
 
     if (!file) {
-      setError("Оберіть файл резюме перед завантаженням.");
+      setError("Choose a resume file before uploading.");
       return;
     }
 
@@ -126,7 +126,7 @@ export function ResumeAtsCheckCard({
 
   const handleRunCheck = () => {
     if (!resume) {
-      setError("Спочатку завантажте резюме.");
+      setError("Upload a resume first.");
       return;
     }
 
@@ -160,7 +160,7 @@ export function ResumeAtsCheckCard({
 
   const handleGenerateAi = () => {
     if (!resume) {
-      setError("Спочатку завантажте резюме.");
+      setError("Upload a resume first.");
       return;
     }
 
@@ -193,12 +193,12 @@ export function ResumeAtsCheckCard({
 
   const handleMatch = () => {
     if (!resume) {
-      setError("Спочатку завантажте резюме.");
+      setError("Upload a resume first.");
       return;
     }
 
     if (!selectedVacancyId) {
-      setError("Оберіть вакансію для аналізу match.");
+      setError("Select a vacancy for match analysis.");
       return;
     }
 
@@ -239,11 +239,11 @@ export function ResumeAtsCheckCard({
         <div className="space-y-2">
           <CardTitle className="text-3xl">ATS Resume Check</CardTitle>
           <CardDescription className="max-w-3xl text-base text-slate-600">
-            Завантажте резюме, щоб перевірити, наскільки добре його читають ATS-системи, що саме потрібно виправити і який текст можна покращити без вигадування досвіду.
+            Upload your resume to see how well it works with ATS systems, what needs improvement, and which parts can be rewritten more clearly without inventing experience.
           </CardDescription>
         </div>
 
-        <div className="grid gap-4 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+        <div className="grid gap-4 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
           <label className="block">
             <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
               Resume Upload
@@ -252,11 +252,11 @@ export function ResumeAtsCheckCard({
               ref={fileInputRef}
               type="file"
               accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-              className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium"
+              className="block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium"
             />
           </label>
 
-          <Button onClick={handleUpload} disabled={isUploading} className="min-w-44">
+          <Button onClick={handleUpload} disabled={isUploading} className="h-10 w-full">
             {isUploading ? (
               <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
             ) : (
@@ -274,7 +274,7 @@ export function ResumeAtsCheckCard({
               rel="noreferrer"
               className="font-medium text-sky-700 underline-offset-4 hover:underline"
             >
-              Файл: {resume.fileName}
+              File: {resume.fileName}
             </a>
             <Badge variant="outline">{resume.fileType.toUpperCase()}</Badge>
             <Badge variant="outline">{formatBytes(resume.fileSizeBytes)}</Badge>
@@ -296,7 +296,7 @@ export function ResumeAtsCheckCard({
             ) : (
               <FileSearch2Icon data-icon="inline-start" />
             )}
-            {atsCheck ? "Перевірити ще раз" : "Перевірити резюме"}
+            {atsCheck ? "Run Check Again" : "Run ATS Check"}
           </Button>
 
           {atsCheck ? (
@@ -310,7 +310,7 @@ export function ResumeAtsCheckCard({
               ) : (
                 <SparklesIcon data-icon="inline-start" />
               )}
-              Згенерувати покращення через AI
+              Generate AI Improvements
             </Button>
           ) : null}
         </div>
@@ -330,7 +330,7 @@ export function ResumeAtsCheckCard({
 
               <Card size="sm" className="bg-white/85 ring-slate-200">
                 <CardHeader>
-                  <CardTitle>Результат перевірки</CardTitle>
+                  <CardTitle>Check Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm text-slate-700">
                   <p>{atsCheck.summary}</p>
@@ -350,14 +350,14 @@ export function ResumeAtsCheckCard({
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <CheckCircle2Icon className="size-4 text-emerald-600" />
-                    Що добре
+                    What Works Well
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm text-slate-700">
                   {atsCheck.goodPoints.length > 0 ? (
                     atsCheck.goodPoints.map((item) => <p key={item}>• {item}</p>)
                   ) : (
-                    <p className="text-slate-500">Сильні сторони ще не визначені.</p>
+                    <p className="text-slate-500">No strong points identified yet.</p>
                   )}
                 </CardContent>
               </Card>
@@ -366,7 +366,7 @@ export function ResumeAtsCheckCard({
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <TriangleAlertIcon className="size-4 text-amber-600" />
-                    Що потрібно покращити
+                    What Needs Improvement
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -384,7 +384,7 @@ export function ResumeAtsCheckCard({
                           </div>
                           <p className="mb-2">{issue.description}</p>
                           <p className="mb-3 text-slate-600">
-                            <span className="font-medium text-slate-900">Чому це погано для ATS:</span>{" "}
+                            <span className="font-medium text-slate-900">Why this hurts ATS:</span>{" "}
                             {issue.impact}
                           </p>
                           {improvement ? (
@@ -402,7 +402,7 @@ export function ResumeAtsCheckCard({
                       );
                     })
                   ) : (
-                    <p className="text-sm text-slate-500">Критичних проблем не знайдено.</p>
+                    <p className="text-sm text-slate-500">No critical issues found.</p>
                   )}
                 </CardContent>
               </Card>
@@ -419,19 +419,19 @@ export function ResumeAtsCheckCard({
                 <CardContent className="grid gap-4 text-sm text-slate-700 lg:grid-cols-2">
                   <div className="space-y-3">
                     <div>
-                      <p className="mb-1 font-medium text-slate-900">Покращений Summary</p>
+                      <p className="mb-1 font-medium text-slate-900">Improved Summary</p>
                       <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                         {aiImprovements.improvedSummary}
                       </p>
                     </div>
                     <div>
-                      <p className="mb-1 font-medium text-slate-900">Покращений Skills block</p>
+                      <p className="mb-1 font-medium text-slate-900">Improved Skills Block</p>
                       <pre className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs whitespace-pre-wrap">
                         {aiImprovements.improvedSkillsBlock}
                       </pre>
                     </div>
                     <div>
-                      <p className="mb-1 font-medium text-slate-900">Покращений Experience</p>
+                      <p className="mb-1 font-medium text-slate-900">Improved Experience</p>
                       {aiImprovements.improvedExperienceBullets.map((item) => (
                         <p key={item}>• {item}</p>
                       ))}
@@ -440,23 +440,23 @@ export function ResumeAtsCheckCard({
 
                   <div className="space-y-3">
                     <div>
-                      <p className="mb-1 font-medium text-slate-900">Keywords, які можна додати, якщо це правда</p>
+                      <p className="mb-1 font-medium text-slate-900">Keywords You Can Add If True</p>
                       {aiImprovements.keywordsToAddIfTrue.length > 0 ? (
                         aiImprovements.keywordsToAddIfTrue.map((item) => <p key={item}>• {item}</p>)
                       ) : (
-                        <p className="text-slate-500">Нові keywords не запропоновані.</p>
+                        <p className="text-slate-500">No new keywords suggested.</p>
                       )}
                     </div>
                     <div>
-                      <p className="mb-1 font-medium text-slate-900">Що не потрібно додавати</p>
+                      <p className="mb-1 font-medium text-slate-900">What Should Not Be Added</p>
                       {aiImprovements.shouldNotAdd.length > 0 ? (
                         aiImprovements.shouldNotAdd.map((item) => <p key={item}>• {item}</p>)
                       ) : (
-                        <p className="text-slate-500">Критичних заборонених додавань не знайдено.</p>
+                        <p className="text-slate-500">No blocked additions detected.</p>
                       )}
                     </div>
                     <div>
-                      <p className="mb-1 font-medium text-slate-900">Короткий action plan</p>
+                      <p className="mb-1 font-medium text-slate-900">Short Action Plan</p>
                       {aiImprovements.finalActionPlan.map((item) => (
                         <p key={item}>• {item}</p>
                       ))}
@@ -470,11 +470,11 @@ export function ResumeAtsCheckCard({
               <CardHeader>
                 <CardTitle>Optional: Match with selected vacancy</CardTitle>
                 <CardDescription>
-                  Аналізує збіг активного резюме з конкретною вакансією без окремого великого блоку на сторінці.
+                  Compare your active resume against a specific vacancy without leaving this page.
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4">
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
                   <label className="block">
                     <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
                       Select vacancy
@@ -493,7 +493,7 @@ export function ResumeAtsCheckCard({
                     </select>
                   </label>
 
-                  <Button variant="outline" onClick={handleMatch} disabled={!resume || isMatching}>
+                  <Button variant="outline" onClick={handleMatch} disabled={!resume || isMatching} className="h-10 w-full">
                     {isMatching ? (
                       <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
                     ) : (
@@ -515,13 +515,13 @@ export function ResumeAtsCheckCard({
 
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="text-sm text-slate-700">
-                        <p className="mb-2 font-medium text-slate-900">Добре збігається</p>
+                        <p className="mb-2 font-medium text-slate-900">Strong Matches</p>
                         {matchResult.strongMatches.map((item) => (
                           <p key={item}>• {item}</p>
                         ))}
                       </div>
                       <div className="text-sm text-slate-700">
-                        <p className="mb-2 font-medium text-slate-900">Не вистачає або не знайдено</p>
+                        <p className="mb-2 font-medium text-slate-900">Missing Or Not Found</p>
                         {matchResult.possibleGaps.map((item) => (
                           <p key={item}>• {item}</p>
                         ))}
@@ -532,29 +532,10 @@ export function ResumeAtsCheckCard({
               </CardContent>
             </Card>
 
-            <div className="grid gap-3">
-              <details className="rounded-xl border border-slate-200 bg-white/80 p-4">
-                <summary className="cursor-pointer text-sm font-medium text-slate-900">
-                  Показати витягнутий текст
-                </summary>
-                <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs text-slate-700">
-                  {atsCheck.extractedTextPreview ?? "Витягнутий текст недоступний."}
-                </pre>
-              </details>
-
-              <details className="rounded-xl border border-slate-200 bg-white/80 p-4">
-                <summary className="cursor-pointer text-sm font-medium text-slate-900">
-                  Показати розпізнані дані
-                </summary>
-                <pre className="mt-3 overflow-x-auto whitespace-pre-wrap text-xs text-slate-700">
-                  {JSON.stringify(atsCheck.parsedDataPreview, null, 2)}
-                </pre>
-              </details>
-            </div>
           </>
         ) : (
           <div className="rounded-2xl border border-dashed border-sky-200 bg-white/75 px-5 py-6 text-sm text-slate-600">
-            Завантажте резюме і запустіть ATS Check. Після цього в цьому ж блоці з’являться score, проблеми, конкретні способи виправлення, AI-покращення і vacancy match.
+            Upload a resume and run ATS Check. This area will then show your score, issues, concrete fixes, AI improvements, and vacancy match insights.
           </div>
         )}
       </CardContent>
