@@ -370,3 +370,117 @@ export async function saveResumeBuilderDraft(input: {
     throw error;
   }
 }
+
+export async function deleteResumeBuilderDocument(
+  documentId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const db = getDb();
+
+  try {
+    const [deleted] = await db
+      .delete(resumeBuilderDocuments)
+      .where(
+        and(
+          eq(resumeBuilderDocuments.id, documentId),
+          eq(resumeBuilderDocuments.ownerKey, ownerKey)
+        )
+      )
+      .returning();
+
+    return deleted ? mapDocumentSummary(deleted) : null;
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
+export async function duplicateResumeBuilderDocument(
+  documentId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const source = await getResumeBuilderDocumentById(documentId, ownerKey);
+
+  if (!source) {
+    throw new Error("Resume builder document not found.");
+  }
+
+  return createResumeBuilderDraft({
+    ownerKey,
+    title: `${source.document.title} Copy`,
+    targetRole: source.document.targetRole,
+    data: source.activeVersion?.data ?? emptyResumeBuilderData,
+    versionName: "Duplicated draft",
+    source: "manual",
+  });
+}
+
+export async function setActiveResumeBuilderDocument(
+  documentId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const db = getDb();
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [documentRow] = await tx
+        .select()
+        .from(resumeBuilderDocuments)
+        .where(
+          and(
+            eq(resumeBuilderDocuments.id, documentId),
+            eq(resumeBuilderDocuments.ownerKey, ownerKey)
+          )
+        )
+        .limit(1);
+
+      if (!documentRow) {
+        throw new Error("Resume builder document not found.");
+      }
+
+      await tx
+        .update(resumeBuilderDocuments)
+        .set({
+          status: "draft",
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(resumeBuilderDocuments.ownerKey, ownerKey),
+            eq(resumeBuilderDocuments.status, "active")
+          )
+        );
+
+      const [updatedRow] = await tx
+        .update(resumeBuilderDocuments)
+        .set({
+          status: "active",
+          updatedAt: new Date(),
+        })
+        .where(eq(resumeBuilderDocuments.id, documentId))
+        .returning();
+
+      const [versionRow] = updatedRow.activeVersionId
+        ? await tx
+            .select()
+            .from(resumeBuilderVersions)
+            .where(eq(resumeBuilderVersions.id, updatedRow.activeVersionId))
+            .limit(1)
+        : [];
+
+      return resumeBuilderDocumentRecordSchema.parse({
+        document: mapDocumentSummary(updatedRow),
+        activeVersion: versionRow ? mapVersion(versionRow) : null,
+      });
+    });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      return createFallbackDocumentRecord();
+    }
+
+    throw error;
+  }
+}
