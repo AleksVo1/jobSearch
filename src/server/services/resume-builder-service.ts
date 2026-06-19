@@ -21,16 +21,45 @@ import {
 const DEFAULT_OWNER_KEY = "default";
 const DEFAULT_TEMPLATE_ID = "ats-classic";
 
-function isMissingResumeBuilderTablesError(error: unknown) {
-  if (!(error instanceof Error)) {
-    return false;
+function getErrorChain(error: unknown) {
+  const chain: unknown[] = [];
+  let current = error;
+
+  while (current) {
+    chain.push(current);
+
+    if (
+      typeof current === "object" &&
+      current !== null &&
+      "cause" in current
+    ) {
+      current = (current as { cause?: unknown }).cause;
+      continue;
+    }
+
+    break;
   }
 
-  return (
-    error.message.includes("DATABASE_URL is not configured") ||
-    error.message.includes('relation "resume_builder_documents" does not exist') ||
-    error.message.includes('relation "resume_builder_versions" does not exist')
-  );
+  return chain;
+}
+
+function isMissingResumeBuilderTablesError(error: unknown) {
+  return getErrorChain(error).some((item) => {
+    if (!(item instanceof Error)) {
+      return false;
+    }
+
+    const errorWithCode = item as Error & { code?: unknown };
+    const pgCode =
+      typeof errorWithCode.code === "string" ? errorWithCode.code : null;
+
+    return (
+      item.message.includes("DATABASE_URL is not configured") ||
+      item.message.includes('relation "resume_builder_documents" does not exist') ||
+      item.message.includes('relation "resume_builder_versions" does not exist') ||
+      pgCode === "42P01"
+    );
+  });
 }
 
 function mapDocumentSummary(
@@ -66,23 +95,26 @@ function mapVersion(row: typeof resumeBuilderVersions.$inferSelect) {
 }
 
 function createFallbackDocumentRecord(): ResumeBuilderDocumentRecord {
+  const fallbackDocumentId = "00000000-0000-0000-0000-000000000000";
+  const fallbackVersionId = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+
   return resumeBuilderDocumentRecordSchema.parse({
     document: {
-      id: "00000000-0000-0000-0000-000000000001",
+      id: fallbackDocumentId,
       ownerKey: DEFAULT_OWNER_KEY,
       title: "New ATS Resume",
       targetRole: "Manual QA Engineer",
       status: "draft",
       templateId: DEFAULT_TEMPLATE_ID,
       atsScore: null,
-      activeVersionId: "00000000-0000-0000-0000-000000000002",
+      activeVersionId: fallbackVersionId,
       lastAtsCheckId: null,
       createdAt: new Date(0).toISOString(),
       updatedAt: new Date(0).toISOString(),
     },
     activeVersion: {
-      id: "00000000-0000-0000-0000-000000000002",
-      documentId: "00000000-0000-0000-0000-000000000001",
+      id: fallbackVersionId,
+      documentId: fallbackDocumentId,
       ownerKey: DEFAULT_OWNER_KEY,
       versionName: "Initial draft",
       data: emptyResumeBuilderData,
