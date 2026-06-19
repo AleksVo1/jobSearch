@@ -5,6 +5,7 @@ import {
   BriefcaseBusinessIcon,
   EyeOffIcon,
   FileTextIcon,
+  FileUpIcon,
   LayoutDashboardIcon,
   Link2Icon,
   SearchIcon,
@@ -34,6 +35,7 @@ const primaryNav = [
   { title: "Saved", href: "/saved", icon: BriefcaseBusinessIcon },
   { title: "Hidden", href: "/hidden", icon: EyeOffIcon },
   { title: "Resume", href: "/resume", icon: FileTextIcon },
+  { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
 ];
 
 const systemNav = [

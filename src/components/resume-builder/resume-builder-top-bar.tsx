@@ -1,0 +1,57 @@
+import {
+  DownloadIcon,
+  EyeIcon,
+  FileTextIcon,
+  SaveIcon,
+  SparklesIcon,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+export function ResumeBuilderTopBar() {
+  return (
+    <Card className="border-none bg-[linear-gradient(135deg,#fff7ed_0%,#fef3c7_40%,#e0f2fe_100%)] ring-1 ring-amber-200/80">
+      <CardContent className="flex flex-col gap-4 py-1 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className="bg-slate-900 text-white hover:bg-slate-900">
+              ATS Classic
+            </Badge>
+            <Badge variant="secondary">Draft</Badge>
+            <Badge variant="secondary">ATS score pending</Badge>
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <FileTextIcon className="size-5 text-amber-700" />
+              <span className="truncate">New ATS Resume</span>
+            </div>
+            <p className="text-sm text-slate-600">
+              Structured editor for ATS-safe PDF resumes. Save draft, review preview, and export from one flow.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline">
+            <SaveIcon data-icon="inline-start" />
+            Save Draft
+          </Button>
+          <Button variant="outline">
+            <SparklesIcon data-icon="inline-start" />
+            ATS Check
+          </Button>
+          <Button variant="outline">
+            <EyeIcon data-icon="inline-start" />
+            Preview PDF
+          </Button>
+          <Button>
+            <DownloadIcon data-icon="inline-start" />
+            Download PDF
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
