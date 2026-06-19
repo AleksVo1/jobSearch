@@ -13,18 +13,6 @@ import { listSourceStatuses } from "@/server/services/source-monitoring-service"
 
 export const dynamic = "force-dynamic";
 
-function envStatus() {
-  return {
-    database: Boolean(process.env.DATABASE_URL?.trim()),
-    cron: Boolean(process.env.CRON_SECRET?.trim()),
-    jooble: Boolean(process.env.JOOBLE_API_KEY?.trim()),
-    greenhouse: Boolean(process.env.GREENHOUSE_BOARDS?.trim()),
-    openai: Boolean(process.env.OPENAI_API_KEY?.trim()),
-    blob: Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()),
-    publicUrl: Boolean(process.env.NEXT_PUBLIC_APP_URL?.trim()),
-  };
-}
-
 export default async function SettingsPage({
   searchParams,
 }: {
@@ -34,7 +22,6 @@ export default async function SettingsPage({
   const status = typeof params.status === "string" ? params.status : undefined;
   const message = typeof params.message === "string" ? params.message : undefined;
   const [sources] = await Promise.all([listSourceStatuses()]);
-  const env = envStatus();
 
   async function runSourceAction(formData: FormData) {
     "use server";
@@ -68,36 +55,16 @@ export default async function SettingsPage({
     }
   }
 
-  const envCards = [
-    { label: "Database", ready: env.database, keyName: "DATABASE_URL" },
-    { label: "Cron", ready: env.cron, keyName: "CRON_SECRET" },
-    { label: "Jooble", ready: env.jooble, keyName: "JOOBLE_API_KEY" },
-    { label: "Greenhouse", ready: env.greenhouse, keyName: "GREENHOUSE_BOARDS" },
-    { label: "OpenAI", ready: env.openai, keyName: "OPENAI_API_KEY" },
-    { label: "Blob", ready: env.blob, keyName: "BLOB_READ_WRITE_TOKEN" },
-    { label: "Public URL", ready: env.publicUrl, keyName: "NEXT_PUBLIC_APP_URL" },
-  ];
-
   return (
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#1f2937_0%,#334155_48%,#93c5fd_100%)] text-white ring-0">
           <CardHeader>
-            <Badge variant="secondary">Settings</Badge>
             <CardTitle className="text-3xl">Operational configuration and manual sync</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
-              Verify environment readiness and trigger source syncs manually without opening external dashboards.
+              Run source syncs manually without opening external dashboards.
             </CardDescription>
           </CardHeader>
-        </Card>
-
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Configured env blocks</CardTitle>
-          </CardHeader>
-          <CardContent className="text-3xl font-semibold">
-            {envCards.filter((item) => item.ready).length}/{envCards.length}
-          </CardContent>
         </Card>
       </section>
 
@@ -106,22 +73,6 @@ export default async function SettingsPage({
           <CardContent className="py-4 text-sm">{message}</CardContent>
         </Card>
       ) : null}
-
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {envCards.map((item) => (
-          <Card key={item.keyName} size="sm">
-            <CardHeader>
-              <CardTitle className="text-base">{item.label}</CardTitle>
-              <CardDescription>{item.keyName}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Badge variant={item.ready ? "secondary" : "outline"}>
-                {item.ready ? "configured" : "missing"}
-              </Badge>
-            </CardContent>
-          </Card>
-        ))}
-      </section>
 
       <section className="grid gap-4">
         <Card>

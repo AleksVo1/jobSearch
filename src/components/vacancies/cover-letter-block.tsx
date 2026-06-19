@@ -5,7 +5,6 @@ import { useTransition } from "react";
 import { ClipboardCheckIcon, CopyIcon, FilePenLineIcon, LoaderCircleIcon } from "lucide-react";
 
 import type { CoverLetterResult } from "@/features/ai/cover-letter";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -105,7 +104,6 @@ export function CoverLetterBlock({
       <CardHeader className="gap-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
-            <Badge variant="secondary">Stage 15</Badge>
             <CardTitle className="text-xl">Generate cover letter</CardTitle>
             <CardDescription>
               Create a concise English cover letter using the active resume and this vacancy.

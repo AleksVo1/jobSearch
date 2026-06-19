@@ -18,7 +18,7 @@ export function ResumeList({ items }: { items: ResumeRecord[] }) {
     return (
       <EmptyState
         title="No resumes uploaded yet"
-        description="Upload a PDF resume to unlock resume matching and cover letter generation for saved vacancies."
+        description="Upload a PDF resume to start matching vacancies and generating cover letters."
       />
     );
   }

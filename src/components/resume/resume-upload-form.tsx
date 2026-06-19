@@ -13,7 +13,7 @@ export function ResumeUploadForm({
       <CardHeader>
         <CardTitle>Upload active resume</CardTitle>
         <CardDescription>
-          Only PDF is supported in this stage. Uploading a new file makes it the active resume.
+          Only PDF is supported. Uploading a new file replaces the current active resume.
         </CardDescription>
       </CardHeader>
       <CardContent>

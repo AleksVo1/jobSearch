@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 
 import { ResumeList } from "@/components/resume/resume-list";
 import { ResumeUploadForm } from "@/components/resume/resume-upload-form";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   resumeMetadataSchema,
@@ -71,10 +70,9 @@ export default async function ResumePage({
         <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
           <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_48%,#67e8f9_100%)] text-white ring-0">
             <CardHeader>
-              <Badge variant="secondary">Stage 13</Badge>
               <CardTitle className="text-3xl">PDF resume upload</CardTitle>
               <CardDescription className="max-w-2xl text-white/78">
-                This stage supports only PDF uploads. Files are stored in Vercel Blob and tracked in Neon as resumes.
+                Upload a PDF resume to unlock matching and cover letter generation. Your file is stored securely and linked to your profile.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -99,15 +97,23 @@ export default async function ResumePage({
           </div>
         </section>
 
-        {message && (
-          <Card className={status === "error" ? "ring-1 ring-red-200" : "ring-1 ring-emerald-200"}>
-            <CardContent className="py-4 text-sm">
-              {message}
-            </CardContent>
-          </Card>
-        )}
+      {message && (
+        <Card className={status === "error" ? "ring-1 ring-red-200" : "ring-1 ring-emerald-200"}>
+          <CardContent className="py-4 text-sm">
+            {message}
+          </CardContent>
+        </Card>
+      )}
 
-        <ResumeUploadForm action={uploadResumeAction} />
+      {status === "success" && (
+        <Card className="ring-1 ring-emerald-200">
+          <CardContent className="py-4 text-sm">
+            Your PDF resume is uploaded and ready to use for vacancy matching and cover letter generation.
+          </CardContent>
+        </Card>
+      )}
+
+      <ResumeUploadForm action={uploadResumeAction} />
 
         <ResumeList items={resumes} />
     </div>

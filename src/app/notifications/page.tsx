@@ -1,7 +1,6 @@
 import { revalidatePath } from "next/cache";
 
 import { NotificationCard } from "@/components/notifications/notification-card";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   hideNotification,
@@ -44,10 +43,9 @@ export default async function NotificationsPage() {
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#1d4ed8_48%,#38bdf8_100%)] text-white ring-0">
           <CardHeader>
-            <Badge variant="secondary">Web UI Notifications</Badge>
-            <CardTitle className="text-3xl">Track newly discovered relevant vacancies</CardTitle>
+            <CardTitle className="text-3xl">Track newly discovered vacancies</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
-              Notifications are created automatically when a new relevant vacancy is stored for the first time.
+              Notifications appear when the app finds a new vacancy that matches your current filters and saves it for the first time.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -81,12 +79,12 @@ export default async function NotificationsPage() {
         ) : (
           <Card>
             <CardHeader>
-              <CardTitle>No notifications yet</CardTitle>
-              <CardDescription>
-                Run one of the source sync endpoints and new relevant vacancies will appear here.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+            <CardTitle>No notifications yet</CardTitle>
+            <CardDescription>
+                Run a source sync and new matching vacancies will appear here.
+            </CardDescription>
+          </CardHeader>
+        </Card>
         )}
       </section>
     </div>

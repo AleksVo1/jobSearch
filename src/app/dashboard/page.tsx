@@ -48,7 +48,6 @@ export default async function DashboardPage() {
       <section className="grid gap-4 xl:grid-cols-[1.45fr_0.95fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1d4ed8_58%,#60a5fa_100%)] text-white ring-0">
           <CardHeader>
-            <Badge variant="secondary">Stage 11</Badge>
             <CardTitle className="text-2xl">Vacancy UI is now connected to live data</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Connected sources feed Neon, QA filtering scores results, and the app now exposes a real vacancy list and detail view instead of static placeholders.
@@ -75,16 +74,16 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>What is already working</CardTitle>
+            <CardTitle>Live product summary</CardTitle>
             <CardDescription>
-              Current MVP progress on top of the initial infrastructure.
+              Connected sources feed Neon, QA filtering scores results, and the app now exposes a real vacancy list and detail view instead of static placeholders.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
-            <p>Four source connectors with protected cron endpoints.</p>
-            <p>QA relevance scoring, experience and work-format inference.</p>
-            <p>Cross-source deduplication via normalized vacancy fingerprints.</p>
-            <p>Server-rendered vacancies feed backed by Neon.</p>
+            <p>Vacancies are pulled from connected sources and stored in Neon.</p>
+            <p>QA relevance scoring helps surface the most relevant openings first.</p>
+            <p>Duplicate vacancies are merged using normalized fingerprints.</p>
+            <p>The feed and detail pages are rendered from live application data.</p>
           </CardContent>
         </Card>
       </section>

@@ -52,11 +52,11 @@ export default async function SourcesPage() {
             <CardHeader className="gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-2">
-                  <div className="flex flex-wrap gap-2">
-                    <Badge>{source.name}</Badge>
-                    <Badge variant="outline">Priority {source.priority}</Badge>
-                    <Badge variant={getStateBadgeVariant(source.state)}>{source.state}</Badge>
-                  </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge>{source.name}</Badge>
+                <Badge variant="outline">Priority {source.priority}</Badge>
+                <Badge variant={getStateBadgeVariant(source.state)}>{source.state}</Badge>
+              </div>
                   <CardTitle className="text-xl">{source.description}</CardTitle>
                 </div>
                 {source.state === "healthy" ? (
@@ -73,11 +73,6 @@ export default async function SourcesPage() {
                 <Badge variant={source.configured ? "secondary" : "outline"}>
                   {source.configured ? "configured" : "not configured"}
                 </Badge>
-                {source.cronPath ? (
-                  <Badge variant="outline">{source.cronPath}</Badge>
-                ) : (
-                  <Badge variant="outline">manual setup pending</Badge>
-                )}
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">

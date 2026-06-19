@@ -74,7 +74,6 @@ export function ResumeMatchBlock({
       <CardHeader className="gap-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
-            <Badge variant="secondary">Stage 14</Badge>
             <CardTitle className="text-xl">Compare with active resume</CardTitle>
             <CardDescription>
               Generate an AI-based fit check using the active PDF resume and this vacancy.

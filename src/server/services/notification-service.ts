@@ -33,7 +33,7 @@ export async function createNotificationForVacancy(input: {
         vacancyId: input.vacancyId,
         type: "new_relevant_vacancy",
         title: input.vacancyTitle,
-        message: `New relevant vacancy from ${input.companyName}`,
+        message: `A new matching vacancy was found at ${input.companyName}.`,
         vacancyUrl: input.vacancyUrl,
       })
       .onConflictDoNothing();

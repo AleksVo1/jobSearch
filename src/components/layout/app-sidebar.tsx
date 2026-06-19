@@ -12,7 +12,6 @@ import {
   ShieldCheckIcon,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -56,11 +55,7 @@ export function AppSidebar() {
             <span className="truncate text-sm font-semibold">
               QA Job Search
             </span>
-            <span className="text-xs text-sidebar-primary-foreground/80">
-              Infrastructure stage
-            </span>
           </div>
-          <Badge variant="secondary">MVP</Badge>
         </div>
       </SidebarHeader>
 
@@ -106,10 +101,6 @@ export function AppSidebar() {
 
       <SidebarFooter className="px-3 pb-4">
         <Separator />
-        <div className="flex flex-col gap-1 pt-3 text-xs text-sidebar-foreground/70">
-          <span>Next.js 16 + Tailwind 4 + shadcn/ui</span>
-          <span>Neon + Drizzle + OpenAI skeleton</span>
-        </div>
       </SidebarFooter>
 
       <SidebarRail />

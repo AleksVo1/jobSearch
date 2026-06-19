@@ -119,9 +119,6 @@ export function VacancyFilters({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-full">
-        <Badge variant="outline">Relevant-only feed</Badge>
-        <Badge variant="outline">Server-rendered</Badge>
-        <Badge variant="outline">Neon-backed</Badge>
         {activeFilterCount > 0 ? (
           <Badge variant="secondary">{activeFilterCount} active filters</Badge>
         ) : null}

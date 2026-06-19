@@ -17,13 +17,18 @@ export function NotificationCard({
   markReadAction: (formData: FormData) => Promise<void>;
   hideAction: (formData: FormData) => Promise<void>;
 }) {
+  const friendlyType =
+    notification.type === "new_relevant_vacancy"
+      ? "New matching vacancy"
+      : notification.type;
+
   return (
     <Card className="border-none bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.96))] shadow-sm ring-1 ring-slate-200/80">
       <CardHeader className="gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
-              <Badge>{notification.type}</Badge>
+              <Badge>{friendlyType}</Badge>
               {!notification.isRead && <Badge variant="secondary">Unread</Badge>}
             </div>
             <CardTitle className="text-lg text-slate-950">{notification.title}</CardTitle>
