@@ -17,13 +17,17 @@ function ensurePdfExtension(fileName: string) {
 }
 
 export async function uploadResumeBuilderPdf(input: {
+  documentId: string;
   fileName: string;
+  inputHash: string;
+  ownerKey?: string;
   content: Buffer;
 }) {
   const { BLOB_READ_WRITE_TOKEN } = getStorageEnv();
-  const pathname = `resume-builder/default/${Date.now()}-${ensurePdfExtension(
-    sanitizeFileName(input.fileName)
-  )}`;
+  const ownerKey = sanitizeFileName(input.ownerKey ?? "default");
+  const documentId = sanitizeFileName(input.documentId);
+  const fileName = ensurePdfExtension(sanitizeFileName(input.fileName));
+  const pathname = `resume-builder/${ownerKey}/${documentId}/${input.inputHash.slice(0, 16)}-${fileName}`;
 
   return put(pathname, input.content, {
     access: "public",

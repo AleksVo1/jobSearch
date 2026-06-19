@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 
@@ -55,6 +56,22 @@ function sanitizeExportName(value: string) {
   return value.trim().replace(/\s+/g, "-") || "ats-resume";
 }
 
+function mapExportRecord(row: typeof resumeBuilderExports.$inferSelect) {
+  return resumeBuilderExportRecordSchema.parse({
+    id: row.id,
+    ownerKey: row.ownerKey,
+    documentId: row.documentId,
+    versionId: row.versionId,
+    fileUrl: row.fileUrl,
+    fileName: row.fileName,
+    fileSizeBytes: row.fileSizeBytes,
+    format: row.format,
+    atsScore: row.atsScore,
+    inputHash: row.inputHash,
+    createdAt: row.createdAt.toISOString(),
+  });
+}
+
 export async function exportResumeBuilderPdf(input: {
   documentId: string;
   ownerKey?: string;
@@ -66,16 +83,6 @@ export async function exportResumeBuilderPdf(input: {
     throw new Error("Resume builder document not found.");
   }
 
-  const pdfBuffer = await renderToBuffer(
-    createElement(ResumeBuilderPdfDocument, {
-      resume: document.activeVersion.data,
-    }) as never
-  );
-  const fileName = `${sanitizeExportName(document.document.title)}.pdf`;
-  const blob = await uploadResumeBuilderPdf({
-    fileName,
-    content: pdfBuffer,
-  });
   const inputHash = crypto
     .createHash("sha256")
     .update(
@@ -87,10 +94,40 @@ export async function exportResumeBuilderPdf(input: {
       })
     )
     .digest("hex");
+  const fileName = `${sanitizeExportName(document.document.title)}.pdf`;
 
   const db = getDb();
 
   try {
+    const [existing] = await db
+      .select()
+      .from(resumeBuilderExports)
+      .where(
+        and(
+          eq(resumeBuilderExports.ownerKey, ownerKey),
+          eq(resumeBuilderExports.versionId, document.activeVersion.id),
+          eq(resumeBuilderExports.inputHash, inputHash)
+        )
+      )
+      .limit(1);
+
+    if (existing) {
+      return mapExportRecord(existing);
+    }
+
+    const pdfBuffer = await renderToBuffer(
+      createElement(ResumeBuilderPdfDocument, {
+        resume: document.activeVersion.data,
+      }) as never
+    );
+    const blob = await uploadResumeBuilderPdf({
+      documentId: document.document.id,
+      fileName,
+      inputHash,
+      ownerKey,
+      content: pdfBuffer,
+    });
+
     const [created] = await db
       .insert(resumeBuilderExports)
       .values({
@@ -106,21 +143,22 @@ export async function exportResumeBuilderPdf(input: {
       })
       .returning();
 
-    return resumeBuilderExportRecordSchema.parse({
-      id: created.id,
-      ownerKey: created.ownerKey,
-      documentId: created.documentId,
-      versionId: created.versionId,
-      fileUrl: created.fileUrl,
-      fileName: created.fileName,
-      fileSizeBytes: created.fileSizeBytes,
-      format: created.format,
-      atsScore: created.atsScore,
-      inputHash: created.inputHash,
-      createdAt: created.createdAt.toISOString(),
-    });
+    return mapExportRecord(created);
   } catch (error) {
     if (isMissingResumeBuilderExportsTableError(error)) {
+      const pdfBuffer = await renderToBuffer(
+        createElement(ResumeBuilderPdfDocument, {
+          resume: document.activeVersion.data,
+        }) as never
+      );
+      const blob = await uploadResumeBuilderPdf({
+        documentId: document.document.id,
+        fileName,
+        inputHash,
+        ownerKey,
+        content: pdfBuffer,
+      });
+
       return resumeBuilderExportRecordSchema.parse({
         id: "ffffffff-ffff-ffff-ffff-ffffffffffff",
         ownerKey,
