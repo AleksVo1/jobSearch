@@ -4,9 +4,11 @@ import * as React from "react";
 import { pdf } from "@react-pdf/renderer";
 
 import { Button } from "@/components/ui/button";
+import type { AtsCheckResult } from "@/features/ats/types";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { cn } from "@/lib/utils";
+import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
 import { ResumeBuilderEditorPanel } from "@/components/resume-builder/resume-builder-editor-panel";
 import { ResumeBuilderPdfDocument } from "@/components/resume-builder/resume-builder-pdf-document";
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
@@ -15,6 +17,7 @@ import { ResumeBuilderTopBar } from "@/components/resume-builder/resume-builder-
 const tabs = [
   { id: "edit", label: "Edit" },
   { id: "preview", label: "Preview" },
+  { id: "ats", label: "ATS" },
 ] as const;
 
 type WorkspaceTab = (typeof tabs)[number]["id"];
@@ -33,7 +36,9 @@ export function ResumeBuilderWorkspace({
   const [saveLabel, setSaveLabel] = React.useState("Draft loaded");
   const [isSaving, setIsSaving] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
+  const [isChecking, setIsChecking] = React.useState(false);
   const [isDirty, setIsDirty] = React.useState(false);
+  const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
     const messages: string[] = [];
@@ -143,15 +148,53 @@ export function ResumeBuilderWorkspace({
     }
   }, [draft, title]);
 
+  const handleRunAtsCheck = React.useCallback(async () => {
+    setIsChecking(true);
+
+    try {
+      const response = await fetch(`/api/resume-builder/${documentId}/ats-check`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          data: draft,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; atsCheck?: AtsCheckResult }
+        | null;
+
+      if (!response.ok || !payload?.atsCheck) {
+        throw new Error(payload?.error ?? "ATS check failed.");
+      }
+
+      setAtsCheck(payload.atsCheck);
+    } catch (error) {
+      setSaveLabel(error instanceof Error ? error.message : "ATS check failed");
+    } finally {
+      setIsChecking(false);
+    }
+  }, [documentId, draft]);
+
+  const atsStatusLabel = atsCheck
+    ? atsCheck.status.replace("_", " ")
+    : "Not checked";
+
   return (
     <div className="flex flex-col gap-6">
       <ResumeBuilderTopBar
         title={title}
         isSaving={isSaving}
         isExporting={isExporting}
+        isChecking={isChecking}
+        atsScore={atsCheck?.score ?? null}
+        atsStatusLabel={atsStatusLabel}
         saveLabel={saveLabel}
         onSave={() => void saveDraft()}
         onDownload={() => void handleDownloadPdf()}
+        onRunAtsCheck={() => void handleRunAtsCheck()}
       />
 
       <div className="flex gap-2 md:hidden">
@@ -182,6 +225,9 @@ export function ResumeBuilderWorkspace({
         </section>
         <section className={cn(activeTab !== "preview" && "hidden md:block")}>
           <ResumeBuilderPreviewPanel resume={draft} />
+        </section>
+        <section className={cn(activeTab !== "ats" && "hidden md:block")}>
+          <ResumeBuilderAtsPanel result={atsCheck} isChecking={isChecking} />
         </section>
       </div>
     </div>

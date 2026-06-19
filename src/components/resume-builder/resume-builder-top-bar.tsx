@@ -1,9 +1,9 @@
 import {
+  CheckCircle2Icon,
   DownloadIcon,
   EyeIcon,
   FileTextIcon,
   SaveIcon,
-  SparklesIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -14,16 +14,24 @@ export function ResumeBuilderTopBar({
   title,
   isSaving,
   isExporting,
+  isChecking,
+  atsScore,
+  atsStatusLabel,
   saveLabel,
   onSave,
   onDownload,
+  onRunAtsCheck,
 }: {
   title: string;
   isSaving: boolean;
   isExporting: boolean;
+  isChecking: boolean;
+  atsScore: number | null;
+  atsStatusLabel: string;
   saveLabel: string;
   onSave: () => void;
   onDownload: () => void;
+  onRunAtsCheck: () => void;
 }) {
   return (
     <Card className="border-none bg-[linear-gradient(135deg,#fff7ed_0%,#fef3c7_40%,#e0f2fe_100%)] ring-1 ring-amber-200/80">
@@ -34,7 +42,10 @@ export function ResumeBuilderTopBar({
               ATS Classic
             </Badge>
             <Badge variant="secondary">Draft</Badge>
-            <Badge variant="secondary">ATS score pending</Badge>
+            <Badge variant="secondary">
+              {atsScore === null ? "ATS score pending" : `ATS ${atsScore}/100`}
+            </Badge>
+            <Badge variant="secondary">{atsStatusLabel}</Badge>
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
@@ -55,9 +66,9 @@ export function ResumeBuilderTopBar({
             <SaveIcon data-icon="inline-start" />
             {isSaving ? "Saving..." : "Save Draft"}
           </Button>
-          <Button variant="outline">
-            <SparklesIcon data-icon="inline-start" />
-            ATS Check
+          <Button variant="outline" type="button" onClick={onRunAtsCheck} disabled={isChecking}>
+            <CheckCircle2Icon data-icon="inline-start" />
+            {isChecking ? "Checking..." : "ATS Check"}
           </Button>
           <Button variant="outline">
             <EyeIcon data-icon="inline-start" />
