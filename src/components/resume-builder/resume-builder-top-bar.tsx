@@ -3,6 +3,7 @@ import {
   DownloadIcon,
   EyeIcon,
   FileTextIcon,
+  PanelTopCloseIcon,
   SaveIcon,
 } from "lucide-react";
 
@@ -18,6 +19,8 @@ export function ResumeBuilderTopBar({
   atsScore,
   atsStatusLabel,
   saveLabel,
+  density,
+  onDensityChange,
   onSave,
   onDownload,
   onRunAtsCheck,
@@ -29,6 +32,8 @@ export function ResumeBuilderTopBar({
   atsScore: number | null;
   atsStatusLabel: string;
   saveLabel: string;
+  density: "comfortable" | "compact";
+  onDensityChange: (density: "comfortable" | "compact") => void;
   onSave: () => void;
   onDownload: () => void;
   onRunAtsCheck: () => void;
@@ -58,6 +63,28 @@ export function ResumeBuilderTopBar({
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
               {saveLabel}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+                Resume density
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant={density === "comfortable" ? "default" : "outline"}
+                onClick={() => onDensityChange("comfortable")}
+              >
+                Comfortable
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={density === "compact" ? "default" : "outline"}
+                onClick={() => onDensityChange("compact")}
+              >
+                <PanelTopCloseIcon data-icon="inline-start" />
+                Compact
+              </Button>
+            </div>
           </div>
         </div>
 

@@ -33,6 +33,10 @@ export const resumeBuilderExportFormats = ["pdf"] as const;
 export type ResumeBuilderExportFormat =
   (typeof resumeBuilderExportFormats)[number];
 
+export const resumeBuilderDensities = ["comfortable", "compact"] as const;
+
+export type ResumeBuilderDensity = (typeof resumeBuilderDensities)[number];
+
 export interface ResumeBuilderPersonalInfo {
   firstName: string;
   lastName: string;
@@ -100,8 +104,13 @@ export interface ResumeBuilderProjectItem {
   url: string;
 }
 
+export interface ResumeBuilderLayoutSettings {
+  density: ResumeBuilderDensity;
+}
+
 export interface ResumeBuilderData {
   personalInfo: ResumeBuilderPersonalInfo;
+  layout: ResumeBuilderLayoutSettings;
   summary: string;
   skills: ResumeBuilderSkills;
   workExperience: ResumeBuilderExperienceItem[];
@@ -153,6 +162,9 @@ export const emptyResumeBuilderData: ResumeBuilderData = {
     linkedin: "",
     github: "",
     portfolio: "",
+  },
+  layout: {
+    density: "comfortable",
   },
   summary: "",
   skills: {

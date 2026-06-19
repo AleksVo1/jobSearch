@@ -42,6 +42,8 @@ export function ResumeBuilderWorkspace({
   const [isGeneratingAi, setIsGeneratingAi] = React.useState(false);
   const [isDirty, setIsDirty] = React.useState(false);
   const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
+  const [layoutPageCount, setLayoutPageCount] = React.useState<number | null>(null);
+  const [layoutWarning, setLayoutWarning] = React.useState<string | null>(null);
   const [aiSuggestions, setAiSuggestions] =
     React.useState<ResumeBuilderAiSuggestions | null>(null);
 
@@ -130,6 +132,47 @@ export function ResumeBuilderWorkspace({
 
     return () => window.clearTimeout(timeoutId);
   }, [isDirty, saveDraft]);
+
+  React.useEffect(() => {
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const response = await fetch(
+          `/api/resume-builder/${documentId}/layout-analysis`,
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              data: draft,
+            }),
+          }
+        );
+
+        const payload = (await response.json().catch(() => null)) as
+          | {
+              error?: string;
+              analysis?: {
+                pageCount?: number;
+                warning?: string | null;
+              };
+            }
+          | null;
+
+        if (!response.ok || !payload?.analysis) {
+          throw new Error(payload?.error ?? "Layout analysis failed.");
+        }
+
+        setLayoutPageCount(payload.analysis.pageCount ?? null);
+        setLayoutWarning(payload.analysis.warning ?? null);
+      } catch {
+        setLayoutPageCount(null);
+        setLayoutWarning(null);
+      }
+    }, 700);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [documentId, draft]);
 
   const handleDownloadPdf = React.useCallback(async () => {
     setIsExporting(true);
@@ -254,6 +297,20 @@ export function ResumeBuilderWorkspace({
         atsScore={atsCheck?.score ?? null}
         atsStatusLabel={atsStatusLabel}
         saveLabel={saveLabel}
+        density={draft.layout.density}
+        onDensityChange={(density) => {
+          setDraft((current) => ({
+            ...current,
+            layout: {
+              ...current.layout,
+              density,
+            },
+          }));
+          setIsDirty(true);
+          setSaveLabel(
+            density === "compact" ? "Compact mode enabled" : "Comfortable mode enabled"
+          );
+        }}
         onSave={() => void saveDraft()}
         onDownload={() => void handleDownloadPdf()}
         onRunAtsCheck={() => void handleRunAtsCheck()}
@@ -295,7 +352,11 @@ export function ResumeBuilderWorkspace({
           />
         </section>
         <section className={cn(activeTab !== "preview" && "hidden md:block")}>
-          <ResumeBuilderPreviewPanel resume={draft} />
+          <ResumeBuilderPreviewPanel
+            resume={draft}
+            pageCount={layoutPageCount}
+            warning={layoutWarning}
+          />
         </section>
         <section className={cn(activeTab !== "ats" && "hidden md:block")}>
           <ResumeBuilderAtsPanel result={atsCheck} isChecking={isChecking} />

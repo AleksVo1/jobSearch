@@ -29,8 +29,12 @@ const PdfViewer = dynamic(
 
 export function ResumeBuilderPreviewPanel({
   resume,
+  pageCount,
+  warning,
 }: {
   resume: ResumeBuilderData;
+  pageCount: number | null;
+  warning: string | null;
 }) {
   return (
     <Card className="border-none bg-[linear-gradient(180deg,#f8fafc_0%,#eef2ff_100%)] ring-1 ring-slate-200/90">
@@ -40,7 +44,19 @@ export function ResumeBuilderPreviewPanel({
           ATS Classic preview uses the same React PDF document as the download action.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
+        {pageCount ? (
+          <div className="text-sm text-slate-600">
+            Current PDF length: <span className="font-medium text-slate-900">{pageCount}</span>{" "}
+            {pageCount === 1 ? "page" : "pages"}
+          </div>
+        ) : null}
+        {warning ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-950">
+            <p className="text-sm font-semibold">ATS Classic length warning</p>
+            <p className="mt-1 text-sm">{warning}</p>
+          </div>
+        ) : null}
         <div className="overflow-hidden rounded-[28px] bg-white p-2 shadow-[0_24px_80px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
           <PdfViewer className="h-[820px] w-full rounded-[22px] border-0">
             <ResumeBuilderPdfDocument resume={resume} />

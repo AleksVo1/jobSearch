@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  resumeBuilderDensities,
   resumeBuilderDocumentStatuses,
   resumeBuilderExportFormats,
   resumeBuilderImportStatuses,
@@ -19,6 +20,10 @@ export const resumeBuilderPersonalInfoSchema = z.object({
   linkedin: z.string().trim().max(300).default(""),
   github: z.string().trim().max(300).default(""),
   portfolio: z.string().trim().max(300).default(""),
+});
+
+export const resumeBuilderLayoutSettingsSchema = z.object({
+  density: z.enum(resumeBuilderDensities).default("comfortable"),
 });
 
 export const resumeBuilderSkillsSchema = z.object({
@@ -78,6 +83,7 @@ export const resumeBuilderProjectItemSchema = z.object({
 
 export const resumeBuilderDataSchema = z.object({
   personalInfo: resumeBuilderPersonalInfoSchema,
+  layout: resumeBuilderLayoutSettingsSchema.default({ density: "comfortable" }),
   summary: z.string().trim().max(3000).default(""),
   skills: resumeBuilderSkillsSchema,
   workExperience: z.array(resumeBuilderExperienceItemSchema).default([]),
