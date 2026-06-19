@@ -20,6 +20,9 @@ import {
 import {
   resumeBuilderDataSchema,
 } from "@/features/resume-builder/schemas";
+import {
+  resumeBuilderAiSuggestionsSchema,
+} from "@/features/resume-builder/ai";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 
 let client: OpenAI | null = null;
@@ -271,6 +274,63 @@ export async function generateResumeBuilderImportParse(input: {
 
   return {
     result: message.parsed as ResumeBuilderData,
+    rawText: message.content ?? JSON.stringify(message.parsed),
+    model: completion.model,
+  };
+}
+
+export async function generateResumeBuilderAiSuggestions(input: {
+  builderData: ResumeBuilderData;
+  atsCheck: AtsCheckResult;
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You improve ATS-friendly QA resumes inside a structured resume builder.",
+          "Use only facts already present in the builder data and ATS result.",
+          "Do not invent companies, dates, tools, achievements, certifications, or technologies.",
+          "Return concise, practical suggestions in English.",
+          "Summary must stay ATS-friendly and QA-focused.",
+          "Skills suggestions may only include real skills already found in the builder data or ATS result.",
+          "Experience bullets should rewrite existing facts more clearly, not add new facts.",
+          "Return JSON only.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          "Builder data:",
+          JSON.stringify(input.builderData, null, 2),
+          "",
+          "ATS check:",
+          JSON.stringify(input.atsCheck, null, 2),
+          "",
+          "Return:",
+          "1. improved summary",
+          "2. grouped skill suggestions as a flat list of true QA skills",
+          "3. improved experience bullets based only on existing facts",
+          "4. final action plan",
+        ].join("\n"),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      resumeBuilderAiSuggestionsSchema,
+      "resume_builder_ai_suggestions"
+    ),
+  });
+
+  const message = completion.choices[0]?.message;
+
+  if (!message?.parsed) {
+    throw new Error("OpenAI did not return builder AI suggestions.");
+  }
+
+  return {
+    result: message.parsed,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
   };

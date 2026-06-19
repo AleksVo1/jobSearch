@@ -4,10 +4,12 @@ import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import type { AtsCheckResult } from "@/features/ats/types";
+import type { ResumeBuilderAiSuggestions } from "@/features/resume-builder/ai";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { cn } from "@/lib/utils";
 import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
+import { ResumeBuilderAiPanel } from "@/components/resume-builder/resume-builder-ai-panel";
 import { ResumeBuilderEditorPanel } from "@/components/resume-builder/resume-builder-editor-panel";
 import { ResumeBuilderImportPanel } from "@/components/resume-builder/resume-builder-import-panel";
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
@@ -17,6 +19,7 @@ const tabs = [
   { id: "edit", label: "Edit" },
   { id: "preview", label: "Preview" },
   { id: "ats", label: "ATS" },
+  { id: "ai", label: "AI" },
 ] as const;
 
 type WorkspaceTab = (typeof tabs)[number]["id"];
@@ -36,8 +39,11 @@ export function ResumeBuilderWorkspace({
   const [isSaving, setIsSaving] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
   const [isChecking, setIsChecking] = React.useState(false);
+  const [isGeneratingAi, setIsGeneratingAi] = React.useState(false);
   const [isDirty, setIsDirty] = React.useState(false);
   const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
+  const [aiSuggestions, setAiSuggestions] =
+    React.useState<ResumeBuilderAiSuggestions | null>(null);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
     const messages: string[] = [];
@@ -199,6 +205,41 @@ export function ResumeBuilderWorkspace({
     }
   }, [documentId, draft]);
 
+  const handleGenerateAi = React.useCallback(async () => {
+    setIsGeneratingAi(true);
+
+    try {
+      const response = await fetch(
+        `/api/resume-builder/${documentId}/ai/suggestions`,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            data: draft,
+          }),
+        }
+      );
+
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; suggestions?: ResumeBuilderAiSuggestions }
+        | null;
+
+      if (!response.ok || !payload?.suggestions) {
+        throw new Error(payload?.error ?? "AI suggestions failed.");
+      }
+
+      setAiSuggestions(payload.suggestions);
+    } catch (error) {
+      setSaveLabel(
+        error instanceof Error ? error.message : "AI suggestions failed"
+      );
+    } finally {
+      setIsGeneratingAi(false);
+    }
+  }, [documentId, draft]);
+
   const atsStatusLabel = atsCheck
     ? atsCheck.status.replace("_", " ")
     : "Not checked";
@@ -258,6 +299,62 @@ export function ResumeBuilderWorkspace({
         </section>
         <section className={cn(activeTab !== "ats" && "hidden md:block")}>
           <ResumeBuilderAtsPanel result={atsCheck} isChecking={isChecking} />
+        </section>
+        <section className={cn(activeTab !== "ai" && "hidden md:block")}>
+          <ResumeBuilderAiPanel
+            suggestions={aiSuggestions}
+            isGenerating={isGeneratingAi}
+            onGenerate={() => void handleGenerateAi()}
+            onApplySummary={() => {
+              if (!aiSuggestions) {
+                return;
+              }
+
+              setDraft((current) => ({
+                ...current,
+                summary: aiSuggestions.summary,
+              }));
+              setIsDirty(true);
+              setSaveLabel("AI summary applied");
+            }}
+            onApplySkills={() => {
+              if (!aiSuggestions) {
+                return;
+              }
+
+              setDraft((current) => ({
+                ...current,
+                skills: {
+                  ...current.skills,
+                  other: Array.from(
+                    new Set([...current.skills.other, ...aiSuggestions.skills])
+                  ),
+                },
+              }));
+              setIsDirty(true);
+              setSaveLabel("AI skill suggestions applied");
+            }}
+            onApplyExperience={() => {
+              if (!aiSuggestions || draft.workExperience.length === 0) {
+                return;
+              }
+
+              setDraft((current) => ({
+                ...current,
+                workExperience: current.workExperience.map((item, index) =>
+                  index === 0
+                    ? {
+                        ...item,
+                        bullets: aiSuggestions.experienceBullets,
+                      }
+                    : item
+                ),
+              }));
+              setIsDirty(true);
+              setSaveLabel("AI experience bullets applied");
+            }}
+            onClear={() => setAiSuggestions(null)}
+          />
         </section>
       </div>
     </div>
