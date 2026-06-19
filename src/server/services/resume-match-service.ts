@@ -45,24 +45,21 @@ function parseStoredResumeMatch(value: unknown) {
   return parsed.success ? parsed.data : null;
 }
 
-export async function getResumeMatchForVacancy(vacancyId: string) {
+export async function getResumeMatchForVacancyUsingResume(
+  vacancyId: string,
+  resume: NonNullable<Awaited<ReturnType<typeof getActiveResume>>>
+) {
   const vacancy = await getVacancyById(vacancyId);
 
   if (!vacancy) {
     throw new Error("Vacancy not found.");
   }
 
-  const activeResume = await getActiveResume();
-
-  if (!activeResume) {
-    throw new Error("Upload and activate a resume before comparing.");
-  }
-
-  const resumeText = await ensureResumeExtractedText(activeResume);
+  const resumeText = await ensureResumeExtractedText(resume);
   const inputHash = buildResumeMatchInputHash({
     vacancy,
-    resumeId: activeResume.id,
-    resumeUpdatedAt: activeResume.updatedAt,
+    resumeId: resume.id,
+    resumeUpdatedAt: resume.updatedAt,
     resumeText,
   });
 
@@ -72,7 +69,7 @@ export async function getResumeMatchForVacancy(vacancyId: string) {
   if (cached && cachedResult) {
     return {
       cached: true,
-      resumeId: activeResume.id,
+      resumeId: resume.id,
       result: cachedResult,
     };
   }
@@ -87,7 +84,7 @@ export async function getResumeMatchForVacancy(vacancyId: string) {
   await createAiOutput({
     type: "resume_match",
     vacancyId: vacancy.id,
-    resumeId: activeResume.id,
+    resumeId: resume.id,
     inputHash,
     model: generated.model,
     rawText: generated.rawText,
@@ -96,9 +93,19 @@ export async function getResumeMatchForVacancy(vacancyId: string) {
 
   return {
     cached: false,
-    resumeId: activeResume.id,
+    resumeId: resume.id,
     result: generated.result satisfies ResumeMatchResult,
   };
+}
+
+export async function getResumeMatchForVacancy(vacancyId: string) {
+  const activeResume = await getActiveResume();
+
+  if (!activeResume) {
+    throw new Error("Upload and activate a resume before comparing.");
+  }
+
+  return getResumeMatchForVacancyUsingResume(vacancyId, activeResume);
 }
 
 export async function getCachedResumeMatchForVacancy(vacancyId: string) {

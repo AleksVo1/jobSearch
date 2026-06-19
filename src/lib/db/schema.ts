@@ -60,6 +60,14 @@ export const aiOutputTypeEnum = pgEnum("ai_output_type", [
   "vacancy_summary",
   "resume_match",
   "cover_letter",
+  "resume_ats_improvements",
+]);
+
+export const atsCheckStatusEnum = pgEnum("ats_check_status", [
+  "excellent",
+  "good",
+  "medium",
+  "high_risk",
 ]);
 
 export const aiOutputStatusEnum = pgEnum("ai_output_status", [
@@ -328,6 +336,41 @@ export const resumes = pgTable(
   (table) => [
     index("resumes_owner_key_idx").on(table.ownerKey),
     index("resumes_owner_active_idx").on(table.ownerKey, table.isActive),
+  ]
+);
+
+export const atsChecks = pgTable(
+  "ats_checks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    resumeId: uuid("resume_id")
+      .notNull()
+      .references(() => resumes.id, { onDelete: "cascade" }),
+    score: integer("score").notNull(),
+    status: atsCheckStatusEnum("status").notNull(),
+    summary: text("summary").notNull(),
+    goodPoints: jsonb("good_points").notNull().default([]),
+    issues: jsonb("issues").notNull().default([]),
+    improvements: jsonb("improvements").notNull().default([]),
+    detectedSkills: text("detected_skills").array().notNull().default([]),
+    missingRecommendedSkills: text("missing_recommended_skills")
+      .array()
+      .notNull()
+      .default([]),
+    extractedTextPreview: text("extracted_text_preview"),
+    parsedDataPreview: jsonb("parsed_data_preview").notNull(),
+    inputHash: text("input_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("ats_checks_resume_hash_uq").on(table.resumeId, table.inputHash),
+    index("ats_checks_owner_resume_idx").on(table.ownerKey, table.resumeId),
   ]
 );
 

@@ -1,8 +1,9 @@
 import { desc, eq } from "drizzle-orm";
 
+import type { ResumeFileType } from "@/features/resume/types";
 import { getDb } from "@/lib/db";
 import { resumes } from "@/lib/db/schema";
-import { extractTextFromPdfBuffer } from "@/server/services/pdf-resume-extraction";
+import { extractTextFromResumeBuffer } from "@/server/services/resume-text-extractor-service";
 
 const DEFAULT_OWNER_KEY = "default";
 
@@ -38,6 +39,7 @@ export async function listResumes(ownerKey = DEFAULT_OWNER_KEY) {
 
 export async function saveUploadedResume(input: {
   fileName: string;
+  fileType: ResumeFileType;
   fileUrl: string;
   fileSizeBytes: number;
   extractedText: string;
@@ -61,7 +63,7 @@ export async function saveUploadedResume(input: {
         .values({
           ownerKey,
           fileName: input.fileName,
-          fileType: "pdf",
+          fileType: input.fileType,
           fileUrl: input.fileUrl,
           fileSizeBytes: input.fileSizeBytes,
           extractedText: input.extractedText,
@@ -84,6 +86,30 @@ export async function saveUploadedResume(input: {
 export async function getActiveResume(ownerKey = DEFAULT_OWNER_KEY) {
   const items = await listResumes(ownerKey);
   return items.find((item) => item.isActive) ?? null;
+}
+
+export async function getResumeById(id: string, ownerKey = DEFAULT_OWNER_KEY) {
+  const db = getDb();
+
+  try {
+    const [resume] = await db
+      .select()
+      .from(resumes)
+      .where(eq(resumes.id, id))
+      .limit(1);
+
+    if (!resume || resume.ownerKey !== ownerKey) {
+      return null;
+    }
+
+    return resume;
+  } catch (error) {
+    if (isMissingResumesTableError(error)) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 export async function updateResumeExtractedText(
@@ -126,7 +152,10 @@ export async function ensureResumeExtractedText(
   }
 
   const arrayBuffer = await response.arrayBuffer();
-  const extractedText = await extractTextFromPdfBuffer(Buffer.from(arrayBuffer));
+  const extractedText = await extractTextFromResumeBuffer(
+    Buffer.from(arrayBuffer),
+    resume.fileType
+  );
 
   await updateResumeExtractedText(resume.id, extractedText);
 

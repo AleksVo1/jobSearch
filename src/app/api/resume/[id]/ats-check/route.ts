@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+
+import { getLatestAtsCheckForResume, runAtsCheckForResume } from "@/server/services/ats-check-service";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+
+  try {
+    const atsCheck = await getLatestAtsCheckForResume(id);
+
+    if (!atsCheck) {
+      return NextResponse.json({ atsCheck: null }, { status: 404 });
+    }
+
+    return NextResponse.json({ atsCheck });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error ? error.message : "Could not load ATS check.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+
+  try {
+    const atsCheck = await runAtsCheckForResume(id);
+    return NextResponse.json({ atsCheck });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error ? error.message : "Could not run ATS check.",
+      },
+      { status: 500 }
+    );
+  }
+}

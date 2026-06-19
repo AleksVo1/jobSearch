@@ -3,6 +3,13 @@ import { zodResponseFormat } from "openai/helpers/zod";
 
 import { getAiEnv } from "@/env";
 import {
+  atsAiImprovementResultSchema,
+} from "@/features/ats/schemas";
+import type {
+  AtsAiImprovementResult,
+  AtsCheckResult,
+} from "@/features/ats/types";
+import {
   type CoverLetterResult,
   coverLetterResultSchema,
 } from "@/features/ai/cover-letter";
@@ -155,6 +162,64 @@ export async function generateCoverLetter(input: {
 
   return {
     result: message.parsed as CoverLetterResult,
+    rawText: message.content ?? JSON.stringify(message.parsed),
+    model: completion.model,
+  };
+}
+
+export async function generateResumeAtsImprovements(input: {
+  resumeText: string;
+  atsCheck: AtsCheckResult;
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You are an experienced ATS resume reviewer and QA career assistant.",
+          "Return the answer in Ukrainian.",
+          "Use only information from the resume and ATS check result.",
+          "Do not invent experience, tools, achievements, certifications, or technologies.",
+          "If a skill is missing, say that it is not found.",
+          "Give practical improvements and ready-to-use resume fragments.",
+          "Focus on QA Engineer, Manual QA, Automation QA, API testing, web testing and mobile testing roles.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          "Resume text:",
+          input.resumeText,
+          "",
+          "ATS check result:",
+          JSON.stringify(input.atsCheck, null, 2),
+          "",
+          "Return:",
+          "1. Improved Summary",
+          "2. Improved Skills block",
+          "3. Improved Experience bullets",
+          "4. Keywords that can be added if they are true",
+          "5. What should not be added because it is not found in the resume",
+          "6. Final short action plan",
+        ].join("\n"),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      atsAiImprovementResultSchema,
+      "resume_ats_improvements"
+    ),
+  });
+
+  const message = completion.choices[0]?.message;
+
+  if (!message?.parsed) {
+    throw new Error("OpenAI did not return ATS improvement suggestions.");
+  }
+
+  return {
+    result: message.parsed as AtsAiImprovementResult,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
   };
