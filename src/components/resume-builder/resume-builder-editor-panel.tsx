@@ -96,6 +96,7 @@ export function ResumeBuilderEditorPanel({
     summary: true,
     skills: true,
     experience: true,
+    education: true,
     languages: true,
     certifications: true,
     projects: true,
@@ -663,6 +664,10 @@ export function ResumeBuilderEditorPanel({
         title="Education"
         description="Use clean institution and year fields for ATS readability."
         icon={GraduationCapIcon}
+        isOpen={sectionOpen.education}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, education: !current.education }))
+        }
       >
         <div className="flex justify-end">
           <Button
