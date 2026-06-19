@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
+import { pdf } from "@react-pdf/renderer";
 
 import { Button } from "@/components/ui/button";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { cn } from "@/lib/utils";
 import { ResumeBuilderEditorPanel } from "@/components/resume-builder/resume-builder-editor-panel";
+import { ResumeBuilderPdfDocument } from "@/components/resume-builder/resume-builder-pdf-document";
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
 import { ResumeBuilderTopBar } from "@/components/resume-builder/resume-builder-top-bar";
 
@@ -30,6 +32,7 @@ export function ResumeBuilderWorkspace({
   const [draft, setDraft] = React.useState(resume);
   const [saveLabel, setSaveLabel] = React.useState("Draft loaded");
   const [isSaving, setIsSaving] = React.useState(false);
+  const [isExporting, setIsExporting] = React.useState(false);
   const [isDirty, setIsDirty] = React.useState(false);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
@@ -118,13 +121,37 @@ export function ResumeBuilderWorkspace({
     return () => window.clearTimeout(timeoutId);
   }, [isDirty, saveDraft]);
 
+  const handleDownloadPdf = React.useCallback(async () => {
+    setIsExporting(true);
+
+    try {
+      const blob = await pdf(
+        <ResumeBuilderPdfDocument resume={draft} />
+      ).toBlob();
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = blobUrl;
+      anchor.download = `${title.trim() || "ats-resume"}.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      setSaveLabel(
+        error instanceof Error ? error.message : "PDF export failed"
+      );
+    } finally {
+      setIsExporting(false);
+    }
+  }, [draft, title]);
+
   return (
     <div className="flex flex-col gap-6">
       <ResumeBuilderTopBar
         title={title}
         isSaving={isSaving}
+        isExporting={isExporting}
         saveLabel={saveLabel}
         onSave={() => void saveDraft()}
+        onDownload={() => void handleDownloadPdf()}
       />
 
       <div className="flex gap-2 md:hidden">

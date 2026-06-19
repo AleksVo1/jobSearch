@@ -13,13 +13,17 @@ import { Card, CardContent } from "@/components/ui/card";
 export function ResumeBuilderTopBar({
   title,
   isSaving,
+  isExporting,
   saveLabel,
   onSave,
+  onDownload,
 }: {
   title: string;
   isSaving: boolean;
+  isExporting: boolean;
   saveLabel: string;
   onSave: () => void;
+  onDownload: () => void;
 }) {
   return (
     <Card className="border-none bg-[linear-gradient(135deg,#fff7ed_0%,#fef3c7_40%,#e0f2fe_100%)] ring-1 ring-amber-200/80">
@@ -59,9 +63,9 @@ export function ResumeBuilderTopBar({
             <EyeIcon data-icon="inline-start" />
             Preview PDF
           </Button>
-          <Button>
+          <Button type="button" onClick={onDownload} disabled={isExporting}>
             <DownloadIcon data-icon="inline-start" />
-            Download PDF
+            {isExporting ? "Preparing PDF..." : "Download PDF"}
           </Button>
         </div>
       </CardContent>
