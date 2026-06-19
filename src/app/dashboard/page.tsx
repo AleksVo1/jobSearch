@@ -30,7 +30,7 @@ export default async function DashboardPage() {
     },
     {
       title: "Good matches",
-      description: "Roles that look most relevant for QA candidates.",
+      description: "Roles that look most relevant for your search.",
       icon: SearchCheckIcon,
       status: String(stats.relevant),
     },
