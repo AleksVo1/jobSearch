@@ -53,9 +53,9 @@ export default async function DashboardPage() {
       <section className="grid gap-4 xl:grid-cols-[1.45fr_0.95fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1d4ed8_58%,#60a5fa_100%)] text-white ring-0">
           <CardHeader>
-            <CardTitle className="text-2xl">Vacancy UI is now connected to live data</CardTitle>
+            <CardTitle className="text-2xl">Your job search in one workspace</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
-              The app now shows a real vacancy list and detail view, so you can browse live openings instead of static placeholders.
+              Track fresh openings, review the most relevant roles faster, and manage everything from search to resume matching in one place.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -78,16 +78,16 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Live product summary</CardTitle>
+            <CardTitle>Overview</CardTitle>
             <CardDescription>
-              The dashboard reflects live openings, helpful filters, and a real vacancy detail flow.
+              A quick view of what matters most right now.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
-            <p>Browse current openings from connected job sources.</p>
-            <p>See the best-fit roles first with QA-focused sorting.</p>
-            <p>Review each vacancy in a dedicated detail page.</p>
-            <p>Move from search to application faster with a live feed.</p>
+            <p>Check how many roles are currently available.</p>
+            <p>See the most relevant matches first.</p>
+            <p>Keep an eye on remote opportunities.</p>
+            <p>Start with the newest vacancies added today.</p>
           </CardContent>
         </Card>
       </section>

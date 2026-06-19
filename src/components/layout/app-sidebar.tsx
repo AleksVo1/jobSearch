@@ -62,25 +62,17 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="gap-3 px-3 py-4 group-data-[collapsible=icon]:px-2">
-        <div className="flex items-center gap-3 rounded-xl bg-sidebar-primary px-3 py-3 text-sidebar-primary-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/14 ring-1 ring-white/15 group-data-[collapsible=icon]:size-8">
+      <SidebarHeader className="px-3 py-4 group-data-[collapsible=icon]:px-2">
+        <div className="flex justify-center">
+          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl group-data-[collapsible=icon]:size-10">
             <Image
               src="/site-logo.png"
               alt="AI Resume Job Search Service"
-              width={40}
-              height={40}
+              width={48}
+              height={48}
               className="h-full w-full object-cover"
               priority
             />
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-sm font-semibold">
-              AI Resume
-            </span>
-            <span className="truncate text-xs text-sidebar-primary-foreground/75">
-              Job Search Service
-            </span>
           </div>
         </div>
       </SidebarHeader>
