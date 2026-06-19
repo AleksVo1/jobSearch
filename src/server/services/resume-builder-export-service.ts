@@ -92,6 +92,7 @@ export async function exportResumeBuilderPdf(input: {
         documentId: document.document.id,
         versionId: document.activeVersion.id,
         title: document.document.title,
+        templateId: document.document.templateId,
         data: document.activeVersion.data,
       })
     )
@@ -117,7 +118,10 @@ export async function exportResumeBuilderPdf(input: {
       return mapExportRecord(existing);
     }
 
-    const pdfBuffer = await renderResumeBuilderPdfBuffer(document.activeVersion.data);
+    const pdfBuffer = await renderResumeBuilderPdfBuffer({
+      resume: document.activeVersion.data,
+      templateId: document.document.templateId as "ats-classic" | "modern-two-column",
+    });
     const blob = await uploadResumeBuilderPdf({
       documentId: document.document.id,
       fileName,
@@ -154,7 +158,10 @@ export async function exportResumeBuilderPdf(input: {
         return existing;
       }
 
-      const pdfBuffer = await renderResumeBuilderPdfBuffer(document.activeVersion.data);
+      const pdfBuffer = await renderResumeBuilderPdfBuffer({
+        resume: document.activeVersion.data,
+        templateId: document.document.templateId as "ats-classic" | "modern-two-column",
+      });
       const blob = await uploadResumeBuilderPdf({
         documentId: document.document.id,
         fileName,

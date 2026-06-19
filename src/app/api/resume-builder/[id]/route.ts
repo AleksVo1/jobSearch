@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
+import {
+  resumeBuilderDataSchema,
+  resumeBuilderTemplateIdSchema,
+} from "@/features/resume-builder/schemas";
 import {
   deleteResumeBuilderDocument,
   getResumeBuilderDocumentById,
@@ -43,13 +46,19 @@ export async function PUT(
   try {
     const body = (await request.json()) as {
       title?: string;
+      templateId?: unknown;
       data?: unknown;
     };
 
     const data = resumeBuilderDataSchema.parse(body.data);
+    const templateId =
+      body.templateId === undefined
+        ? undefined
+        : resumeBuilderTemplateIdSchema.parse(body.templateId);
     const document = await saveResumeBuilderDraft({
       documentId: id,
       title: body.title,
+      templateId,
       data,
     });
 

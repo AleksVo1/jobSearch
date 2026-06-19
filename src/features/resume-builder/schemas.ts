@@ -5,6 +5,7 @@ import {
   resumeBuilderDocumentStatuses,
   resumeBuilderExportFormats,
   resumeBuilderImportStatuses,
+  resumeBuilderTemplateIds,
   resumeBuilderVersionSources,
 } from "@/features/resume-builder/types";
 
@@ -20,10 +21,23 @@ export const resumeBuilderPersonalInfoSchema = z.object({
   linkedin: z.string().trim().max(300).default(""),
   github: z.string().trim().max(300).default(""),
   portfolio: z.string().trim().max(300).default(""),
+  photoUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (value) =>
+        !value ||
+        value.startsWith("https://") ||
+        value.startsWith("http://"),
+      "Photo URL must start with http:// or https://"
+    )
+    .default(""),
 });
 
 export const resumeBuilderLayoutSettingsSchema = z.object({
   density: z.enum(resumeBuilderDensities).default("comfortable"),
+  showPhotoInPdf: z.boolean().default(false),
 });
 
 export const resumeBuilderSkillsSchema = z.object({
@@ -64,13 +78,30 @@ export const resumeBuilderLanguageItemSchema = z.object({
   level: z.string().trim().max(100).default(""),
 });
 
-export const resumeBuilderCertificationItemSchema = z.object({
-  id: z.string().trim().min(1).max(100),
-  name: z.string().trim().max(200).default(""),
-  issuer: z.string().trim().max(200).default(""),
-  date: z.string().trim().max(50).default(""),
-  url: z.string().trim().max(300).default(""),
-});
+export const resumeBuilderCertificationItemSchema = z
+  .object({
+    id: z.string().trim().min(1).max(100),
+    name: z.string().trim().max(200).default(""),
+    issuer: z.string().trim().max(200).default(""),
+    date: z.string().trim().max(50).default(""),
+    credentialUrl: z
+      .string()
+      .trim()
+      .max(500)
+      .refine(
+        (value) =>
+          !value ||
+          value.startsWith("https://") ||
+          value.startsWith("http://"),
+        "Certificate URL must start with http:// or https://"
+      )
+      .default(""),
+    url: z.string().trim().max(500).optional(),
+  })
+  .transform(({ url, credentialUrl, ...rest }) => ({
+    ...rest,
+    credentialUrl: credentialUrl || url || "",
+  }));
 
 export const resumeBuilderProjectItemSchema = z.object({
   id: z.string().trim().min(1).max(100),
@@ -83,7 +114,10 @@ export const resumeBuilderProjectItemSchema = z.object({
 
 export const resumeBuilderDataSchema = z.object({
   personalInfo: resumeBuilderPersonalInfoSchema,
-  layout: resumeBuilderLayoutSettingsSchema.default({ density: "comfortable" }),
+  layout: resumeBuilderLayoutSettingsSchema.default({
+    density: "comfortable",
+    showPhotoInPdf: false,
+  }),
   summary: z.string().trim().max(3000).default(""),
   skills: resumeBuilderSkillsSchema,
   workExperience: z.array(resumeBuilderExperienceItemSchema).default([]),
@@ -152,3 +186,5 @@ export const resumeBuilderExportRecordSchema = z.object({
   inputHash: z.string().trim().min(1).max(128),
   createdAt: z.string().datetime(),
 });
+
+export const resumeBuilderTemplateIdSchema = z.enum(resumeBuilderTemplateIds);

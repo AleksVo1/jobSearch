@@ -12,6 +12,7 @@ export function ResumeBuilderAiPanel({
   suggestions,
   isGenerating,
   onGenerate,
+  onApplyAll,
   onApplySummary,
   onApplySkills,
   onApplyExperience,
@@ -20,6 +21,7 @@ export function ResumeBuilderAiPanel({
   suggestions: ResumeBuilderAiSuggestions | null;
   isGenerating: boolean;
   onGenerate: () => void;
+  onApplyAll: () => void;
   onApplySummary: () => void;
   onApplySkills: () => void;
   onApplyExperience: () => void;
@@ -45,6 +47,12 @@ export function ResumeBuilderAiPanel({
               Clear
             </Button>
           ) : null}
+          {suggestions ? (
+            <Button type="button" variant="outline" onClick={onApplyAll}>
+              <CheckIcon data-icon="inline-start" />
+              Apply All To Resume
+            </Button>
+          ) : null}
         </div>
 
         {!suggestions ? (
@@ -60,7 +68,7 @@ export function ResumeBuilderAiPanel({
                 <p className="font-medium text-slate-900">Improved Summary</p>
                 <Button type="button" variant="outline" onClick={onApplySummary}>
                   <CheckIcon data-icon="inline-start" />
-                  Apply
+                  Apply To Resume
                 </Button>
               </div>
               <p className="text-sm text-slate-700">{suggestions.summary}</p>
@@ -71,7 +79,7 @@ export function ResumeBuilderAiPanel({
                 <p className="font-medium text-slate-900">Skill Suggestions</p>
                 <Button type="button" variant="outline" onClick={onApplySkills}>
                   <CheckIcon data-icon="inline-start" />
-                  Apply
+                  Apply To Resume
                 </Button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -88,7 +96,7 @@ export function ResumeBuilderAiPanel({
                 <p className="font-medium text-slate-900">Experience Bullet Suggestions</p>
                 <Button type="button" variant="outline" onClick={onApplyExperience}>
                   <CheckIcon data-icon="inline-start" />
-                  Apply
+                  Apply To Resume
                 </Button>
               </div>
               <ul className="space-y-2 text-sm text-slate-700">

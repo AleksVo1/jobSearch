@@ -14,6 +14,7 @@ export default async function ResumeBuilderPage() {
   return (
     <ResumeBuilderWorkspace
       documentId={draft.document.id}
+      templateId={draft.document.templateId as "ats-classic" | "modern-two-column"}
       title={draft.document.title}
       resume={draft.activeVersion?.data ?? emptyResumeBuilderData}
     />

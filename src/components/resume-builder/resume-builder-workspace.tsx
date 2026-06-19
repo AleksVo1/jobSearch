@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { startTransition, useDeferredValue } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { AtsCheckResult } from "@/features/ats/types";
@@ -26,14 +27,18 @@ type WorkspaceTab = (typeof tabs)[number]["id"];
 
 export function ResumeBuilderWorkspace({
   documentId,
+  templateId,
   resume,
   title,
 }: {
   documentId: string;
+  templateId: "ats-classic" | "modern-two-column";
   resume: ResumeBuilderData;
   title: string;
 }) {
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("edit");
+  const [selectedTemplateId, setSelectedTemplateId] =
+    React.useState<"ats-classic" | "modern-two-column">(templateId);
   const [draft, setDraft] = React.useState(resume);
   const [saveLabel, setSaveLabel] = React.useState("Draft loaded");
   const [isSaving, setIsSaving] = React.useState(false);
@@ -44,8 +49,11 @@ export function ResumeBuilderWorkspace({
   const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
   const [layoutPageCount, setLayoutPageCount] = React.useState<number | null>(null);
   const [layoutWarning, setLayoutWarning] = React.useState<string | null>(null);
+  const [atsTemplateWarning, setAtsTemplateWarning] = React.useState<string | null>(null);
   const [aiSuggestions, setAiSuggestions] =
     React.useState<ResumeBuilderAiSuggestions | null>(null);
+  const deferredDraft = useDeferredValue(draft);
+  const deferredTemplateId = useDeferredValue(selectedTemplateId);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
     const messages: string[] = [];
@@ -98,6 +106,7 @@ export function ResumeBuilderWorkspace({
         },
         body: JSON.stringify({
           title,
+          templateId: selectedTemplateId,
           data: draft,
         }),
       });
@@ -119,7 +128,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsSaving(false);
     }
-  }, [documentId, draft, title]);
+  }, [documentId, draft, selectedTemplateId, title]);
 
   React.useEffect(() => {
     if (!isDirty) {
@@ -144,7 +153,8 @@ export function ResumeBuilderWorkspace({
               "content-type": "application/json",
             },
             body: JSON.stringify({
-              data: draft,
+              data: deferredDraft,
+              templateId: deferredTemplateId,
             }),
           }
         );
@@ -155,6 +165,7 @@ export function ResumeBuilderWorkspace({
               analysis?: {
                 pageCount?: number;
                 warning?: string | null;
+                atsWarning?: string | null;
               };
             }
           | null;
@@ -165,14 +176,16 @@ export function ResumeBuilderWorkspace({
 
         setLayoutPageCount(payload.analysis.pageCount ?? null);
         setLayoutWarning(payload.analysis.warning ?? null);
+        setAtsTemplateWarning(payload.analysis.atsWarning ?? null);
       } catch {
         setLayoutPageCount(null);
         setLayoutWarning(null);
+        setAtsTemplateWarning(null);
       }
     }, 700);
 
     return () => window.clearTimeout(timeoutId);
-  }, [documentId, draft]);
+  }, [deferredDraft, deferredTemplateId, documentId]);
 
   const handleDownloadPdf = React.useCallback(async () => {
     setIsExporting(true);
@@ -185,6 +198,7 @@ export function ResumeBuilderWorkspace({
         },
         body: JSON.stringify({
           title,
+          templateId: selectedTemplateId,
           data: draft,
         }),
       });
@@ -216,7 +230,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsExporting(false);
     }
-  }, [documentId, draft, title]);
+  }, [documentId, draft, selectedTemplateId, title]);
 
   const handleRunAtsCheck = React.useCallback(async () => {
     setIsChecking(true);
@@ -291,6 +305,7 @@ export function ResumeBuilderWorkspace({
     <div className="flex flex-col gap-6">
       <ResumeBuilderTopBar
         title={title}
+        templateId={selectedTemplateId}
         isSaving={isSaving}
         isExporting={isExporting}
         isChecking={isChecking}
@@ -298,6 +313,15 @@ export function ResumeBuilderWorkspace({
         atsStatusLabel={atsStatusLabel}
         saveLabel={saveLabel}
         density={draft.layout.density}
+        onTemplateChange={(nextTemplateId) => {
+          setSelectedTemplateId(nextTemplateId);
+          setIsDirty(true);
+          setSaveLabel(
+            nextTemplateId === "modern-two-column"
+              ? "Modern Two Column selected"
+              : "ATS Classic selected"
+          );
+        }}
         onDensityChange={(density) => {
           setDraft((current) => ({
             ...current,
@@ -312,6 +336,7 @@ export function ResumeBuilderWorkspace({
           );
         }}
         onSave={() => void saveDraft()}
+        onPreview={() => setActiveTab("preview")}
         onDownload={() => void handleDownloadPdf()}
         onRunAtsCheck={() => void handleRunAtsCheck()}
       />
@@ -325,13 +350,16 @@ export function ResumeBuilderWorkspace({
         }}
       />
 
-      <div className="flex gap-2 md:hidden">
+      <div className="flex flex-wrap gap-2">
         {tabs.map((tab) => (
           <Button
             key={tab.id}
             type="button"
             variant={activeTab === tab.id ? "default" : "outline"}
-            className="flex-1"
+            className={cn(
+              "min-w-24",
+              activeTab === tab.id && "ring-2 ring-slate-900/20"
+            )}
             onClick={() => setActiveTab(tab.id)}
           >
             {tab.label}
@@ -339,9 +367,10 @@ export function ResumeBuilderWorkspace({
         ))}
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
-        <section className={cn(activeTab !== "edit" && "hidden md:block")}>
+      <div className="flex flex-col gap-6">
+        <section className={cn(activeTab !== "edit" && "hidden")}>
           <ResumeBuilderEditorPanel
+            documentId={documentId}
             resume={draft}
             validationMessages={validationMessages}
             onChange={(next) => {
@@ -351,68 +380,108 @@ export function ResumeBuilderWorkspace({
             }}
           />
         </section>
-        <section className={cn(activeTab !== "preview" && "hidden md:block")}>
+        <section className={cn(activeTab !== "preview" && "hidden")}>
           <ResumeBuilderPreviewPanel
-            resume={draft}
+            resume={deferredDraft}
+            templateId={deferredTemplateId}
             pageCount={layoutPageCount}
             warning={layoutWarning}
+            atsWarning={atsTemplateWarning}
           />
         </section>
-        <section className={cn(activeTab !== "ats" && "hidden md:block")}>
+        <section className={cn(activeTab !== "ats" && "hidden")}>
           <ResumeBuilderAtsPanel result={atsCheck} isChecking={isChecking} />
         </section>
-        <section className={cn(activeTab !== "ai" && "hidden md:block")}>
+        <section className={cn(activeTab !== "ai" && "hidden")}>
           <ResumeBuilderAiPanel
             suggestions={aiSuggestions}
             isGenerating={isGeneratingAi}
             onGenerate={() => void handleGenerateAi()}
+            onApplyAll={() => {
+              if (!aiSuggestions) {
+                return;
+              }
+
+              startTransition(() => {
+                setDraft((current) => ({
+                  ...current,
+                  summary: aiSuggestions.summary,
+                  skills: {
+                    ...current.skills,
+                    other: Array.from(
+                      new Set([...current.skills.other, ...aiSuggestions.skills])
+                    ),
+                  },
+                  workExperience: current.workExperience.map((item, index) =>
+                    index === 0
+                      ? {
+                          ...item,
+                          bullets: aiSuggestions.experienceBullets,
+                        }
+                      : item
+                  ),
+                }));
+                setActiveTab("edit");
+                setIsDirty(true);
+                setSaveLabel("AI suggestions applied to resume");
+              });
+            }}
             onApplySummary={() => {
               if (!aiSuggestions) {
                 return;
               }
 
-              setDraft((current) => ({
-                ...current,
-                summary: aiSuggestions.summary,
-              }));
-              setIsDirty(true);
-              setSaveLabel("AI summary applied");
+              startTransition(() => {
+                setDraft((current) => ({
+                  ...current,
+                  summary: aiSuggestions.summary,
+                }));
+                setActiveTab("edit");
+                setIsDirty(true);
+                setSaveLabel("AI summary applied to resume");
+              });
             }}
             onApplySkills={() => {
               if (!aiSuggestions) {
                 return;
               }
 
-              setDraft((current) => ({
-                ...current,
-                skills: {
-                  ...current.skills,
-                  other: Array.from(
-                    new Set([...current.skills.other, ...aiSuggestions.skills])
-                  ),
-                },
-              }));
-              setIsDirty(true);
-              setSaveLabel("AI skill suggestions applied");
+              startTransition(() => {
+                setDraft((current) => ({
+                  ...current,
+                  skills: {
+                    ...current.skills,
+                    other: Array.from(
+                      new Set([...current.skills.other, ...aiSuggestions.skills])
+                    ),
+                  },
+                }));
+                setActiveTab("edit");
+                setIsDirty(true);
+                setSaveLabel("AI skill suggestions applied to resume");
+              });
             }}
             onApplyExperience={() => {
               if (!aiSuggestions || draft.workExperience.length === 0) {
                 return;
               }
 
-              setDraft((current) => ({
-                ...current,
-                workExperience: current.workExperience.map((item, index) =>
-                  index === 0
-                    ? {
-                        ...item,
-                        bullets: aiSuggestions.experienceBullets,
-                      }
-                    : item
-                ),
-              }));
-              setIsDirty(true);
-              setSaveLabel("AI experience bullets applied");
+              startTransition(() => {
+                setDraft((current) => ({
+                  ...current,
+                  workExperience: current.workExperience.map((item, index) =>
+                    index === 0
+                      ? {
+                          ...item,
+                          bullets: aiSuggestions.experienceBullets,
+                        }
+                      : item
+                  ),
+                }));
+                setActiveTab("edit");
+                setIsDirty(true);
+                setSaveLabel("AI experience bullets applied to resume");
+              });
             }}
             onClear={() => setAiSuggestions(null)}
           />

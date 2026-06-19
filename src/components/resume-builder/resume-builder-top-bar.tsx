@@ -13,6 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export function ResumeBuilderTopBar({
   title,
+  templateId,
   isSaving,
   isExporting,
   isChecking,
@@ -20,12 +21,15 @@ export function ResumeBuilderTopBar({
   atsStatusLabel,
   saveLabel,
   density,
+  onTemplateChange,
   onDensityChange,
   onSave,
+  onPreview,
   onDownload,
   onRunAtsCheck,
 }: {
   title: string;
+  templateId: "ats-classic" | "modern-two-column";
   isSaving: boolean;
   isExporting: boolean;
   isChecking: boolean;
@@ -33,8 +37,10 @@ export function ResumeBuilderTopBar({
   atsStatusLabel: string;
   saveLabel: string;
   density: "comfortable" | "compact";
+  onTemplateChange: (templateId: "ats-classic" | "modern-two-column") => void;
   onDensityChange: (density: "comfortable" | "compact") => void;
   onSave: () => void;
+  onPreview: () => void;
   onDownload: () => void;
   onRunAtsCheck: () => void;
 }) {
@@ -44,7 +50,9 @@ export function ResumeBuilderTopBar({
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="bg-slate-900 text-white hover:bg-slate-900">
-              ATS Classic
+              {templateId === "modern-two-column"
+                ? "Modern Two Column"
+                : "ATS Classic"}
             </Badge>
             <Badge variant="secondary">Draft</Badge>
             <Badge variant="secondary">
@@ -63,6 +71,27 @@ export function ResumeBuilderTopBar({
             <p className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
               {saveLabel}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+                Template
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant={templateId === "ats-classic" ? "default" : "outline"}
+                onClick={() => onTemplateChange("ats-classic")}
+              >
+                ATS Classic
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={templateId === "modern-two-column" ? "default" : "outline"}
+                onClick={() => onTemplateChange("modern-two-column")}
+              >
+                Modern Two Column
+              </Button>
+            </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
                 Resume density
@@ -97,7 +126,7 @@ export function ResumeBuilderTopBar({
             <CheckCircle2Icon data-icon="inline-start" />
             {isChecking ? "Checking..." : "ATS Check"}
           </Button>
-          <Button variant="outline">
+          <Button variant="outline" type="button" onClick={onPreview}>
             <EyeIcon data-icon="inline-start" />
             Preview PDF
           </Button>

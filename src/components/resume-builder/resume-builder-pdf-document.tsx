@@ -283,9 +283,16 @@ export function ResumeBuilderPdfDocument({
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Certifications</Text>
             {certifications.map((item) => (
-              <Text key={item.id} style={styles.listLine}>
-                {joinParts([item.name, item.issuer, item.date])}
-              </Text>
+              <View key={item.id} style={styles.groupedBlock}>
+                <Text style={styles.listLine}>
+                  {joinParts([item.name, item.issuer, item.date])}
+                </Text>
+                {item.credentialUrl.trim() ? (
+                  <Link src={item.credentialUrl.trim()} style={styles.link}>
+                    {item.credentialUrl.trim()}
+                  </Link>
+                ) : null}
+              </View>
             ))}
           </View>
         ) : null}

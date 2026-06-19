@@ -11,6 +11,7 @@ import {
 import {
   emptyResumeBuilderData,
   type ResumeBuilderData,
+  type ResumeBuilderTemplateId,
   type ResumeBuilderVersionSource,
 } from "@/features/resume-builder/types";
 
@@ -30,6 +31,7 @@ function createDocumentRecord(input?: {
   ownerKey?: string;
   title?: string;
   targetRole?: string | null;
+  templateId?: ResumeBuilderTemplateId;
   data?: ResumeBuilderData;
   versionName?: string;
   source?: ResumeBuilderVersionSource;
@@ -60,7 +62,7 @@ function createDocumentRecord(input?: {
     title: input?.title?.trim() || "New ATS Resume",
     targetRole,
     status: "draft",
-    templateId: DEFAULT_TEMPLATE_ID,
+    templateId: input?.templateId ?? DEFAULT_TEMPLATE_ID,
     atsScore: null,
     activeVersionId: versionId,
     lastAtsCheckId: null,
@@ -109,6 +111,7 @@ export function createFallbackResumeBuilderDraft(input?: {
   ownerKey?: string;
   title?: string;
   targetRole?: string | null;
+  templateId?: ResumeBuilderTemplateId;
   data?: ResumeBuilderData;
   versionName?: string;
   source?: ResumeBuilderVersionSource;
@@ -132,6 +135,7 @@ export function saveFallbackResumeBuilderDraft(input: {
   source?: ResumeBuilderVersionSource;
   title?: string;
   targetRole?: string | null;
+  templateId?: ResumeBuilderTemplateId;
 }) {
   const existing = documents.get(input.documentId);
   const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
@@ -158,6 +162,7 @@ export function saveFallbackResumeBuilderDraft(input: {
     title: input.title?.trim() || existing.title,
     targetRole:
       input.targetRole?.trim() || data.personalInfo.jobTitle.trim() || existing.targetRole,
+    templateId: input.templateId ?? existing.templateId,
     activeVersionId: version.id,
     updatedAt,
   });

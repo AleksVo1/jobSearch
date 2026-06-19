@@ -1,8 +1,12 @@
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 
+import { ResumeBuilderModernTwoColumnPdfDocument } from "@/components/resume-builder/resume-builder-modern-two-column-pdf-document";
 import { ResumeBuilderPdfDocument } from "@/components/resume-builder/resume-builder-pdf-document";
-import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import type {
+  ResumeBuilderData,
+  ResumeBuilderTemplateId,
+} from "@/features/resume-builder/types";
 import { DOMMatrixPolyfill } from "@/server/services/dom-matrix-polyfill";
 
 async function ensurePdfRuntimeGlobals() {
@@ -29,10 +33,18 @@ async function ensurePdfWorker() {
   workerConfigured = true;
 }
 
-export async function renderResumeBuilderPdfBuffer(resume: ResumeBuilderData) {
+export async function renderResumeBuilderPdfBuffer(input: {
+  resume: ResumeBuilderData;
+  templateId: ResumeBuilderTemplateId;
+}) {
+  const Component =
+    input.templateId === "modern-two-column"
+      ? ResumeBuilderModernTwoColumnPdfDocument
+      : ResumeBuilderPdfDocument;
+
   return renderToBuffer(
-    createElement(ResumeBuilderPdfDocument, {
-      resume,
+    createElement(Component, {
+      resume: input.resume,
     }) as never
   );
 }
@@ -47,14 +59,21 @@ export async function getResumeBuilderPdfPageCount(pdfBuffer: Buffer) {
   return info.total;
 }
 
-export async function getResumeBuilderLayoutAnalysis(resume: ResumeBuilderData) {
-  const pdfBuffer = await renderResumeBuilderPdfBuffer(resume);
+export async function getResumeBuilderLayoutAnalysis(input: {
+  resume: ResumeBuilderData;
+  templateId: ResumeBuilderTemplateId;
+}) {
+  const pdfBuffer = await renderResumeBuilderPdfBuffer(input);
   const pageCount = await getResumeBuilderPdfPageCount(pdfBuffer);
-  const isCompact = resume.layout.density === "compact";
+  const isCompact = input.resume.layout.density === "compact";
+  const isModern = input.templateId === "modern-two-column";
 
   return {
     pageCount,
     exceedsTwoPages: pageCount > 2,
+    atsWarning: isModern
+      ? "Modern Two Column looks better for recruiters, but ATS Classic is safer for automated ATS systems."
+      : null,
     warning:
       pageCount <= 2
         ? null

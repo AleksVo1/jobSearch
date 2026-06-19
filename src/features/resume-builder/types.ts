@@ -37,6 +37,13 @@ export const resumeBuilderDensities = ["comfortable", "compact"] as const;
 
 export type ResumeBuilderDensity = (typeof resumeBuilderDensities)[number];
 
+export const resumeBuilderTemplateIds = [
+  "ats-classic",
+  "modern-two-column",
+] as const;
+
+export type ResumeBuilderTemplateId = (typeof resumeBuilderTemplateIds)[number];
+
 export interface ResumeBuilderPersonalInfo {
   firstName: string;
   lastName: string;
@@ -47,6 +54,7 @@ export interface ResumeBuilderPersonalInfo {
   linkedin: string;
   github: string;
   portfolio: string;
+  photoUrl: string;
 }
 
 export interface ResumeBuilderSkills {
@@ -92,7 +100,7 @@ export interface ResumeBuilderCertificationItem {
   name: string;
   issuer: string;
   date: string;
-  url: string;
+  credentialUrl: string;
 }
 
 export interface ResumeBuilderProjectItem {
@@ -106,6 +114,7 @@ export interface ResumeBuilderProjectItem {
 
 export interface ResumeBuilderLayoutSettings {
   density: ResumeBuilderDensity;
+  showPhotoInPdf: boolean;
 }
 
 export interface ResumeBuilderData {
@@ -162,9 +171,11 @@ export const emptyResumeBuilderData: ResumeBuilderData = {
     linkedin: "",
     github: "",
     portfolio: "",
+    photoUrl: "",
   },
   layout: {
     density: "comfortable",
+    showPhotoInPdf: false,
   },
   summary: "",
   skills: {

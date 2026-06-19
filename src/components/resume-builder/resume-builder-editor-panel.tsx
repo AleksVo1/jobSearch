@@ -1,10 +1,20 @@
+"use client";
+
+import * as React from "react";
 import type { ComponentType, ReactNode } from "react";
+import NextImage from "next/image";
 
 import {
   BriefcaseBusinessIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  FolderKanbanIcon,
   GraduationCapIcon,
+  ImageUpIcon,
+  LanguagesIcon,
   ListChecksIcon,
   ScrollTextIcon,
+  ShieldCheckIcon,
   UserRoundIcon,
 } from "lucide-react";
 
@@ -21,23 +31,40 @@ function CardSection({
   title,
   description,
   icon: Icon,
+  isOpen,
+  onToggle,
   children,
 }: {
   title: string;
   description: string;
   icon: ComponentType<{ className?: string }>;
+  isOpen?: boolean;
+  onToggle?: () => void;
   children: ReactNode;
 }) {
   return (
     <Card className="border-none bg-white/80 ring-1 ring-slate-200/80">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base text-slate-900">
-          <Icon className="size-4 text-amber-700" />
-          <span>{title}</span>
-        </CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base text-slate-900">
+              <Icon className="size-4 text-amber-700" />
+              <span>{title}</span>
+            </CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          {onToggle ? (
+            <Button type="button" variant="ghost" size="sm" onClick={onToggle}>
+              {isOpen ? (
+                <ChevronDownIcon className="size-4" />
+              ) : (
+                <ChevronRightIcon className="size-4" />
+              )}
+            </Button>
+          ) : null}
+        </div>
       </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
+      {isOpen !== false ? <CardContent className="space-y-4">{children}</CardContent> : null}
     </Card>
   );
 }
@@ -54,14 +81,27 @@ function joinCommaSeparated(values: string[]) {
 }
 
 export function ResumeBuilderEditorPanel({
+  documentId,
   resume,
   validationMessages,
   onChange,
 }: {
+  documentId: string;
   resume: ResumeBuilderData;
   validationMessages: string[];
   onChange: (next: ResumeBuilderData) => void;
 }) {
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [photoMessage, setPhotoMessage] = React.useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false);
+  const [sectionOpen, setSectionOpen] = React.useState({
+    personal: true,
+    summary: true,
+    skills: true,
+    experience: true,
+  });
+  const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
+
   const populatedCoreSections = [
     Boolean(resume.personalInfo.firstName || resume.personalInfo.lastName),
     Boolean(resume.summary),
@@ -70,20 +110,66 @@ export function ResumeBuilderEditorPanel({
     resume.education.length > 0,
   ].filter(Boolean).length;
 
+  const handlePhotoUpload = async () => {
+    const file = fileInputRef.current?.files?.[0];
+
+    if (!file) {
+      setPhotoMessage("Select a JPG, PNG, or WebP photo.");
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    setPhotoMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.set("photo", file);
+
+      const response = await fetch("/api/resume-builder/photo-upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; photoUrl?: string }
+        | null;
+
+      if (!response.ok || !payload?.photoUrl) {
+        throw new Error(payload?.error ?? "Photo upload failed.");
+      }
+
+      onChange({
+        ...resume,
+        personalInfo: {
+          ...resume.personalInfo,
+          photoUrl: payload.photoUrl,
+        },
+      });
+      setPhotoMessage("Photo uploaded. Toggle 'Show photo in PDF' to use it.");
+    } catch (error) {
+      setPhotoMessage(
+        error instanceof Error ? error.message : "Photo upload failed."
+      );
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
         <CardHeader>
           <CardTitle>Editor</CardTitle>
           <CardDescription>
-            Core ATS sections are editable now. Import, AI actions, preview rendering, and export will reuse the same structured data.
+            Fill the structured resume once, then export it as ATS Classic or Modern Two Column.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2">
             <Badge variant="secondary">{populatedCoreSections}/5 core sections started</Badge>
             <Badge variant="secondary">Autosave enabled</Badge>
-            <Badge variant="secondary">Single-column ATS template only</Badge>
+            <Badge variant="secondary">A4 text-based PDF</Badge>
+            <Badge variant="secondary">{documentId.slice(0, 8)}...</Badge>
           </div>
           {validationMessages.length > 0 ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -100,8 +186,12 @@ export function ResumeBuilderEditorPanel({
 
       <CardSection
         title="Personal Information"
-        description="Keep direct contact fields plain and machine-readable."
+        description="Keep contact fields readable. Links appear only in the PDF header."
         icon={UserRoundIcon}
+        isOpen={sectionOpen.personal}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, personal: !current.personal }))
+        }
       >
         <div className="grid gap-3 md:grid-cols-2">
           <Input
@@ -222,12 +312,90 @@ export function ResumeBuilderEditorPanel({
             })
           }
         />
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-slate-900">Photo in PDF</p>
+              <p className="text-sm text-slate-600">
+                JPG, PNG, or WebP. Max 1 MB. Recommended 1:1 ratio, 400x400 px.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={resume.layout.showPhotoInPdf}
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    layout: {
+                      ...resume.layout,
+                      showPhotoInPdf: event.target.checked,
+                    },
+                  })
+                }
+              />
+              <span>Show photo in PDF</span>
+            </label>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-end">
+            <label className="flex-1">
+              <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-600">
+                Upload photo
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+              />
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handlePhotoUpload()}
+              disabled={isUploadingPhoto}
+            >
+              <ImageUpIcon data-icon="inline-start" />
+              {isUploadingPhoto ? "Uploading..." : "Upload photo"}
+            </Button>
+          </div>
+
+          {resume.personalInfo.photoUrl ? (
+            <div className="mt-4 flex items-center gap-4">
+              <NextImage
+                src={resume.personalInfo.photoUrl}
+                alt="Resume portrait preview"
+                className="size-20 rounded-full border border-slate-200 object-cover"
+                width={80}
+                height={80}
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-900">Current photo</p>
+                <p className="truncate text-sm text-slate-600">
+                  {resume.personalInfo.photoUrl}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {photoMessage ? (
+            <div className="mt-3 rounded-lg bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200">
+              {photoMessage}
+            </div>
+          ) : null}
+        </div>
       </CardSection>
 
       <CardSection
         title="Professional Summary"
         description="Keep it focused on actual QA responsibilities, domains, and tools."
         icon={ScrollTextIcon}
+        isOpen={sectionOpen.summary}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, summary: !current.summary }))
+        }
       >
         <textarea
           className={textareaClassName}
@@ -246,6 +414,10 @@ export function ResumeBuilderEditorPanel({
         title="Skills"
         description="Use grouped skills as plain text lists without ratings or graphics."
         icon={ListChecksIcon}
+        isOpen={sectionOpen.skills}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, skills: !current.skills }))
+        }
       >
         <div className="grid gap-3 md:grid-cols-2">
           {(
@@ -284,6 +456,10 @@ export function ResumeBuilderEditorPanel({
         title="Work Experience"
         description="Describe roles with dates, responsibilities, and tools actually used."
         icon={BriefcaseBusinessIcon}
+        isOpen={sectionOpen.experience}
+        onToggle={() =>
+          setSectionOpen((current) => ({ ...current, experience: !current.experience }))
+        }
       >
         <div className="flex justify-end">
           <Button
@@ -322,25 +498,46 @@ export function ResumeBuilderEditorPanel({
         {resume.workExperience.map((item) => (
           <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-slate-900">
-                {item.position || "New experience"}
-              </div>
-              <Button
+              <button
                 type="button"
-                variant="ghost"
+                className="flex items-center gap-2 text-left text-sm font-medium text-slate-900"
                 onClick={() =>
-                  onChange({
-                    ...resume,
-                    workExperience: resume.workExperience.filter(
-                      (experience) => experience.id !== item.id
-                    ),
-                  })
+                  setExperienceOpen((current) => ({
+                    ...current,
+                    [item.id]: current[item.id] === false,
+                  }))
                 }
               >
-                Remove
-              </Button>
+                {experienceOpen[item.id] === false ? (
+                  <ChevronRightIcon className="size-4" />
+                ) : (
+                  <ChevronDownIcon className="size-4" />
+                )}
+                <span>{item.position || "New experience"}</span>
+              </button>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">
+                  {item.company || "No company"}
+                </Badge>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    onChange({
+                      ...resume,
+                      workExperience: resume.workExperience.filter(
+                        (experience) => experience.id !== item.id
+                      ),
+                    })
+                  }
+                >
+                  Remove
+                </Button>
+              </div>
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
+            {experienceOpen[item.id] === false ? null : (
+              <>
+                <div className="grid gap-3 md:grid-cols-2">
               <Input
                 value={item.company}
                 placeholder="Company"
@@ -428,46 +625,48 @@ export function ResumeBuilderEditorPanel({
                   })
                 }
               />
-            </div>
-            <textarea
-              className={textareaClassName}
-              value={item.bullets.join("\n")}
-              placeholder={"One bullet per line\nValidated API responses and status codes with Postman\nCreated test cases and bug reports"}
-              onChange={(event) =>
-                onChange({
-                  ...resume,
-                  workExperience: resume.workExperience.map((experience) =>
-                    experience.id === item.id
-                      ? {
-                          ...experience,
-                          bullets: event.target.value
-                            .split("\n")
-                            .map((line) => line.trim())
-                            .filter(Boolean),
-                        }
-                      : experience
-                  ),
-                })
-              }
-            />
-            <textarea
-              className={textareaClassName}
-              value={joinCommaSeparated(item.technologies)}
-              placeholder="Technologies used, comma-separated"
-              onChange={(event) =>
-                onChange({
-                  ...resume,
-                  workExperience: resume.workExperience.map((experience) =>
-                    experience.id === item.id
-                      ? {
-                          ...experience,
-                          technologies: splitCommaSeparated(event.target.value),
-                        }
-                      : experience
-                  ),
-                })
-              }
-            />
+                </div>
+                <textarea
+                  className={textareaClassName}
+                  value={item.bullets.join("\n")}
+                  placeholder={"One bullet per line\nValidated API responses and status codes with Postman\nCreated test cases and bug reports"}
+                  onChange={(event) =>
+                    onChange({
+                      ...resume,
+                      workExperience: resume.workExperience.map((experience) =>
+                        experience.id === item.id
+                          ? {
+                              ...experience,
+                              bullets: event.target.value
+                                .split("\n")
+                                .map((line) => line.trim())
+                                .filter(Boolean),
+                            }
+                          : experience
+                      ),
+                    })
+                  }
+                />
+                <textarea
+                  className={textareaClassName}
+                  value={joinCommaSeparated(item.technologies)}
+                  placeholder="Technologies used, comma-separated"
+                  onChange={(event) =>
+                    onChange({
+                      ...resume,
+                      workExperience: resume.workExperience.map((experience) =>
+                        experience.id === item.id
+                          ? {
+                              ...experience,
+                              technologies: splitCommaSeparated(event.target.value),
+                            }
+                          : experience
+                      ),
+                    })
+                  }
+                />
+              </>
+            )}
           </div>
         ))}
       </CardSection>
@@ -616,6 +815,327 @@ export function ResumeBuilderEditorPanel({
                 }
               />
             </div>
+          </div>
+        ))}
+      </CardSection>
+
+      <CardSection
+        title="Languages"
+        description="Add plain language + level pairs."
+        icon={LanguagesIcon}
+      >
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              onChange({
+                ...resume,
+                languages: [
+                  ...resume.languages,
+                  {
+                    id: crypto.randomUUID(),
+                    language: "",
+                    level: "",
+                  },
+                ],
+              })
+            }
+          >
+            Add language
+          </Button>
+        </div>
+
+        {resume.languages.map((item) => (
+          <div key={item.id} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[1fr_1fr_auto]">
+            <Input
+              value={item.language}
+              placeholder="Language"
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  languages: resume.languages.map((language) =>
+                    language.id === item.id
+                      ? { ...language, language: event.target.value }
+                      : language
+                  ),
+                })
+              }
+            />
+            <Input
+              value={item.level}
+              placeholder="Level"
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  languages: resume.languages.map((language) =>
+                    language.id === item.id
+                      ? { ...language, level: event.target.value }
+                      : language
+                  ),
+                })
+              }
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() =>
+                onChange({
+                  ...resume,
+                  languages: resume.languages.filter(
+                    (language) => language.id !== item.id
+                  ),
+                })
+              }
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+      </CardSection>
+
+      <CardSection
+        title="Certifications"
+        description="Certificate URL is optional, but valid links are shown in Modern Two Column PDF."
+        icon={ShieldCheckIcon}
+      >
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              onChange({
+                ...resume,
+                certifications: [
+                  ...resume.certifications,
+                  {
+                    id: crypto.randomUUID(),
+                    name: "",
+                    issuer: "",
+                    date: "",
+                    credentialUrl: "",
+                  },
+                ],
+              })
+            }
+          >
+            Add certification
+          </Button>
+        </div>
+
+        {resume.certifications.map((item) => (
+          <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-medium text-slate-900">
+                {item.name || "New certification"}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() =>
+                  onChange({
+                    ...resume,
+                    certifications: resume.certifications.filter(
+                      (certification) => certification.id !== item.id
+                    ),
+                  })
+                }
+              >
+                Remove
+              </Button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Input
+                value={item.name}
+                placeholder="Certification name"
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    certifications: resume.certifications.map((certification) =>
+                      certification.id === item.id
+                        ? { ...certification, name: event.target.value }
+                        : certification
+                    ),
+                  })
+                }
+              />
+              <Input
+                value={item.issuer}
+                placeholder="Issuer"
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    certifications: resume.certifications.map((certification) =>
+                      certification.id === item.id
+                        ? { ...certification, issuer: event.target.value }
+                        : certification
+                    ),
+                  })
+                }
+              />
+              <Input
+                value={item.date}
+                placeholder="Date"
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    certifications: resume.certifications.map((certification) =>
+                      certification.id === item.id
+                        ? { ...certification, date: event.target.value }
+                        : certification
+                    ),
+                  })
+                }
+              />
+              <Input
+                value={item.credentialUrl}
+                placeholder="Certificate URL"
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    certifications: resume.certifications.map((certification) =>
+                      certification.id === item.id
+                        ? {
+                            ...certification,
+                            credentialUrl: event.target.value,
+                          }
+                        : certification
+                    ),
+                  })
+                }
+              />
+            </div>
+          </div>
+        ))}
+      </CardSection>
+
+      <CardSection
+        title="Projects"
+        description="Projects are optional and shown mainly in Modern Two Column."
+        icon={FolderKanbanIcon}
+      >
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              onChange({
+                ...resume,
+                projects: [
+                  ...resume.projects,
+                  {
+                    id: crypto.randomUUID(),
+                    name: "",
+                    role: "",
+                    description: "",
+                    technologies: [],
+                    url: "",
+                  },
+                ],
+              })
+            }
+          >
+            Add project
+          </Button>
+        </div>
+
+        {resume.projects.map((item) => (
+          <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm font-medium text-slate-900">
+                {item.name || "New project"}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() =>
+                  onChange({
+                    ...resume,
+                    projects: resume.projects.filter(
+                      (project) => project.id !== item.id
+                    ),
+                  })
+                }
+              >
+                Remove
+              </Button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Input
+                value={item.name}
+                placeholder="Project name"
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    projects: resume.projects.map((project) =>
+                      project.id === item.id
+                        ? { ...project, name: event.target.value }
+                        : project
+                    ),
+                  })
+                }
+              />
+              <Input
+                value={item.role}
+                placeholder="Role"
+                onChange={(event) =>
+                  onChange({
+                    ...resume,
+                    projects: resume.projects.map((project) =>
+                      project.id === item.id
+                        ? { ...project, role: event.target.value }
+                        : project
+                    ),
+                  })
+                }
+              />
+            </div>
+            <textarea
+              className={textareaClassName}
+              value={item.description}
+              placeholder="Project description"
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  projects: resume.projects.map((project) =>
+                    project.id === item.id
+                      ? { ...project, description: event.target.value }
+                      : project
+                  ),
+                })
+              }
+            />
+            <Input
+              value={joinCommaSeparated(item.technologies)}
+              placeholder="Technologies, comma-separated"
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  projects: resume.projects.map((project) =>
+                    project.id === item.id
+                      ? {
+                          ...project,
+                          technologies: splitCommaSeparated(event.target.value),
+                        }
+                      : project
+                  ),
+                })
+              }
+            />
+            <Input
+              value={item.url}
+              placeholder="Project URL"
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  projects: resume.projects.map((project) =>
+                    project.id === item.id
+                      ? { ...project, url: event.target.value }
+                      : project
+                  ),
+                })
+              }
+            />
           </div>
         ))}
       </CardSection>

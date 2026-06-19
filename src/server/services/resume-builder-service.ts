@@ -9,6 +9,7 @@ import {
 import { emptyResumeBuilderData } from "@/features/resume-builder/types";
 import type {
   ResumeBuilderData,
+  ResumeBuilderTemplateId,
   ResumeBuilderVersionSource,
 } from "@/features/resume-builder/types";
 import { getDb } from "@/lib/db";
@@ -176,6 +177,7 @@ export async function createResumeBuilderDraft(input?: {
   ownerKey?: string;
   title?: string;
   targetRole?: string | null;
+  templateId?: ResumeBuilderTemplateId;
   data?: ResumeBuilderData;
   versionName?: string;
   source?: ResumeBuilderVersionSource;
@@ -193,7 +195,7 @@ export async function createResumeBuilderDraft(input?: {
           title: input?.title?.trim() || "New ATS Resume",
           targetRole: input?.targetRole?.trim() || data.personalInfo.jobTitle || null,
           status: "draft",
-          templateId: DEFAULT_TEMPLATE_ID,
+          templateId: input?.templateId ?? DEFAULT_TEMPLATE_ID,
           atsScore: null,
           lastAtsCheckId: null,
           activeVersionId: null,
@@ -286,6 +288,7 @@ export async function saveResumeBuilderDraft(input: {
   source?: ResumeBuilderVersionSource;
   title?: string;
   targetRole?: string | null;
+  templateId?: ResumeBuilderTemplateId;
 }) {
   const db = getDb();
   const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
@@ -328,6 +331,7 @@ export async function saveResumeBuilderDraft(input: {
             input.targetRole?.trim() ||
             data.personalInfo.jobTitle ||
             documentRow.targetRole,
+          templateId: input.templateId ?? documentRow.templateId,
           activeVersionId: versionRow.id,
           updatedAt: new Date(),
         })
@@ -390,6 +394,7 @@ export async function duplicateResumeBuilderDocument(
       ownerKey,
       title: `${source.document.title} Copy`,
       targetRole: source.document.targetRole,
+      templateId: source.document.templateId as ResumeBuilderTemplateId,
       data: source.activeVersion?.data ?? emptyResumeBuilderData,
       versionName: "Duplicated draft",
       source: "manual",
