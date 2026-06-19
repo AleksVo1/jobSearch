@@ -199,7 +199,12 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
     ? isCompact
       ? truncateText(resume.summary, 360)
       : resume.summary.trim()
-    : "Add a short QA-focused summary in the editor.";
+    : "";
+  const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .join(" ");
+  const jobTitle = resume.personalInfo.jobTitle.trim();
   const workExperience = resume.workExperience.map((item) => ({
     ...item,
     bullets: item.bullets.slice(0, isCompact ? 4 : 8),
@@ -234,6 +239,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
       href: resume.personalInfo.portfolio.trim() || null,
     },
   ].filter((item) => item.value);
+  const hasSkills = skillGroups.some(([, values]) => values.length > 0);
 
   return (
     <Document title="Modern Resume">
@@ -246,17 +252,12 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
             />
           ) : null}
           <View style={styles.headerText}>
-            <View style={styles.titleBlock}>
-              <Text style={styles.name}>
-                {[resume.personalInfo.firstName, resume.personalInfo.lastName]
-                  .map((value) => value.trim())
-                  .filter(Boolean)
-                  .join(" ") || "Your Name"}
-              </Text>
-              <Text style={styles.role}>
-                {resume.personalInfo.jobTitle.trim() || "QA Engineer"}
-              </Text>
-            </View>
+            {fullName || jobTitle ? (
+              <View style={styles.titleBlock}>
+                {fullName ? <Text style={styles.name}>{fullName}</Text> : null}
+                {jobTitle ? <Text style={styles.role}>{jobTitle}</Text> : null}
+              </View>
+            ) : null}
             {contactItems.map((item) => (
               <View key={`${item.icon}-${item.value}`} style={styles.contactRow}>
                 <View style={styles.contactBadge}>
@@ -276,30 +277,32 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
 
         <View style={styles.columns}>
           <View style={styles.mainColumn}>
-            <View style={styles.section}>
-              <View style={styles.sectionTitleRow}>
-                <View style={styles.sectionBadge} />
-                <Text style={styles.sectionTitle}>Professional Summary</Text>
+            {summary ? (
+              <View style={styles.section}>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Professional Summary</Text>
+                </View>
+                <Text style={styles.body}>{summary}</Text>
               </View>
-              <Text style={styles.body}>{summary}</Text>
-            </View>
+            ) : null}
 
-            <View style={styles.section}>
-              <View style={styles.sectionTitleRow}>
-                <View style={styles.sectionBadge} />
-                <Text style={styles.sectionTitle}>Work Experience</Text>
-              </View>
-              {workExperience.length > 0 ? (
-                workExperience.map((item) => (
+            {workExperience.length > 0 ? (
+              <View style={styles.section}>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Work Experience</Text>
+                </View>
+                {workExperience.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.itemTitle}>
-                      {joinParts([item.position, item.company]) || "Experience item"}
+                      {joinParts([item.position, item.company])}
                     </Text>
                     <Text style={styles.itemMeta}>
                       {joinParts([
                         item.location,
-                        `${item.startDate || "Start"} - ${
-                          item.isCurrent ? "Present" : item.endDate || "End"
+                        `${item.startDate} - ${
+                          item.isCurrent ? "Present" : item.endDate
                         }`,
                       ])}
                     </Text>
@@ -310,11 +313,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                       </View>
                     ))}
                   </View>
-                ))
-              ) : (
-                <Text style={styles.body}>Add work experience in the editor.</Text>
-              )}
-            </View>
+                ))}
+              </View>
+            ) : null}
 
             {projects.length > 0 ? (
               <View style={styles.section}>
@@ -325,7 +326,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                 {projects.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.itemTitle}>
-                      {joinParts([item.name, item.role]) || "Project"}
+                      {joinParts([item.name, item.role])}
                     </Text>
                     <Text style={styles.body}>{item.description}</Text>
                     {item.technologies.length > 0 ? (
@@ -338,20 +339,22 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
           </View>
 
           <View style={styles.sidebar}>
-            <View style={styles.sidebarSection}>
-              <View style={styles.sectionTitleRow}>
-                <View style={styles.sectionBadge} />
-                <Text style={styles.sectionTitle}>Skills</Text>
+            {hasSkills ? (
+              <View style={styles.sidebarSection}>
+                <View style={styles.sectionTitleRow}>
+                  <View style={styles.sectionBadge} />
+                  <Text style={styles.sectionTitle}>Skills</Text>
+                </View>
+                {skillGroups
+                  .filter(([, values]) => values.length > 0)
+                  .map(([label, values]) => (
+                    <View key={label} style={styles.skillGroup}>
+                      <Text style={styles.skillLabel}>{label}</Text>
+                      <Text style={styles.sidebarBody}>{values.join(", ")}</Text>
+                    </View>
+                  ))}
               </View>
-              {skillGroups
-                .filter(([, values]) => values.length > 0)
-                .map(([label, values]) => (
-                  <View key={label} style={styles.skillGroup}>
-                    <Text style={styles.skillLabel}>{label}</Text>
-                    <Text style={styles.sidebarBody}>{values.join(", ")}</Text>
-                  </View>
-                ))}
-            </View>
+            ) : null}
 
             {resume.languages.length > 0 ? (
               <View style={styles.sidebarSection}>
@@ -376,7 +379,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                 {resume.education.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
                     <Text style={styles.skillLabel}>
-                      {item.institution || "Education item"}
+                      {item.institution}
                     </Text>
                     <Text style={styles.sidebarBody}>
                       {joinParts([

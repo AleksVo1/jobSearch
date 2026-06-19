@@ -478,12 +478,6 @@ export function ResumeBuilderEditorPanel({
           </Button>
         </div>
 
-        {resume.workExperience.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
-            Add at least one experience block for ATS-required structure.
-          </div>
-        ) : null}
-
         {resume.workExperience.map((item) => (
           <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-3">
@@ -502,11 +496,11 @@ export function ResumeBuilderEditorPanel({
                 ) : (
                   <ChevronDownIcon className="size-4" />
                 )}
-                <span>{item.position || "New experience"}</span>
+                <span>{item.position || "Experience"}</span>
               </button>
               <div className="flex items-center gap-2">
                 <Badge variant="secondary">
-                  {item.company || "No company"}
+                  {item.company || "Company"}
                 </Badge>
                 <Button
                   type="button"
@@ -695,17 +689,11 @@ export function ResumeBuilderEditorPanel({
           </Button>
         </div>
 
-        {resume.education.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
-            Add education for the minimum ATS section set.
-          </div>
-        ) : null}
-
         {resume.education.map((item) => (
           <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-medium text-slate-900">
-                {item.institution || "New education"}
+                {item.institution || "Education"}
               </div>
               <Button
                 type="button"
@@ -931,7 +919,7 @@ export function ResumeBuilderEditorPanel({
           <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-medium text-slate-900">
-                {item.name || "New certification"}
+                {item.name || "Certification"}
               </div>
               <Button
                 type="button"
@@ -1051,7 +1039,7 @@ export function ResumeBuilderEditorPanel({
           <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="text-sm font-medium text-slate-900">
-                {item.name || "New project"}
+                {item.name || "Project"}
               </div>
               <Button
                 type="button"

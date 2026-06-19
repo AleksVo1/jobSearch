@@ -133,7 +133,12 @@ export function ResumeBuilderPdfDocument({
     ? isCompact
       ? truncateText(resume.summary, 360)
       : resume.summary.trim()
-    : "Add a short QA-focused summary in the editor to generate the final ATS resume content.";
+    : "";
+  const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .join(" ");
+  const jobTitle = resume.personalInfo.jobTitle.trim();
   const contactItems = [
     resume.personalInfo.location,
     resume.personalInfo.email,
@@ -161,73 +166,62 @@ export function ResumeBuilderPdfDocument({
   }));
   const certifications = resume.certifications.slice(0, isCompact ? 3 : 8);
   const projects = resume.projects.slice(0, isCompact ? 2 : 6);
+  const hasSkills = skillGroups.some(([, values]) => values.length > 0);
 
   return (
     <Document title="ATS Resume">
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.name}>
-            {[resume.personalInfo.firstName, resume.personalInfo.lastName]
-              .map((value) => value.trim())
-              .filter(Boolean)
-              .join(" ") || "Your Name"}
-          </Text>
-          <Text style={styles.jobTitle}>
-            {resume.personalInfo.jobTitle.trim() || "QA Engineer"}
-          </Text>
-          <View style={styles.contactRow}>
-            {contactItems.length > 0 ? (
-              contactItems.map((item) => (
+          {fullName ? <Text style={styles.name}>{fullName}</Text> : null}
+          {jobTitle ? <Text style={styles.jobTitle}>{jobTitle}</Text> : null}
+          {contactItems.length > 0 ? (
+            <View style={styles.contactRow}>
+              {contactItems.map((item) => (
                 <Text key={item} style={styles.contactText}>
                   {item}
                 </Text>
-              ))
-            ) : (
-              <Text style={styles.contactText}>
-                Add location, email, phone, and links in the editor.
-              </Text>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Professional Summary</Text>
-          <Text style={styles.paragraph}>{summaryText}</Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Skills</Text>
-          {skillGroups
-            .filter(([, values]) => values.length > 0)
-            .map(([label, values]) => (
-              <View key={label} style={styles.groupedBlock}>
-                <Text style={styles.groupedLabel}>{label}</Text>
-                <Text style={styles.listLine}>{values.join(", ")}</Text>
-              </View>
-            ))}
-          {skillGroups.every(([, values]) => values.length === 0) ? (
-            <Text style={styles.paragraph}>
-              Add grouped QA skills in the editor.
-            </Text>
+              ))}
+            </View>
           ) : null}
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Work Experience</Text>
-          {workExperience.length > 0 ? (
-            workExperience.map((item) => (
+        {summaryText ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Professional Summary</Text>
+            <Text style={styles.paragraph}>{summaryText}</Text>
+          </View>
+        ) : null}
+
+        {hasSkills ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Skills</Text>
+            {skillGroups
+              .filter(([, values]) => values.length > 0)
+              .map(([label, values]) => (
+                <View key={label} style={styles.groupedBlock}>
+                  <Text style={styles.groupedLabel}>{label}</Text>
+                  <Text style={styles.listLine}>{values.join(", ")}</Text>
+                </View>
+              ))}
+          </View>
+        ) : null}
+
+        {workExperience.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Work Experience</Text>
+            {workExperience.map((item) => (
               <View key={item.id} style={styles.itemBlock}>
                 <View style={styles.itemHeader}>
                   <View>
                     <Text style={styles.itemTitle}>
-                      {joinParts([item.position, item.company]) || "Experience item"}
+                      {joinParts([item.position, item.company])}
                     </Text>
                     <Text style={styles.itemMeta}>
                       {joinParts([item.location, item.technologies.join(", ")])}
                     </Text>
                   </View>
                   <Text style={styles.itemMeta}>
-                    {item.startDate || "Start"} - {item.isCurrent ? "Present" : item.endDate || "End"}
+                    {item.startDate} - {item.isCurrent ? "Present" : item.endDate}
                   </Text>
                 </View>
                 {item.bullets.map((bullet, index) => (
@@ -237,21 +231,17 @@ export function ResumeBuilderPdfDocument({
                   </View>
                 ))}
               </View>
-            ))
-          ) : (
-            <Text style={styles.paragraph}>
-              Add at least one experience entry.
-            </Text>
-          )}
-        </View>
+            ))}
+          </View>
+        ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Education</Text>
-          {resume.education.length > 0 ? (
-            resume.education.map((item) => (
+        {resume.education.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Education</Text>
+            {resume.education.map((item) => (
               <View key={item.id} style={styles.itemBlock}>
                 <Text style={styles.itemTitle}>
-                  {item.institution || "Education item"}
+                  {item.institution}
                 </Text>
                 <Text style={styles.itemMeta}>
                   {joinParts([
@@ -262,11 +252,9 @@ export function ResumeBuilderPdfDocument({
                   ])}
                 </Text>
               </View>
-            ))
-          ) : (
-            <Text style={styles.paragraph}>Add education details.</Text>
-          )}
-        </View>
+            ))}
+          </View>
+        ) : null}
 
         {resume.languages.length > 0 ? (
           <View style={styles.section}>
@@ -303,7 +291,7 @@ export function ResumeBuilderPdfDocument({
             {projects.map((item) => (
               <View key={item.id} style={styles.itemBlock}>
                 <Text style={styles.itemTitle}>
-                  {joinParts([item.name, item.role]) || "Project"}
+                  {joinParts([item.name, item.role])}
                 </Text>
                 <Text style={styles.paragraph}>{item.description}</Text>
                 {item.technologies.length > 0 ? (
