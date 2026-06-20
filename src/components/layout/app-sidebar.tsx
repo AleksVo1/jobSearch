@@ -64,7 +64,11 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="px-3 py-4 group-data-[collapsible=icon]:px-2">
         <div className="flex justify-center">
-          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl group-data-[collapsible=icon]:size-10">
+          <Link
+            href="/dashboard"
+            className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl transition-opacity hover:opacity-90 group-data-[collapsible=icon]:size-10"
+            onClick={handleNavigate}
+          >
             <Image
               src="/site-logo.png"
               alt="AI Resume Job Search Service"
@@ -73,7 +77,7 @@ export function AppSidebar() {
               className="h-full w-full object-cover"
               priority
             />
-          </div>
+          </Link>
         </div>
       </SidebarHeader>
 
