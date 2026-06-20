@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -30,6 +29,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 
@@ -63,21 +63,8 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader className="px-3 py-4 group-data-[collapsible=icon]:px-2">
-        <div className="flex justify-center">
-          <Link
-            href="/dashboard"
-            className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl transition-opacity hover:opacity-90 group-data-[collapsible=icon]:size-10"
-            onClick={handleNavigate}
-          >
-            <Image
-              src="/site-logo.png"
-              alt="AI Resume Job Search Service"
-              width={48}
-              height={48}
-              className="h-full w-full object-cover"
-              priority
-            />
-          </Link>
+        <div className="flex justify-center group-data-[collapsible=icon]:justify-center">
+          <SidebarTrigger className="rounded-xl ring-1 ring-sidebar-border/70" />
         </div>
       </SidebarHeader>
 
