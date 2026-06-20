@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { BellIcon } from "lucide-react";
 
@@ -8,6 +9,19 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
       <div className="flex items-center gap-3 px-4 py-4 md:px-6">
+        <Link
+          href="/dashboard"
+          className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl ring-1 ring-slate-200 transition-opacity hover:opacity-90"
+        >
+          <Image
+            src="/site-logo.png"
+            alt="AI Resume Job Search Service"
+            width={40}
+            height={40}
+            className="h-full w-full object-cover"
+            priority
+          />
+        </Link>
         <SidebarTrigger />
 
         <div className="min-w-0 flex-1">
