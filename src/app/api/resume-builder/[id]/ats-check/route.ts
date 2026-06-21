@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
+import {
+  resumeBuilderDataSchema,
+  resumeBuilderTemplateIdSchema,
+} from "@/features/resume-builder/schemas";
 import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
 import { runAtsCheckForResumeBuilder } from "@/server/services/resume-builder-ats-service";
 
@@ -23,6 +26,9 @@ export async function GET(
     const atsCheck = runAtsCheckForResumeBuilder({
       documentId: id,
       data: document.activeVersion.data,
+      templateId: resumeBuilderTemplateIdSchema.parse(
+        document.document.templateId
+      ),
     });
 
     return NextResponse.json({ atsCheck });
@@ -46,11 +52,17 @@ export async function POST(
   const { id } = await params;
 
   try {
-    const body = (await request.json()) as { data?: unknown };
+    const body = (await request.json()) as {
+      data?: unknown;
+      templateId?: unknown;
+    };
     const data = resumeBuilderDataSchema.parse(body.data);
     const atsCheck = runAtsCheckForResumeBuilder({
       documentId: id,
       data,
+      templateId: resumeBuilderTemplateIdSchema.parse(
+        body.templateId ?? "ats-classic"
+      ),
     });
 
     return NextResponse.json({ atsCheck });

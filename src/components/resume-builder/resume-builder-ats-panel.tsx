@@ -1,6 +1,7 @@
 import { CheckCircle2Icon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 
 import type { AtsCheckResult } from "@/features/ats/types";
+import { AtsAnalysisReport } from "@/components/resume/ats-analysis-report";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -62,6 +63,8 @@ export function ResumeBuilderAtsPanel({
             </div>
 
             <p className="text-sm text-slate-700">{result.summary}</p>
+
+            <AtsAnalysisReport analysis={result.analysis} />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2">

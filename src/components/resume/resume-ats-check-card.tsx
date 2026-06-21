@@ -14,6 +14,7 @@ import {
 import type { AtsAiImprovementResult, AtsCheckResult } from "@/features/ats/types";
 import type { ResumeMatchResult } from "@/features/ai/resume-match";
 import type { ResumeFileType } from "@/features/resume/types";
+import { AtsAnalysisReport } from "@/components/resume/ats-analysis-report";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -344,6 +345,8 @@ export function ResumeAtsCheckCard({
                 </CardContent>
               </Card>
             </div>
+
+            <AtsAnalysisReport analysis={atsCheck.analysis} />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card size="sm" className="bg-white/85 ring-slate-200">

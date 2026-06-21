@@ -7,11 +7,15 @@ import type {
   AtsIssue,
 } from "@/features/ats/types";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
-import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import type {
+  ResumeBuilderData,
+  ResumeBuilderTemplateId,
+} from "@/features/resume-builder/types";
 import {
-  calculateAtsScore,
-  getAtsStatus,
-} from "@/server/services/ats-score-service";
+  buildAtsAnalysis,
+  calculateAnalysisScore,
+} from "@/server/services/ats-analysis-engine";
+import { getAtsStatus } from "@/server/services/ats-score-service";
 
 const QA_KEYWORDS = [
   "manual testing",
@@ -120,9 +124,13 @@ function flattenResumeText(data: ResumeBuilderData) {
     .join("\n");
 }
 
+const ACTION_VERB_EXPRESSION =
+  /^(?:achieved|analyzed|automated|built|collaborated|created|designed|developed|executed|implemented|improved|increased|led|managed|optimized|reduced|reported|resolved|tested|validated|verified)\b/i;
+
 export function runAtsCheckForResumeBuilder(input: {
   documentId: string;
   data: ResumeBuilderData;
+  templateId?: ResumeBuilderTemplateId;
 }) {
   const data = resumeBuilderDataSchema.parse(input.data);
   const text = flattenResumeText(data);
@@ -159,13 +167,89 @@ export function runAtsCheckForResumeBuilder(input: {
   const missingEducationYears = data.education.filter(
     (item) => !item.startYear.trim() && !item.endYear.trim()
   ).length;
-  const requiredCoreSections = [
-    emailFound || phoneFound,
+  const bullets = data.workExperience.flatMap((item) => item.bullets);
+  const normalizedBullets = bullets.map((bullet) =>
+    bullet.toLowerCase().replace(/\s+/g, " ").trim()
+  );
+  const duplicateBulletCount =
+    normalizedBullets.length - unique(normalizedBullets).length;
+  const quantifiedBulletCount = bullets.filter((bullet) =>
+    /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(bullet)
+  ).length;
+  const actionVerbBulletCount = bullets.filter((bullet) =>
+    ACTION_VERB_EXPRESSION.test(bullet.trim())
+  ).length;
+  const firstPersonCount = (
+    text.match(/\b(?:I|me|my|mine|myself)\b/gi) ?? []
+  ).length;
+  const buzzwordCount = (
+    normalized.match(
+      /\b(?:hard[- ]working|team player|go[- ]getter|results[- ]driven|detail[- ]oriented|dynamic|passionate|guru|ninja|rockstar)\b/g
+    ) ?? []
+  ).length;
+  const skillsInExperience = unique(
+    data.workExperience.flatMap((item) => [
+      ...item.technologies,
+      ...keywordHits.filter((keyword) =>
+        [...item.bullets, ...item.technologies]
+          .join(" ")
+          .toLowerCase()
+          .includes(keyword)
+      ),
+    ])
+  ).length;
+  const datePatterns = data.workExperience
+    .flatMap((item) => [item.startDate, item.endDate])
+    .filter(Boolean)
+    .map((date) => {
+      if (/[A-Za-z]{3,9}\s+\d{4}/.test(date)) {
+        return "month-word";
+      }
+
+      if (/\d{1,2}[/. -]\d{4}/.test(date)) {
+        return "month-number";
+      }
+
+      return /^\d{4}$/.test(date) ? "year" : "other";
+    });
+  const analysis = buildAtsAnalysis({
+    source: "builder",
+    fileFormatSupported: true,
+    fileSizeOk: true,
+    textSelectable: true,
+    cleanExtraction: true,
+    singleColumnLikely: input.templateId !== "modern-two-column",
+    nameFound:
+      Boolean(data.personalInfo.firstName.trim()) &&
+      Boolean(data.personalInfo.lastName.trim()),
+    emailFound,
+    phoneFound,
+    locationFound: Boolean(data.personalInfo.location.trim()),
+    professionalLinkFound: linksFound,
     summaryFound,
     skillsFound,
     experienceFound,
     educationFound,
-  ].filter(Boolean).length;
+    standardHeadings: true,
+    datesConsistent: unique(datePatterns).length <= 1,
+    chronologyComplete: missingExperienceDates === 0 && experienceFound,
+    targetTitleFound: Boolean(data.personalInfo.jobTitle.trim()),
+    summaryLength,
+    wordCount:
+      text.match(/\b[\p{L}\p{N}][\p{L}\p{N}+.#/-]*\b/gu)?.length ?? 0,
+    bulletCount: bullets.length,
+    rolesCount: data.workExperience.length,
+    shortBulletCount: shortBulletsCount,
+    longBulletCount: bullets.filter((bullet) => bullet.length > 220).length,
+    quantifiedBulletCount,
+    actionVerbBulletCount,
+    duplicateBulletCount,
+    keywordCount: keywordHits.length,
+    keywordUniverseSize: QA_KEYWORDS.length,
+    evidencedSkillCount: skillsInExperience,
+    firstPersonCount,
+    buzzwordCount,
+  });
 
   const issuesWithFixes = [
     (!data.personalInfo.firstName.trim() || !data.personalInfo.lastName.trim()) &&
@@ -423,36 +507,7 @@ export function runAtsCheckForResumeBuilder(input: {
     } => Boolean(item)
   );
 
-  const fileScore = 100;
-  const parseabilityScore = 100;
-  const structureScore = Math.min(100, requiredCoreSections * 20);
-  const formattingScore = Math.max(
-    0,
-    100 -
-      (summaryFound && !summaryNotTooLong ? 12 : 0) -
-      shortBulletsCount * 4 -
-      missingExperienceDates * 12 -
-      missingEducationYears * 6
-  );
-  const keywordScore = Math.min(
-    100,
-    Math.round((keywordHits.length / QA_KEYWORDS.length) * 100)
-  );
-  const contactScore = [
-    emailFound,
-    phoneFound,
-    linksFound,
-    Boolean(data.personalInfo.location.trim()),
-  ].filter(Boolean).length * 25;
-
-  const score = calculateAtsScore({
-    fileScore,
-    parseabilityScore,
-    structureScore,
-    formattingScore,
-    keywordScore,
-    contactScore,
-  });
+  const score = calculateAnalysisScore(analysis);
   const status = getAtsStatus(score);
 
   const goodPoints = unique(
@@ -502,13 +557,16 @@ export function runAtsCheckForResumeBuilder(input: {
       skillsFound,
       experienceFound,
       educationFound,
+      analysis,
     },
+    analysis,
     inputHash: crypto
       .createHash("sha256")
       .update(
         JSON.stringify({
-          atsCheckVersion: "builder_v1",
+          atsCheckVersion: "builder_v2",
           documentId: input.documentId,
+          templateId: input.templateId ?? "ats-classic",
           data,
         })
       )

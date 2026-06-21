@@ -12,16 +12,17 @@ import type {
 import { getDb } from "@/lib/db";
 import { atsChecks, resumes } from "@/lib/db/schema";
 import {
-  calculateAtsScore,
-  getAtsStatus,
-} from "@/server/services/ats-score-service";
+  buildAtsAnalysis,
+  calculateAnalysisScore,
+} from "@/server/services/ats-analysis-engine";
+import { getAtsStatus } from "@/server/services/ats-score-service";
 import {
   ensureResumeExtractedText,
   getResumeById,
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const ATS_CHECK_VERSION = "v2";
+const ATS_CHECK_VERSION = "v3";
 const QA_KEYWORDS = [
   "manual testing",
   "functional testing",
@@ -133,7 +134,15 @@ function buildSummary(status: AtsCheckResult["status"], issuesCount: number) {
   }
 }
 
-function mapStoredAtsCheck(row: typeof atsChecks.$inferSelect): AtsCheckResult {
+function mapStoredAtsCheck(row: typeof atsChecks.$inferSelect): AtsCheckResult | null {
+  const parsedDataPreview = row.parsedDataPreview as
+    | (AtsParsedDataPreview & { analysis?: AtsCheckResult["analysis"] })
+    | null;
+
+  if (!parsedDataPreview?.analysis) {
+    return null;
+  }
+
   return atsCheckResultSchema.parse({
     id: row.id,
     resumeId: row.resumeId,
@@ -146,7 +155,8 @@ function mapStoredAtsCheck(row: typeof atsChecks.$inferSelect): AtsCheckResult {
     detectedSkills: row.detectedSkills,
     missingRecommendedSkills: row.missingRecommendedSkills,
     extractedTextPreview: row.extractedTextPreview,
-    parsedDataPreview: row.parsedDataPreview,
+    parsedDataPreview,
+    analysis: parsedDataPreview.analysis,
     inputHash: row.inputHash,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -198,17 +208,29 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     "professional experience",
   ]);
   const educationFound = hasSection(text, ["education"]);
-  const contactFound = hasSection(text, ["contact", "contacts"]) || emailFound || phoneFound;
-  const certificationsFound = hasSection(text, ["certifications", "certificates"]);
-  const languagesFound = hasSection(text, ["languages"]);
-  const projectsFound = hasSection(text, ["projects"]);
+  const locationFound =
+    /\b(?:remote|hybrid|onsite|on-site)\b/i.test(text) ||
+    /\b[A-Z][A-Za-z.' -]+,\s*[A-Z][A-Za-z.' -]+\b/.test(text);
+  const nameFound = lines
+    .slice(0, 5)
+    .some(
+      (line) =>
+        /^[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){1,3}$/.test(line) &&
+        !/summary|skills|experience|education|contact/i.test(line)
+    );
+  const targetTitleFound = lines
+    .slice(0, 10)
+    .some((line) =>
+      /\b(engineer|tester|developer|analyst|manager|designer|specialist|consultant|administrator|lead|director)\b/i.test(
+        line
+      )
+    );
 
   const extractedLength = text.length;
+  const words = text.match(/\b[\p{L}\p{N}][\p{L}\p{N}+.#/-]*\b/gu) ?? [];
   const brokenSymbolCount = countRegexMatches(text, /�|□|■|▪/g);
   const suspiciousSpacing = countRegexMatches(text, /\b\w\s\w\s\w\b/g);
   const repeatedWhitespace = countRegexMatches(text, / {3,}/g);
-  const longParagraphs = lines.filter((line) => line.length > 260).length;
-  const duplicateLines = unique(lines).length < lines.length;
   const dateFormats = {
     monthWord: countRegexMatches(text, /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}\b/gi),
     monthNumeric: countRegexMatches(text, /\b\d{1,2}[/. -]\d{4}\b/g),
@@ -225,21 +247,38 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     countRegexMatches(text, /\b[A-Z][a-z]+\s{5,}[A-Z][a-z]+/g) >= 3;
   const imageOnlyRisk = extractedLength < 200;
   const keywordHits = QA_KEYWORDS.filter((keyword) => normalized.includes(keyword));
-  const coreSectionsFound = [
-    contactFound,
-    summaryFound,
-    skillsFound,
-    experienceFound,
-    educationFound,
-  ].filter(Boolean).length;
-  const optionalSignalsFound = [
-    linkedinFound || githubFound,
-    portfolioFound,
-    certificationsFound,
-    languagesFound,
-    projectsFound,
-  ].filter(Boolean).length;
-
+  const bulletLines = lines.filter((line) =>
+    /^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line)
+  );
+  const actionVerbExpression =
+    /^(?:[-•●▪◦*]|\d+[.)])?\s*(?:achieved|analyzed|automated|built|collaborated|created|designed|developed|executed|implemented|improved|increased|led|managed|optimized|reduced|reported|resolved|tested|validated|verified)\b/i;
+  const quantifiedBulletCount = bulletLines.filter((line) =>
+    /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(line)
+  ).length;
+  const actionVerbBulletCount = bulletLines.filter((line) =>
+    actionVerbExpression.test(line)
+  ).length;
+  const normalizedBullets = bulletLines.map((line) =>
+    line.toLowerCase().replace(/\s+/g, " ").trim()
+  );
+  const duplicateBulletCount =
+    normalizedBullets.length - unique(normalizedBullets).length;
+  const firstPersonCount = countRegexMatches(
+    text,
+    /\b(?:I|me|my|mine|myself)\b/gi
+  );
+  const buzzwordCount = countRegexMatches(
+    normalized,
+    /\b(?:hard[- ]working|team player|go[- ]getter|results[- ]driven|detail[- ]oriented|dynamic|passionate|guru|ninja|rockstar)\b/g
+  );
+  const experienceStart = normalized.search(
+    /(?:^|\n)\s*(?:work experience|professional experience|experience|employment)\s*:?\s*(?:\n|$)/
+  );
+  const experienceText =
+    experienceStart >= 0 ? normalized.slice(experienceStart) : normalized;
+  const evidencedSkillCount = keywordHits.filter((keyword) =>
+    experienceText.includes(keyword)
+  ).length;
   const parsedDataPreview: AtsParsedDataPreview = {
     emailFound,
     phoneFound,
@@ -249,6 +288,68 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     experienceFound,
     educationFound,
   };
+
+  const analysis = buildAtsAnalysis({
+    source: "uploaded",
+    fileFormatSupported: ["pdf", "docx", "txt"].includes(resume.fileType),
+    fileSizeOk: resume.fileSizeBytes <= Math.round(2.5 * 1024 * 1024),
+    textSelectable: !imageOnlyRisk,
+    cleanExtraction:
+      brokenSymbolCount === 0 &&
+      suspiciousSpacing <= 1 &&
+      repeatedWhitespace <= 4,
+    singleColumnLikely: !multiColumnRisk,
+    nameFound,
+    emailFound,
+    phoneFound,
+    locationFound,
+    professionalLinkFound: linksFound,
+    summaryFound,
+    skillsFound,
+    experienceFound,
+    educationFound,
+    standardHeadings:
+      [summaryFound, skillsFound, experienceFound, educationFound].filter(Boolean)
+        .length >= 3,
+    datesConsistent: !mixedDateFormats,
+    chronologyComplete: experienceFound && dateFormats.yearOnly >= 2,
+    targetTitleFound,
+    summaryLength: summaryFound
+      ? Math.min(
+          700,
+          lines
+            .slice(
+              Math.max(
+                0,
+                lines.findIndex((line) => /^(summary|profile|about)\s*:?\s*$/i.test(line)) +
+                  1
+              ),
+              Math.max(
+                1,
+                lines.findIndex((line) => /^(skills|experience|work experience)\s*:?\s*$/i.test(line))
+              )
+            )
+            .join(" ").length
+        )
+      : 0,
+    wordCount: words.length,
+    bulletCount: bulletLines.length,
+    rolesCount: Math.max(
+      experienceFound ? 1 : 0,
+      countRegexMatches(text, /\b(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:present|current|(?:19|20)\d{2})\b/gi)
+    ),
+    shortBulletCount: bulletLines.filter((line) => line.length < 45).length,
+    longBulletCount: bulletLines.filter((line) => line.length > 220).length,
+    quantifiedBulletCount,
+    actionVerbBulletCount,
+    duplicateBulletCount,
+    keywordCount: keywordHits.length,
+    keywordUniverseSize: QA_KEYWORDS.length,
+    evidencedSkillCount,
+    firstPersonCount,
+    buzzwordCount,
+  });
+  parsedDataPreview.analysis = analysis;
 
   const issuesWithFixes = [];
 
@@ -424,39 +525,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   }
 
   const fileScore = resume.fileSizeBytes <= Math.round(2.5 * 1024 * 1024) ? 100 : 0;
-  const parseabilityScore = Math.max(
-    0,
-    100 -
-      brokenSymbolCount * 12 -
-      suspiciousSpacing * 10 -
-      repeatedWhitespace * 4 -
-      (multiColumnRisk ? 20 : 0) -
-      (imageOnlyRisk ? 65 : 0)
-  );
-  const structureScore = Math.min(
-    100,
-    coreSectionsFound * 16 + optionalSignalsFound * 4
-  );
-  const formattingScore = Math.max(
-    0,
-    100 - (mixedDateFormats ? 25 : 0) - longParagraphs * 10 - (duplicateLines ? 12 : 0)
-  );
-  const keywordScore = Math.min(100, Math.round((keywordHits.length / QA_KEYWORDS.length) * 100));
-  const contactScore = [
-    emailFound,
-    phoneFound,
-    linkedinFound || githubFound,
-    summaryFound,
-  ].filter(Boolean).length * 25;
-
-  const score = calculateAtsScore({
-    fileScore,
-    parseabilityScore,
-    structureScore,
-    formattingScore,
-    keywordScore,
-    contactScore,
-  });
+  const score = calculateAnalysisScore(analysis);
   const status = getAtsStatus(score);
   const summary = buildSummary(status, issuesWithFixes.length);
 
@@ -513,6 +582,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     missingRecommendedSkills,
     extractedTextPreview: text.slice(0, 2500) || null,
     parsedDataPreview,
+    analysis,
   };
 }
 
@@ -529,6 +599,7 @@ async function saveAtsCheck(input: {
   missingRecommendedSkills: string[];
   extractedTextPreview: string | null;
   parsedDataPreview: AtsParsedDataPreview;
+  analysis: AtsCheckResult["analysis"];
   inputHash: string;
 }) {
   const db = getDb();
@@ -548,7 +619,10 @@ async function saveAtsCheck(input: {
         detectedSkills: input.detectedSkills,
         missingRecommendedSkills: input.missingRecommendedSkills,
         extractedTextPreview: input.extractedTextPreview,
-        parsedDataPreview: input.parsedDataPreview,
+        parsedDataPreview: {
+          ...input.parsedDataPreview,
+          analysis: input.analysis,
+        },
         inputHash: input.inputHash,
       })
       .onConflictDoNothing()
@@ -582,6 +656,7 @@ async function saveAtsCheck(input: {
         missingRecommendedSkills: input.missingRecommendedSkills,
         extractedTextPreview: input.extractedTextPreview,
         parsedDataPreview: input.parsedDataPreview,
+        analysis: input.analysis,
         inputHash: input.inputHash,
         createdAt: null,
         updatedAt: null,
@@ -686,6 +761,7 @@ export async function runAtsCheckForResume(
     missingRecommendedSkills: payload.missingRecommendedSkills,
     extractedTextPreview: payload.extractedTextPreview,
     parsedDataPreview: payload.parsedDataPreview,
+    analysis: payload.analysis,
     inputHash,
   });
 }

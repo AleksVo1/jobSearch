@@ -265,6 +265,7 @@ export function ResumeBuilderWorkspace({
         },
         body: JSON.stringify({
           data: draft,
+          templateId: selectedTemplateId,
         }),
       });
 
@@ -282,7 +283,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsChecking(false);
     }
-  }, [documentId, draft]);
+  }, [documentId, draft, selectedTemplateId]);
 
   const handleGenerateAi = React.useCallback(async () => {
     setIsGeneratingAi(true);

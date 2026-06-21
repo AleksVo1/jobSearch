@@ -1,5 +1,48 @@
 import { z } from "zod";
 
+const atsCategoryIdSchema = z.enum([
+  "parseability",
+  "contact",
+  "structure",
+  "content",
+  "impact",
+  "optimization",
+]);
+
+const atsCheckItemSchema = z.object({
+  id: z.string().trim().min(1),
+  category: atsCategoryIdSchema,
+  label: z.string().trim().min(1),
+  status: z.enum(["pass", "warning", "fail"]),
+  message: z.string().trim().min(1),
+  recommendation: z.string().trim().min(1).nullable(),
+});
+
+const atsCategoryScoreSchema = z.object({
+  id: atsCategoryIdSchema,
+  label: z.string().trim().min(1),
+  score: z.number().int().min(0).max(100),
+  weight: z.number().int().min(0).max(100),
+  passedChecks: z.number().int().nonnegative(),
+  totalChecks: z.number().int().positive(),
+});
+
+const atsMetricsSchema = z.object({
+  wordCount: z.number().int().nonnegative(),
+  estimatedPages: z.number().int().positive(),
+  bulletCount: z.number().int().nonnegative(),
+  quantifiedBulletCount: z.number().int().nonnegative(),
+  actionVerbBulletCount: z.number().int().nonnegative(),
+  detectedKeywordCount: z.number().int().nonnegative(),
+});
+
+export const atsAnalysisSchema = z.object({
+  version: z.string().trim().min(1),
+  checks: z.array(atsCheckItemSchema).min(20).max(40),
+  categories: z.array(atsCategoryScoreSchema).length(6),
+  metrics: atsMetricsSchema,
+});
+
 export const atsIssueSchema = z.object({
   code: z.string().trim().min(1),
   severity: z.enum(["low", "medium", "high", "critical"]),
@@ -23,6 +66,7 @@ export const atsParsedDataPreviewSchema = z.object({
   skillsFound: z.boolean(),
   experienceFound: z.boolean(),
   educationFound: z.boolean(),
+  analysis: atsAnalysisSchema.optional(),
 });
 
 export const atsCheckResultSchema = z.object({
@@ -38,6 +82,7 @@ export const atsCheckResultSchema = z.object({
   missingRecommendedSkills: z.array(z.string().trim().min(1)).max(40),
   extractedTextPreview: z.string().nullable(),
   parsedDataPreview: atsParsedDataPreviewSchema,
+  analysis: atsAnalysisSchema,
   inputHash: z.string().trim().min(1),
   createdAt: z.string().datetime().nullable(),
   updatedAt: z.string().datetime().nullable(),
