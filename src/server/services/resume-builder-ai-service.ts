@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 
 import { resumeBuilderAiSuggestionsSchema } from "@/features/resume-builder/ai";
+import type { AtsCheckResult } from "@/features/ats/types";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { createAiOutput, getAiOutputByHash } from "@/server/services/ai-output-service";
 import { runAtsCheckForResumeBuilder } from "@/server/services/resume-builder-ats-service";
@@ -9,12 +10,15 @@ import { generateResumeBuilderAiSuggestions } from "@/server/services/openai-ser
 export async function getResumeBuilderAiSuggestions(input: {
   documentId: string;
   builderData: ResumeBuilderData;
+  atsCheck?: AtsCheckResult | null;
 }) {
-  const promptVersion = "resume_builder_ai_suggestions_v2";
-  const atsCheck = runAtsCheckForResumeBuilder({
-    documentId: input.documentId,
-    data: input.builderData,
-  });
+  const promptVersion = "resume_builder_ai_suggestions_v3";
+  const atsCheck =
+    input.atsCheck ??
+    runAtsCheckForResumeBuilder({
+      documentId: input.documentId,
+      data: input.builderData,
+    });
 
   const inputHash = crypto
     .createHash("sha256")

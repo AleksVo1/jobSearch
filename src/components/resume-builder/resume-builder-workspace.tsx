@@ -56,6 +56,7 @@ export function ResumeBuilderWorkspace({
   const [isChecking, setIsChecking] = React.useState(false);
   const [isGeneratingAi, setIsGeneratingAi] = React.useState(false);
   const [isDirty, setIsDirty] = React.useState(false);
+  const [aiSuggestionRevision, setAiSuggestionRevision] = React.useState(0);
   const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
   const [layoutPageCount, setLayoutPageCount] = React.useState<number | null>(null);
   const [layoutWarning, setLayoutWarning] = React.useState<string | null>(null);
@@ -298,6 +299,7 @@ export function ResumeBuilderWorkspace({
           },
           body: JSON.stringify({
             data: draft,
+            atsCheck,
           }),
         }
       );
@@ -311,6 +313,7 @@ export function ResumeBuilderWorkspace({
       }
 
       setAiSuggestions(payload.suggestions);
+      setAiSuggestionRevision((current) => current + 1);
     } catch (error) {
       setSaveLabel(
         error instanceof Error ? error.message : "AI suggestions failed"
@@ -318,7 +321,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsGeneratingAi(false);
     }
-  }, [documentId, draft]);
+  }, [atsCheck, documentId, draft]);
 
   const applyAiSkills = React.useCallback((
     current: ResumeBuilderData,
@@ -466,6 +469,7 @@ export function ResumeBuilderWorkspace({
         </section>
         <section className={cn(activeTab !== "ai" && "hidden")}>
           <ResumeBuilderAiPanel
+            key={`ai-suggestions-${aiSuggestionRevision}`}
             suggestions={aiSuggestions}
             isGenerating={isGeneratingAi}
             canApplyExperience={
@@ -556,7 +560,10 @@ export function ResumeBuilderWorkspace({
                 setSaveLabel("AI suggestions applied to one experience block");
               });
             }}
-            onClear={() => setAiSuggestions(null)}
+            onClear={() => {
+              setAiSuggestions(null);
+              setAiSuggestionRevision((current) => current + 1);
+            }}
           />
         </section>
       </div>

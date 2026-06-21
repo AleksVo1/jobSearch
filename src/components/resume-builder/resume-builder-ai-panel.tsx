@@ -4,7 +4,6 @@ import * as React from "react";
 import { BrainCircuitIcon, CheckIcon, SparklesIcon, XIcon } from "lucide-react";
 
 import type { ResumeBuilderAiSuggestions } from "@/features/resume-builder/ai";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -18,6 +17,13 @@ const skillGroups = [
   ["processes", "Processes"],
   ["other", "Other"],
 ] as const;
+
+function getSkillRationale(
+  suggestions: ResumeBuilderAiSuggestions,
+  group: (typeof skillGroups)[number][0]
+) {
+  return suggestions.skillInsights.find((item) => item.group === group)?.rationale ?? [];
+}
 
 function joinItems(values: string[]) {
   return values.join(", ");
@@ -56,10 +62,6 @@ export function ResumeBuilderAiPanel({
   onClear: () => void;
 }) {
   const [draft, setDraft] = React.useState<ResumeBuilderAiSuggestions | null>(suggestions);
-
-  React.useEffect(() => {
-    setDraft(suggestions);
-  }, [suggestions]);
 
   return (
     <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
@@ -105,6 +107,20 @@ export function ResumeBuilderAiPanel({
           </div>
         ) : (
           <div className="space-y-4">
+            {draft.atsPriorities.length > 0 ? (
+              <div className="rounded-xl bg-rose-50 p-4 ring-1 ring-rose-200">
+                <div className="mb-2 flex items-center gap-2">
+                  <SparklesIcon className="size-4 text-rose-700" />
+                  <p className="font-medium text-slate-900">ATS Priorities Used By AI</p>
+                </div>
+                <ul className="space-y-2 text-sm text-slate-700">
+                  {draft.atsPriorities.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
@@ -136,6 +152,18 @@ export function ResumeBuilderAiPanel({
                   )
                 }
               />
+              {draft.summaryRationale.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                  {draft.summaryRationale.map((item) => (
+                    <p
+                      key={item}
+                      className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200"
+                    >
+                      {item}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
@@ -156,8 +184,10 @@ export function ResumeBuilderAiPanel({
                 </Button>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                {skillGroups.map(([key, label]) =>
-                  draft.skills[key].length > 0 ? (
+                {skillGroups.map(([key, label]) => {
+                  const rationale = getSkillRationale(draft, key);
+
+                  return draft.skills[key].length > 0 ? (
                     <div key={key} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
                       <div className="mb-2">
                         <p className="text-sm font-medium text-slate-900">{label}</p>
@@ -182,9 +212,21 @@ export function ResumeBuilderAiPanel({
                           )
                         }
                       />
+                      {rationale.length > 0 ? (
+                        <div className="mt-3 space-y-2">
+                          {rationale.map((item) => (
+                            <p
+                              key={item}
+                              className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200"
+                            >
+                              {item}
+                            </p>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null
-                )}
+                  ) : null;
+                })}
               </div>
             </div>
 
@@ -231,30 +273,44 @@ export function ResumeBuilderAiPanel({
                         </Button>
                       </div>
                       {item.suggestedBullets.length > 0 ? (
-                        <textarea
-                          className="min-h-32 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                          value={item.suggestedBullets.join("\n")}
-                          onChange={(event) =>
-                            setDraft((current) =>
-                              current
-                                ? {
-                                    ...current,
-                                    experience: current.experience.map((experienceItem) =>
-                                      experienceItem.experienceId === item.experienceId
-                                        ? {
-                                            ...experienceItem,
-                                            suggestedBullets: event.target.value
-                                              .split("\n")
-                                              .map((line) => line.trim())
-                                              .filter(Boolean),
-                                          }
-                                        : experienceItem
-                                    ),
-                                  }
-                                : current
-                            )
-                          }
-                        />
+                        <>
+                          <textarea
+                            className="min-h-32 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            value={item.suggestedBullets.join("\n")}
+                            onChange={(event) =>
+                              setDraft((current) =>
+                                current
+                                  ? {
+                                      ...current,
+                                      experience: current.experience.map((experienceItem) =>
+                                        experienceItem.experienceId === item.experienceId
+                                          ? {
+                                              ...experienceItem,
+                                              suggestedBullets: event.target.value
+                                                .split("\n")
+                                                .map((line) => line.trim())
+                                                .filter(Boolean),
+                                            }
+                                          : experienceItem
+                                      ),
+                                    }
+                                  : current
+                              )
+                            }
+                          />
+                          {item.rationale.length > 0 ? (
+                            <div className="mt-3 space-y-2">
+                              {item.rationale.map((reason) => (
+                                <p
+                                  key={reason}
+                                  className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200"
+                                >
+                                  {reason}
+                                </p>
+                              ))}
+                            </div>
+                          ) : null}
+                        </>
                       ) : (
                         <p className="text-sm text-slate-500">
                           Not enough facts in this block for safe rewriting.

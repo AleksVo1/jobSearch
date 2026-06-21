@@ -1,5 +1,16 @@
 import { z } from "zod";
 
+export const resumeBuilderAiSkillGroupSchema = z.enum([
+  "testing",
+  "tools",
+  "web",
+  "databases",
+  "automation",
+  "mobile",
+  "processes",
+  "other",
+]);
+
 export const resumeBuilderAiSkillGroupsSchema = z.object({
   testing: z.array(z.string().trim().min(1)).max(12),
   tools: z.array(z.string().trim().min(1)).max(12),
@@ -11,15 +22,24 @@ export const resumeBuilderAiSkillGroupsSchema = z.object({
   other: z.array(z.string().trim().min(1)).max(12),
 });
 
+export const resumeBuilderAiSkillInsightSchema = z.object({
+  group: resumeBuilderAiSkillGroupSchema,
+  rationale: z.array(z.string().trim().min(1)).max(4),
+});
+
 export const resumeBuilderAiExperienceSuggestionSchema = z.object({
   experienceId: z.string().trim().min(1),
   experienceLabel: z.string().trim().min(1),
   suggestedBullets: z.array(z.string().trim().min(1)).max(8),
+  rationale: z.array(z.string().trim().min(1)).max(4),
 });
 
 export const resumeBuilderAiSuggestionsSchema = z.object({
+  atsPriorities: z.array(z.string().trim().min(1)).max(8),
   summary: z.string().trim().min(1),
+  summaryRationale: z.array(z.string().trim().min(1)).max(4),
   skills: resumeBuilderAiSkillGroupsSchema,
+  skillInsights: z.array(resumeBuilderAiSkillInsightSchema).max(8),
   experience: z.array(resumeBuilderAiExperienceSuggestionSchema).max(12),
   finalActionPlan: z.array(z.string().trim().min(1)).max(8),
 });
