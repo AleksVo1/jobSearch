@@ -22,7 +22,7 @@ import {
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const ATS_CHECK_VERSION = "v3";
+const ATS_CHECK_VERSION = "v5";
 const QA_KEYWORDS = [
   "manual testing",
   "functional testing",
@@ -45,6 +45,21 @@ const QA_KEYWORDS = [
   "git",
   "ci/cd",
 ] as const;
+
+const MAJOR_SECTION_LINE_EXPRESSION =
+  /^(summary|profile|about|skills|tech stack|tools|work experience|professional experience|experience|employment|education|projects|certifications|languages|contact)\s*:?\s*$/i;
+
+const EXPERIENCE_HEADING_EXPRESSION =
+  /^(work experience|professional experience|experience|employment)\s*:?\s*$/i;
+
+const MONTH_YEAR_RANGE_EXPRESSION =
+  /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}\s*(?:-|–|—|to)\s*(?:present|current|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}|\d{4})\b/i;
+
+const MONTH_NUMERIC_RANGE_EXPRESSION =
+  /\b\d{1,2}[/. -]\d{4}\s*(?:-|–|—|to)\s*(?:present|current|\d{1,2}[/. -]\d{4}|\d{4})\b/i;
+
+const YEAR_RANGE_EXPRESSION =
+  /(?<![\d./-])(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:present|current|(?:19|20)\d{2})\b/i;
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
@@ -104,6 +119,91 @@ function countRegexMatches(text: string, expression: RegExp) {
 
 function unique(values: string[]) {
   return Array.from(new Set(values));
+}
+
+function isContactLikeLine(line: string) {
+  return (
+    /@|linkedin\.com|github\.com|https?:\/\/|(?:\+?\d[\d\s().-]{7,}\d)/i.test(line) ||
+    /\b(?:remote|hybrid|onsite|on-site)\b/i.test(line) ||
+    /\b[A-Z][A-Za-z.' -]+,\s*[A-Z][A-Za-z.' -]+\b/.test(line)
+  );
+}
+
+function inferSummaryBlock(lines: string[]) {
+  const explicitSummaryIndex = lines.findIndex((line) =>
+    /^(summary|profile|about)\s*:?\s*$/i.test(line)
+  );
+  const firstMajorSectionIndex = lines.findIndex((line) =>
+    MAJOR_SECTION_LINE_EXPRESSION.test(line)
+  );
+
+  if (explicitSummaryIndex >= 0) {
+    const endIndex = lines.findIndex(
+      (line, index) =>
+        index > explicitSummaryIndex && MAJOR_SECTION_LINE_EXPRESSION.test(line)
+    );
+    const summaryLines = lines
+      .slice(explicitSummaryIndex + 1, endIndex >= 0 ? endIndex : lines.length)
+      .filter((line) => !/^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line));
+
+    return summaryLines.join(" ").trim();
+  }
+
+  const preSectionLines =
+    firstMajorSectionIndex > 0
+      ? lines.slice(0, firstMajorSectionIndex)
+      : lines.slice(0, Math.min(lines.length, 10));
+  const candidateLines = preSectionLines
+    .slice(2)
+    .filter((line) => !isContactLikeLine(line))
+    .filter((line) => !/^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line));
+  const summaryText = candidateLines.join(" ").trim();
+  const summaryWordCount = summaryText.match(/\b[\p{L}\p{N}][\p{L}\p{N}+.#/-]*\b/gu)?.length ?? 0;
+
+  if (summaryText.length >= 120 && summaryWordCount >= 18) {
+    return summaryText;
+  }
+
+  return "";
+}
+
+function getExperienceSectionLines(lines: string[]) {
+  const experienceStartIndex = lines.findIndex((line) =>
+    EXPERIENCE_HEADING_EXPRESSION.test(line)
+  );
+
+  if (experienceStartIndex < 0) {
+    return lines;
+  }
+
+  const nextSectionIndex = lines.findIndex(
+    (line, index) =>
+      index > experienceStartIndex && MAJOR_SECTION_LINE_EXPRESSION.test(line)
+  );
+
+  return lines.slice(
+    experienceStartIndex + 1,
+    nextSectionIndex >= 0 ? nextSectionIndex : lines.length
+  );
+}
+
+function detectExperienceDateFormats(lines: string[]) {
+  const monthWord = lines.filter((line) =>
+    MONTH_YEAR_RANGE_EXPRESSION.test(line)
+  ).length;
+  const monthNumeric = lines.filter((line) =>
+    MONTH_NUMERIC_RANGE_EXPRESSION.test(line)
+  ).length;
+  const yearOnly = lines.filter((line) => YEAR_RANGE_EXPRESSION.test(line)).length;
+
+  return {
+    monthWord,
+    monthNumeric,
+    yearOnly,
+    mixed:
+      Number(monthWord > 0) + Number(monthNumeric > 0) + Number(yearOnly > 0) > 1,
+    rangeCount: monthWord + monthNumeric + yearOnly,
+  };
 }
 
 function createIssue(
@@ -191,6 +291,8 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   const text = extractedText.trim();
   const normalized = normalizeText(text);
   const lines = text.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const summaryText = inferSummaryBlock(lines);
+  const experienceLines = getExperienceSectionLines(lines);
 
   const emailFound = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text);
   const phoneFound = /(?:\+?\d[\d\s().-]{7,}\d)/.test(text);
@@ -199,7 +301,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   const portfolioFound = /(portfolio|behance|dribbble|notion\.site|personal website)/i.test(text);
   const linksFound = linkedinFound || githubFound || portfolioFound;
 
-  const summaryFound = hasSection(text, ["summary", "profile", "about"]);
+  const summaryFound = summaryText.length > 0;
   const skillsFound = hasSection(text, ["skills", "tech stack", "tools"]);
   const experienceFound = hasSection(text, [
     "work experience",
@@ -231,16 +333,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   const brokenSymbolCount = countRegexMatches(text, /�|□|■|▪/g);
   const suspiciousSpacing = countRegexMatches(text, /\b\w\s\w\s\w\b/g);
   const repeatedWhitespace = countRegexMatches(text, / {3,}/g);
-  const dateFormats = {
-    monthWord: countRegexMatches(text, /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{4}\b/gi),
-    monthNumeric: countRegexMatches(text, /\b\d{1,2}[/. -]\d{4}\b/g),
-    yearOnly: countRegexMatches(text, /\b(19|20)\d{2}\b/g),
-  };
-  const mixedDateFormats =
-    Number(dateFormats.monthWord > 0) +
-      Number(dateFormats.monthNumeric > 0) +
-      Number(dateFormats.yearOnly > 1) >
-    1;
+  const dateFormats = detectExperienceDateFormats(experienceLines);
 
   const multiColumnRisk =
     lines.filter((line) => /\s{6,}/.test(line)).length >= 4 ||
@@ -311,27 +404,10 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     standardHeadings:
       [summaryFound, skillsFound, experienceFound, educationFound].filter(Boolean)
         .length >= 3,
-    datesConsistent: !mixedDateFormats,
-    chronologyComplete: experienceFound && dateFormats.yearOnly >= 2,
+    datesConsistent: !dateFormats.mixed,
+    chronologyComplete: experienceFound && dateFormats.rangeCount > 0,
     targetTitleFound,
-    summaryLength: summaryFound
-      ? Math.min(
-          700,
-          lines
-            .slice(
-              Math.max(
-                0,
-                lines.findIndex((line) => /^(summary|profile|about)\s*:?\s*$/i.test(line)) +
-                  1
-              ),
-              Math.max(
-                1,
-                lines.findIndex((line) => /^(skills|experience|work experience)\s*:?\s*$/i.test(line))
-              )
-            )
-            .join(" ").length
-        )
-      : 0,
+    summaryLength: Math.min(700, summaryText.length),
     wordCount: words.length,
     bulletCount: bulletLines.length,
     rolesCount: Math.max(
@@ -418,7 +494,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     );
   }
 
-  if (mixedDateFormats) {
+  if (dateFormats.mixed) {
     issuesWithFixes.push(
       createIssue(
         {
