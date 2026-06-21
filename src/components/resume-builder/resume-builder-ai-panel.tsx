@@ -19,6 +19,17 @@ const skillGroups = [
   ["other", "Other"],
 ] as const;
 
+function joinItems(values: string[]) {
+  return values.join(", ");
+}
+
+function splitItems(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export function ResumeBuilderAiPanel({
   suggestions,
   isGenerating,
@@ -35,13 +46,21 @@ export function ResumeBuilderAiPanel({
   isGenerating: boolean;
   canApplyExperience: boolean;
   onGenerate: () => void;
-  onApplyAll: () => void;
-  onApplySummary: () => void;
-  onApplySkills: () => void;
-  onApplyExperience: () => void;
-  onApplyExperienceItem: (experienceId: string) => void;
+  onApplyAll: (next: ResumeBuilderAiSuggestions) => void;
+  onApplySummary: (summary: string) => void;
+  onApplySkills: (skills: ResumeBuilderAiSuggestions["skills"]) => void;
+  onApplyExperience: (
+    experience: ResumeBuilderAiSuggestions["experience"]
+  ) => void;
+  onApplyExperienceItem: (experienceId: string, bullets: string[]) => void;
   onClear: () => void;
 }) {
+  const [draft, setDraft] = React.useState<ResumeBuilderAiSuggestions | null>(suggestions);
+
+  React.useEffect(() => {
+    setDraft(suggestions);
+  }, [suggestions]);
+
   return (
     <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
       <CardHeader>
@@ -63,14 +82,22 @@ export function ResumeBuilderAiPanel({
             </Button>
           ) : null}
           {suggestions ? (
-            <Button type="button" variant="outline" onClick={onApplyAll}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (draft) {
+                  onApplyAll(draft);
+                }
+              }}
+            >
               <CheckIcon data-icon="inline-start" />
               Apply All To Resume
             </Button>
           ) : null}
         </div>
 
-        {!suggestions ? (
+        {!suggestions || !draft ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
             {isGenerating
               ? "Generating AI suggestions..."
@@ -80,35 +107,81 @@ export function ResumeBuilderAiPanel({
           <div className="space-y-4">
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="font-medium text-slate-900">Improved Summary</p>
-                <Button type="button" variant="outline" onClick={onApplySummary}>
+                <div>
+                  <p className="font-medium text-slate-900">Improved Summary</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+                    Target field: Professional Summary
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onApplySummary(draft.summary)}
+                >
                   <CheckIcon data-icon="inline-start" />
                   Apply To Resume
                 </Button>
               </div>
-              <p className="text-sm text-slate-700">{suggestions.summary}</p>
+              <textarea
+                className="min-h-28 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                value={draft.summary}
+                onChange={(event) =>
+                  setDraft((current) =>
+                    current
+                      ? {
+                          ...current,
+                          summary: event.target.value,
+                        }
+                      : current
+                  )
+                }
+              />
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="font-medium text-slate-900">Skill Suggestions</p>
-                <Button type="button" variant="outline" onClick={onApplySkills}>
+                <div>
+                  <p className="font-medium text-slate-900">Skill Suggestions</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+                    Target fields: Skills groups in Resume Builder
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onApplySkills(draft.skills)}
+                >
                   <CheckIcon data-icon="inline-start" />
                   Apply To Resume
                 </Button>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {skillGroups.map(([key, label]) =>
-                  suggestions.skills[key].length > 0 ? (
+                  draft.skills[key].length > 0 ? (
                     <div key={key} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
-                      <p className="mb-2 text-sm font-medium text-slate-900">{label}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {suggestions.skills[key].map((skill) => (
-                          <Badge key={`${key}-${skill}`} variant="secondary">
-                            {skill}
-                          </Badge>
-                        ))}
+                      <div className="mb-2">
+                        <p className="text-sm font-medium text-slate-900">{label}</p>
+                        <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
+                          Target field: Skills &gt; {label}
+                        </p>
                       </div>
+                      <textarea
+                        className="min-h-24 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                        value={joinItems(draft.skills[key])}
+                        onChange={(event) =>
+                          setDraft((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  skills: {
+                                    ...current.skills,
+                                    [key]: splitItems(event.target.value),
+                                  },
+                                }
+                              : current
+                          )
+                        }
+                      />
                     </div>
                   ) : null
                 )}
@@ -117,11 +190,16 @@ export function ResumeBuilderAiPanel({
 
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="font-medium text-slate-900">Experience Suggestions</p>
+                <div>
+                  <p className="font-medium text-slate-900">Experience Suggestions</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+                    Target fields: Work Experience bullets
+                  </p>
+                </div>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={onApplyExperience}
+                  onClick={() => onApplyExperience(draft.experience)}
                   disabled={!canApplyExperience}
                 >
                   <CheckIcon data-icon="inline-start" />
@@ -129,16 +207,23 @@ export function ResumeBuilderAiPanel({
                 </Button>
               </div>
               <div className="space-y-3">
-                {suggestions.experience.length > 0 ? (
-                  suggestions.experience.map((item) => (
+                {draft.experience.length > 0 ? (
+                  draft.experience.map((item) => (
                     <div key={item.experienceId} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
                       <div className="mb-2 flex items-center justify-between gap-3">
-                        <p className="text-sm font-medium text-slate-900">{item.experienceLabel}</p>
+                        <div>
+                          <p className="text-sm font-medium text-slate-900">{item.experienceLabel}</p>
+                          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
+                            Target field: Work Experience &gt; {item.experienceLabel}
+                          </p>
+                        </div>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => onApplyExperienceItem(item.experienceId)}
+                          onClick={() =>
+                            onApplyExperienceItem(item.experienceId, item.suggestedBullets)
+                          }
                           disabled={item.suggestedBullets.length === 0}
                         >
                           <CheckIcon data-icon="inline-start" />
@@ -146,13 +231,30 @@ export function ResumeBuilderAiPanel({
                         </Button>
                       </div>
                       {item.suggestedBullets.length > 0 ? (
-                        <ul className="space-y-2 text-sm text-slate-700">
-                          {item.suggestedBullets.map((bullet) => (
-                            <li key={bullet} className="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
-                              {bullet}
-                            </li>
-                          ))}
-                        </ul>
+                        <textarea
+                          className="min-h-32 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                          value={item.suggestedBullets.join("\n")}
+                          onChange={(event) =>
+                            setDraft((current) =>
+                              current
+                                ? {
+                                    ...current,
+                                    experience: current.experience.map((experienceItem) =>
+                                      experienceItem.experienceId === item.experienceId
+                                        ? {
+                                            ...experienceItem,
+                                            suggestedBullets: event.target.value
+                                              .split("\n")
+                                              .map((line) => line.trim())
+                                              .filter(Boolean),
+                                          }
+                                        : experienceItem
+                                    ),
+                                  }
+                                : current
+                            )
+                          }
+                        />
                       ) : (
                         <p className="text-sm text-slate-500">
                           Not enough facts in this block for safe rewriting.

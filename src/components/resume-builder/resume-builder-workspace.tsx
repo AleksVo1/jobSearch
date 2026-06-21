@@ -319,31 +319,42 @@ export function ResumeBuilderWorkspace({
     }
   }, [documentId, draft]);
 
-  const applyAiSkills = React.useCallback((current: ResumeBuilderData) => {
-    if (!aiSuggestions) {
+  const applyAiSkills = React.useCallback((
+    current: ResumeBuilderData,
+    nextSkills?: ResumeBuilderAiSuggestions["skills"]
+  ) => {
+    const sourceSkills = nextSkills ?? aiSuggestions?.skills;
+
+    if (!sourceSkills) {
       return current.skills;
     }
 
     return {
-      testing: mergeUniqueStrings(current.skills.testing, aiSuggestions.skills.testing),
-      tools: mergeUniqueStrings(current.skills.tools, aiSuggestions.skills.tools),
-      web: mergeUniqueStrings(current.skills.web, aiSuggestions.skills.web),
-      databases: mergeUniqueStrings(current.skills.databases, aiSuggestions.skills.databases),
-      automation: mergeUniqueStrings(current.skills.automation, aiSuggestions.skills.automation),
-      mobile: mergeUniqueStrings(current.skills.mobile, aiSuggestions.skills.mobile),
-      processes: mergeUniqueStrings(current.skills.processes, aiSuggestions.skills.processes),
-      other: mergeUniqueStrings(current.skills.other, aiSuggestions.skills.other),
+      testing: mergeUniqueStrings(current.skills.testing, sourceSkills.testing),
+      tools: mergeUniqueStrings(current.skills.tools, sourceSkills.tools),
+      web: mergeUniqueStrings(current.skills.web, sourceSkills.web),
+      databases: mergeUniqueStrings(current.skills.databases, sourceSkills.databases),
+      automation: mergeUniqueStrings(current.skills.automation, sourceSkills.automation),
+      mobile: mergeUniqueStrings(current.skills.mobile, sourceSkills.mobile),
+      processes: mergeUniqueStrings(current.skills.processes, sourceSkills.processes),
+      other: mergeUniqueStrings(current.skills.other, sourceSkills.other),
     };
   }, [aiSuggestions]);
 
   const applyAiExperience = React.useCallback(
-    (current: ResumeBuilderData, targetExperienceId?: string) => {
-      if (!aiSuggestions) {
+    (
+      current: ResumeBuilderData,
+      targetExperienceId?: string,
+      nextExperience?: ResumeBuilderAiSuggestions["experience"]
+    ) => {
+      const sourceExperience = nextExperience ?? aiSuggestions?.experience;
+
+      if (!sourceExperience) {
         return current.workExperience;
       }
 
       const suggestionMap = new Map(
-        aiSuggestions.experience.map((item) => [item.experienceId, item.suggestedBullets])
+        sourceExperience.map((item) => [item.experienceId, item.suggestedBullets])
       );
 
       return current.workExperience.map((item) => {
@@ -461,79 +472,85 @@ export function ResumeBuilderWorkspace({
               Boolean(aiSuggestions?.experience.some((item) => item.suggestedBullets.length > 0))
             }
             onGenerate={() => void handleGenerateAi()}
-            onApplyAll={() => {
-              if (!aiSuggestions) {
+            onApplyAll={(nextSuggestions) => {
+              if (!nextSuggestions) {
                 return;
               }
 
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  summary: aiSuggestions.summary,
-                  skills: applyAiSkills(current),
-                  workExperience: applyAiExperience(current),
+                  summary: nextSuggestions.summary,
+                  skills: applyAiSkills(current, nextSuggestions.skills),
+                  workExperience: applyAiExperience(
+                    current,
+                    undefined,
+                    nextSuggestions.experience
+                  ),
                 }));
-                setActiveTab("edit");
                 setIsDirty(true);
                 setSaveLabel("AI suggestions applied to resume");
               });
             }}
-            onApplySummary={() => {
-              if (!aiSuggestions) {
+            onApplySummary={(summary) => {
+              if (!summary.trim()) {
                 return;
               }
 
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  summary: aiSuggestions.summary,
+                  summary,
                 }));
-                setActiveTab("edit");
                 setIsDirty(true);
                 setSaveLabel("AI summary applied to resume");
               });
             }}
-            onApplySkills={() => {
-              if (!aiSuggestions) {
+            onApplySkills={(skills) => {
+              if (!skills) {
                 return;
               }
 
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  skills: applyAiSkills(current),
+                  skills: applyAiSkills(current, skills),
                 }));
-                setActiveTab("edit");
                 setIsDirty(true);
                 setSaveLabel("AI skill suggestions applied to resume");
               });
             }}
-            onApplyExperience={() => {
-              if (!aiSuggestions || draft.workExperience.length === 0) {
+            onApplyExperience={(experience) => {
+              if (!experience || draft.workExperience.length === 0) {
                 return;
               }
 
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  workExperience: applyAiExperience(current),
+                  workExperience: applyAiExperience(current, undefined, experience),
                 }));
-                setActiveTab("edit");
                 setIsDirty(true);
                 setSaveLabel("AI experience bullets applied to resume");
               });
             }}
-            onApplyExperienceItem={(experienceId) => {
-              if (!aiSuggestions) {
+            onApplyExperienceItem={(experienceId, bullets) => {
+              if (!experienceId || bullets.length === 0) {
                 return;
               }
 
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  workExperience: applyAiExperience(current, experienceId),
+                  workExperience: current.workExperience.map((item) =>
+                    item.id === experienceId
+                      ? {
+                          ...item,
+                          bullets,
+                        }
+                      : item
+                  ),
                 }));
-                setActiveTab("edit");
                 setIsDirty(true);
                 setSaveLabel("AI suggestions applied to one experience block");
               });
