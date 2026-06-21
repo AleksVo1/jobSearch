@@ -79,6 +79,37 @@ function joinCommaSeparated(values: string[]) {
   return values.join(", ");
 }
 
+function buildSkillDrafts(skills: ResumeBuilderData["skills"]) {
+  return {
+    testing: joinCommaSeparated(skills.testing),
+    tools: joinCommaSeparated(skills.tools),
+    web: joinCommaSeparated(skills.web),
+    databases: joinCommaSeparated(skills.databases),
+    automation: joinCommaSeparated(skills.automation),
+    mobile: joinCommaSeparated(skills.mobile),
+    processes: joinCommaSeparated(skills.processes),
+    other: joinCommaSeparated(skills.other),
+  };
+}
+
+function buildExperienceBulletDrafts(workExperience: ResumeBuilderData["workExperience"]) {
+  return Object.fromEntries(
+    workExperience.map((item) => [item.id, item.bullets.join("\n")])
+  ) as Record<string, string>;
+}
+
+function buildExperienceTechnologyDrafts(workExperience: ResumeBuilderData["workExperience"]) {
+  return Object.fromEntries(
+    workExperience.map((item) => [item.id, joinCommaSeparated(item.technologies)])
+  ) as Record<string, string>;
+}
+
+function buildProjectTechnologyDrafts(projects: ResumeBuilderData["projects"]) {
+  return Object.fromEntries(
+    projects.map((item) => [item.id, joinCommaSeparated(item.technologies)])
+  ) as Record<string, string>;
+}
+
 export function ResumeBuilderEditorPanel({
   resume,
   validationMessages,
@@ -102,6 +133,29 @@ export function ResumeBuilderEditorPanel({
     projects: true,
   });
   const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
+  const [skillDrafts, setSkillDrafts] = React.useState(() => buildSkillDrafts(resume.skills));
+  const [experienceBulletDrafts, setExperienceBulletDrafts] = React.useState(() =>
+    buildExperienceBulletDrafts(resume.workExperience)
+  );
+  const [experienceTechnologyDrafts, setExperienceTechnologyDrafts] = React.useState(() =>
+    buildExperienceTechnologyDrafts(resume.workExperience)
+  );
+  const [projectTechnologyDrafts, setProjectTechnologyDrafts] = React.useState(() =>
+    buildProjectTechnologyDrafts(resume.projects)
+  );
+
+  React.useEffect(() => {
+    setSkillDrafts(buildSkillDrafts(resume.skills));
+  }, [resume.skills]);
+
+  React.useEffect(() => {
+    setExperienceBulletDrafts(buildExperienceBulletDrafts(resume.workExperience));
+    setExperienceTechnologyDrafts(buildExperienceTechnologyDrafts(resume.workExperience));
+  }, [resume.workExperience]);
+
+  React.useEffect(() => {
+    setProjectTechnologyDrafts(buildProjectTechnologyDrafts(resume.projects));
+  }, [resume.projects]);
 
   const handlePhotoUpload = async () => {
     const file = fileInputRef.current?.files?.[0];
@@ -417,6 +471,7 @@ export function ResumeBuilderEditorPanel({
             [
               ["testing", "Testing"],
               ["tools", "Tools"],
+              ["web", "Web"],
               ["databases", "Databases"],
               ["automation", "Automation"],
               ["mobile", "Mobile"],
@@ -428,17 +483,24 @@ export function ResumeBuilderEditorPanel({
               <span className="text-sm font-medium text-slate-900">{label}</span>
               <textarea
                 className={textareaClassName}
-                value={joinCommaSeparated(resume.skills[key])}
+                value={skillDrafts[key]}
                 placeholder="Comma-separated values"
-                onChange={(event) =>
+                onChange={(event) => {
+                  const value = event.target.value;
+
+                  setSkillDrafts((current) => ({
+                    ...current,
+                    [key]: value,
+                  }));
+
                   onChange({
                     ...resume,
                     skills: {
                       ...resume.skills,
-                      [key]: splitCommaSeparated(event.target.value),
+                      [key]: splitCommaSeparated(value),
                     },
-                  })
-                }
+                  });
+                }}
               />
             </label>
           ))}
@@ -615,42 +677,58 @@ export function ResumeBuilderEditorPanel({
                 </div>
                 <textarea
                   className={textareaClassName}
-                  value={item.bullets.join("\n")}
+                  value={experienceBulletDrafts[item.id] ?? item.bullets.join("\n")}
                   placeholder={"One bullet per line\nValidated API responses and status codes with Postman\nCreated test cases and bug reports"}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const value = event.target.value;
+
+                    setExperienceBulletDrafts((current) => ({
+                      ...current,
+                      [item.id]: value,
+                    }));
+
                     onChange({
                       ...resume,
                       workExperience: resume.workExperience.map((experience) =>
                         experience.id === item.id
                           ? {
                               ...experience,
-                              bullets: event.target.value
+                              bullets: value
                                 .split("\n")
                                 .map((line) => line.trim())
                                 .filter(Boolean),
                             }
                           : experience
                       ),
-                    })
-                  }
+                    });
+                  }}
                 />
                 <textarea
                   className={textareaClassName}
-                  value={joinCommaSeparated(item.technologies)}
+                  value={
+                    experienceTechnologyDrafts[item.id] ?? joinCommaSeparated(item.technologies)
+                  }
                   placeholder="Technologies used, comma-separated"
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const value = event.target.value;
+
+                    setExperienceTechnologyDrafts((current) => ({
+                      ...current,
+                      [item.id]: value,
+                    }));
+
                     onChange({
                       ...resume,
                       workExperience: resume.workExperience.map((experience) =>
                         experience.id === item.id
                           ? {
                               ...experience,
-                              technologies: splitCommaSeparated(event.target.value),
+                              technologies: splitCommaSeparated(value),
                             }
                           : experience
                       ),
-                    })
-                  }
+                    });
+                  }}
                 />
               </>
             )}
@@ -1106,21 +1184,28 @@ export function ResumeBuilderEditorPanel({
               }
             />
             <Input
-              value={joinCommaSeparated(item.technologies)}
+              value={projectTechnologyDrafts[item.id] ?? joinCommaSeparated(item.technologies)}
               placeholder="Technologies, comma-separated"
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.target.value;
+
+                setProjectTechnologyDrafts((current) => ({
+                  ...current,
+                  [item.id]: value,
+                }));
+
                 onChange({
                   ...resume,
                   projects: resume.projects.map((project) =>
                     project.id === item.id
                       ? {
                           ...project,
-                          technologies: splitCommaSeparated(event.target.value),
+                          technologies: splitCommaSeparated(value),
                         }
                       : project
                   ),
-                })
-              }
+                });
+              }}
             />
             <Input
               value={item.url}

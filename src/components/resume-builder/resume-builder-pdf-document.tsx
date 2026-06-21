@@ -153,6 +153,7 @@ export function ResumeBuilderPdfDocument({
   const skillGroups = [
     ["Testing", resume.skills.testing],
     ["Tools", resume.skills.tools],
+    ["Web", resume.skills.web],
     ["Databases", resume.skills.databases],
     ["Automation", resume.skills.automation],
     ["Mobile", resume.skills.mobile],

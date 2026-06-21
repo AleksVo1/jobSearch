@@ -248,7 +248,7 @@ export async function generateResumeBuilderImportParse(input: {
           "Do not invent experience, dates, tools, links, responsibilities, education, certifications, projects, or language levels.",
           "If a field is unclear, leave it empty.",
           "Return valid JSON only.",
-          "Prefer QA-relevant grouping for skills: testing, tools, databases, automation, mobile, processes, other.",
+          "Prefer QA-relevant grouping for skills: testing, tools, web, databases, automation, mobile, processes, other.",
           "For experience bullets, keep concise factual statements from the resume.",
         ].join("\n"),
       },

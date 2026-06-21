@@ -325,10 +325,12 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
   const skillGroups = [
     ["Testing", resume.skills.testing],
     ["Tools", resume.skills.tools],
+    ["Web", resume.skills.web],
     ["Automation", resume.skills.automation],
     ["Mobile", resume.skills.mobile],
     ["Processes", resume.skills.processes],
-    ["Other", [...resume.skills.databases, ...resume.skills.other]],
+    ["Databases", resume.skills.databases],
+    ["Other", resume.skills.other],
   ] as const;
   const contactItems = [
     { kind: "location" as const, value: resume.personalInfo.location.trim(), href: null },

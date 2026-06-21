@@ -44,6 +44,7 @@ export const resumeBuilderLayoutSettingsSchema = z.object({
 export const resumeBuilderSkillsSchema = z.object({
   testing: z.array(z.string().trim().min(1).max(120)).default([]),
   tools: z.array(z.string().trim().min(1).max(120)).default([]),
+  web: z.array(z.string().trim().min(1).max(120)).default([]),
   databases: z.array(z.string().trim().min(1).max(120)).default([]),
   automation: z.array(z.string().trim().min(1).max(120)).default([]),
   mobile: z.array(z.string().trim().min(1).max(120)).default([]),

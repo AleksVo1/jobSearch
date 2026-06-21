@@ -60,6 +60,7 @@ export interface ResumeBuilderPersonalInfo {
 export interface ResumeBuilderSkills {
   testing: string[];
   tools: string[];
+  web: string[];
   databases: string[];
   automation: string[];
   mobile: string[];
@@ -181,6 +182,7 @@ export const emptyResumeBuilderData: ResumeBuilderData = {
   skills: {
     testing: [],
     tools: [],
+    web: [],
     databases: [],
     automation: [],
     mobile: [],
