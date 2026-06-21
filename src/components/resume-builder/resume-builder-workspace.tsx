@@ -25,6 +25,16 @@ const tabs = [
 
 type WorkspaceTab = (typeof tabs)[number]["id"];
 
+function mergeUniqueStrings(current: string[], incoming: string[]) {
+  return Array.from(
+    new Set(
+      [...current, ...incoming]
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
 export function ResumeBuilderWorkspace({
   documentId,
   templateId,
@@ -309,6 +319,51 @@ export function ResumeBuilderWorkspace({
     }
   }, [documentId, draft]);
 
+  const applyAiSkills = React.useCallback((current: ResumeBuilderData) => {
+    if (!aiSuggestions) {
+      return current.skills;
+    }
+
+    return {
+      testing: mergeUniqueStrings(current.skills.testing, aiSuggestions.skills.testing),
+      tools: mergeUniqueStrings(current.skills.tools, aiSuggestions.skills.tools),
+      web: mergeUniqueStrings(current.skills.web, aiSuggestions.skills.web),
+      databases: mergeUniqueStrings(current.skills.databases, aiSuggestions.skills.databases),
+      automation: mergeUniqueStrings(current.skills.automation, aiSuggestions.skills.automation),
+      mobile: mergeUniqueStrings(current.skills.mobile, aiSuggestions.skills.mobile),
+      processes: mergeUniqueStrings(current.skills.processes, aiSuggestions.skills.processes),
+      other: mergeUniqueStrings(current.skills.other, aiSuggestions.skills.other),
+    };
+  }, [aiSuggestions]);
+
+  const applyAiExperience = React.useCallback(
+    (current: ResumeBuilderData, targetExperienceId?: string) => {
+      if (!aiSuggestions) {
+        return current.workExperience;
+      }
+
+      const suggestionMap = new Map(
+        aiSuggestions.experience.map((item) => [item.experienceId, item.suggestedBullets])
+      );
+
+      return current.workExperience.map((item) => {
+        if (targetExperienceId && item.id !== targetExperienceId) {
+          return item;
+        }
+
+        const suggestedBullets = suggestionMap.get(item.id);
+
+        return suggestedBullets && suggestedBullets.length > 0
+          ? {
+              ...item,
+              bullets: suggestedBullets,
+            }
+          : item;
+      });
+    },
+    [aiSuggestions]
+  );
+
   return (
     <div className="flex flex-col gap-6">
       <ResumeBuilderTopBar
@@ -401,7 +456,10 @@ export function ResumeBuilderWorkspace({
           <ResumeBuilderAiPanel
             suggestions={aiSuggestions}
             isGenerating={isGeneratingAi}
-            canApplyExperience={draft.workExperience.length > 0}
+            canApplyExperience={
+              draft.workExperience.length > 0 &&
+              Boolean(aiSuggestions?.experience.some((item) => item.suggestedBullets.length > 0))
+            }
             onGenerate={() => void handleGenerateAi()}
             onApplyAll={() => {
               if (!aiSuggestions) {
@@ -412,20 +470,8 @@ export function ResumeBuilderWorkspace({
                 setDraft((current) => ({
                   ...current,
                   summary: aiSuggestions.summary,
-                  skills: {
-                    ...current.skills,
-                    other: Array.from(
-                      new Set([...current.skills.other, ...aiSuggestions.skills])
-                    ),
-                  },
-                  workExperience: current.workExperience.map((item, index) =>
-                    index === 0
-                      ? {
-                          ...item,
-                          bullets: aiSuggestions.experienceBullets,
-                        }
-                      : item
-                  ),
+                  skills: applyAiSkills(current),
+                  workExperience: applyAiExperience(current),
                 }));
                 setActiveTab("edit");
                 setIsDirty(true);
@@ -455,12 +501,7 @@ export function ResumeBuilderWorkspace({
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  skills: {
-                    ...current.skills,
-                    other: Array.from(
-                      new Set([...current.skills.other, ...aiSuggestions.skills])
-                    ),
-                  },
+                  skills: applyAiSkills(current),
                 }));
                 setActiveTab("edit");
                 setIsDirty(true);
@@ -475,18 +516,26 @@ export function ResumeBuilderWorkspace({
               startTransition(() => {
                 setDraft((current) => ({
                   ...current,
-                  workExperience: current.workExperience.map((item, index) =>
-                    index === 0
-                      ? {
-                          ...item,
-                          bullets: aiSuggestions.experienceBullets,
-                        }
-                      : item
-                  ),
+                  workExperience: applyAiExperience(current),
                 }));
                 setActiveTab("edit");
                 setIsDirty(true);
                 setSaveLabel("AI experience bullets applied to resume");
+              });
+            }}
+            onApplyExperienceItem={(experienceId) => {
+              if (!aiSuggestions) {
+                return;
+              }
+
+              startTransition(() => {
+                setDraft((current) => ({
+                  ...current,
+                  workExperience: applyAiExperience(current, experienceId),
+                }));
+                setActiveTab("edit");
+                setIsDirty(true);
+                setSaveLabel("AI suggestions applied to one experience block");
               });
             }}
             onClear={() => setAiSuggestions(null)}

@@ -516,15 +516,67 @@ export function ResumeAtsCheckCard({
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="text-sm text-slate-700">
                         <p className="mb-2 font-medium text-slate-900">Strong Matches</p>
-                        {matchResult.strongMatches.map((item) => (
-                          <p key={item}>• {item}</p>
-                        ))}
+                        {matchResult.strongMatches.length > 0 ? (
+                          matchResult.strongMatches.map((item) => (
+                            <p key={item}>• {item}</p>
+                          ))
+                        ) : (
+                          <p className="text-slate-500">No strong matches identified yet.</p>
+                        )}
                       </div>
                       <div className="text-sm text-slate-700">
                         <p className="mb-2 font-medium text-slate-900">Missing Or Not Found</p>
-                        {matchResult.possibleGaps.map((item) => (
-                          <p key={item}>• {item}</p>
-                        ))}
+                        {matchResult.possibleGaps.length > 0 ? (
+                          matchResult.possibleGaps.map((item) => (
+                            <p key={item}>• {item}</p>
+                          ))
+                        ) : (
+                          <p className="text-slate-500">No major gaps identified.</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="text-sm text-slate-700">
+                        <p className="mb-2 font-medium text-slate-900">Tailored Summary</p>
+                        <p>{matchResult.tailoredResume.summary}</p>
+                      </div>
+                      <div className="text-sm text-slate-700">
+                        <p className="mb-2 font-medium text-slate-900">Keywords To Add If True</p>
+                        {matchResult.tailoredResume.keywordsToAddIfTrue.length > 0 ? (
+                          matchResult.tailoredResume.keywordsToAddIfTrue.map((item) => (
+                            <p key={item}>• {item}</p>
+                          ))
+                        ) : (
+                          <p className="text-slate-500">No extra keywords to verify.</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="text-sm text-slate-700">
+                        <p className="mb-2 font-medium text-slate-900">Skills To Highlight</p>
+                        <div className="flex flex-wrap gap-2">
+                          {matchResult.tailoredResume.skillsToHighlight.length > 0 ? (
+                            matchResult.tailoredResume.skillsToHighlight.map((item) => (
+                              <Badge key={item} variant="outline">
+                                {item}
+                              </Badge>
+                            ))
+                          ) : (
+                            <p className="text-slate-500">No priority skills selected.</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-sm text-slate-700">
+                        <p className="mb-2 font-medium text-slate-900">Experience To Highlight</p>
+                        {matchResult.tailoredResume.experiencePointsToHighlight.length > 0 ? (
+                          matchResult.tailoredResume.experiencePointsToHighlight.map((item) => (
+                            <p key={item}>• {item}</p>
+                          ))
+                        ) : (
+                          <p className="text-slate-500">No experience highlights selected.</p>
+                        )}
                       </div>
                     </div>
                   </div>

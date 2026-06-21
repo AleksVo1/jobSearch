@@ -25,11 +25,14 @@ function buildResumeMatchInputHash(input: {
   resumeUpdatedAt: Date;
   resumeText: string;
 }) {
+  const promptVersion = "resume_match_v2";
+
   return crypto
     .createHash("sha256")
     .update(
       JSON.stringify({
         type: "resume_match",
+        promptVersion,
         vacancyId: input.vacancy.id,
         vacancyUpdatedAt: input.vacancy.updatedAt.toISOString(),
         vacancyTitle: input.vacancy.title,
@@ -94,6 +97,7 @@ export async function getResumeMatchForVacancyUsingResume(
     resumeId: resume.id,
     inputHash,
     model: generated.model,
+    promptVersion: "resume_match_v2",
     rawText: generated.rawText,
     output: generated.result as unknown as Record<string, unknown>,
   });

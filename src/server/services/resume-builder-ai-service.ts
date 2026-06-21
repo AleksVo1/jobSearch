@@ -10,6 +10,7 @@ export async function getResumeBuilderAiSuggestions(input: {
   documentId: string;
   builderData: ResumeBuilderData;
 }) {
+  const promptVersion = "resume_builder_ai_suggestions_v2";
   const atsCheck = runAtsCheckForResumeBuilder({
     documentId: input.documentId,
     data: input.builderData,
@@ -20,6 +21,7 @@ export async function getResumeBuilderAiSuggestions(input: {
     .update(
       JSON.stringify({
         type: "resume_ats_improvements",
+        promptVersion,
         documentId: input.documentId,
         builderData: input.builderData,
         atsCheck,
@@ -43,7 +45,7 @@ export async function getResumeBuilderAiSuggestions(input: {
     type: "resume_ats_improvements",
     inputHash,
     model: generated.model,
-    promptVersion: "resume_builder_ai_suggestions_v1",
+    promptVersion,
     rawText: generated.rawText,
     output: generated.result as unknown as Record<string, unknown>,
   });

@@ -165,6 +165,72 @@ export function ResumeMatchBlock({
                 </CardContent>
               </Card>
             </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Tailored summary</CardTitle>
+                </CardHeader>
+                <CardContent className="text-sm text-slate-700">
+                  {result.tailoredResume.summary}
+                </CardContent>
+              </Card>
+
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Keywords to add if true</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  {result.tailoredResume.keywordsToAddIfTrue.length > 0 ? (
+                    result.tailoredResume.keywordsToAddIfTrue.map((item) => (
+                      <p key={item}>• {item}</p>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">
+                      No extra vacancy keywords to verify right now.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Skills to highlight</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-wrap gap-2">
+                  {result.tailoredResume.skillsToHighlight.length > 0 ? (
+                    result.tailoredResume.skillsToHighlight.map((item) => (
+                      <Badge key={item} variant="outline">
+                        {item}
+                      </Badge>
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No priority skills identified yet.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card size="sm">
+                <CardHeader>
+                  <CardTitle>Experience to emphasize</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  {result.tailoredResume.experiencePointsToHighlight.length > 0 ? (
+                    result.tailoredResume.experiencePointsToHighlight.map((item) => (
+                      <p key={item}>• {item}</p>
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground">
+                      No clear experience highlights extracted yet.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-sky-200 bg-white/70 px-4 py-5 text-sm text-muted-foreground">

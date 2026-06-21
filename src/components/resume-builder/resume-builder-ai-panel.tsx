@@ -8,6 +8,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
+const skillGroups = [
+  ["testing", "Testing"],
+  ["tools", "Tools"],
+  ["web", "Web"],
+  ["databases", "Databases"],
+  ["automation", "Automation"],
+  ["mobile", "Mobile"],
+  ["processes", "Processes"],
+  ["other", "Other"],
+] as const;
+
 export function ResumeBuilderAiPanel({
   suggestions,
   isGenerating,
@@ -17,6 +28,7 @@ export function ResumeBuilderAiPanel({
   onApplySummary,
   onApplySkills,
   onApplyExperience,
+  onApplyExperienceItem,
   onClear,
 }: {
   suggestions: ResumeBuilderAiSuggestions | null;
@@ -27,6 +39,7 @@ export function ResumeBuilderAiPanel({
   onApplySummary: () => void;
   onApplySkills: () => void;
   onApplyExperience: () => void;
+  onApplyExperienceItem: (experienceId: string) => void;
   onClear: () => void;
 }) {
   return (
@@ -61,7 +74,7 @@ export function ResumeBuilderAiPanel({
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
             {isGenerating
               ? "Generating AI suggestions..."
-              : "Use AI to improve summary, skills, and experience bullets based on the current builder draft."}
+              : "Use AI to improve summary, grouped skills, and each experience block based on the current builder draft."}
           </div>
         ) : (
           <div className="space-y-4">
@@ -84,18 +97,27 @@ export function ResumeBuilderAiPanel({
                   Apply To Resume
                 </Button>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {suggestions.skills.map((skill) => (
-                  <Badge key={skill} variant="secondary">
-                    {skill}
-                  </Badge>
-                ))}
+              <div className="grid gap-3 md:grid-cols-2">
+                {skillGroups.map(([key, label]) =>
+                  suggestions.skills[key].length > 0 ? (
+                    <div key={key} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
+                      <p className="mb-2 text-sm font-medium text-slate-900">{label}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {suggestions.skills[key].map((skill) => (
+                          <Badge key={`${key}-${skill}`} variant="secondary">
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null
+                )}
               </div>
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
               <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="font-medium text-slate-900">Experience Bullet Suggestions</p>
+                <p className="font-medium text-slate-900">Experience Suggestions</p>
                 <Button
                   type="button"
                   variant="outline"
@@ -106,13 +128,44 @@ export function ResumeBuilderAiPanel({
                   Apply To Resume
                 </Button>
               </div>
-              <ul className="space-y-2 text-sm text-slate-700">
-                {suggestions.experienceBullets.map((item) => (
-                  <li key={item} className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-3">
+                {suggestions.experience.length > 0 ? (
+                  suggestions.experience.map((item) => (
+                    <div key={item.experienceId} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-slate-900">{item.experienceLabel}</p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => onApplyExperienceItem(item.experienceId)}
+                          disabled={item.suggestedBullets.length === 0}
+                        >
+                          <CheckIcon data-icon="inline-start" />
+                          Apply This Block
+                        </Button>
+                      </div>
+                      {item.suggestedBullets.length > 0 ? (
+                        <ul className="space-y-2 text-sm text-slate-700">
+                          {item.suggestedBullets.map((bullet) => (
+                            <li key={bullet} className="rounded-lg bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
+                              {bullet}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-slate-500">
+                          Not enough facts in this block for safe rewriting.
+                        </p>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    No work experience suggestions available yet.
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
