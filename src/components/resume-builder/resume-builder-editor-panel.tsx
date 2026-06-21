@@ -492,15 +492,16 @@ export function ResumeBuilderEditorPanel({
                     ...current,
                     [key]: value,
                   }));
-
+                }}
+                onBlur={() =>
                   onChange({
                     ...resume,
                     skills: {
                       ...resume.skills,
-                      [key]: splitCommaSeparated(value),
+                      [key]: splitCommaSeparated(skillDrafts[key]),
                     },
-                  });
-                }}
+                  })
+                }
               />
             </label>
           ))}
@@ -686,22 +687,23 @@ export function ResumeBuilderEditorPanel({
                       ...current,
                       [item.id]: value,
                     }));
-
+                  }}
+                  onBlur={() =>
                     onChange({
                       ...resume,
                       workExperience: resume.workExperience.map((experience) =>
                         experience.id === item.id
                           ? {
                               ...experience,
-                              bullets: value
+                              bullets: (experienceBulletDrafts[item.id] ?? "")
                                 .split("\n")
                                 .map((line) => line.trim())
                                 .filter(Boolean),
                             }
                           : experience
                       ),
-                    });
-                  }}
+                    })
+                  }
                 />
                 <textarea
                   className={textareaClassName}
@@ -716,19 +718,22 @@ export function ResumeBuilderEditorPanel({
                       ...current,
                       [item.id]: value,
                     }));
-
+                  }}
+                  onBlur={() =>
                     onChange({
                       ...resume,
                       workExperience: resume.workExperience.map((experience) =>
                         experience.id === item.id
                           ? {
                               ...experience,
-                              technologies: splitCommaSeparated(value),
+                              technologies: splitCommaSeparated(
+                                experienceTechnologyDrafts[item.id] ?? ""
+                              ),
                             }
                           : experience
                       ),
-                    });
-                  }}
+                    })
+                  }
                 />
               </>
             )}
@@ -1193,19 +1198,22 @@ export function ResumeBuilderEditorPanel({
                   ...current,
                   [item.id]: value,
                 }));
-
+              }}
+              onBlur={() =>
                 onChange({
                   ...resume,
                   projects: resume.projects.map((project) =>
                     project.id === item.id
                       ? {
                           ...project,
-                          technologies: splitCommaSeparated(value),
+                          technologies: splitCommaSeparated(
+                            projectTechnologyDrafts[item.id] ?? ""
+                          ),
                         }
                       : project
                   ),
-                });
-              }}
+                })
+              }
             />
             <Input
               value={item.url}
