@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
   BookmarkIcon,
   BookmarkCheckIcon,
   Building2Icon,
   ChevronDownIcon,
+  Clock3Icon,
   EyeIcon,
   EyeOffIcon,
   MapPinIcon,
@@ -106,10 +108,14 @@ function VacancyCardBase({
   actions?: ReactNode;
 }) {
   const displayScore = score ?? vacancy.relevanceScore;
+  const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const salaryText =
     vacancy.salaryCurrency && vacancy.salaryMin
       ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
       : "Salary not specified";
+  const descriptionPreview = vacancy.description
+    ? vacancy.description.replace(/\s+/g, " ").trim().slice(0, 220)
+    : "No description provided yet.";
 
   return (
     <Card className="overflow-hidden border-none bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.96))] shadow-sm ring-1 ring-slate-200/80">
@@ -137,7 +143,40 @@ function VacancyCardBase({
         </div>
       </CardHeader>
 
-      <CardContent className="pt-0">
+      <CardContent className="space-y-4 pt-0">
+        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-white/80 px-4 py-4">
+          <div className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="inline-flex items-center gap-2">
+              <Building2Icon className="size-4 text-slate-500" />
+              <span>{vacancy.companyName}</span>
+            </div>
+            <div className="inline-flex items-center gap-2">
+              <MapPinIcon className="size-4 text-slate-500" />
+              <span>{vacancy.locationNormalized ?? "Location not specified"}</span>
+            </div>
+            <div className="inline-flex items-center gap-2">
+              <Clock3Icon className="size-4 text-slate-500" />
+              <span>{publishedAt ? format(publishedAt, "dd MMM yyyy") : "Date not specified"}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Badge>{vacancy.source}</Badge>
+            <Badge variant="outline">{vacancy.qaType}</Badge>
+            <Badge variant="outline">{vacancy.experienceLevel}</Badge>
+            <Badge variant="outline">{vacancy.workFormat}</Badge>
+          </div>
+
+          <div className="text-sm font-medium text-slate-700">{salaryText}</div>
+
+          <p className="text-sm leading-6 text-slate-600">
+            {descriptionPreview}
+            {vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 220
+              ? "..."
+              : ""}
+          </p>
+        </div>
+
         <details className="rounded-xl border border-slate-200/80 bg-white/70">
           <summary className="flex list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-slate-900">
             <span>Vacancy details</span>
