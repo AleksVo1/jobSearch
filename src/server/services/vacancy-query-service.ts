@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, notInArray, or, sql } from "drizzle-orm";
 
 import type {
   ExperienceLevel,
@@ -72,7 +72,7 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   }
 
   if (hiddenVacancyIds.length > 0) {
-    conditions.push(sql`${vacancies.id} <> ALL(${hiddenVacancyIds})`);
+    conditions.push(notInArray(vacancies.id, hiddenVacancyIds));
   }
 
   try {
