@@ -38,6 +38,7 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   const hiddenVacancyIds = await listHiddenVacancyIds();
   const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 100));
+  const vacancyDateExpression = sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`;
 
   if (filters.search?.trim()) {
     const term = `%${filters.search.trim()}%`;
@@ -80,7 +81,12 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
       .select()
       .from(vacancies)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt))
+      .orderBy(
+        sortBy === "oldest"
+          ? asc(vacancyDateExpression)
+          : desc(vacancyDateExpression),
+        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt)
+      )
       .limit(pageLimit);
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
