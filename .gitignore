@@ -44,3 +44,4 @@ next-env.d.ts
 # local agent metadata
 AGENTS.md
 .agents/
+.codex/
