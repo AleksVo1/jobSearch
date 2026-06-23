@@ -1,6 +1,9 @@
 import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
+import { ChevronDownIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   listRecentParserErrors,
@@ -15,6 +18,14 @@ function getRunBadgeVariant(status: string) {
   return "outline" as const;
 }
 
+function getRunBadgeClassName(status: string) {
+  if (status === "success") {
+    return "bg-emerald-100 text-emerald-700 hover:bg-emerald-100";
+  }
+
+  return undefined;
+}
+
 function formatDuration(durationMs: number | null) {
   if (!durationMs || durationMs < 1000) {
     return durationMs ? `${durationMs} ms` : "n/a";
@@ -24,11 +35,22 @@ function formatDuration(durationMs: number | null) {
   return `${seconds}s`;
 }
 
-export default async function ParserRunsPage() {
+export default async function ParserRunsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
+  const showAllRuns = params.runs === "all";
+  const visibleRunLimit = 3;
+  const fetchRunLimit = showAllRuns ? 20 : visibleRunLimit + 1;
+
   const [runs, errors] = await Promise.all([
-    listRecentParserRuns(),
+    listRecentParserRuns(fetchRunLimit),
     listRecentParserErrors(),
   ]);
+  const hasMoreRuns = !showAllRuns && runs.length > visibleRunLimit;
+  const visibleRuns = showAllRuns ? runs : runs.slice(0, visibleRunLimit);
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,9 +68,9 @@ export default async function ParserRunsPage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <Card size="sm">
             <CardHeader>
-              <CardTitle>Recent runs</CardTitle>
+              <CardTitle>Visible runs</CardTitle>
             </CardHeader>
-            <CardContent className="text-3xl font-semibold">{runs.length}</CardContent>
+            <CardContent className="text-3xl font-semibold">{visibleRuns.length}</CardContent>
           </Card>
           <Card size="sm">
             <CardHeader>
@@ -59,17 +81,17 @@ export default async function ParserRunsPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <section className="grid gap-4">
         <Card>
           <CardHeader>
             <CardTitle>Run history</CardTitle>
             <CardDescription>
-              Latest parser executions with per-run counters from Neon.
+              Showing the latest {showAllRuns ? visibleRuns.length : Math.min(visibleRuns.length, 3)} parser executions.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {runs.length > 0 ? (
-              runs.map((run) => (
+            {visibleRuns.length > 0 ? (
+              visibleRuns.map((run, index) => (
                 <div
                   key={run.id}
                   className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4"
@@ -78,10 +100,14 @@ export default async function ParserRunsPage() {
                     <div className="space-y-2">
                       <div className="flex flex-wrap gap-2">
                         <Badge>{run.source}</Badge>
-                        <Badge variant={getRunBadgeVariant(run.status)}>
+                        <Badge
+                          variant={getRunBadgeVariant(run.status)}
+                          className={getRunBadgeClassName(run.status)}
+                        >
                           {run.status}
                         </Badge>
                         <Badge variant="outline">{run.triggerType}</Badge>
+                        {!showAllRuns && index < 3 ? <Badge variant="outline">latest</Badge> : null}
                       </div>
                       <div className="text-sm text-muted-foreground">
                         Started {formatDistanceToNow(run.startedAt, { addSuffix: true })}
@@ -109,40 +135,64 @@ export default async function ParserRunsPage() {
                 description="Source sync executions will appear here after the first cron or manual run."
               />
             )}
+            {hasMoreRuns ? (
+              <div className="flex justify-center pt-1">
+                <Link
+                  href="/parser-runs?runs=all"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Load More
+                </Link>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
+      </section>
 
+      <section className="grid gap-4">
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-3">
             <CardTitle>Latest errors</CardTitle>
             <CardDescription>
-              Source-level failures recorded by the parser pipeline.
+              Collapsed by default to keep the page focused on run history.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3">
-            {errors.length > 0 ? (
-              errors.map((error) => (
-                <div
-                  key={error.id}
-                  className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4"
-                >
-                  <div className="flex flex-wrap gap-2">
-                    <Badge>{error.source}</Badge>
-                    {error.code ? <Badge variant="outline">{error.code}</Badge> : null}
-                    {error.retryable ? <Badge variant="outline">retryable</Badge> : null}
-                  </div>
-                  <p className="mt-3 text-sm text-slate-900">{error.message}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {formatDistanceToNow(error.occurredAt, { addSuffix: true })}
-                  </p>
-                </div>
-              ))
-            ) : (
-              <EmptyCard
-                title="No parser errors"
-                description="When a source fails, the latest error will be shown here."
-              />
-            )}
+          <CardContent>
+            <details className="group rounded-xl border border-slate-200 bg-slate-50/60">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-slate-700">
+                <span>
+                  {errors.length > 0
+                    ? `${errors.length} recent error${errors.length === 1 ? "" : "s"}`
+                    : "No parser errors"}
+                </span>
+                <ChevronDownIcon className="size-4 text-slate-400 transition group-open:rotate-180" />
+              </summary>
+              <div className="grid gap-2 border-t border-slate-200 px-4 py-3">
+                {errors.length > 0 ? (
+                  errors.map((error) => (
+                    <div
+                      key={error.id}
+                      className="rounded-xl border border-amber-200/70 bg-amber-50/70 px-3 py-3"
+                    >
+                      <div className="flex flex-wrap gap-2">
+                        <Badge>{error.source}</Badge>
+                        {error.code ? <Badge variant="outline">{error.code}</Badge> : null}
+                        {error.retryable ? <Badge variant="outline">retryable</Badge> : null}
+                      </div>
+                      <p className="mt-2 text-sm text-slate-900">{error.message}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {formatDistanceToNow(error.occurredAt, { addSuffix: true })}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <EmptyCard
+                    title="No parser errors"
+                    description="When a source fails, the latest error will be shown here."
+                  />
+                )}
+              </div>
+            </details>
           </CardContent>
         </Card>
       </section>

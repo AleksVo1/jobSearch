@@ -1,5 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { formatDistanceToNow } from "date-fns";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,9 +10,11 @@ import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runGreenhouseSync } from "@/server/cron/run-greenhouse-sync";
 import { runJoobleSync } from "@/server/cron/run-jooble-sync";
-import { listSourceStatuses } from "@/server/services/source-monitoring-service";
+import { listRecentParserRuns, listSourceStatuses } from "@/server/services/source-monitoring-service";
 
 export const dynamic = "force-dynamic";
+
+const AUTOMATIC_SYNC_TIMES = ["09:00", "12:00"] as const;
 
 export default async function SettingsPage({
   searchParams,
@@ -21,7 +24,12 @@ export default async function SettingsPage({
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const status = typeof params.status === "string" ? params.status : undefined;
   const message = typeof params.message === "string" ? params.message : undefined;
-  const [sources] = await Promise.all([listSourceStatuses()]);
+  const [sources, latestRuns] = await Promise.all([
+    listSourceStatuses(),
+    listRecentParserRuns(1),
+  ]);
+  const latestRun = latestRuns[0] ?? null;
+  const automaticSyncConfigured = false;
 
   async function runSourceAction(formData: FormData) {
     "use server";
@@ -42,8 +50,6 @@ export default async function SettingsPage({
       revalidatePath("/parser-runs");
       revalidatePath("/dashboard");
       revalidatePath("/vacancies");
-
-      redirect(`/settings?status=success&message=${encodeURIComponent(`${source} sync completed`)}`);
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Manual sync failed";
@@ -53,6 +59,8 @@ export default async function SettingsPage({
         )}`
       );
     }
+
+    redirect(`/settings?status=success&message=${encodeURIComponent(`${source} sync completed`)}`);
   }
 
   return (
@@ -75,6 +83,34 @@ export default async function SettingsPage({
       ) : null}
 
       <section className="grid gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Automatic vacancy updates</CardTitle>
+            <CardDescription>
+              Expected schedule: twice a day at {AUTOMATIC_SYNC_TIMES.join(" and ")}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={automaticSyncConfigured ? "secondary" : "outline"}>
+                {automaticSyncConfigured ? "configured" : "not configured"}
+              </Badge>
+              {AUTOMATIC_SYNC_TIMES.map((time) => (
+                <Badge key={time} variant="outline">
+                  {time}
+                </Badge>
+              ))}
+            </div>
+            <p className="text-muted-foreground">
+              {automaticSyncConfigured
+                ? "Automatic refresh is configured for both time windows."
+                : latestRun?.startedAt
+                  ? `Automatic refresh is not configured. Last recorded update started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
+                  : "Automatic refresh is not configured, and there are no recorded updates yet."}
+            </p>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Manual source sync</CardTitle>

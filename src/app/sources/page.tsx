@@ -1,5 +1,11 @@
 import { formatDistanceToNow } from "date-fns";
-import { CircleAlertIcon, CircleCheckBigIcon, Clock3Icon, Link2Icon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  CircleAlertIcon,
+  CircleCheckBigIcon,
+  Clock3Icon,
+  Link2Icon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +17,14 @@ function getStateBadgeVariant(state: string) {
   if (state === "healthy") return "secondary" as const;
   if (state === "error") return "destructive" as const;
   return "outline" as const;
+}
+
+function getStateBadgeClassName(state: string) {
+  if (state === "healthy") {
+    return "bg-emerald-100 text-emerald-700 hover:bg-emerald-100";
+  }
+
+  return undefined;
 }
 
 export default async function SourcesPage() {
@@ -46,48 +60,73 @@ export default async function SourcesPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2">
+      <section className="grid gap-3">
         {sources.map((source) => (
-          <Card key={source.source} className="border-none shadow-sm ring-1 ring-slate-200/80">
-            <CardHeader className="gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                <Badge>{source.name}</Badge>
-                <Badge variant="outline">Priority {source.priority}</Badge>
-                <Badge variant={getStateBadgeVariant(source.state)}>{source.state}</Badge>
-              </div>
-                  <CardTitle className="text-xl">{source.description}</CardTitle>
+          <details
+            key={source.source}
+            className="group rounded-xl border border-slate-200 bg-white shadow-sm"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge>{source.name}</Badge>
+                  <Badge
+                    variant={getStateBadgeVariant(source.state)}
+                    className={getStateBadgeClassName(source.state)}
+                  >
+                    {source.state}
+                  </Badge>
+                  <Badge variant={source.configured ? "secondary" : "outline"}>
+                    {source.configured ? "configured" : "not configured"}
+                  </Badge>
                 </div>
-                {source.state === "healthy" ? (
-                  <CircleCheckBigIcon className="size-5 text-emerald-600" />
-                ) : (
-                  <CircleAlertIcon className="size-5 text-amber-600" />
-                )}
+                <p className="text-sm text-muted-foreground">{source.description}</p>
               </div>
-            </CardHeader>
 
-            <CardContent className="space-y-4 text-sm">
+              <div className="flex items-center gap-3">
+                {source.state === "healthy" ? (
+                  <CircleCheckBigIcon className="size-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <CircleAlertIcon className="size-4 shrink-0 text-amber-600" />
+                )}
+                <ChevronDownIcon className="size-4 shrink-0 text-slate-400 transition group-open:rotate-180" />
+              </div>
+            </summary>
+
+            <div className="grid gap-3 border-t border-slate-200 px-4 py-3 text-sm">
               <div className="flex flex-wrap gap-2">
                 <Badge variant="outline">{source.mode}</Badge>
-                <Badge variant={source.configured ? "secondary" : "outline"}>
-                  {source.configured ? "configured" : "not configured"}
-                </Badge>
+                <Badge variant="outline">Priority {source.priority}</Badge>
+                {source.latestRunStatus ? (
+                  <Badge variant="outline">Last run: {source.latestRunStatus}</Badge>
+                ) : null}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-slate-50 p-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
                     Stored vacancies
                   </div>
-                  <div className="mt-1 text-2xl font-semibold">{source.vacancyCount}</div>
+                  <div className="mt-1 text-lg font-semibold">{source.vacancyCount}</div>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-3">
+                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
-                    Last run status
+                    Last run
                   </div>
-                  <div className="mt-1 text-sm font-semibold capitalize">
-                    {source.latestRunStatus ?? "No runs yet"}
+                  <div className="mt-1 text-sm font-medium">
+                    {source.lastRunAt
+                      ? formatDistanceToNow(source.lastRunAt, { addSuffix: true })
+                      : "No runs yet"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+                  <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                    Last success
+                  </div>
+                  <div className="mt-1 text-sm font-medium">
+                    {source.lastSuccessAt
+                      ? formatDistanceToNow(source.lastSuccessAt, { addSuffix: true })
+                      : "No successful runs yet"}
                   </div>
                 </div>
               </div>
@@ -109,14 +148,14 @@ export default async function SourcesPage() {
                       : "No successful runs yet"}
                   </span>
                 </div>
-                {source.latestErrorMessage && (
-                  <p className="rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
+                {source.latestErrorMessage ? (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
                     Latest error: {source.latestErrorMessage}
                   </p>
-                )}
+                ) : null}
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </details>
         ))}
       </section>
     </div>
