@@ -37,6 +37,20 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url("NEXT_PUBLIC_APP_URL must be a valid URL"),
 });
 
+function normalizeOpenAiModel(model?: string) {
+  const normalized = model?.trim();
+
+  if (!normalized) {
+    return "gpt-4.1";
+  }
+
+  if (normalized === "gpt-5.5" || normalized.startsWith("gpt-5.5-")) {
+    return "gpt-4.1";
+  }
+
+  return normalized;
+}
+
 export function getDatabaseEnv() {
   return databaseEnvSchema.parse(process.env);
 }
@@ -63,7 +77,7 @@ export function getAiEnv() {
 
   return {
     OPENAI_API_KEY: env.OPENAI_API_KEY,
-    OPENAI_MODEL: env.OPENAI_MODEL ?? "gpt-4.1-mini",
+    OPENAI_MODEL: normalizeOpenAiModel(env.OPENAI_MODEL),
     OPENAI_TIMEOUT_MS: env.OPENAI_TIMEOUT_MS ?? 30_000,
   };
 }

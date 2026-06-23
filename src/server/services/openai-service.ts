@@ -28,7 +28,7 @@ import type { ResumeBuilderData } from "@/features/resume-builder/types";
 
 let client: OpenAI | null = null;
 
-const PRIMARY_FALLBACK_MODEL = "gpt-4.1-mini";
+const PRIMARY_FALLBACK_MODEL = "gpt-4.1";
 
 function isModelAccessError(error: unknown) {
   return (
