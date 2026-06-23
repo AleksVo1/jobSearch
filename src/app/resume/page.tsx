@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResumeAtsCheckCard } from "@/components/resume/resume-ats-check-card";
 import { getCurrentAtsCheckForResume } from "@/server/services/ats-check-service";
 import { listResumes } from "@/server/services/resume-service";
@@ -15,6 +17,16 @@ export default async function ResumePage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1d4ed8_48%,#93c5fd_100%)] text-white ring-0">
+        <CardHeader>
+          <Badge variant="secondary">My Resume</Badge>
+          <CardTitle className="text-3xl">My Resume Profile</CardTitle>
+          <CardDescription className="max-w-3xl text-white/78">
+            Keep your skills and experience up to date. The better your profile, the more accurate our match-scoring algorithm becomes.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
       <ResumeAtsCheckCard
         initialResume={
           activeResume

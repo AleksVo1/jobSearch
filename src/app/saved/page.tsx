@@ -1,7 +1,10 @@
 import { revalidatePath } from "next/cache";
+import Link from "next/link";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   hideVacancy,
@@ -56,8 +59,8 @@ export default async function SavedPage() {
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#172554_0%,#2563eb_52%,#93c5fd_100%)] text-white ring-0">
           <CardHeader>
-            <Badge variant="secondary">Saved vacancies</Badge>
-            <CardTitle className="text-3xl">Shortlist the roles worth applying to</CardTitle>
+            <Badge variant="secondary">Saved Jobs</Badge>
+            <CardTitle className="text-3xl">Saved Jobs</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Keep hand-picked vacancies in one place while continuing to browse the live feed.
             </CardDescription>
@@ -86,14 +89,18 @@ export default async function SavedPage() {
             />
           ))
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>No saved vacancies yet</CardTitle>
-              <CardDescription>
-                Save promising vacancies from the feed to keep them here.
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <EmptyState
+            title="No saved jobs yet."
+            description="Found something interesting? Click the bookmark icon on any job card in the feed to save it here for later review."
+            action={
+              <Link
+                href="/vacancies"
+                className={buttonVariants({ size: "sm" })}
+              >
+                Back to Job Feed
+              </Link>
+            }
+          />
         )}
       </section>
     </div>

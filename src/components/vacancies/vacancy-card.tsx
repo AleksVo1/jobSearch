@@ -58,7 +58,7 @@ export function VacancyCardWithActions({
           <input type="hidden" name="id" value={vacancy.id} />
           <Button type="submit" variant="outline" size="sm">
             <BookmarkCheckIcon data-icon="inline-start" />
-            Unsave
+            Saved
           </Button>
         </form>
       ) : (
@@ -67,7 +67,7 @@ export function VacancyCardWithActions({
             <input type="hidden" name="id" value={vacancy.id} />
             <Button type="submit" variant="outline" size="sm">
               <BookmarkIcon data-icon="inline-start" />
-              Save
+              Save Job
             </Button>
           </form>
         )
@@ -87,7 +87,7 @@ export function VacancyCardWithActions({
             <input type="hidden" name="id" value={vacancy.id} />
             <Button type="submit" variant="ghost" size="sm">
               <EyeOffIcon data-icon="inline-start" />
-              Hide
+              Not a fit
             </Button>
           </form>
         )
@@ -225,7 +225,7 @@ function VacancyCardBase({
             rel="noreferrer"
             className={buttonVariants({ size: "sm" })}
           >
-            Open
+            Apply on Original Site
             <ArrowUpRightIcon data-icon="inline-end" />
           </a>
         </div>

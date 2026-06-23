@@ -77,7 +77,7 @@ export function VacancyFilters({
         <Input
           name="search"
           defaultValue={search ?? ""}
-          placeholder="search"
+          placeholder="Search by keyword, title, or company..."
           className="h-9"
         />
       </label>
@@ -138,7 +138,7 @@ export function VacancyFilters({
     <>
       <details className="rounded-2xl border bg-card p-4 shadow-sm lg:hidden">
         <summary className="cursor-pointer list-none text-sm font-semibold text-slate-950">
-          Search and filters
+          Job Feed filters
         </summary>
         <form className="mt-4 grid gap-4">
           {filterFields}

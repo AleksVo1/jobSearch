@@ -53,8 +53,8 @@ export default async function HiddenPage() {
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#3f0d12_0%,#a61e4d_50%,#fda4af_100%)] text-white ring-0">
           <CardHeader>
-            <Badge variant="secondary">Hidden vacancies</Badge>
-            <CardTitle className="text-3xl">Filter out roles you do not want to see again</CardTitle>
+            <Badge variant="secondary">Hidden Jobs</Badge>
+            <CardTitle className="text-3xl">Hidden Jobs</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Hidden vacancies are removed from the main feed until you restore them here.
             </CardDescription>

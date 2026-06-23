@@ -121,10 +121,10 @@ export default async function VacanciesPage({
           <Card className="border-none bg-[radial-gradient(circle_at_top_left,#eff6ff_0%,#dbeafe_35%,#f8fafc_100%)] ring-1 ring-sky-200/70">
             <CardHeader>
               <CardTitle className="text-3xl text-slate-950">
-                Relevant vacancies from connected sources
+                Job Feed
               </CardTitle>
               <CardDescription className="max-w-2xl text-slate-600">
-                Browse the latest roles from your connected sources in one clean list.
+                Browse the latest opportunities aggregated from your connected job sources.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -172,21 +172,15 @@ export default async function VacanciesPage({
               ))
             ) : (
               <EmptyState
-                title="No vacancies found"
-                description="Try widening the search, switching the source, or resetting the active filters to return to the live feed."
+                title="We are scanning the boards!"
+                description="Your job feed is currently empty. Our parsers are working in the background to fetch the latest opportunities based on your sources."
                 action={
                   <div className="flex flex-wrap gap-2">
                     <Link
-                      href="/vacancies"
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      Reset filters
-                    </Link>
-                    <Link
-                      href="/sources"
+                      href="/settings"
                       className={buttonVariants({ size: "sm" })}
                     >
-                      Check source health
+                      Check Sources Settings
                     </Link>
                   </div>
                 }

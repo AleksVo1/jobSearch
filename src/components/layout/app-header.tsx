@@ -27,10 +27,10 @@ export function AppHeader() {
 
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-semibold sm:text-lg">
-            Job search workspace
+            Your Career Hub
           </h1>
           <p className="hidden text-sm text-muted-foreground sm:block">
-            Track new vacancies, compare them with your resume, and keep the best opportunities in one place.
+            Track opportunities, compare them with your resume, and keep your best job leads in one place.
           </p>
         </div>
 

@@ -79,12 +79,12 @@ export default async function NotificationsPage() {
         ) : (
           <Card>
             <CardHeader>
-            <CardTitle>No notifications yet</CardTitle>
-            <CardDescription>
+              <CardTitle>No notifications yet</CardTitle>
+              <CardDescription>
                 Run a source sync and new matching vacancies will appear here.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+              </CardDescription>
+            </CardHeader>
+          </Card>
         )}
       </section>
     </div>

@@ -121,7 +121,7 @@ export default async function VacancyDetailsPage({
                 "bg-white text-slate-950 hover:bg-white/90"
               )}
             >
-              Open original vacancy
+              Apply on Original Site
               <ArrowUpRightIcon data-icon="inline-end" />
             </a>
             {libraryState.isSaved ? (
@@ -132,7 +132,7 @@ export default async function VacancyDetailsPage({
                   className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                 >
                   <BookmarkCheckIcon data-icon="inline-start" />
-                  Unsave
+                  Saved
                 </Button>
               </form>
             ) : (
@@ -143,7 +143,7 @@ export default async function VacancyDetailsPage({
                   className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                 >
                   <BookmarkIcon data-icon="inline-start" />
-                  Save
+                  Save Job
                 </Button>
               </form>
             )}
@@ -166,7 +166,7 @@ export default async function VacancyDetailsPage({
                   className="text-white hover:bg-white/15 hover:text-white"
                 >
                   <EyeOffIcon data-icon="inline-start" />
-                  Hide
+                  Not a fit
                 </Button>
               </form>
             )}
@@ -177,7 +177,7 @@ export default async function VacancyDetailsPage({
                 "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
               )}
             >
-              Back to vacancies
+              Back to Job Feed
             </Link>
           </CardContent>
         </Card>

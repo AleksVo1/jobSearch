@@ -34,17 +34,23 @@ import {
 } from "@/components/ui/sidebar";
 
 const primaryNav = [
-  { title: "Dashboard", href: "/dashboard", icon: LayoutDashboardIcon },
-  { title: "Vacancies", href: "/vacancies", icon: SearchIcon },
+  { title: "Home", href: "/dashboard", icon: LayoutDashboardIcon },
+  { title: "Job Feed", href: "/vacancies", icon: SearchIcon },
   { title: "Notifications", href: "/notifications", icon: BellIcon },
-  { title: "Saved", href: "/saved", icon: BriefcaseBusinessIcon },
-  { title: "Hidden", href: "/hidden", icon: EyeOffIcon },
-  { title: "Resume", href: "/resume", icon: FileTextIcon },
+];
+
+const jobManagementNav = [
+  { title: "Saved Jobs", href: "/saved", icon: BriefcaseBusinessIcon },
+  { title: "Hidden Jobs", href: "/hidden", icon: EyeOffIcon },
+];
+
+const profileNav = [
+  { title: "My Resume", href: "/resume", icon: FileTextIcon },
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
 ];
 
 const systemNav = [
-  { title: "Sources", href: "/sources", icon: Link2Icon },
+  { title: "Job Sources", href: "/sources", icon: Link2Icon },
   { title: "Greenhouse Boards", href: "/greenhouse-companies", icon: Building2Icon },
   { title: "Parser Runs", href: "/parser-runs", icon: ShieldCheckIcon },
   { title: "Settings", href: "/settings", icon: Settings2Icon },
@@ -70,7 +76,7 @@ export function AppSidebar() {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {primaryNav.map((item) => (
@@ -91,7 +97,49 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Operations</SidebarGroupLabel>
+          <SidebarGroupLabel>Job Management</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {jobManagementNav.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    isActive={pathname === item.href}
+                    render={<Link href={item.href} />}
+                    tooltip={item.title}
+                    onClick={handleNavigate}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Profile &amp; Data</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {profileNav.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    isActive={pathname === item.href}
+                    render={<Link href={item.href} />}
+                    tooltip={item.title}
+                    onClick={handleNavigate}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Manage Integrations</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {systemNav.map((item) => (
