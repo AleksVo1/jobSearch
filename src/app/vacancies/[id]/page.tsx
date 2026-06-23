@@ -18,8 +18,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
+import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
-import { VacancyTranslationBlock } from "@/components/vacancies/vacancy-translation-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
 import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import {
@@ -184,14 +184,10 @@ export default async function VacancyDetailsPage({
         </Card>
 
         <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <Card>
-            <CardHeader>
-              <CardTitle>Description</CardTitle>
-            </CardHeader>
-            <CardContent className="prose prose-slate max-w-none text-sm leading-7">
-              <div dangerouslySetInnerHTML={{ __html: vacancy.description || "<p>No description provided.</p>" }} />
-            </CardContent>
-          </Card>
+          <VacancyDescriptionCard
+            vacancyId={vacancy.id}
+            descriptionHtml={vacancy.description || "<p>No description provided.</p>"}
+          />
 
           <div className="grid gap-4 self-start">
             <Card size="sm">
@@ -256,7 +252,6 @@ export default async function VacancyDetailsPage({
         </section>
 
         <ResumeMatchBlock vacancyId={vacancy.id} initialResult={cachedResumeMatch} />
-        <VacancyTranslationBlock vacancyId={vacancy.id} />
         <CoverLetterBlock vacancyId={vacancy.id} initialLetter={cachedCoverLetter} />
     </div>
   );
