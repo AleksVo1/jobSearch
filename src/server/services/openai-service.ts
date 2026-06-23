@@ -18,6 +18,10 @@ import {
   resumeMatchResultSchema,
 } from "@/features/ai/resume-match";
 import {
+  type VacancyTranslationResult,
+  vacancyTranslationResultSchema,
+} from "@/features/ai/vacancy-translation";
+import {
   normalizeResumeBuilderData,
   resumeBuilderImportParseDataSchema,
 } from "@/features/resume-builder/schemas";
@@ -28,7 +32,8 @@ import type { ResumeBuilderData } from "@/features/resume-builder/types";
 
 let client: OpenAI | null = null;
 
-const PRIMARY_FALLBACK_MODEL = "gpt-4.1";
+const DEFAULT_MODEL = "gpt-4o-mini";
+const ACCESS_FALLBACK_MODELS = ["gpt-4.1-mini", "gpt-4o-mini"] as const;
 
 function isModelAccessError(error: unknown) {
   return (
@@ -44,23 +49,31 @@ async function parseStructuredCompletion(input: {
   messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[];
   responseFormat: ReturnType<typeof zodResponseFormat>;
 }) {
-  try {
-    return await getClient().chat.completions.parse({
-      model: input.model,
-      messages: input.messages,
-      response_format: input.responseFormat,
-    });
-  } catch (error) {
-    if (input.model === PRIMARY_FALLBACK_MODEL || !isModelAccessError(error)) {
-      throw error;
-    }
+  const modelCandidates = Array.from(
+    new Set([input.model, ...ACCESS_FALLBACK_MODELS, DEFAULT_MODEL])
+  );
 
-    return getClient().chat.completions.parse({
-      model: PRIMARY_FALLBACK_MODEL,
-      messages: input.messages,
-      response_format: input.responseFormat,
-    });
+  let lastError: unknown;
+
+  for (const model of modelCandidates) {
+    try {
+      return await getClient().chat.completions.parse({
+        model,
+        messages: input.messages,
+        response_format: input.responseFormat,
+      });
+    } catch (error) {
+      lastError = error;
+
+      if (!isModelAccessError(error)) {
+        throw error;
+      }
+    }
   }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("OpenAI model request failed.");
 }
 
 function getClient() {
@@ -357,6 +370,54 @@ export async function generateResumeBuilderAiSuggestions(input: {
 
   return {
     result: message.parsed,
+    rawText: message.content ?? JSON.stringify(message.parsed),
+    model: completion.model,
+  };
+}
+
+export async function generateVacancyTranslation(input: {
+  vacancyTitle: string;
+  companyName: string;
+  vacancyDescription: string;
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You translate job vacancy descriptions into clear Ukrainian.",
+          "Preserve the original meaning, requirements, technologies, responsibilities, and benefits.",
+          "Do not add facts that are not present in the original vacancy.",
+          "Keep company names, product names, and technology names in their natural form when translation would hurt clarity.",
+          "Return concise, readable Ukrainian for a QA job seeker.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          `Vacancy title: ${input.vacancyTitle}`,
+          `Company: ${input.companyName}`,
+          "Translate this vacancy description into Ukrainian:",
+          input.vacancyDescription,
+        ].join("\n"),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      vacancyTranslationResultSchema,
+      "vacancy_translation"
+    ),
+  });
+
+  const message = completion.choices[0]?.message;
+
+  if (!message?.parsed) {
+    throw new Error("OpenAI did not return a vacancy translation.");
+  }
+
+  return {
+    result: message.parsed as VacancyTranslationResult,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
   };

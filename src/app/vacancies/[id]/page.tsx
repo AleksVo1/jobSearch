@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
+import { VacancyTranslationBlock } from "@/components/vacancies/vacancy-translation-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
 import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import {
@@ -255,6 +256,7 @@ export default async function VacancyDetailsPage({
         </section>
 
         <ResumeMatchBlock vacancyId={vacancy.id} initialResult={cachedResumeMatch} />
+        <VacancyTranslationBlock vacancyId={vacancy.id} />
         <CoverLetterBlock vacancyId={vacancy.id} initialLetter={cachedCoverLetter} />
     </div>
   );

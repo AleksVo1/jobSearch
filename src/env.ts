@@ -41,11 +41,19 @@ function normalizeOpenAiModel(model?: string) {
   const normalized = model?.trim();
 
   if (!normalized) {
-    return "gpt-4.1";
+    return "gpt-4o-mini";
   }
 
   if (normalized === "gpt-5.5" || normalized.startsWith("gpt-5.5-")) {
-    return "gpt-4.1";
+    return "gpt-4o-mini";
+  }
+
+  if (normalized === "gpt-4.1 mini") {
+    return "gpt-4.1-mini";
+  }
+
+  if (normalized === "gpt-4o mini") {
+    return "gpt-4o-mini";
   }
 
   return normalized;
