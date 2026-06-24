@@ -40,7 +40,7 @@ const primaryNav = [
 ];
 
 const jobManagementNav = [
-  { title: "Saved Jobs", href: "/saved", icon: BriefcaseBusinessIcon },
+  { title: "Applications", href: "/applications", icon: BriefcaseBusinessIcon },
   { title: "Hidden Jobs", href: "/hidden", icon: EyeOffIcon },
 ];
 
