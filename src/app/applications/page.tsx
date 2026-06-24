@@ -247,13 +247,13 @@ export default async function ApplicationsPage({
         </Card>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.applicationsSent}</CardContent></Card>
-        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Rate</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.responseRate}%</CardContent></Card>
-        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.interviews}</CardContent></Card>
-        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.offers}</CardContent></Card>
-        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Average</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
+      <section className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
+        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.applicationsSent}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.repliesReceived}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Rate</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.responseRate}%</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.interviews}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.offers}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Average</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">
