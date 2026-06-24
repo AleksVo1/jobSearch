@@ -146,7 +146,7 @@ export function ApplicationsFilters({
       </details>
 
       <form
-        className="hidden grid-cols-12 gap-3 rounded-[1.25rem] border border-slate-200 bg-white/92 p-4 shadow-sm lg:grid lg:items-end"
+        className="hidden grid-cols-[minmax(0,2.1fr)_repeat(3,minmax(10rem,1fr))] gap-3 rounded-[1.25rem] border border-slate-200 bg-white/92 p-4 shadow-sm lg:grid lg:items-end"
         action="/applications"
       >
         {filterControls}

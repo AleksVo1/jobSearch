@@ -247,23 +247,19 @@ export default async function ApplicationsPage({
         </Card>
       </section>
 
-      <section className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
-        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.applicationsSent}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Rate</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.responseRate}%</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.interviews}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.offers}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-[0.65rem] uppercase tracking-[0.16em] text-slate-500">Average</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-xl font-semibold sm:text-2xl">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
+      <section className="grid grid-cols-3 gap-2 xl:grid-cols-6">
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.applicationsSent}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.repliesReceived}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Rate</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.responseRate}%</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.interviews}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.offers}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Average</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">
         <Card>
-          <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle>Applications Sent Over Time</CardTitle>
-              <CardDescription>{weeklyActivity.label}</CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
+          <CardHeader className="gap-3">
+            <div className="flex items-start justify-between gap-3">
               <Link
                 href={buildUrl({ nextWeekOffset: weekOffset - 1 })}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -279,6 +275,10 @@ export default async function ApplicationsPage({
                 Next
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>
+            </div>
+            <div>
+              <CardTitle>Applications Sent Over Time</CardTitle>
+              <CardDescription>{weeklyActivity.label}</CardDescription>
             </div>
           </CardHeader>
           <CardContent className="flex items-end gap-3">
@@ -305,16 +305,23 @@ export default async function ApplicationsPage({
             <CardTitle>Application Outcomes</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex h-4 overflow-hidden rounded-full bg-slate-100">
+            <div className="group relative">
+              <div className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 hidden -translate-x-1/2 rounded-lg bg-slate-950 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block" id="outcome-tooltip">
+                Hover a segment to see the status
+              </div>
+              <div className="flex h-4 overflow-hidden rounded-full bg-slate-100">
               {outcomeEntries.map((item) => (
-                <div
-                  key={item.key}
-                  className={item.className}
-                  title={item.label}
-                  aria-label={item.label}
-                  style={{ width: `${totalOutcomes > 0 ? (item.count / totalOutcomes) * 100 : 0}%` }}
-                />
+                <div key={item.key} className="group/segment relative" style={{ width: `${totalOutcomes > 0 ? (item.count / totalOutcomes) * 100 : 0}%` }}>
+                  <div
+                    className={`${item.className} h-4 w-full cursor-pointer`}
+                    aria-label={item.label}
+                  />
+                  <div className="pointer-events-none absolute left-1/2 top-full z-30 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover/segment:block">
+                    {item.label}
+                  </div>
+                </div>
               ))}
+              </div>
             </div>
             <div className="grid gap-2 text-sm">
               {outcomeEntries.map((item) => (
