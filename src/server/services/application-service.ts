@@ -6,12 +6,42 @@ import { applications, vacancies } from "@/lib/db/schema";
 
 const DEFAULT_OWNER_KEY = "default";
 
+function getErrorChain(error: unknown) {
+  const chain: unknown[] = [];
+  let current = error;
+
+  while (current) {
+    chain.push(current);
+
+    if (
+      typeof current === "object" &&
+      current !== null &&
+      "cause" in current
+    ) {
+      current = (current as { cause?: unknown }).cause;
+      continue;
+    }
+
+    break;
+  }
+
+  return chain;
+}
+
 function isMissingApplicationsTableError(error: unknown) {
-  return (
-    error instanceof Error &&
-    (error.message.includes('relation "applications" does not exist') ||
-      error.message.includes("DATABASE_URL is not configured"))
-  );
+  return getErrorChain(error).some((item) => {
+    if (!(item instanceof Error)) {
+      return false;
+    }
+
+    const errorWithCode = item as Error & { code?: unknown };
+
+    return (
+      item.message.includes('relation "applications" does not exist') ||
+      item.message.includes("DATABASE_URL is not configured") ||
+      errorWithCode.code === "42P01"
+    );
+  });
 }
 
 export type ApplicationRecord = typeof applications.$inferSelect;
