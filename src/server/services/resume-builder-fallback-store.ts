@@ -79,20 +79,16 @@ function createDocumentRecord(input?: {
   });
 }
 
-function getDocumentRecord(documentId: string, ownerKey = DEFAULT_OWNER_KEY) {
+function getDocumentRecord(documentId: string) {
   const document = documents.get(documentId);
 
-  if (!document || document.ownerKey !== ownerKey) {
+  if (!document) {
     return null;
   }
 
   const activeVersion = document.activeVersionId
     ? versions.get(document.activeVersionId) ?? null
     : null;
-
-  if (activeVersion && activeVersion.ownerKey !== ownerKey) {
-    return null;
-  }
 
   return resumeBuilderDocumentRecordSchema.parse({
     document,
@@ -107,8 +103,8 @@ export function listFallbackResumeBuilderDocuments(ownerKey = DEFAULT_OWNER_KEY)
     .map((document) => resumeBuilderDocumentSummarySchema.parse(document));
 }
 
-export function getFallbackResumeBuilderDocumentById(documentId: string, ownerKey = DEFAULT_OWNER_KEY) {
-  return getDocumentRecord(documentId, ownerKey);
+export function getFallbackResumeBuilderDocumentById(documentId: string) {
+  return getDocumentRecord(documentId);
 }
 
 export function createFallbackResumeBuilderDraft(input?: {
@@ -128,7 +124,7 @@ export function getOrCreateFallbackResumeBuilderDraft(ownerKey = DEFAULT_OWNER_K
     (document) => document.status === "draft"
   );
 
-  return latest ? getDocumentRecord(latest.id, ownerKey) : createDocumentRecord({ ownerKey });
+  return latest ? getDocumentRecord(latest.id) : createDocumentRecord({ ownerKey });
 }
 
 export function saveFallbackResumeBuilderDraft(input: {
@@ -205,7 +201,7 @@ export function duplicateFallbackResumeBuilderDocument(
   documentId: string,
   ownerKey = DEFAULT_OWNER_KEY
 ) {
-  const source = getDocumentRecord(documentId, ownerKey);
+  const source = getDocumentRecord(documentId);
 
   if (!source || source.document.ownerKey !== ownerKey) {
     throw new Error("Resume builder document not found.");
@@ -246,7 +242,7 @@ export function setActiveFallbackResumeBuilderDocument(
     );
   }
 
-  return getDocumentRecord(documentId, ownerKey);
+  return getDocumentRecord(documentId);
 }
 
 export function createFallbackResumeBuilderImport(input: {
