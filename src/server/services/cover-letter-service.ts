@@ -17,6 +17,7 @@ import {
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const DEFAULT_OWNER_KEY = "default";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v2";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;
@@ -24,12 +25,14 @@ function buildCoverLetterInputHash(input: {
   resumeUpdatedAt: Date;
   resumeText: string;
   language: "en";
+  promptVersion?: string;
 }) {
   return crypto
     .createHash("sha256")
     .update(
       JSON.stringify({
         type: "cover_letter",
+        promptVersion: input.promptVersion ?? COVER_LETTER_PROMPT_VERSION,
         vacancyId: input.vacancy.id,
         vacancyUpdatedAt: input.vacancy.updatedAt.toISOString(),
         vacancyTitle: input.vacancy.title,
@@ -146,7 +149,10 @@ export async function markCoverLetterCopied(id: string) {
   }
 }
 
-export async function getCoverLetterForVacancy(vacancyId: string) {
+export async function getCoverLetterForVacancy(
+  vacancyId: string,
+  options: { force?: boolean } = {}
+) {
   const vacancy = await getVacancyById(vacancyId);
 
   if (!vacancy) {
@@ -168,17 +174,19 @@ export async function getCoverLetterForVacancy(vacancyId: string) {
     language: "en",
   });
 
-  const cachedRecord = await getCoverLetterRecordByHash(inputHash);
-  const cachedAiOutput = await getAiOutputByHash("cover_letter", inputHash);
-  const cachedResult = parseStoredCoverLetter(cachedAiOutput?.output);
+  if (!options.force) {
+    const cachedRecord = await getCoverLetterRecordByHash(inputHash);
+    const cachedAiOutput = await getAiOutputByHash("cover_letter", inputHash);
+    const cachedResult = parseStoredCoverLetter(cachedAiOutput?.output);
 
-  if (cachedRecord && cachedResult) {
-    return {
-      cached: true,
-      coverLetterId: cachedRecord.id,
-      resumeId: activeResume.id,
-      result: cachedResult,
-    };
+    if (cachedRecord && cachedResult) {
+      return {
+        cached: true,
+        coverLetterId: cachedRecord.id,
+        resumeId: activeResume.id,
+        result: cachedResult,
+      };
+    }
   }
 
   const generated = await generateCoverLetter({
@@ -188,24 +196,28 @@ export async function getCoverLetterForVacancy(vacancyId: string) {
     vacancyDescription: vacancy.description,
   });
 
-  const aiOutput = await createAiOutput({
-    type: "cover_letter",
-    vacancyId: vacancy.id,
-    resumeId: activeResume.id,
-    inputHash,
-    model: generated.model,
-    rawText: generated.rawText,
-    output: generated.result as unknown as Record<string, unknown>,
-  });
+  const aiOutput = options.force
+    ? null
+    : await createAiOutput({
+        type: "cover_letter",
+        vacancyId: vacancy.id,
+        resumeId: activeResume.id,
+        inputHash,
+        model: generated.model,
+        rawText: generated.rawText,
+        output: generated.result as unknown as Record<string, unknown>,
+      });
 
-  const record = await saveGeneratedCoverLetter({
-    vacancyId: vacancy.id,
-    resumeId: activeResume.id,
-    aiOutputId: aiOutput?.id,
-    inputHash,
-    language: generated.result.language,
-    content: generated.result.content,
-  });
+  const record = options.force
+    ? null
+    : await saveGeneratedCoverLetter({
+        vacancyId: vacancy.id,
+        resumeId: activeResume.id,
+        aiOutputId: aiOutput?.id,
+        inputHash,
+        language: generated.result.language,
+        content: generated.result.content,
+      });
 
   return {
     cached: false,
