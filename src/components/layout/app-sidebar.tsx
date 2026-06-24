@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   BellIcon,
   BriefcaseBusinessIcon,
-  Building2Icon,
   EyeOffIcon,
   FileTextIcon,
   FileUpIcon,
@@ -52,7 +51,6 @@ const profileNav = [
 
 const systemNav = [
   { title: "Job Sources", href: "/sources", icon: Link2Icon },
-  { title: "Greenhouse Boards", href: "/greenhouse-companies", icon: Building2Icon },
   { title: "Parser Runs", href: "/parser-runs", icon: ShieldCheckIcon },
   { title: "Settings", href: "/settings", icon: Settings2Icon },
 ];
@@ -111,22 +109,14 @@ export function AppSidebar() {
         <div className="rounded-[1.35rem] border border-white/80 bg-white/86 p-3 shadow-sm group-data-[collapsible=icon]:p-2.5">
           <div className="flex items-center justify-between gap-3 group-data-[collapsible=icon]:justify-center">
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                Career Hub
-              </p>
-              <h2 className="mt-1 text-sm font-semibold text-slate-950">
-                Job Search Center
-              </h2>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Career Hub</p>
+              <h2 className="mt-1 text-sm font-semibold text-slate-950">Job Search Center</h2>
             </div>
             <SidebarTrigger className="rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm transition-none" />
           </div>
           <div className="mt-3 flex flex-wrap gap-2 group-data-[collapsible=icon]:hidden">
-            <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-              Match-first
-            </Badge>
-            <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">
-              Connected Sources
-            </Badge>
+            <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Match-first</Badge>
+            <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">Connected Sources</Badge>
           </div>
         </div>
       </SidebarHeader>
