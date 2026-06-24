@@ -178,17 +178,17 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
           <div className="grid gap-2">
             <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">Resume Upload</span>
             <input
+              id="resume-upload-input"
               ref={fileInputRef}
               type="file"
               accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-              className="sr-only"
+              className="hidden"
               onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "No file selected")}
             />
-            <label className="flex h-10 items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700" htmlFor="resume-upload-input">
+            <label htmlFor="resume-upload-input" className="flex h-10 items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
               <span className="truncate">{selectedFileName}</span>
               <span className="rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700">Choose file</span>
             </label>
-            <input id="resume-upload-input" ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" className="hidden" onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "No file selected")} />
           </div>
 
           <Button onClick={handleUpload} disabled={isUploading} className="h-10 w-full">
