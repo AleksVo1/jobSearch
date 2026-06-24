@@ -16,6 +16,71 @@ import { generateQaKnowledgeBaseAnswer } from "@/server/services/openai-service"
 const DEFAULT_OWNER_KEY = "default";
 const QA_PROMPT_VERSION = "v1";
 const PROCESS_BATCH_SIZE = 20;
+const LEGACY_QA_LEVEL: QaKnowledgeBaseLevel = "middle";
+
+type QaQuestionServiceRecord = {
+  id: string;
+  question: string;
+  normalizedQuestion: string;
+  questionHash: string;
+  category: QaKnowledgeBaseCategory;
+  language: QaKnowledgeBaseLanguage;
+  level: QaKnowledgeBaseLevel;
+  status: QaKnowledgeBaseStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  processedAt: Date | null;
+  answer: null | {
+    id: string;
+    shortAnswer: string;
+    detailedAnswer: string;
+    practicalExample: string | null;
+    commonMistakes: string[];
+    interviewAnswer: string | null;
+    fullAnswer: string;
+    model: string;
+    promptVersion: string;
+    inputHash: string;
+    tokensUsed: number | null;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+};
+
+function getErrorChain(error: unknown) {
+  const chain: unknown[] = [];
+  let current = error;
+
+  while (current) {
+    chain.push(current);
+
+    if (typeof current === "object" && current !== null && "cause" in current) {
+      current = (current as { cause?: unknown }).cause;
+      continue;
+    }
+
+    break;
+  }
+
+  return chain;
+}
+
+function isMissingQaLevelColumnError(error: unknown) {
+  return getErrorChain(error).some((item) => {
+    if (!(item instanceof Error)) {
+      return false;
+    }
+
+    const errorWithCode = item as Error & { code?: unknown };
+    const message = item.message.toLowerCase();
+
+    return (
+      message.includes('column "level" does not exist') ||
+      message.includes('column qa_questions.level does not exist') ||
+      errorWithCode.code === "42703"
+    );
+  });
+}
 
 function trimQuestionPrefix(value: string) {
   return value
@@ -142,39 +207,82 @@ export async function bulkCreateQaQuestions(input: {
       level: input.level,
     });
 
-    const [existing] = await db
-      .select({ id: qaQuestions.id })
-      .from(qaQuestions)
-      .where(
-        and(
-          eq(qaQuestions.ownerKey, ownerKey),
-          eq(qaQuestions.normalizedQuestion, normalizedQuestion),
-          eq(qaQuestions.language, input.language),
-          eq(qaQuestions.level, input.level)
+    let existing: { id: string } | undefined;
+
+    try {
+      [existing] = await db
+        .select({ id: qaQuestions.id })
+        .from(qaQuestions)
+        .where(
+          and(
+            eq(qaQuestions.ownerKey, ownerKey),
+            eq(qaQuestions.normalizedQuestion, normalizedQuestion),
+            eq(qaQuestions.language, input.language),
+            eq(qaQuestions.level, input.level)
+          )
         )
-      )
-      .limit(1);
+        .limit(1);
+    } catch (error) {
+      if (!isMissingQaLevelColumnError(error)) {
+        throw error;
+      }
+
+      [existing] = await db
+        .select({ id: qaQuestions.id })
+        .from(qaQuestions)
+        .where(
+          and(
+            eq(qaQuestions.ownerKey, ownerKey),
+            eq(qaQuestions.normalizedQuestion, normalizedQuestion),
+            eq(qaQuestions.language, input.language)
+          )
+        )
+        .limit(1);
+    }
 
     if (existing) {
       duplicates += 1;
       continue;
     }
 
-    const [created] = await db
-      .insert(qaQuestions)
-      .values({
-        ownerKey,
-        question,
-        normalizedQuestion,
-        questionHash,
-        category: input.category,
-        language: input.language,
-        level: input.level,
-        status: "new",
-        updatedAt: new Date(),
-      })
-      .onConflictDoNothing()
-      .returning({ id: qaQuestions.id });
+    let created: { id: string } | undefined;
+
+    try {
+      [created] = await db
+        .insert(qaQuestions)
+        .values({
+          ownerKey,
+          question,
+          normalizedQuestion,
+          questionHash,
+          category: input.category,
+          language: input.language,
+          level: input.level,
+          status: "new",
+          updatedAt: new Date(),
+        })
+        .onConflictDoNothing()
+        .returning({ id: qaQuestions.id });
+    } catch (error) {
+      if (!isMissingQaLevelColumnError(error)) {
+        throw error;
+      }
+
+      [created] = await db
+        .insert(qaQuestions)
+        .values({
+          ownerKey,
+          question,
+          normalizedQuestion,
+          questionHash,
+          category: input.category,
+          language: input.language,
+          status: "new",
+          updatedAt: new Date(),
+        })
+        .onConflictDoNothing()
+        .returning({ id: qaQuestions.id });
+    }
 
     if (created) {
       added += 1;
@@ -210,10 +318,6 @@ export async function listQaQuestions(filters?: {
     conditions.push(eq(qaQuestions.category, filters.category));
   }
 
-  if (filters?.level && filters.level !== "all") {
-    conditions.push(eq(qaQuestions.level, filters.level));
-  }
-
   if (filters?.search?.trim()) {
     const search = `%${filters.search.trim()}%`;
     conditions.push(
@@ -225,87 +329,192 @@ export async function listQaQuestions(filters?: {
     );
   }
 
-  const rows = await db
-    .select({
-      id: qaQuestions.id,
-      question: qaQuestions.question,
-      normalizedQuestion: qaQuestions.normalizedQuestion,
-      questionHash: qaQuestions.questionHash,
-      category: qaQuestions.category,
-      language: qaQuestions.language,
-      level: qaQuestions.level,
-      status: qaQuestions.status,
-      createdAt: qaQuestions.createdAt,
-      updatedAt: qaQuestions.updatedAt,
-      processedAt: qaQuestions.processedAt,
-      answerId: qaAnswers.id,
-      shortAnswer: qaAnswers.shortAnswer,
-      detailedAnswer: qaAnswers.detailedAnswer,
-      practicalExample: qaAnswers.practicalExample,
-      commonMistakes: qaAnswers.commonMistakes,
-      interviewAnswer: qaAnswers.interviewAnswer,
-      fullAnswer: qaAnswers.fullAnswer,
-      model: qaAnswers.model,
-      answerCreatedAt: qaAnswers.createdAt,
-      answerUpdatedAt: qaAnswers.updatedAt,
-    })
-    .from(qaQuestions)
-    .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
-    .where(and(...conditions))
-    .orderBy(desc(qaQuestions.createdAt), asc(qaQuestions.question));
+  try {
+    if (filters?.level && filters.level !== "all") {
+      conditions.push(eq(qaQuestions.level, filters.level));
+    }
 
-  return rows.map((row) => ({
-    ...row,
-    answer: row.answerId
-      ? {
-          id: row.answerId,
-          shortAnswer: row.shortAnswer!,
-          detailedAnswer: row.detailedAnswer!,
-          practicalExample: row.practicalExample,
-          commonMistakes: row.commonMistakes ?? [],
-          interviewAnswer: row.interviewAnswer,
-          fullAnswer: row.fullAnswer!,
-          model: row.model!,
-          createdAt: row.answerCreatedAt!,
-          updatedAt: row.answerUpdatedAt!,
-        }
-      : null,
-  }));
+    const rows = await db
+      .select({
+        id: qaQuestions.id,
+        question: qaQuestions.question,
+        normalizedQuestion: qaQuestions.normalizedQuestion,
+        questionHash: qaQuestions.questionHash,
+        category: qaQuestions.category,
+        language: qaQuestions.language,
+        level: qaQuestions.level,
+        status: qaQuestions.status,
+        createdAt: qaQuestions.createdAt,
+        updatedAt: qaQuestions.updatedAt,
+        processedAt: qaQuestions.processedAt,
+        answerId: qaAnswers.id,
+        shortAnswer: qaAnswers.shortAnswer,
+        detailedAnswer: qaAnswers.detailedAnswer,
+        practicalExample: qaAnswers.practicalExample,
+        commonMistakes: qaAnswers.commonMistakes,
+        interviewAnswer: qaAnswers.interviewAnswer,
+        fullAnswer: qaAnswers.fullAnswer,
+        model: qaAnswers.model,
+        answerCreatedAt: qaAnswers.createdAt,
+        answerUpdatedAt: qaAnswers.updatedAt,
+      })
+      .from(qaQuestions)
+      .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
+      .where(and(...conditions))
+      .orderBy(desc(qaQuestions.createdAt), asc(qaQuestions.question));
+
+    return rows.map((row) => ({
+      ...row,
+      answer: row.answerId
+        ? {
+            id: row.answerId,
+            shortAnswer: row.shortAnswer!,
+            detailedAnswer: row.detailedAnswer!,
+            practicalExample: row.practicalExample,
+            commonMistakes: row.commonMistakes ?? [],
+            interviewAnswer: row.interviewAnswer,
+            fullAnswer: row.fullAnswer!,
+            model: row.model!,
+            createdAt: row.answerCreatedAt!,
+            updatedAt: row.answerUpdatedAt!,
+          }
+        : null,
+    }));
+  } catch (error) {
+    if (!isMissingQaLevelColumnError(error)) {
+      throw error;
+    }
+
+    const rows = await db
+      .select({
+        id: qaQuestions.id,
+        question: qaQuestions.question,
+        normalizedQuestion: qaQuestions.normalizedQuestion,
+        questionHash: qaQuestions.questionHash,
+        category: qaQuestions.category,
+        language: qaQuestions.language,
+        level: sql<QaKnowledgeBaseLevel>`${LEGACY_QA_LEVEL}`.as("level"),
+        status: qaQuestions.status,
+        createdAt: qaQuestions.createdAt,
+        updatedAt: qaQuestions.updatedAt,
+        processedAt: qaQuestions.processedAt,
+        answerId: qaAnswers.id,
+        shortAnswer: qaAnswers.shortAnswer,
+        detailedAnswer: qaAnswers.detailedAnswer,
+        practicalExample: qaAnswers.practicalExample,
+        commonMistakes: qaAnswers.commonMistakes,
+        interviewAnswer: qaAnswers.interviewAnswer,
+        fullAnswer: qaAnswers.fullAnswer,
+        model: qaAnswers.model,
+        answerCreatedAt: qaAnswers.createdAt,
+        answerUpdatedAt: qaAnswers.updatedAt,
+      })
+      .from(qaQuestions)
+      .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
+      .where(and(...conditions))
+      .orderBy(desc(qaQuestions.createdAt), asc(qaQuestions.question));
+
+    const filteredRows =
+      filters?.level && filters.level !== "all"
+        ? rows.filter((row) => row.level === filters.level)
+        : rows;
+
+    return filteredRows.map((row) => ({
+      ...row,
+      answer: row.answerId
+        ? {
+            id: row.answerId,
+            shortAnswer: row.shortAnswer!,
+            detailedAnswer: row.detailedAnswer!,
+            practicalExample: row.practicalExample,
+            commonMistakes: row.commonMistakes ?? [],
+            interviewAnswer: row.interviewAnswer,
+            fullAnswer: row.fullAnswer!,
+            model: row.model!,
+            createdAt: row.answerCreatedAt!,
+            updatedAt: row.answerUpdatedAt!,
+          }
+        : null,
+    }));
+  }
 }
 
-export async function getQaQuestionById(id: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function getQaQuestionById(
+  id: string,
+  ownerKey = DEFAULT_OWNER_KEY
+): Promise<QaQuestionServiceRecord | null> {
   const db = getDb();
-  const [row] = await db
-    .select({
-      id: qaQuestions.id,
-      question: qaQuestions.question,
-      normalizedQuestion: qaQuestions.normalizedQuestion,
-      questionHash: qaQuestions.questionHash,
-      category: qaQuestions.category,
-      language: qaQuestions.language,
-      level: qaQuestions.level,
-      status: qaQuestions.status,
-      createdAt: qaQuestions.createdAt,
-      updatedAt: qaQuestions.updatedAt,
-      processedAt: qaQuestions.processedAt,
-      answerId: qaAnswers.id,
-      shortAnswer: qaAnswers.shortAnswer,
-      detailedAnswer: qaAnswers.detailedAnswer,
-      practicalExample: qaAnswers.practicalExample,
-      commonMistakes: qaAnswers.commonMistakes,
-      interviewAnswer: qaAnswers.interviewAnswer,
-      fullAnswer: qaAnswers.fullAnswer,
-      model: qaAnswers.model,
-      promptVersion: qaAnswers.promptVersion,
-      inputHash: qaAnswers.inputHash,
-      tokensUsed: qaAnswers.tokensUsed,
-      answerCreatedAt: qaAnswers.createdAt,
-      answerUpdatedAt: qaAnswers.updatedAt,
-    })
-    .from(qaQuestions)
-    .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
-    .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
-    .limit(1);
+  let row: Record<string, unknown> | undefined;
+
+  try {
+    [row] = await db
+      .select({
+        id: qaQuestions.id,
+        question: qaQuestions.question,
+        normalizedQuestion: qaQuestions.normalizedQuestion,
+        questionHash: qaQuestions.questionHash,
+        category: qaQuestions.category,
+        language: qaQuestions.language,
+        level: qaQuestions.level,
+        status: qaQuestions.status,
+        createdAt: qaQuestions.createdAt,
+        updatedAt: qaQuestions.updatedAt,
+        processedAt: qaQuestions.processedAt,
+        answerId: qaAnswers.id,
+        shortAnswer: qaAnswers.shortAnswer,
+        detailedAnswer: qaAnswers.detailedAnswer,
+        practicalExample: qaAnswers.practicalExample,
+        commonMistakes: qaAnswers.commonMistakes,
+        interviewAnswer: qaAnswers.interviewAnswer,
+        fullAnswer: qaAnswers.fullAnswer,
+        model: qaAnswers.model,
+        promptVersion: qaAnswers.promptVersion,
+        inputHash: qaAnswers.inputHash,
+        tokensUsed: qaAnswers.tokensUsed,
+        answerCreatedAt: qaAnswers.createdAt,
+        answerUpdatedAt: qaAnswers.updatedAt,
+      })
+      .from(qaQuestions)
+      .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
+      .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
+      .limit(1);
+  } catch (error) {
+    if (!isMissingQaLevelColumnError(error)) {
+      throw error;
+    }
+
+    [row] = await db
+      .select({
+        id: qaQuestions.id,
+        question: qaQuestions.question,
+        normalizedQuestion: qaQuestions.normalizedQuestion,
+        questionHash: qaQuestions.questionHash,
+        category: qaQuestions.category,
+        language: qaQuestions.language,
+        level: sql<QaKnowledgeBaseLevel>`${LEGACY_QA_LEVEL}`.as("level"),
+        status: qaQuestions.status,
+        createdAt: qaQuestions.createdAt,
+        updatedAt: qaQuestions.updatedAt,
+        processedAt: qaQuestions.processedAt,
+        answerId: qaAnswers.id,
+        shortAnswer: qaAnswers.shortAnswer,
+        detailedAnswer: qaAnswers.detailedAnswer,
+        practicalExample: qaAnswers.practicalExample,
+        commonMistakes: qaAnswers.commonMistakes,
+        interviewAnswer: qaAnswers.interviewAnswer,
+        fullAnswer: qaAnswers.fullAnswer,
+        model: qaAnswers.model,
+        promptVersion: qaAnswers.promptVersion,
+        inputHash: qaAnswers.inputHash,
+        tokensUsed: qaAnswers.tokensUsed,
+        answerCreatedAt: qaAnswers.createdAt,
+        answerUpdatedAt: qaAnswers.updatedAt,
+      })
+      .from(qaQuestions)
+      .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
+      .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
+      .limit(1);
+  }
 
   if (!row) {
     return null;
@@ -330,7 +539,7 @@ export async function getQaQuestionById(id: string, ownerKey = DEFAULT_OWNER_KEY
           updatedAt: row.answerUpdatedAt!,
         }
       : null,
-  };
+  } as QaQuestionServiceRecord;
 }
 
 export async function updateQaQuestion(
@@ -361,21 +570,44 @@ export async function updateQaQuestion(
   });
 
   const db = getDb();
-  const [updated] = await db
-    .update(qaQuestions)
-    .set({
-      question: nextQuestion,
-      normalizedQuestion: nextNormalized,
-      questionHash: nextHash,
-      category: input.category ?? current.category,
-      language: nextLanguage,
-      level: nextLevel,
-      status: input.status ?? current.status,
-      updatedAt: new Date(),
-      processedAt: input.status === "answered" ? new Date() : current.processedAt,
-    })
-    .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
-    .returning({ id: qaQuestions.id });
+  let updated: { id: string } | undefined;
+
+  try {
+    [updated] = await db
+      .update(qaQuestions)
+      .set({
+        question: nextQuestion,
+        normalizedQuestion: nextNormalized,
+        questionHash: nextHash,
+        category: input.category ?? current.category,
+        language: nextLanguage,
+        level: nextLevel,
+        status: input.status ?? current.status,
+        updatedAt: new Date(),
+        processedAt: input.status === "answered" ? new Date() : current.processedAt,
+      })
+      .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
+      .returning({ id: qaQuestions.id });
+  } catch (error) {
+    if (!isMissingQaLevelColumnError(error)) {
+      throw error;
+    }
+
+    [updated] = await db
+      .update(qaQuestions)
+      .set({
+        question: nextQuestion,
+        normalizedQuestion: nextNormalized,
+        questionHash: nextHash,
+        category: input.category ?? current.category,
+        language: nextLanguage,
+        status: input.status ?? current.status,
+        updatedAt: new Date(),
+        processedAt: input.status === "answered" ? new Date() : current.processedAt,
+      })
+      .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
+      .returning({ id: qaQuestions.id });
+  }
 
   return updated ?? null;
 }
