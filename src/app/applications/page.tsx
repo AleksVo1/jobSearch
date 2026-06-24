@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { format, differenceInCalendarDays, startOfWeek, subWeeks } from "date-fns";
+import {
+  format,
+  differenceInCalendarDays,
+  isSameMonth,
+  min,
+  startOfWeek,
+  subWeeks,
+} from "date-fns";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
@@ -72,16 +79,21 @@ function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {
 }
 
 function buildWeeklyActivity(items: Awaited<ReturnType<typeof listApplications>>) {
+  const now = new Date();
   const startPoints = Array.from({ length: 6 }, (_, index) =>
-    startOfWeek(subWeeks(new Date(), 5 - index), { weekStartsOn: 1 })
+    startOfWeek(subWeeks(now, 5 - index), { weekStartsOn: 1 })
   );
 
   return startPoints.map((start) => {
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
+    const visibleEnd = min([end, now]);
+    const label = isSameMonth(start, visibleEnd)
+      ? `${format(start, "dd")}-${format(visibleEnd, "dd MMM")}`
+      : `${format(start, "dd MMM")} - ${format(visibleEnd, "dd MMM")}`;
 
     return {
-      label: format(start, "dd MMM"),
+      label,
       count: items.filter((item) => item.applicationDate >= start && item.applicationDate <= end).length,
     };
   });
