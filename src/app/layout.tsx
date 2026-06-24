@@ -14,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Job Search Workspace",
-  description: "Track vacancies, compare them with your resume, and manage your applications.",
+  title: "QA Job Search Workspace",
+  description:
+    "Track QA vacancies, compare them with your resume, and manage the most relevant opportunities in one place.",
   icons: {
     icon: "/site-logo.png",
     shortcut: "/site-logo.png",
@@ -30,7 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="uk"
+      lang="en"
       className={cn("font-sans", geist.variable, geistMono.variable)}
     >
       <body className="antialiased">
