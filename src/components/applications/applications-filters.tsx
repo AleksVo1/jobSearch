@@ -56,7 +56,7 @@ export function ApplicationsFilters({
 
   const filterControls = (
     <>
-      <label className="col-span-full flex min-w-0 flex-col gap-1.5 lg:col-span-4">
+      <label className="col-span-full flex min-w-0 flex-col gap-1.5 lg:col-span-5 xl:col-span-6">
         <span className={filterLabelClassName}>Search</span>
         <Input
           name="search"
@@ -146,7 +146,7 @@ export function ApplicationsFilters({
       </details>
 
       <form
-        className="hidden grid-cols-12 gap-2.5 rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:grid lg:items-end"
+        className="hidden grid-cols-12 gap-3 rounded-[1.25rem] border border-slate-200 bg-white/92 p-4 shadow-sm lg:grid lg:items-end"
         action="/applications"
       >
         {filterControls}

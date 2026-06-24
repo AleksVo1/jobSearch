@@ -1,12 +1,14 @@
 import Link from "next/link";
 import {
+  addWeeks,
+  endOfWeek,
   format,
   differenceInCalendarDays,
-  isSameMonth,
-  min,
+  isAfter,
   startOfWeek,
-  subWeeks,
+  eachDayOfInterval,
 } from "date-fns";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
@@ -65,25 +67,27 @@ function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {
   };
 }
 
-function buildWeeklyActivity(items: Awaited<ReturnType<typeof listApplications>>) {
+function buildSelectedWeekActivity(
+  items: Awaited<ReturnType<typeof listApplications>>,
+  weekOffset: number
+) {
   const now = new Date();
-  const startPoints = Array.from({ length: 6 }, (_, index) =>
-    startOfWeek(subWeeks(now, 5 - index), { weekStartsOn: 1 })
-  );
+  const weekStart = startOfWeek(addWeeks(now, weekOffset), { weekStartsOn: 1 });
+  const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 });
+  const visibleWeekEnd = isAfter(weekEnd, now) ? now : weekEnd;
+  const days = eachDayOfInterval({ start: weekStart, end: weekEnd }).map((day) => ({
+    shortLabel: format(day, "EEE"),
+    fullLabel: format(day, "dd MMM"),
+    count: items.filter((item) => format(item.applicationDate, "yyyy-MM-dd") === format(day, "yyyy-MM-dd")).length,
+    isFuture: isAfter(day, now),
+  }));
 
-  return startPoints.map((start) => {
-    const end = new Date(start);
-    end.setDate(end.getDate() + 6);
-    const visibleEnd = min([end, now]);
-    const label = isSameMonth(start, visibleEnd)
-      ? `${format(start, "dd")}-${format(visibleEnd, "dd MMM")}`
-      : `${format(start, "dd MMM")} - ${format(visibleEnd, "dd MMM")}`;
-
-    return {
-      label,
-      count: items.filter((item) => item.applicationDate >= start && item.applicationDate <= end).length,
-    };
-  });
+  return {
+    label: `${format(weekStart, "dd MMM")} - ${format(visibleWeekEnd, "dd MMM")}`,
+    weekStart,
+    weekEnd: visibleWeekEnd,
+    days,
+  };
 }
 
 function buildFunnel(items: Awaited<ReturnType<typeof listApplications>>) {
@@ -122,6 +126,9 @@ export default async function ApplicationsPage({
   const status = typeof params.status === "string" ? params.status : "all";
   const source = typeof params.source === "string" ? params.source : "all";
   const workFormat = typeof params.workFormat === "string" ? params.workFormat : "all";
+  const weekOffset = Number.isFinite(Number(params.week))
+    ? Math.min(0, Math.max(-52, Number(params.week)))
+    : 0;
   const visibleLimit = Math.max(
     10,
     Number.isFinite(Number(params.visible))
@@ -129,7 +136,13 @@ export default async function ApplicationsPage({
       : 10
   );
 
-  const buildUrl = (nextVisibleLimit: number) => {
+  const buildUrl = ({
+    nextVisibleLimit = visibleLimit,
+    nextWeekOffset = weekOffset,
+  }: {
+    nextVisibleLimit?: number;
+    nextWeekOffset?: number;
+  }) => {
     const nextParams = new URLSearchParams();
 
     if (search) {
@@ -143,6 +156,9 @@ export default async function ApplicationsPage({
     }
     if (workFormat !== "all") {
       nextParams.set("workFormat", workFormat);
+    }
+    if (nextWeekOffset !== 0) {
+      nextParams.set("week", String(nextWeekOffset));
     }
     nextParams.set("visible", String(nextVisibleLimit));
 
@@ -178,9 +194,9 @@ export default async function ApplicationsPage({
   const visibleApplications = filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
   const kpis = buildKpis(filtered);
-  const weeklyActivity = buildWeeklyActivity(filtered);
+  const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
   const funnel = buildFunnel(filtered);
-  const maxWeekly = Math.max(...weeklyActivity.map((item) => item.count), 1);
+  const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
   const outcomeEntries = Object.entries(applicationStatusMeta).map(([key, meta]) => ({
     key: key as ApplicationResponseStatus,
     label: meta.label,
@@ -194,15 +210,14 @@ export default async function ApplicationsPage({
       <div className="flex flex-col gap-6">
         <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
           <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
-            <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <CardHeader className="gap-4">
               <div>
                 <Badge variant="secondary">Applications</Badge>
                 <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
                 <CardDescription className="max-w-2xl text-white/80">
-                  Track submitted applications, responses, and hiring progress manually.
+                  Keep your job applications in one place, follow recruiter responses, and stay on top of every next step.
                 </CardDescription>
               </div>
-              <ManualApplicationButton />
             </CardHeader>
           </Card>
         </section>
@@ -220,15 +235,14 @@ export default async function ApplicationsPage({
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
-          <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <CardHeader className="gap-4">
             <div>
               <Badge variant="secondary">Applications</Badge>
               <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
               <CardDescription className="max-w-2xl text-white/80">
-                Track submitted applications, responses, and hiring progress manually.
+                Keep your job applications in one place, follow recruiter responses, and stay on top of every next step.
               </CardDescription>
             </div>
-            <ManualApplicationButton />
           </CardHeader>
         </Card>
       </section>
@@ -244,21 +258,42 @@ export default async function ApplicationsPage({
 
       <section className="grid gap-4 xl:grid-cols-3">
         <Card>
-          <CardHeader>
-            <CardTitle>Applications Sent Over Time</CardTitle>
+          <CardHeader className="gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Applications Sent Over Time</CardTitle>
+              <CardDescription>{weeklyActivity.label}</CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href={buildUrl({ nextWeekOffset: weekOffset - 1 })}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ArrowLeftIcon data-icon="inline-start" />
+                Previous
+              </Link>
+              <Link
+                href={buildUrl({ nextWeekOffset: Math.min(weekOffset + 1, 0) })}
+                aria-disabled={weekOffset >= 0}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Next
+                <ArrowRightIcon data-icon="inline-end" />
+              </Link>
+            </div>
           </CardHeader>
           <CardContent className="flex items-end gap-3">
-            {weeklyActivity.map((item) => (
-              <div key={item.label} className="flex flex-1 flex-col items-center gap-2">
+            {weeklyActivity.days.map((item) => (
+              <div key={item.fullLabel} className="flex flex-1 flex-col items-center gap-2">
                 <div className="flex h-40 w-full items-end rounded-2xl bg-slate-100 p-2">
                   <div
                     className="w-full rounded-xl bg-slate-900"
-                    style={{ height: `${Math.max((item.count / maxWeekly) * 100, item.count > 0 ? 12 : 0)}%` }}
+                    style={{ height: `${item.isFuture ? 0 : Math.max((item.count / maxWeekly) * 100, item.count > 0 ? 12 : 0)}%` }}
                   />
                 </div>
                 <div className="text-center text-xs text-slate-600">
-                  <div className="font-medium text-slate-900">{item.count}</div>
-                  <div>{item.label}</div>
+                  <div className="font-medium text-slate-900">{item.isFuture ? "—" : item.count}</div>
+                  <div>{item.shortLabel}</div>
+                  <div>{item.fullLabel}</div>
                 </div>
               </div>
             ))}
@@ -326,9 +361,12 @@ export default async function ApplicationsPage({
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Applications Table</CardTitle>
-          <CardDescription>Edit or remove applications manually at any time.</CardDescription>
+        <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle>Applications Table</CardTitle>
+            <CardDescription>Edit or remove applications manually at any time.</CardDescription>
+          </div>
+          <ManualApplicationButton />
         </CardHeader>
         <CardContent>
           {filtered.length > 0 ? (
@@ -394,7 +432,7 @@ export default async function ApplicationsPage({
               {hasMore ? (
                 <div className="flex justify-center pt-4">
                   <Link
-                    href={buildUrl(visibleLimit + 10)}
+                    href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })}
                     className={buttonVariants({ variant: "outline" })}
                   >
                     Load more
