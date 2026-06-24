@@ -17,7 +17,7 @@ import {
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const COVER_LETTER_PROMPT_VERSION = "cover_letter_v2";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v3";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;
@@ -151,7 +151,7 @@ export async function markCoverLetterCopied(id: string) {
 
 export async function getCoverLetterForVacancy(
   vacancyId: string,
-  options: { force?: boolean } = {}
+  options: { force?: boolean; variationHint?: string } = {}
 ) {
   const vacancy = await getVacancyById(vacancyId);
 
@@ -194,6 +194,7 @@ export async function getCoverLetterForVacancy(
     vacancyTitle: vacancy.title,
     companyName: vacancy.companyName,
     vacancyDescription: vacancy.description,
+    variationHint: options.variationHint,
   });
 
   const aiOutput = options.force
@@ -235,7 +236,7 @@ export async function getCachedCoverLetterForVacancy(vacancyId: string) {
     return null;
   }
 
-  const resumeText = activeResume.extractedText?.trim();
+  const resumeText = await ensureResumeExtractedText(activeResume);
 
   if (!resumeText) {
     return null;
