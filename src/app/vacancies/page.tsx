@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,7 +9,16 @@ import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { getVacancyFacetCounts, getVacancyStats, listVacancies } from "@/server/services/vacancy-query-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
-import { hideVacancy, listHiddenVacancyIds, listSavedVacancyIds, saveVacancy, unhideVacancy, unsaveVacancy } from "@/server/services/vacancy-library-service";
+import {
+  listAppliedVacancyIds,
+  listApplicationsByVacancyIds,
+} from "@/server/services/application-service";
+import {
+  hideVacancy,
+  listHiddenVacancyIds,
+  unhideVacancy,
+} from "@/server/services/vacancy-library-service";
+import { revalidatePath } from "next/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +50,19 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
   const visibleLimit = Number.isFinite(limitParam) ? Math.max(10, Math.min(limitParam, 100)) : 10;
 
-  const [vacancyItems, stats, facets, savedIds, hiddenIds] = await Promise.all([
+  const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
     listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant: true, sort, limit: visibleLimit + 1 }),
     getVacancyStats(),
     getVacancyFacetCounts(),
-    listSavedVacancyIds(),
+    listAppliedVacancyIds(),
     listHiddenVacancyIds(),
   ]);
   const hasMore = vacancyItems.length > visibleLimit;
   const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
-  const cachedResumeMatches = await listCachedResumeMatchesForVacancies(visibleVacancies);
+  const [cachedResumeMatches, applicationsMap] = await Promise.all([
+    listCachedResumeMatchesForVacancies(visibleVacancies),
+    listApplicationsByVacancyIds(visibleVacancies.map((item) => item.id)),
+  ]);
 
   const buildVacanciesUrl = (nextLimit: number) => {
     const query = new URLSearchParams();
@@ -63,26 +75,6 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
     query.set("limit", String(nextLimit));
     return `/vacancies?${query.toString()}#vacancy-list`;
   };
-
-  async function saveAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await saveVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/saved");
-    revalidatePath(`/vacancies/${id}`);
-  }
-
-  async function unsaveAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await unsaveVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/saved");
-    revalidatePath(`/vacancies/${id}`);
-  }
 
   async function hideAction(formData: FormData) {
     "use server";
@@ -116,7 +108,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
             <div>
               <CardTitle className="text-3xl text-slate-950 sm:text-4xl">Relevant Vacancies</CardTitle>
               <CardDescription className="mt-2 max-w-2xl text-base text-slate-600">
-                Browse roles from connected sources, filter by level, work format, and source, then save the most relevant opportunities.
+                Browse roles from connected sources, filter by level, work format, and source, then track submitted applications manually.
               </CardDescription>
             </div>
           </CardHeader>
@@ -128,8 +120,8 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
             <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{stats.relevant}</span><Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Strong fit</Badge></CardContent>
           </Card>
           <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
-            <CardHeader><CardTitle>New Today</CardTitle></CardHeader>
-            <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{stats.fresh24h}</span><Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Fresh roles</Badge></CardContent>
+            <CardHeader><CardTitle>Applications</CardTitle></CardHeader>
+            <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{appliedIds.length}</span><Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Tracked</Badge></CardContent>
           </Card>
         </div>
       </section>
@@ -138,19 +130,38 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div id="vacancy-list" className="grid scroll-mt-24 gap-3">
-          {visibleVacancies.length > 0 ? visibleVacancies.map((vacancy) => (
-            <VacancyCardWithActions
-              key={vacancy.id}
-              vacancy={vacancy}
-              score={cachedResumeMatches.get(vacancy.id)?.matchPercentage}
-              isSaved={savedIds.includes(vacancy.id)}
-              isHidden={hiddenIds.includes(vacancy.id)}
-              saveAction={saveAction}
-              unsaveAction={unsaveAction}
-              hideAction={hideAction}
-              unhideAction={unhideAction}
-            />
-          )) : (
+          {visibleVacancies.length > 0 ? visibleVacancies.map((vacancy) => {
+            const application = applicationsMap.get(vacancy.id);
+            return (
+              <VacancyCardWithActions
+                key={vacancy.id}
+                vacancy={vacancy}
+                score={cachedResumeMatches.get(vacancy.id)?.matchPercentage}
+                application={application ? {
+                  vacancyId: application.vacancyId,
+                  applicationDate: application.applicationDate.toISOString(),
+                  responseStatus: application.responseStatus,
+                  responseDate: application.responseDate?.toISOString() ?? null,
+                  notes: application.notes,
+                } : null}
+                applicationAction={
+                  <ApplicationActionButton
+                    vacancyId={vacancy.id}
+                    application={application ? {
+                      vacancyId: application.vacancyId,
+                      applicationDate: application.applicationDate.toISOString(),
+                      responseStatus: application.responseStatus,
+                      responseDate: application.responseDate?.toISOString() ?? null,
+                      notes: application.notes,
+                    } : null}
+                  />
+                }
+                isHidden={hiddenIds.includes(vacancy.id)}
+                hideAction={hideAction}
+                unhideAction={unhideAction}
+              />
+            );
+          }) : (
             <EmptyState
               title="We are scanning the boards!"
               description="Your job feed is currently empty. Our parsers are working in the background to fetch the latest opportunities based on your sources."
