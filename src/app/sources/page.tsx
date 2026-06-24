@@ -27,6 +27,19 @@ function getStateBadgeClassName(state: string) {
   return undefined;
 }
 
+function formatStateLabel(state: string) {
+  switch (state) {
+    case "healthy":
+      return "Active";
+    case "idle":
+      return "Ready";
+    case "error":
+      return "Needs attention";
+    default:
+      return state;
+  }
+}
+
 export default async function SourcesPage() {
   const sources = await listSourceStatuses();
   const healthyCount = sources.filter((item) => item.state === "healthy").length;
@@ -34,9 +47,11 @@ export default async function SourcesPage() {
   return (
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#155e75_48%,#67e8f9_100%)] text-white ring-0">
+        <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#082f49_0%,#155e75_48%,#67e8f9_100%)] text-white shadow-xl shadow-cyan-950/10 ring-0">
           <CardHeader>
-            <Badge variant="secondary">Sources</Badge>
+            <Badge className="w-fit rounded-full bg-white/14 text-white hover:bg-white/14">
+              Job Sources
+            </Badge>
             <CardTitle className="text-3xl">Connector health and feed coverage</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Track which vacancy sources are configured, when they last ran, and how much feed coverage they currently contribute.
@@ -45,15 +60,15 @@ export default async function SourcesPage() {
         </Card>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <Card size="sm">
+          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
             <CardHeader>
-              <CardTitle>Healthy sources</CardTitle>
+              <CardTitle>Active Sources</CardTitle>
             </CardHeader>
             <CardContent className="text-3xl font-semibold">{healthyCount}</CardContent>
           </Card>
-          <Card size="sm">
+          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
             <CardHeader>
-              <CardTitle>Total sources</CardTitle>
+              <CardTitle>Total Sources</CardTitle>
             </CardHeader>
             <CardContent className="text-3xl font-semibold">{sources.length}</CardContent>
           </Card>
@@ -64,23 +79,25 @@ export default async function SourcesPage() {
         {sources.map((source) => (
           <details
             key={source.source}
-            className="group rounded-xl border border-slate-200 bg-white shadow-sm"
+            className="group rounded-[1.4rem] border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm"
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge>{source.name}</Badge>
+                  <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">
+                    {source.name}
+                  </Badge>
                   <Badge
                     variant={getStateBadgeVariant(source.state)}
                     className={getStateBadgeClassName(source.state)}
                   >
-                    {source.state}
+                    {formatStateLabel(source.state)}
                   </Badge>
                   <Badge variant={source.configured ? "secondary" : "outline"}>
-                    {source.configured ? "configured" : "not configured"}
+                    {source.configured ? "Connected" : "Not set up"}
                   </Badge>
                 </div>
-                <p className="text-sm text-muted-foreground">{source.description}</p>
+                <p className="text-sm text-slate-600">{source.description}</p>
               </div>
 
               <div className="flex items-center gap-3">
@@ -93,7 +110,7 @@ export default async function SourcesPage() {
               </div>
             </summary>
 
-            <div className="grid gap-3 border-t border-slate-200 px-4 py-3 text-sm">
+            <div className="grid gap-3 border-t border-slate-200/80 px-4 py-3 text-sm">
               <div className="flex flex-wrap gap-2">
                 <Badge variant="outline">{source.mode}</Badge>
                 <Badge variant="outline">Priority {source.priority}</Badge>
@@ -103,13 +120,13 @@ export default async function SourcesPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+                <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
                     Stored vacancies
                   </div>
                   <div className="mt-1 text-lg font-semibold">{source.vacancyCount}</div>
                 </div>
-                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+                <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
                     Last run
                   </div>
@@ -119,7 +136,7 @@ export default async function SourcesPage() {
                       : "No runs yet"}
                   </div>
                 </div>
-                <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+                <div className="rounded-2xl bg-slate-50 px-3 py-2.5">
                   <div className="text-xs uppercase tracking-wide text-muted-foreground">
                     Last success
                   </div>
@@ -131,7 +148,7 @@ export default async function SourcesPage() {
                 </div>
               </div>
 
-              <div className="space-y-2 text-muted-foreground">
+              <div className="space-y-2 text-slate-600">
                 <div className="flex items-center gap-2">
                   <Clock3Icon className="size-4" />
                   <span>
@@ -149,7 +166,7 @@ export default async function SourcesPage() {
                   </span>
                 </div>
                 {source.latestErrorMessage ? (
-                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+                  <p className="rounded-2xl bg-amber-50 px-3 py-2 text-amber-900">
                     Latest error: {source.latestErrorMessage}
                   </p>
                 ) : null}
