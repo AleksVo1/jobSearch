@@ -19,6 +19,14 @@ interface CoverLetterPayload {
   result: CoverLetterResult;
 }
 
+function buildVariationHint() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}`;
+}
+
 export function CoverLetterBlock({
   vacancyId,
   initialLetter,
@@ -43,7 +51,11 @@ export function CoverLetterBlock({
           headers: {
             "content-type": "application/json",
           },
-          body: JSON.stringify({ vacancyId, force: Boolean(letter) }),
+          body: JSON.stringify({
+            vacancyId,
+            force: Boolean(letter),
+            variationHint: letter ? buildVariationHint() : undefined,
+          }),
         });
 
         const payload = (await response.json().catch(() => null)) as
