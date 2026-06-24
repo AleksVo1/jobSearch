@@ -500,6 +500,7 @@ export async function generateQaKnowledgeBaseAnswer(input: {
   question: string;
   category: string;
   language: "uk" | "en" | "auto";
+  level: "junior" | "middle" | "senior";
 }) {
   const env = getAiEnv();
   const completion = await parseStructuredCompletion({
@@ -515,6 +516,10 @@ export async function generateQaKnowledgeBaseAnswer(input: {
           "If the language is auto, answer in the same language as the question.",
           "If the language is uk, answer in Ukrainian.",
           "If the language is en, answer in English.",
+          "Adapt depth and wording to the target QA level.",
+          "For junior, keep terminology simpler and more foundational.",
+          "For middle, balance theory with practical execution details.",
+          "For senior, include tradeoffs, risk thinking, and decision criteria when relevant.",
           "Keep the answer structured.",
           "commonMistakes must contain short concrete bullet items without numbering.",
           "Return JSON only.",
@@ -525,6 +530,7 @@ export async function generateQaKnowledgeBaseAnswer(input: {
         content: [
           `Language: ${input.language}`,
           `Category: ${input.category}`,
+          `Level: ${input.level}`,
           "Return:",
           "1. shortAnswer",
           "2. detailedAnswer",

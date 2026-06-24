@@ -14,6 +14,7 @@ export const qaKnowledgeBaseCategories = [
 ] as const;
 
 export const qaKnowledgeBaseLanguages = ["uk", "en", "auto"] as const;
+export const qaKnowledgeBaseLevels = ["junior", "middle", "senior"] as const;
 
 export const qaKnowledgeBaseStatuses = [
   "new",
@@ -28,6 +29,7 @@ export type QaKnowledgeBaseCategory =
   (typeof qaKnowledgeBaseCategories)[number];
 export type QaKnowledgeBaseLanguage =
   (typeof qaKnowledgeBaseLanguages)[number];
+export type QaKnowledgeBaseLevel = (typeof qaKnowledgeBaseLevels)[number];
 export type QaKnowledgeBaseStatus = (typeof qaKnowledgeBaseStatuses)[number];
 
 export const qaCategoryLabels: Record<QaKnowledgeBaseCategory, string> = {
@@ -58,4 +60,10 @@ export const qaLanguageLabels: Record<QaKnowledgeBaseLanguage, string> = {
   uk: "Ukrainian",
   en: "English",
   auto: "Auto",
+};
+
+export const qaLevelLabels: Record<QaKnowledgeBaseLevel, string> = {
+  junior: "Junior",
+  middle: "Middle",
+  senior: "Senior",
 };

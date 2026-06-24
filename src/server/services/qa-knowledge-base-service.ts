@@ -6,6 +6,7 @@ import type { QaAiAnswer } from "@/features/qa-knowledge-base/schemas";
 import type {
   QaKnowledgeBaseCategory,
   QaKnowledgeBaseLanguage,
+  QaKnowledgeBaseLevel,
   QaKnowledgeBaseStatus,
 } from "@/features/qa-knowledge-base/types";
 import { getDb } from "@/lib/db";
@@ -14,7 +15,7 @@ import { generateQaKnowledgeBaseAnswer } from "@/server/services/openai-service"
 
 const DEFAULT_OWNER_KEY = "default";
 const QA_PROMPT_VERSION = "v1";
-const PROCESS_BATCH_SIZE = 5;
+const PROCESS_BATCH_SIZE = 20;
 
 function trimQuestionPrefix(value: string) {
   return value
@@ -45,11 +46,12 @@ function cleanupQaQuestion(value: string) {
 function buildQuestionHash(input: {
   normalizedQuestion: string;
   language: QaKnowledgeBaseLanguage;
+  level: QaKnowledgeBaseLevel;
   promptVersion?: string;
 }) {
   return createHash("sha256")
     .update(
-      `${input.normalizedQuestion}|${input.language}|${input.promptVersion ?? QA_PROMPT_VERSION}`
+      `${input.normalizedQuestion}|${input.language}|${input.level}|${input.promptVersion ?? QA_PROMPT_VERSION}`
     )
     .digest("hex");
 }
@@ -114,6 +116,7 @@ export async function bulkCreateQaQuestions(input: {
   text: string;
   category: QaKnowledgeBaseCategory;
   language: QaKnowledgeBaseLanguage;
+  level: QaKnowledgeBaseLevel;
   ownerKey?: string;
 }) {
   const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
@@ -136,7 +139,26 @@ export async function bulkCreateQaQuestions(input: {
     const questionHash = buildQuestionHash({
       normalizedQuestion,
       language: input.language,
+      level: input.level,
     });
+
+    const [existing] = await db
+      .select({ id: qaQuestions.id })
+      .from(qaQuestions)
+      .where(
+        and(
+          eq(qaQuestions.ownerKey, ownerKey),
+          eq(qaQuestions.normalizedQuestion, normalizedQuestion),
+          eq(qaQuestions.language, input.language),
+          eq(qaQuestions.level, input.level)
+        )
+      )
+      .limit(1);
+
+    if (existing) {
+      duplicates += 1;
+      continue;
+    }
 
     const [created] = await db
       .insert(qaQuestions)
@@ -147,6 +169,7 @@ export async function bulkCreateQaQuestions(input: {
         questionHash,
         category: input.category,
         language: input.language,
+        level: input.level,
         status: "new",
         updatedAt: new Date(),
       })
@@ -172,6 +195,7 @@ export async function listQaQuestions(filters?: {
   search?: string;
   status?: QaKnowledgeBaseStatus | "all";
   category?: QaKnowledgeBaseCategory | "all";
+  level?: QaKnowledgeBaseLevel | "all";
   ownerKey?: string;
 }) {
   const ownerKey = filters?.ownerKey ?? DEFAULT_OWNER_KEY;
@@ -184,6 +208,10 @@ export async function listQaQuestions(filters?: {
 
   if (filters?.category && filters.category !== "all") {
     conditions.push(eq(qaQuestions.category, filters.category));
+  }
+
+  if (filters?.level && filters.level !== "all") {
+    conditions.push(eq(qaQuestions.level, filters.level));
   }
 
   if (filters?.search?.trim()) {
@@ -205,6 +233,7 @@ export async function listQaQuestions(filters?: {
       questionHash: qaQuestions.questionHash,
       category: qaQuestions.category,
       language: qaQuestions.language,
+      level: qaQuestions.level,
       status: qaQuestions.status,
       createdAt: qaQuestions.createdAt,
       updatedAt: qaQuestions.updatedAt,
@@ -254,6 +283,7 @@ export async function getQaQuestionById(id: string, ownerKey = DEFAULT_OWNER_KEY
       questionHash: qaQuestions.questionHash,
       category: qaQuestions.category,
       language: qaQuestions.language,
+      level: qaQuestions.level,
       status: qaQuestions.status,
       createdAt: qaQuestions.createdAt,
       updatedAt: qaQuestions.updatedAt,
@@ -309,6 +339,7 @@ export async function updateQaQuestion(
     question?: string;
     category?: QaKnowledgeBaseCategory;
     language?: QaKnowledgeBaseLanguage;
+    level?: QaKnowledgeBaseLevel;
     status?: QaKnowledgeBaseStatus;
   },
   ownerKey = DEFAULT_OWNER_KEY
@@ -321,10 +352,12 @@ export async function updateQaQuestion(
 
   const nextQuestion = input.question ? cleanupQaQuestion(input.question) : current.question;
   const nextLanguage = input.language ?? current.language;
+  const nextLevel = input.level ?? current.level;
   const nextNormalized = normalizeQaQuestion(nextQuestion);
   const nextHash = buildQuestionHash({
     normalizedQuestion: nextNormalized,
     language: nextLanguage,
+    level: nextLevel,
   });
 
   const db = getDb();
@@ -336,6 +369,7 @@ export async function updateQaQuestion(
       questionHash: nextHash,
       category: input.category ?? current.category,
       language: nextLanguage,
+      level: nextLevel,
       status: input.status ?? current.status,
       updatedAt: new Date(),
       processedAt: input.status === "answered" ? new Date() : current.processedAt,
@@ -502,6 +536,7 @@ export async function processQaQuestion(
       question: record.question,
       category: record.category,
       language: record.language,
+      level: record.level,
     });
 
     await saveQaAnswer({

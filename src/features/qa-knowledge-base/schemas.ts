@@ -3,23 +3,27 @@ import { z } from "zod";
 import {
   qaKnowledgeBaseCategories,
   qaKnowledgeBaseLanguages,
+  qaKnowledgeBaseLevels,
   qaKnowledgeBaseStatuses,
 } from "@/features/qa-knowledge-base/types";
 
 export const qaKnowledgeBaseCategorySchema = z.enum(qaKnowledgeBaseCategories);
 export const qaKnowledgeBaseLanguageSchema = z.enum(qaKnowledgeBaseLanguages);
+export const qaKnowledgeBaseLevelSchema = z.enum(qaKnowledgeBaseLevels);
 export const qaKnowledgeBaseStatusSchema = z.enum(qaKnowledgeBaseStatuses);
 
 export const qaBulkQuestionInputSchema = z.object({
   text: z.string().trim().min(1, "Questions text is required."),
   category: qaKnowledgeBaseCategorySchema.default("general"),
   language: qaKnowledgeBaseLanguageSchema.default("auto"),
+  level: qaKnowledgeBaseLevelSchema.default("middle"),
 });
 
 export const qaQuestionUpdateSchema = z.object({
   question: z.string().trim().min(1).max(2000).optional(),
   category: qaKnowledgeBaseCategorySchema.optional(),
   language: qaKnowledgeBaseLanguageSchema.optional(),
+  level: qaKnowledgeBaseLevelSchema.optional(),
   status: qaKnowledgeBaseStatusSchema.optional(),
 });
 

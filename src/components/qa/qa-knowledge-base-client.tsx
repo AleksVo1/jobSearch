@@ -20,11 +20,14 @@ import {
   qaCategoryLabels,
   qaKnowledgeBaseCategories,
   qaKnowledgeBaseLanguages,
+  qaKnowledgeBaseLevels,
   qaKnowledgeBaseStatuses,
   qaLanguageLabels,
+  qaLevelLabels,
   qaStatusLabels,
   type QaKnowledgeBaseCategory,
   type QaKnowledgeBaseLanguage,
+  type QaKnowledgeBaseLevel,
 } from "@/features/qa-knowledge-base/types";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +43,7 @@ type QaQuestionItem = {
   question: string;
   category: QaKnowledgeBaseCategory;
   language: QaKnowledgeBaseLanguage;
+  level: QaKnowledgeBaseLevel;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -78,6 +82,16 @@ const languageOptions = qaKnowledgeBaseLanguages.map((value) => ({
   label: qaLanguageLabels[value],
 }));
 
+const levelOptions = qaKnowledgeBaseLevels.map((value) => ({
+  value,
+  label: qaLevelLabels[value],
+}));
+
+const levelFilterOptions = [
+  { value: "all", label: "All levels" },
+  ...levelOptions,
+];
+
 const badgeClassByStatus: Record<string, string> = {
   new: "bg-slate-100 text-slate-700 hover:bg-slate-100",
   pending: "bg-amber-100 text-amber-800 hover:bg-amber-100",
@@ -87,14 +101,54 @@ const badgeClassByStatus: Record<string, string> = {
   archived: "bg-slate-200 text-slate-700 hover:bg-slate-200",
 };
 
+async function parseApiPayload<T>(response: Response): Promise<T> {
+  const raw = await response.text();
+
+  if (!raw.trim()) {
+    throw new Error("Empty response from server.");
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new Error("Server returned invalid JSON.");
+  }
+}
+
+async function fetchQaQuestions(paramsInput: {
+  search: string;
+  status: string;
+  category: string;
+  level: string;
+}) {
+  const params = new URLSearchParams();
+  if (paramsInput.search) params.set("search", paramsInput.search);
+  if (paramsInput.status !== "all") params.set("status", paramsInput.status);
+  if (paramsInput.category !== "all") params.set("category", paramsInput.category);
+  if (paramsInput.level !== "all") params.set("level", paramsInput.level);
+
+  const response = await fetch(`/api/qa-knowledge-base/questions?${params.toString()}`);
+  const payload = await parseApiPayload<{ questions?: QaQuestionItem[]; error?: string }>(
+    response
+  );
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? "Failed to load questions.");
+  }
+
+  return payload.questions ?? [];
+}
+
 export function QaKnowledgeBaseClient() {
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("auto");
   const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
+  const [level, setLevel] = useState<QaKnowledgeBaseLevel>("middle");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [levelFilter, setLevelFilter] = useState("all");
   const [questions, setQuestions] = useState<QaQuestionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -102,26 +156,6 @@ export function QaKnowledgeBaseClient() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  async function fetchQuestions(paramsInput: {
-    search: string;
-    status: string;
-    category: string;
-  }) {
-    const params = new URLSearchParams();
-    if (paramsInput.search) params.set("search", paramsInput.search);
-    if (paramsInput.status !== "all") params.set("status", paramsInput.status);
-    if (paramsInput.category !== "all") params.set("category", paramsInput.category);
-
-    const response = await fetch(`/api/qa-knowledge-base/questions?${params.toString()}`);
-    const payload = (await response.json()) as { questions?: QaQuestionItem[]; error?: string };
-
-    if (!response.ok) {
-      throw new Error(payload.error ?? "Failed to load questions.");
-    }
-
-    return payload.questions ?? [];
-  }
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -133,10 +167,11 @@ export function QaKnowledgeBaseClient() {
     setError(null);
 
     try {
-      const nextQuestions = await fetchQuestions({
+      const nextQuestions = await fetchQaQuestions({
         search: debouncedSearch,
         status: statusFilter,
         category: categoryFilter,
+        level: levelFilter,
       });
       setQuestions(nextQuestions);
     } catch (loadError) {
@@ -154,10 +189,11 @@ export function QaKnowledgeBaseClient() {
       setError(null);
 
       try {
-        const nextQuestions = await fetchQuestions({
+        const nextQuestions = await fetchQaQuestions({
           search: debouncedSearch,
           status: statusFilter,
           category: categoryFilter,
+          level: levelFilter,
         });
 
         if (active) {
@@ -181,7 +217,7 @@ export function QaKnowledgeBaseClient() {
     return () => {
       active = false;
     };
-  }, [debouncedSearch, statusFilter, categoryFilter]);
+  }, [debouncedSearch, statusFilter, categoryFilter, levelFilter]);
 
   async function handleBulkAdd() {
     setSubmitting(true);
@@ -192,9 +228,9 @@ export function QaKnowledgeBaseClient() {
       const response = await fetch("/api/qa-knowledge-base/questions/bulk", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text, category, language }),
+        body: JSON.stringify({ text, category, language, level }),
       });
-      const payload = (await response.json()) as ImportSummary & { error?: string };
+      const payload = await parseApiPayload<ImportSummary & { error?: string }>(response);
 
       if (!response.ok) {
         throw new Error(payload.error ?? "Failed to import questions.");
@@ -220,7 +256,7 @@ export function QaKnowledgeBaseClient() {
       const response = await fetch("/api/qa-knowledge-base/questions/process-new", {
         method: "POST",
       });
-      const payload = (await response.json()) as { error?: string };
+      const payload = await parseApiPayload<{ error?: string }>(response);
 
       if (!response.ok) {
         throw new Error(payload.error ?? "Failed to process new questions.");
@@ -248,7 +284,7 @@ export function QaKnowledgeBaseClient() {
           `/api/qa-knowledge-base/questions/${id}/${action}`,
           { method: "POST" }
         );
-        const payload = (await response.json()) as { error?: string };
+        const payload = await parseApiPayload<{ error?: string }>(response);
         if (!response.ok) {
           throw new Error(payload.error ?? `Failed to ${action}.`);
         }
@@ -260,7 +296,7 @@ export function QaKnowledgeBaseClient() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ status: "archived" }),
         });
-        const payload = (await response.json()) as { error?: string };
+        const payload = await parseApiPayload<{ error?: string }>(response);
         if (!response.ok) {
           throw new Error(payload.error ?? "Failed to archive question.");
         }
@@ -270,7 +306,7 @@ export function QaKnowledgeBaseClient() {
         const response = await fetch(`/api/qa-knowledge-base/questions/${id}`, {
           method: "DELETE",
         });
-        const payload = (await response.json()) as { error?: string };
+        const payload = await parseApiPayload<{ error?: string }>(response);
         if (!response.ok) {
           throw new Error(payload.error ?? "Failed to delete question.");
         }
@@ -332,7 +368,7 @@ export function QaKnowledgeBaseClient() {
         </section>
       </section>
 
-      <Card className="border border-slate-200 bg-white/92 shadow-sm">
+      <Card className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
         <CardHeader>
           <CardTitle>Add Questions</CardTitle>
           <CardDescription>Підтримуються нумеровані списки, bullet list і питання по одному на рядок.</CardDescription>
@@ -344,7 +380,7 @@ export function QaKnowledgeBaseClient() {
             placeholder={"1. What is smoke testing?\n2. What is regression testing?\n3. How do you test an API endpoint?"}
             className="min-h-48 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
           />
-          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+          <div className="grid gap-3 md:grid-cols-4">
             <CustomSelect
               value={category}
               onValueChange={(value) => setCategory(value as QaKnowledgeBaseCategory)}
@@ -357,6 +393,13 @@ export function QaKnowledgeBaseClient() {
               onValueChange={(value) => setLanguage(value as QaKnowledgeBaseLanguage)}
               options={languageOptions}
               ariaLabel="Language"
+              buttonClassName="h-10 rounded-xl"
+            />
+            <CustomSelect
+              value={level}
+              onValueChange={(value) => setLevel(value as QaKnowledgeBaseLevel)}
+              options={levelOptions}
+              ariaLabel="Level"
               buttonClassName="h-10 rounded-xl"
             />
             <Button onClick={handleBulkAdd} disabled={submitting || !text.trim()} className="h-10 rounded-xl px-5">
@@ -376,14 +419,14 @@ export function QaKnowledgeBaseClient() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="gap-4">
+      <Card className="overflow-visible">
+        <CardHeader className="gap-4 overflow-visible">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <CardTitle>Questions</CardTitle>
-              <CardDescription>Фільтруйте по статусу, категорії та тексту питання або відповіді.</CardDescription>
+              <CardDescription>Фільтруйте по статусу, категорії, рівню та тексту питання або відповіді.</CardDescription>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <label className="relative">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
                 <Input
@@ -395,10 +438,11 @@ export function QaKnowledgeBaseClient() {
               </label>
               <CustomSelect value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} ariaLabel="Status filter" buttonClassName="h-10 rounded-xl" />
               <CustomSelect value={categoryFilter} onValueChange={setCategoryFilter} options={categoryOptions} ariaLabel="Category filter" buttonClassName="h-10 rounded-xl" />
+              <CustomSelect value={levelFilter} onValueChange={setLevelFilter} options={levelFilterOptions} ariaLabel="Level filter" buttonClassName="h-10 rounded-xl" />
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-visible">
           {loading ? (
             <div className="py-10 text-sm text-slate-500">Loading questions...</div>
           ) : questions.length === 0 ? (
@@ -412,6 +456,7 @@ export function QaKnowledgeBaseClient() {
                   <tr className="border-b border-slate-200 text-left text-slate-500">
                     <th className="px-3 py-3 font-medium">Question</th>
                     <th className="px-3 py-3 font-medium">Category</th>
+                    <th className="px-3 py-3 font-medium">Level</th>
                     <th className="px-3 py-3 font-medium">Status</th>
                     <th className="px-3 py-3 font-medium">Created</th>
                     <th className="px-3 py-3 font-medium">Processed</th>
@@ -439,6 +484,7 @@ export function QaKnowledgeBaseClient() {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
+                          <td className="px-3 py-3 text-slate-600">{qaLevelLabels[item.level]}</td>
                           <td className="px-3 py-3">
                             <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
                               {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
@@ -468,7 +514,7 @@ export function QaKnowledgeBaseClient() {
                           </td>
                         </tr>
                         <tr className="border-b border-slate-100">
-                          <td colSpan={6} className="px-3 pb-4">
+                          <td colSpan={7} className="px-3 pb-4">
                             <details className="rounded-2xl bg-slate-50 p-4">
                               <summary className="cursor-pointer list-none text-sm font-medium text-slate-900">Open answer</summary>
                               <div className="mt-4 grid gap-4 lg:grid-cols-2">

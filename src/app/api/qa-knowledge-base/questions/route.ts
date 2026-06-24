@@ -13,6 +13,7 @@ const querySchema = z.object({
   search: z.string().optional(),
   status: z.string().optional(),
   category: z.string().optional(),
+  level: z.string().optional(),
 });
 
 function revalidateQaPaths() {
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
     search: parsed.success ? parsed.data.search : undefined,
     status: parsed.success ? (parsed.data.status as never) : "all",
     category: parsed.success ? (parsed.data.category as never) : "all",
+    level: parsed.success ? (parsed.data.level as never) : "all",
   });
 
   return NextResponse.json({ questions });

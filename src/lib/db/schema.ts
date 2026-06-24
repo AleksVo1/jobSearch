@@ -134,6 +134,12 @@ export const qaKnowledgeBaseLanguageEnum = pgEnum("qa_knowledge_base_language", 
   "auto",
 ]);
 
+export const qaKnowledgeBaseLevelEnum = pgEnum("qa_knowledge_base_level", [
+  "junior",
+  "middle",
+  "senior",
+]);
+
 export const qaKnowledgeBaseQuestionStatusEnum = pgEnum(
   "qa_knowledge_base_question_status",
   ["new", "pending", "processing", "answered", "failed", "archived"]
@@ -665,6 +671,7 @@ export const qaQuestions = pgTable(
     questionHash: text("question_hash").notNull(),
     category: qaKnowledgeBaseCategoryEnum("category").notNull().default("general"),
     language: qaKnowledgeBaseLanguageEnum("language").notNull().default("auto"),
+    level: qaKnowledgeBaseLevelEnum("level").notNull().default("middle"),
     status: qaKnowledgeBaseQuestionStatusEnum("status").notNull().default("new"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -677,6 +684,7 @@ export const qaQuestions = pgTable(
     ),
     index("qa_questions_owner_status_idx").on(table.ownerKey, table.status),
     index("qa_questions_owner_category_idx").on(table.ownerKey, table.category),
+    index("qa_questions_owner_level_idx").on(table.ownerKey, table.level),
     index("qa_questions_owner_created_idx").on(table.ownerKey, table.createdAt),
   ]
 );
