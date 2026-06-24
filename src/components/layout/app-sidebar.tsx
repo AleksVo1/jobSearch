@@ -8,6 +8,7 @@ import {
   EyeOffIcon,
   FileTextIcon,
   FileUpIcon,
+  GraduationCapIcon,
   LayoutDashboardIcon,
   Link2Icon,
   SearchIcon,
@@ -47,6 +48,7 @@ const jobManagementNav = [
 const profileNav = [
   { title: "My Resume", href: "/resume", icon: FileTextIcon },
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
+  { title: "QA Knowledge Base", href: "/qa-knowledge-base", icon: GraduationCapIcon },
 ];
 
 const systemNav = [

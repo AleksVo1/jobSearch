@@ -1,0 +1,522 @@
+"use client";
+
+import { format } from "date-fns";
+import {
+  LoaderCircleIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  SparklesIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Fragment } from "react";
+
+import { CustomSelect } from "@/components/common/custom-select";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  qaCategoryLabels,
+  qaKnowledgeBaseCategories,
+  qaKnowledgeBaseLanguages,
+  qaKnowledgeBaseStatuses,
+  qaLanguageLabels,
+  qaStatusLabels,
+  type QaKnowledgeBaseCategory,
+  type QaKnowledgeBaseLanguage,
+} from "@/features/qa-knowledge-base/types";
+import { cn } from "@/lib/utils";
+
+type ImportSummary = {
+  added: number;
+  duplicates: number;
+  invalid: number;
+  pendingProcessing: number;
+};
+
+type QaQuestionItem = {
+  id: string;
+  question: string;
+  category: QaKnowledgeBaseCategory;
+  language: QaKnowledgeBaseLanguage;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  processedAt: string | null;
+  answer: null | {
+    shortAnswer: string;
+    detailedAnswer: string;
+    practicalExample: string | null;
+    commonMistakes: string[];
+    interviewAnswer: string | null;
+    fullAnswer: string;
+    model: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+const statusOptions = [
+  { value: "all", label: "All statuses" },
+  ...qaKnowledgeBaseStatuses.map((value) => ({
+    value,
+    label: qaStatusLabels[value],
+  })),
+];
+
+const categoryOptions = [
+  { value: "all", label: "All categories" },
+  ...qaKnowledgeBaseCategories.map((value) => ({
+    value,
+    label: qaCategoryLabels[value],
+  })),
+];
+
+const languageOptions = qaKnowledgeBaseLanguages.map((value) => ({
+  value,
+  label: qaLanguageLabels[value],
+}));
+
+const badgeClassByStatus: Record<string, string> = {
+  new: "bg-slate-100 text-slate-700 hover:bg-slate-100",
+  pending: "bg-amber-100 text-amber-800 hover:bg-amber-100",
+  processing: "bg-sky-100 text-sky-800 hover:bg-sky-100",
+  answered: "bg-emerald-100 text-emerald-800 hover:bg-emerald-100",
+  failed: "bg-rose-100 text-rose-800 hover:bg-rose-100",
+  archived: "bg-slate-200 text-slate-700 hover:bg-slate-200",
+};
+
+export function QaKnowledgeBaseClient() {
+  const [text, setText] = useState("");
+  const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("auto");
+  const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [questions, setQuestions] = useState<QaQuestionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [processingAll, setProcessingAll] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function fetchQuestions(paramsInput: {
+    search: string;
+    status: string;
+    category: string;
+  }) {
+    const params = new URLSearchParams();
+    if (paramsInput.search) params.set("search", paramsInput.search);
+    if (paramsInput.status !== "all") params.set("status", paramsInput.status);
+    if (paramsInput.category !== "all") params.set("category", paramsInput.category);
+
+    const response = await fetch(`/api/qa-knowledge-base/questions?${params.toString()}`);
+    const payload = (await response.json()) as { questions?: QaQuestionItem[]; error?: string };
+
+    if (!response.ok) {
+      throw new Error(payload.error ?? "Failed to load questions.");
+    }
+
+    return payload.questions ?? [];
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  async function loadQuestions() {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const nextQuestions = await fetchQuestions({
+        search: debouncedSearch,
+        status: statusFilter,
+        category: categoryFilter,
+      });
+      setQuestions(nextQuestions);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Failed to load questions.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const nextQuestions = await fetchQuestions({
+          search: debouncedSearch,
+          status: statusFilter,
+          category: categoryFilter,
+        });
+
+        if (active) {
+          setQuestions(nextQuestions);
+        }
+      } catch (loadError) {
+        if (active) {
+          setError(
+            loadError instanceof Error ? loadError.message : "Failed to load questions."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void run();
+
+    return () => {
+      active = false;
+    };
+  }, [debouncedSearch, statusFilter, categoryFilter]);
+
+  async function handleBulkAdd() {
+    setSubmitting(true);
+    setError(null);
+    setSummary(null);
+
+    try {
+      const response = await fetch("/api/qa-knowledge-base/questions/bulk", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text, category, language }),
+      });
+      const payload = (await response.json()) as ImportSummary & { error?: string };
+
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Failed to import questions.");
+      }
+
+      setSummary(payload);
+      setText("");
+      await loadQuestions();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error ? submitError.message : "Failed to import questions."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleProcessNew() {
+    setProcessingAll(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/qa-knowledge-base/questions/process-new", {
+        method: "POST",
+      });
+      const payload = (await response.json()) as { error?: string };
+
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Failed to process new questions.");
+      }
+
+      await loadQuestions();
+    } catch (processError) {
+      setError(
+        processError instanceof Error
+          ? processError.message
+          : "Failed to process new questions."
+      );
+    } finally {
+      setProcessingAll(false);
+    }
+  }
+
+  async function handleAction(id: string, action: "process" | "regenerate" | "archive" | "delete") {
+    setBusyId(id);
+    setError(null);
+
+    try {
+      if (action === "process" || action === "regenerate") {
+        const response = await fetch(
+          `/api/qa-knowledge-base/questions/${id}/${action}`,
+          { method: "POST" }
+        );
+        const payload = (await response.json()) as { error?: string };
+        if (!response.ok) {
+          throw new Error(payload.error ?? `Failed to ${action}.`);
+        }
+      }
+
+      if (action === "archive") {
+        const response = await fetch(`/api/qa-knowledge-base/questions/${id}`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ status: "archived" }),
+        });
+        const payload = (await response.json()) as { error?: string };
+        if (!response.ok) {
+          throw new Error(payload.error ?? "Failed to archive question.");
+        }
+      }
+
+      if (action === "delete") {
+        const response = await fetch(`/api/qa-knowledge-base/questions/${id}`, {
+          method: "DELETE",
+        });
+        const payload = (await response.json()) as { error?: string };
+        if (!response.ok) {
+          throw new Error(payload.error ?? "Failed to delete question.");
+        }
+      }
+
+      await loadQuestions();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Action failed.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const counts = {
+    all: questions.length,
+    answered: questions.filter((item) => item.status === "answered").length,
+    pending: questions.filter((item) => ["new", "pending"].includes(item.status)).length,
+    failed: questions.filter((item) => item.status === "failed").length,
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
+        <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
+          <CardHeader className="gap-4">
+            <div className="flex flex-wrap gap-2">
+              <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">QA Knowledge Base</Badge>
+              <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">AI for New Questions Only</Badge>
+            </div>
+            <div>
+              <CardTitle className="text-3xl">QA Knowledge Base</CardTitle>
+              <CardDescription className="mt-2 max-w-2xl text-white/80">
+                Додавайте QA-питання списком. AI згенерує відповіді тільки для нових питань, а всі результати будуть збережені.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button onClick={handleBulkAdd} disabled={submitting || !text.trim()} className="rounded-xl">
+              {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
+              Add Questions
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={handleProcessNew}
+              disabled={processingAll}
+              className="rounded-xl"
+            >
+              {processingAll ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
+              Process New Questions
+            </Button>
+          </CardContent>
+        </Card>
+
+        <section className="grid grid-cols-2 gap-3">
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">All</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.all}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Answered</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.answered}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Pending</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.pending}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Failed</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.failed}</CardContent></Card>
+        </section>
+      </section>
+
+      <Card className="border border-slate-200 bg-white/92 shadow-sm">
+        <CardHeader>
+          <CardTitle>Add Questions</CardTitle>
+          <CardDescription>Підтримуються нумеровані списки, bullet list і питання по одному на рядок.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <textarea
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={"1. What is smoke testing?\n2. What is regression testing?\n3. How do you test an API endpoint?"}
+            className="min-h-48 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
+          />
+          <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <CustomSelect
+              value={category}
+              onValueChange={(value) => setCategory(value as QaKnowledgeBaseCategory)}
+              options={categoryOptions.filter((item) => item.value !== "all")}
+              ariaLabel="Category"
+              buttonClassName="h-10 rounded-xl"
+            />
+            <CustomSelect
+              value={language}
+              onValueChange={(value) => setLanguage(value as QaKnowledgeBaseLanguage)}
+              options={languageOptions}
+              ariaLabel="Language"
+              buttonClassName="h-10 rounded-xl"
+            />
+            <Button onClick={handleBulkAdd} disabled={submitting || !text.trim()} className="h-10 rounded-xl px-5">
+              {submitting ? <LoaderCircleIcon className="animate-spin" /> : null}
+              Add Questions
+            </Button>
+          </div>
+          {summary ? (
+            <div className="grid gap-2 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-4">
+              <div>Added: <span className="font-semibold text-slate-950">{summary.added}</span></div>
+              <div>Already exists: <span className="font-semibold text-slate-950">{summary.duplicates}</span></div>
+              <div>Invalid / empty: <span className="font-semibold text-slate-950">{summary.invalid}</span></div>
+              <div>New for AI processing: <span className="font-semibold text-slate-950">{summary.pendingProcessing}</span></div>
+            </div>
+          ) : null}
+          {error ? <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="gap-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <CardTitle>Questions</CardTitle>
+              <CardDescription>Фільтруйте по статусу, категорії та тексту питання або відповіді.</CardDescription>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="relative">
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search question or answer"
+                  className="h-10 rounded-xl pl-9"
+                />
+              </label>
+              <CustomSelect value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} ariaLabel="Status filter" buttonClassName="h-10 rounded-xl" />
+              <CustomSelect value={categoryFilter} onValueChange={setCategoryFilter} options={categoryOptions} ariaLabel="Category filter" buttonClassName="h-10 rounded-xl" />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <div className="py-10 text-sm text-slate-500">Loading questions...</div>
+          ) : questions.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 px-6 py-12 text-center text-sm text-slate-500">
+              No questions found for the current filters.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-left text-slate-500">
+                    <th className="px-3 py-3 font-medium">Question</th>
+                    <th className="px-3 py-3 font-medium">Category</th>
+                    <th className="px-3 py-3 font-medium">Status</th>
+                    <th className="px-3 py-3 font-medium">Created</th>
+                    <th className="px-3 py-3 font-medium">Processed</th>
+                    <th className="px-3 py-3 font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {questions.map((item) => {
+                    const isBusy = busyId === item.id;
+
+                    return (
+                      <Fragment key={item.id}>
+                        <tr className="border-b border-slate-100 align-top">
+                          <td className="max-w-[440px] px-3 py-3">
+                            <div className="font-medium text-slate-900">{item.question}</div>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
+                                {qaLanguageLabels[item.language]}
+                              </Badge>
+                              {item.answer?.model ? (
+                                <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
+                                  {item.answer.model}
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
+                          <td className="px-3 py-3">
+                            <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
+                              {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-3 text-slate-600">{format(new Date(item.createdAt), "dd MMM yyyy")}</td>
+                          <td className="px-3 py-3 text-slate-600">
+                            {item.processedAt ? format(new Date(item.processedAt), "dd MMM yyyy HH:mm") : "—"}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-wrap gap-2">
+                              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "process")} disabled={isBusy || item.status === "processing"}>
+                                {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
+                                Process
+                              </Button>
+                              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "regenerate")} disabled={isBusy || !item.answer}>
+                                Regenerate
+                              </Button>
+                              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "archive")} disabled={isBusy || item.status === "archived"}>
+                                Archive
+                              </Button>
+                              <Button size="sm" variant="destructive" className="rounded-xl" onClick={() => handleAction(item.id, "delete")} disabled={isBusy}>
+                                <Trash2Icon />
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                        <tr className="border-b border-slate-100">
+                          <td colSpan={6} className="px-3 pb-4">
+                            <details className="rounded-2xl bg-slate-50 p-4">
+                              <summary className="cursor-pointer list-none text-sm font-medium text-slate-900">Open answer</summary>
+                              <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                                <section className="space-y-3">
+                                  <div>
+                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Short Answer</div>
+                                    <div className="mt-1 text-sm text-slate-700">{item.answer?.shortAnswer ?? "No answer yet."}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Detailed Explanation</div>
+                                    <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.answer?.detailedAnswer ?? "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Practical Example</div>
+                                    <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.answer?.practicalExample ?? "—"}</div>
+                                  </div>
+                                </section>
+                                <section className="space-y-3">
+                                  <div>
+                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Common Mistakes</div>
+                                    <ul className="mt-1 space-y-1 text-sm text-slate-700">
+                                      {(item.answer?.commonMistakes ?? []).length > 0 ? (
+                                        item.answer!.commonMistakes.map((mistake) => (
+                                          <li key={mistake}>- {mistake}</li>
+                                        ))
+                                      ) : (
+                                        <li>- —</li>
+                                      )}
+                                    </ul>
+                                  </div>
+                                  <div>
+                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Interview Answer</div>
+                                    <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.answer?.interviewAnswer ?? "—"}</div>
+                                  </div>
+                                </section>
+                              </div>
+                            </details>
+                          </td>
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

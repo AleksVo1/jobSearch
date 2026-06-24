@@ -33,6 +33,10 @@ import {
   resumeBuilderAiSuggestionsSchema,
 } from "@/features/resume-builder/ai";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import {
+  type QaAiAnswer,
+  qaAiAnswerSchema,
+} from "@/features/qa-knowledge-base/schemas";
 
 let client: OpenAI | null = null;
 
@@ -489,5 +493,66 @@ export async function generateVacancyTranslation(input: {
     result: message.parsed as VacancyTranslationResult,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
+  };
+}
+
+export async function generateQaKnowledgeBaseAnswer(input: {
+  question: string;
+  category: string;
+  language: "uk" | "en" | "auto";
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You are a Senior QA Engineer and QA Lead.",
+          "Answer only about software testing and QA.",
+          "Be practical, accurate, and useful for real work and interviews.",
+          "Do not invent standards, tools, or facts not implied by common QA practice.",
+          "If the language is auto, answer in the same language as the question.",
+          "If the language is uk, answer in Ukrainian.",
+          "If the language is en, answer in English.",
+          "Keep the answer structured.",
+          "commonMistakes must contain short concrete bullet items without numbering.",
+          "Return JSON only.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          `Language: ${input.language}`,
+          `Category: ${input.category}`,
+          "Return:",
+          "1. shortAnswer",
+          "2. detailedAnswer",
+          "3. practicalExample",
+          "4. commonMistakes",
+          "5. interviewAnswer",
+          "",
+          "Question:",
+          input.question,
+        ].join("\n"),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      qaAiAnswerSchema,
+      "qa_knowledge_base_answer"
+    ),
+  });
+
+  const message = completion.choices[0]?.message;
+
+  if (!message?.parsed) {
+    throw new Error("OpenAI did not return a structured QA answer.");
+  }
+
+  return {
+    result: message.parsed as QaAiAnswer,
+    rawText: message.content ?? JSON.stringify(message.parsed),
+    model: completion.model,
+    tokensUsed: completion.usage?.total_tokens ?? null,
   };
 }

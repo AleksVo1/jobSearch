@@ -113,6 +113,37 @@ export const resumeBuilderExportFormatEnum = pgEnum(
   ["pdf"]
 );
 
+export const qaKnowledgeBaseCategoryEnum = pgEnum("qa_knowledge_base_category", [
+  "manual_qa",
+  "api_testing",
+  "web_testing",
+  "mobile_testing",
+  "documentation",
+  "sql",
+  "http_rest",
+  "security_basics",
+  "performance_basics",
+  "automation_basics",
+  "interview",
+  "general",
+]);
+
+export const qaKnowledgeBaseLanguageEnum = pgEnum("qa_knowledge_base_language", [
+  "uk",
+  "en",
+  "auto",
+]);
+
+export const qaKnowledgeBaseQuestionStatusEnum = pgEnum(
+  "qa_knowledge_base_question_status",
+  ["new", "pending", "processing", "answered", "failed", "archived"]
+);
+
+export const qaKnowledgeBaseAiRunStatusEnum = pgEnum(
+  "qa_knowledge_base_ai_run_status",
+  ["started", "success", "failed"]
+);
+
 export const vacancies = pgTable(
   "vacancies",
   {
@@ -621,5 +652,80 @@ export const resumeBuilderExports = pgTable(
       table.createdAt
     ),
     index("resume_builder_exports_document_idx").on(table.documentId),
+  ]
+);
+
+export const qaQuestions = pgTable(
+  "qa_questions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    question: text("question").notNull(),
+    normalizedQuestion: text("normalized_question").notNull(),
+    questionHash: text("question_hash").notNull(),
+    category: qaKnowledgeBaseCategoryEnum("category").notNull().default("general"),
+    language: qaKnowledgeBaseLanguageEnum("language").notNull().default("auto"),
+    status: qaKnowledgeBaseQuestionStatusEnum("status").notNull().default("new"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("qa_questions_owner_question_hash_uq").on(
+      table.ownerKey,
+      table.questionHash
+    ),
+    index("qa_questions_owner_status_idx").on(table.ownerKey, table.status),
+    index("qa_questions_owner_category_idx").on(table.ownerKey, table.category),
+    index("qa_questions_owner_created_idx").on(table.ownerKey, table.createdAt),
+  ]
+);
+
+export const qaAnswers = pgTable(
+  "qa_answers",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => qaQuestions.id, { onDelete: "cascade" }),
+    ownerKey: text("owner_key").notNull().default("default"),
+    shortAnswer: text("short_answer").notNull(),
+    detailedAnswer: text("detailed_answer").notNull(),
+    practicalExample: text("practical_example"),
+    commonMistakes: text("common_mistakes").array().notNull().default([]),
+    interviewAnswer: text("interview_answer"),
+    fullAnswer: text("full_answer").notNull(),
+    model: text("model").notNull(),
+    promptVersion: text("prompt_version").notNull().default("v1"),
+    inputHash: text("input_hash").notNull(),
+    tokensUsed: integer("tokens_used"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("qa_answers_question_uq").on(table.questionId),
+    uniqueIndex("qa_answers_owner_input_hash_uq").on(table.ownerKey, table.inputHash),
+    index("qa_answers_owner_created_idx").on(table.ownerKey, table.createdAt),
+  ]
+);
+
+export const qaAiRuns = pgTable(
+  "qa_ai_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => qaQuestions.id, { onDelete: "cascade" }),
+    ownerKey: text("owner_key").notNull().default("default"),
+    status: qaKnowledgeBaseAiRunStatusEnum("status").notNull().default("started"),
+    model: text("model").notNull(),
+    promptVersion: text("prompt_version").notNull().default("v1"),
+    errorMessage: text("error_message"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("qa_ai_runs_question_started_idx").on(table.questionId, table.startedAt),
+    index("qa_ai_runs_owner_started_idx").on(table.ownerKey, table.startedAt),
   ]
 );
