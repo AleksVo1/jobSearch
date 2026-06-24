@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
@@ -11,7 +10,7 @@ export function middleware(request: NextRequest) {
   if (!existingOwnerKey) {
     response.cookies.set({
       name: OWNER_KEY_COOKIE_NAME,
-      value: randomUUID(),
+      value: crypto.randomUUID(),
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
