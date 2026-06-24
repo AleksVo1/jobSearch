@@ -11,7 +11,7 @@ import {
 const applicationSchema = z.object({
   vacancyId: z.string().uuid(),
   applicationDate: z.string().datetime(),
-  responseStatus: z.enum(applicationResponseStatuses),
+  responseStatus: z.enum(applicationResponseStatuses).optional(),
   responseDate: z.string().datetime().nullable().optional(),
   notes: z.string().max(4000).nullable().optional(),
 });
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   const result = await upsertApplication({
     vacancyId: parsed.data.vacancyId,
     applicationDate: new Date(parsed.data.applicationDate),
-    responseStatus: parsed.data.responseStatus,
+    responseStatus: parsed.data.responseStatus ?? "no_response",
     responseDate: parsed.data.responseDate ? new Date(parsed.data.responseDate) : null,
     notes: parsed.data.notes ?? null,
   });
