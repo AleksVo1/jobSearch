@@ -1,10 +1,4 @@
-export const vacancySources = [
-  "jooble",
-  "arbeitnow",
-  "dou",
-  "greenhouse",
-  "djinni",
-] as const;
+export const vacancySources = ["jooble", "dou", "djinni"] as const;
 
 export const qaTypes = ["manual", "automation", "mixed", "unknown"] as const;
 
@@ -17,12 +11,7 @@ export const experienceLevels = [
   "unknown",
 ] as const;
 
-export const workFormats = [
-  "remote",
-  "hybrid",
-  "office",
-  "unknown",
-] as const;
+export const workFormats = ["remote", "hybrid", "office", "unknown"] as const;
 
 export type VacancySource = (typeof vacancySources)[number];
 export type QaType = (typeof qaTypes)[number];
