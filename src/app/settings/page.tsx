@@ -5,6 +5,11 @@ import { formatDistanceToNow } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AUTOMATIC_SYNC_TIMEZONE,
+  getAutomaticSyncTimes,
+  isAutomaticSyncConfigured,
+} from "@/server/cron/automatic-sync-schedule";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runJoobleSync } from "@/server/cron/run-jooble-sync";
@@ -12,7 +17,7 @@ import { listRecentParserRuns, listSourceStatuses } from "@/server/services/sour
 
 export const dynamic = "force-dynamic";
 
-const AUTOMATIC_SYNC_TIMES = ["09:00", "12:00"] as const;
+const AUTOMATIC_SYNC_TIMES = getAutomaticSyncTimes();
 
 function formatSourceStateLabel(state: string) {
   switch (state) {
@@ -41,12 +46,13 @@ export default async function SettingsPage({
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const status = typeof params.status === "string" ? params.status : undefined;
   const message = typeof params.message === "string" ? params.message : undefined;
-  const [sources, latestRuns] = await Promise.all([
+  const [sources, recentRuns] = await Promise.all([
     listSourceStatuses(),
-    listRecentParserRuns(1),
+    listRecentParserRuns(12),
   ]);
-  const latestRun = latestRuns[0] ?? null;
-  const automaticSyncConfigured = false;
+  const latestRun = recentRuns[0] ?? null;
+  const latestAutomaticRun = recentRuns.find((run) => run.triggerType === "cron") ?? null;
+  const automaticSyncConfigured = isAutomaticSyncConfigured();
 
   async function runSourceAction(formData: FormData) {
     "use server";
@@ -97,7 +103,7 @@ export default async function SettingsPage({
           <CardHeader>
             <CardTitle>Automatic vacancy updates</CardTitle>
             <CardDescription>
-              Expected schedule: twice a day at {AUTOMATIC_SYNC_TIMES.join(" and ")}.
+              Expected schedule: twice a day at {AUTOMATIC_SYNC_TIMES.join(" and ")} {AUTOMATIC_SYNC_TIMEZONE}.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
@@ -111,7 +117,9 @@ export default async function SettingsPage({
             </div>
             <p className="text-muted-foreground">
               {automaticSyncConfigured
-                ? "Automatic refresh is configured for both time windows."
+                ? latestAutomaticRun?.startedAt
+                  ? `Automatic refresh is active. The last automatic sync started ${formatDistanceToNow(latestAutomaticRun.startedAt, { addSuffix: true })}.`
+                  : "Automatic refresh is active. The scheduler is configured and will start recording runs after the next sync window."
                 : latestRun?.startedAt
                   ? `Automatic refresh is not set up yet. The last manual sync started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
                   : "Automatic refresh is not set up yet, and there are no recorded updates yet."}
