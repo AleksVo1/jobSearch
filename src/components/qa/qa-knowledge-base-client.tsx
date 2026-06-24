@@ -32,7 +32,6 @@ import {
   qaKnowledgeBaseCategories,
   qaKnowledgeBaseLanguages,
   qaKnowledgeBaseLevels,
-  qaKnowledgeBaseStatuses,
   qaLanguageLabels,
   qaLevelLabels,
   qaStatusLabels,
@@ -80,20 +79,28 @@ type QaQuestionDetail = QaQuestionItem & {
   };
 };
 
-const statusOptions = [
-  { value: "all", label: "All statuses" },
-  ...qaKnowledgeBaseStatuses.map((value) => ({
-    value,
-    label: qaStatusLabels[value],
-  })),
-];
-
 const categoryOptions = [
   { value: "all", label: "All categories" },
   ...qaKnowledgeBaseCategories.map((value) => ({
     value,
     label: qaCategoryLabels[value],
   })),
+];
+
+const addQuestionCategoryOptions = [
+  { value: "documentation", label: qaCategoryLabels.documentation },
+  { value: "general", label: qaCategoryLabels.general },
+  { value: "sql", label: qaCategoryLabels.sql },
+  { value: "automation_basics", label: qaCategoryLabels.automation_basics },
+] as const;
+
+const editStatusOptions = [
+  { value: "new", label: qaStatusLabels.new },
+  { value: "pending", label: qaStatusLabels.pending },
+  { value: "processing", label: qaStatusLabels.processing },
+  { value: "answered", label: qaStatusLabels.answered },
+  { value: "failed", label: qaStatusLabels.failed },
+  { value: "archived", label: qaStatusLabels.archived },
 ];
 
 const languageOptions = qaKnowledgeBaseLanguages.map((value) => ({
@@ -165,12 +172,11 @@ async function fetchQaQuestions(paramsInput: {
 export function QaKnowledgeBaseClient() {
   const PAGE_SIZE = 10;
   const [text, setText] = useState("");
-  const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("auto");
+  const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("uk");
   const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
   const [level, setLevel] = useState<QaKnowledgeBaseLevel>("middle");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [levelFilter, setLevelFilter] = useState("all");
   const [questions, setQuestions] = useState<QaQuestionItem[]>([]);
@@ -188,7 +194,7 @@ export function QaKnowledgeBaseClient() {
   const [editQuestionId, setEditQuestionId] = useState<string | null>(null);
   const [editQuestionText, setEditQuestionText] = useState("");
   const [editCategory, setEditCategory] = useState<QaKnowledgeBaseCategory>("general");
-  const [editLanguage, setEditLanguage] = useState<QaKnowledgeBaseLanguage>("auto");
+  const [editLanguage, setEditLanguage] = useState<QaKnowledgeBaseLanguage>("uk");
   const [editLevel, setEditLevel] = useState<QaKnowledgeBaseLevel>("middle");
   const [editStatus, setEditStatus] = useState("new");
 
@@ -204,7 +210,7 @@ export function QaKnowledgeBaseClient() {
     try {
       const nextQuestions = await fetchQaQuestions({
         search: debouncedSearch,
-        status: statusFilter,
+        status: "all",
         category: categoryFilter,
         level: levelFilter,
       });
@@ -227,7 +233,7 @@ export function QaKnowledgeBaseClient() {
       try {
         const nextQuestions = await fetchQaQuestions({
           search: debouncedSearch,
-          status: statusFilter,
+          status: "all",
           category: categoryFilter,
           level: levelFilter,
         });
@@ -254,7 +260,7 @@ export function QaKnowledgeBaseClient() {
     return () => {
       active = false;
     };
-  }, [debouncedSearch, statusFilter, categoryFilter, levelFilter]);
+  }, [debouncedSearch, categoryFilter, levelFilter]);
 
   async function handleBulkAdd() {
     setSubmitting(true);
@@ -484,7 +490,7 @@ export function QaKnowledgeBaseClient() {
             <CustomSelect
               value={category}
               onValueChange={(value) => setCategory(value as QaKnowledgeBaseCategory)}
-              options={categoryOptions.filter((item) => item.value !== "all")}
+              options={[...addQuestionCategoryOptions]}
               ariaLabel="Category"
               buttonClassName="h-10 rounded-xl"
             />
@@ -526,7 +532,7 @@ export function QaKnowledgeBaseClient() {
               <CardTitle>Questions</CardTitle>
               <CardDescription>Фільтруйте по статусу, категорії, рівню та тексту питання або відповіді.</CardDescription>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <label className="relative">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
                 <Input
@@ -536,7 +542,6 @@ export function QaKnowledgeBaseClient() {
                   className="h-10 rounded-xl pl-9"
                 />
               </label>
-              <CustomSelect value={statusFilter} onValueChange={setStatusFilter} options={statusOptions} ariaLabel="Status filter" buttonClassName="h-10 rounded-xl" />
               <CustomSelect value={categoryFilter} onValueChange={setCategoryFilter} options={categoryOptions} ariaLabel="Category filter" buttonClassName="h-10 rounded-xl" />
               <CustomSelect value={levelFilter} onValueChange={setLevelFilter} options={levelFilterOptions} ariaLabel="Level filter" buttonClassName="h-10 rounded-xl" />
             </div>
@@ -559,7 +564,7 @@ export function QaKnowledgeBaseClient() {
                       <th className="px-3 py-3 font-medium">Category</th>
                       <th className="px-3 py-3 font-medium">Level</th>
                       <th className="px-3 py-3 font-medium">Status</th>
-                      <th className="px-3 py-3 font-medium">Actions</th>
+                      <th className="px-3 py-3 text-center font-medium">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -575,7 +580,7 @@ export function QaKnowledgeBaseClient() {
                                 <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                                   {qaLanguageLabels[item.language]}
                                 </Badge>
-                                {item.answer?.model ? (
+                                {item.answer?.model && item.answer.model !== "gpt-4o-mini-2024-07-18" ? (
                                   <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                                     {item.answer.model}
                                   </Badge>
@@ -590,7 +595,7 @@ export function QaKnowledgeBaseClient() {
                               </Badge>
                             </td>
                             <td className="px-3 py-3">
-                              <div className="relative flex justify-end">
+                              <div className="relative flex justify-center">
                                 <Button
                                   size="icon-sm"
                                   variant="outline"
@@ -741,7 +746,7 @@ export function QaKnowledgeBaseClient() {
                   <Badge className={cn("rounded-full", badgeClassByStatus[openedQuestion.status] ?? badgeClassByStatus.new)}>
                     {qaStatusLabels[openedQuestion.status as keyof typeof qaStatusLabels] ?? openedQuestion.status}
                   </Badge>
-                  {openedQuestion.answer?.model ? (
+                  {openedQuestion.answer?.model && openedQuestion.answer.model !== "gpt-4o-mini-2024-07-18" ? (
                     <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                       {openedQuestion.answer.model}
                     </Badge>
@@ -826,7 +831,7 @@ export function QaKnowledgeBaseClient() {
               <CustomSelect
                 value={editStatus}
                 onValueChange={setEditStatus}
-                options={statusOptions.filter((item) => item.value !== "all")}
+                options={editStatusOptions}
                 ariaLabel="Edit status"
                 buttonClassName="h-10 rounded-xl"
               />

@@ -13,7 +13,7 @@ export const qaKnowledgeBaseCategories = [
   "general",
 ] as const;
 
-export const qaKnowledgeBaseLanguages = ["uk", "en", "auto"] as const;
+export const qaKnowledgeBaseLanguages = ["uk", "en"] as const;
 export const qaKnowledgeBaseLevels = ["junior", "middle", "senior"] as const;
 
 export const qaKnowledgeBaseStatuses = [
@@ -35,16 +35,16 @@ export type QaKnowledgeBaseStatus = (typeof qaKnowledgeBaseStatuses)[number];
 export const qaCategoryLabels: Record<QaKnowledgeBaseCategory, string> = {
   manual_qa: "Manual QA",
   api_testing: "API Testing",
+  documentation: "Документація",
+  sql: "SQL",
+  automation_basics: "Автоматизація",
+  general: "Практичні",
   web_testing: "Web Testing",
   mobile_testing: "Mobile Testing",
-  documentation: "Documentation",
-  sql: "SQL",
   http_rest: "HTTP / REST",
   security_basics: "Security Basics",
   performance_basics: "Performance Basics",
-  automation_basics: "Automation Basics",
   interview: "Interview",
-  general: "General",
 };
 
 export const qaStatusLabels: Record<QaKnowledgeBaseStatus, string> = {
@@ -59,7 +59,6 @@ export const qaStatusLabels: Record<QaKnowledgeBaseStatus, string> = {
 export const qaLanguageLabels: Record<QaKnowledgeBaseLanguage, string> = {
   uk: "Ukrainian",
   en: "English",
-  auto: "Auto",
 };
 
 export const qaLevelLabels: Record<QaKnowledgeBaseLevel, string> = {

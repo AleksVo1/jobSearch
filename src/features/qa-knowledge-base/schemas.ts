@@ -15,7 +15,7 @@ export const qaKnowledgeBaseStatusSchema = z.enum(qaKnowledgeBaseStatuses);
 export const qaBulkQuestionInputSchema = z.object({
   text: z.string().trim().min(1, "Questions text is required."),
   category: qaKnowledgeBaseCategorySchema.default("general"),
-  language: qaKnowledgeBaseLanguageSchema.default("auto"),
+  language: qaKnowledgeBaseLanguageSchema.default("uk"),
   level: qaKnowledgeBaseLevelSchema.default("middle"),
 });
 

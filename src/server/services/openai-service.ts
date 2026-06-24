@@ -499,7 +499,7 @@ export async function generateVacancyTranslation(input: {
 export async function generateQaKnowledgeBaseAnswer(input: {
   question: string;
   category: string;
-  language: "uk" | "en" | "auto";
+  language: "uk" | "en";
   level: "junior" | "middle" | "senior";
 }) {
   const env = getAiEnv();
@@ -513,7 +513,6 @@ export async function generateQaKnowledgeBaseAnswer(input: {
           "Answer only about software testing and QA.",
           "Be practical, accurate, and useful for real work and interviews.",
           "Do not invent standards, tools, or facts not implied by common QA practice.",
-          "If the language is auto, answer in the same language as the question.",
           "If the language is uk, answer in Ukrainian.",
           "If the language is en, answer in English.",
           "Adapt depth and wording to the target QA level.",
