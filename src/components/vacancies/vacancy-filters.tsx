@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SlidersHorizontalIcon } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -37,13 +38,13 @@ function SelectField({
 }) {
   return (
     <label className="flex flex-col gap-2">
-      <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+      <span className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500">
         {label}
       </span>
       <select
         name={name}
         defaultValue={value ?? defaultValue ?? (includeAll ? "all" : options[0])}
-        className="h-9 rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="h-11 rounded-2xl border border-white/80 bg-white px-3 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {includeAll ? <option value="all">All</option> : null}
         {options.map((option) => (
@@ -72,15 +73,15 @@ export function VacancyFilters({
 
   const filterFields = (
     <>
-      <label className="flex flex-col gap-2">
-        <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+      <label className="flex flex-col gap-2 lg:col-span-2 xl:col-span-2">
+        <span className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500">
           Search QA
         </span>
         <Input
           name="search"
           defaultValue={search ?? ""}
           placeholder="Search by title or company"
-          className="h-9"
+          className="h-11 rounded-2xl border-white/80 bg-white"
         />
       </label>
 
@@ -117,8 +118,8 @@ export function VacancyFilters({
         defaultValue="newest"
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
-        <Button type="submit" className="h-9 sm:flex-1 lg:flex-none">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end xl:col-span-2">
+        <Button type="submit" className="h-11 rounded-2xl sm:flex-1 lg:flex-none">
           Apply Filters
         </Button>
         <Link
@@ -127,7 +128,7 @@ export function VacancyFilters({
             buttonVariants({
               variant: "outline",
             }),
-            "h-9 sm:flex-1 lg:flex-none"
+            "h-11 rounded-2xl border-white/80 bg-white sm:flex-1 lg:flex-none"
           )}
         >
           Clear Filters
@@ -138,9 +139,10 @@ export function VacancyFilters({
 
   return (
     <>
-      <details className="rounded-2xl border bg-card p-4 shadow-sm lg:hidden">
-        <summary className="cursor-pointer list-none text-sm font-semibold text-slate-950">
-          {mobileSummaryLabel}
+      <details className="rounded-[1.75rem] border border-white/80 bg-white/84 p-4 shadow-sm backdrop-blur-sm lg:hidden">
+        <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
+          <span>{mobileSummaryLabel}</span>
+          <SlidersHorizontalIcon className="size-4 text-slate-500" />
         </summary>
         <form className="mt-4 grid gap-4">
           {filterFields}
@@ -152,12 +154,16 @@ export function VacancyFilters({
         </form>
       </details>
 
-      <form className="hidden gap-4 rounded-2xl border bg-card p-4 shadow-sm lg:grid lg:grid-cols-[1.4fr_repeat(5,minmax(0,1fr))_auto] lg:items-end">
+      <form className="hidden gap-4 rounded-[1.75rem] border border-white/80 bg-white/84 p-4 shadow-sm backdrop-blur-sm lg:grid lg:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))_minmax(0,1.2fr)] lg:items-end">
         {filterFields}
         <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-full">
           {activeFilterCount > 0 ? (
             <Badge variant="secondary">{activeFilterCount} active filters</Badge>
-          ) : null}
+          ) : (
+            <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">
+              No active filters
+            </Badge>
+          )}
         </div>
       </form>
     </>
