@@ -17,7 +17,6 @@ import {
   resumeBuilderDocuments,
   resumeBuilderVersions,
 } from "@/lib/db/schema";
-import { resolveOwnerKey } from "@/server/services/owner-key-service";
 import {
   createFallbackResumeBuilderDraft,
   deleteFallbackResumeBuilderDocument,
@@ -29,6 +28,7 @@ import {
   setActiveFallbackResumeBuilderDocument,
 } from "@/server/services/resume-builder-fallback-store";
 
+const DEFAULT_OWNER_KEY = "default";
 const DEFAULT_TEMPLATE_ID = "ats-classic";
 
 function getErrorChain(error: unknown) {
@@ -104,22 +104,21 @@ function mapVersion(row: typeof resumeBuilderVersions.$inferSelect) {
   });
 }
 
-export async function listResumeBuilderDocuments(ownerKey?: string) {
+export async function listResumeBuilderDocuments(ownerKey = DEFAULT_OWNER_KEY) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const rows = await db
       .select()
       .from(resumeBuilderDocuments)
-      .where(eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey))
+      .where(eq(resumeBuilderDocuments.ownerKey, ownerKey))
       .orderBy(desc(resumeBuilderDocuments.updatedAt))
       .limit(20);
 
     return rows.map((row) => mapDocumentSummary(row));
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return listFallbackResumeBuilderDocuments(resolvedOwnerKey);
+      return listFallbackResumeBuilderDocuments(ownerKey);
     }
 
     throw error;
@@ -128,10 +127,9 @@ export async function listResumeBuilderDocuments(ownerKey?: string) {
 
 export async function getResumeBuilderDocumentById(
   id: string,
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [documentRow] = await db
@@ -140,7 +138,7 @@ export async function getResumeBuilderDocumentById(
       .where(
         and(
           eq(resumeBuilderDocuments.id, id),
-          eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey)
+          eq(resumeBuilderDocuments.ownerKey, ownerKey)
         )
       )
       .limit(1);
@@ -156,7 +154,7 @@ export async function getResumeBuilderDocumentById(
           .where(
             and(
               eq(resumeBuilderVersions.id, documentRow.activeVersionId),
-              eq(resumeBuilderVersions.ownerKey, resolvedOwnerKey)
+              eq(resumeBuilderVersions.ownerKey, ownerKey)
             )
           )
           .limit(1)
@@ -185,7 +183,7 @@ export async function createResumeBuilderDraft(input?: {
   source?: ResumeBuilderVersionSource;
 }) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(input?.ownerKey);
+  const ownerKey = input?.ownerKey ?? DEFAULT_OWNER_KEY;
   const data = resumeBuilderDataSchema.parse(input?.data ?? emptyResumeBuilderData);
 
   try {
@@ -193,7 +191,7 @@ export async function createResumeBuilderDraft(input?: {
       const [documentRow] = await tx
         .insert(resumeBuilderDocuments)
         .values({
-          ownerKey: resolvedOwnerKey,
+          ownerKey,
           title: input?.title?.trim() || "My Resume",
           targetRole: input?.targetRole?.trim() || data.personalInfo.jobTitle || null,
           status: "draft",
@@ -208,7 +206,7 @@ export async function createResumeBuilderDraft(input?: {
         .insert(resumeBuilderVersions)
         .values({
           documentId: documentRow.id,
-          ownerKey: resolvedOwnerKey,
+          ownerKey,
           versionName: input?.versionName?.trim() || "Initial draft",
           data,
           source: input?.source ?? "manual",
@@ -232,10 +230,7 @@ export async function createResumeBuilderDraft(input?: {
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return createFallbackResumeBuilderDraft({
-        ...input,
-        ownerKey: resolvedOwnerKey,
-      });
+      return createFallbackResumeBuilderDraft(input);
     }
 
     throw error;
@@ -243,10 +238,9 @@ export async function createResumeBuilderDraft(input?: {
 }
 
 export async function getOrCreateLatestResumeBuilderDraft(
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [documentRow] = await db
@@ -254,7 +248,7 @@ export async function getOrCreateLatestResumeBuilderDraft(
       .from(resumeBuilderDocuments)
       .where(
         and(
-          eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey),
+          eq(resumeBuilderDocuments.ownerKey, ownerKey),
           eq(resumeBuilderDocuments.status, "draft")
         )
       )
@@ -262,7 +256,7 @@ export async function getOrCreateLatestResumeBuilderDraft(
       .limit(1);
 
     if (!documentRow) {
-      return createResumeBuilderDraft({ ownerKey: resolvedOwnerKey });
+      return createResumeBuilderDraft({ ownerKey });
     }
 
     const [versionRow] = documentRow.activeVersionId
@@ -279,7 +273,7 @@ export async function getOrCreateLatestResumeBuilderDraft(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return getOrCreateFallbackResumeBuilderDraft(resolvedOwnerKey);
+      return getOrCreateFallbackResumeBuilderDraft(ownerKey);
     }
 
     throw error;
@@ -297,7 +291,7 @@ export async function saveResumeBuilderDraft(input: {
   templateId?: ResumeBuilderTemplateId;
 }) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(input.ownerKey);
+  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
   const data = resumeBuilderDataSchema.parse(input.data);
 
   try {
@@ -308,7 +302,7 @@ export async function saveResumeBuilderDraft(input: {
         .where(
           and(
             eq(resumeBuilderDocuments.id, input.documentId),
-            eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey)
+            eq(resumeBuilderDocuments.ownerKey, ownerKey)
           )
         )
         .limit(1);
@@ -321,7 +315,7 @@ export async function saveResumeBuilderDraft(input: {
         .insert(resumeBuilderVersions)
         .values({
           documentId: input.documentId,
-          ownerKey: resolvedOwnerKey,
+          ownerKey,
           versionName: input.versionName?.trim() || "Draft save",
           data,
           source: input.source ?? "manual",
@@ -351,10 +345,7 @@ export async function saveResumeBuilderDraft(input: {
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return saveFallbackResumeBuilderDraft({
-        ...input,
-        ownerKey: resolvedOwnerKey,
-      });
+      return saveFallbackResumeBuilderDraft(input);
     }
 
     throw error;
@@ -363,10 +354,9 @@ export async function saveResumeBuilderDraft(input: {
 
 export async function deleteResumeBuilderDocument(
   documentId: string,
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [deleted] = await db
@@ -374,7 +364,7 @@ export async function deleteResumeBuilderDocument(
       .where(
         and(
           eq(resumeBuilderDocuments.id, documentId),
-          eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey)
+          eq(resumeBuilderDocuments.ownerKey, ownerKey)
         )
       )
       .returning();
@@ -382,7 +372,7 @@ export async function deleteResumeBuilderDocument(
     return deleted ? mapDocumentSummary(deleted) : null;
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return deleteFallbackResumeBuilderDocument(documentId, resolvedOwnerKey);
+      return deleteFallbackResumeBuilderDocument(documentId, ownerKey);
     }
 
     throw error;
@@ -391,19 +381,17 @@ export async function deleteResumeBuilderDocument(
 
 export async function duplicateResumeBuilderDocument(
   documentId: string,
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
-
   try {
-    const source = await getResumeBuilderDocumentById(documentId, resolvedOwnerKey);
+    const source = await getResumeBuilderDocumentById(documentId, ownerKey);
 
     if (!source) {
       throw new Error("Resume builder document not found.");
     }
 
     return createResumeBuilderDraft({
-      ownerKey: resolvedOwnerKey,
+      ownerKey,
       title: `${source.document.title} Copy`,
       targetRole: source.document.targetRole,
       templateId: source.document.templateId as ResumeBuilderTemplateId,
@@ -413,7 +401,7 @@ export async function duplicateResumeBuilderDocument(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return duplicateFallbackResumeBuilderDocument(documentId, resolvedOwnerKey);
+      return duplicateFallbackResumeBuilderDocument(documentId, ownerKey);
     }
 
     throw error;
@@ -422,10 +410,9 @@ export async function duplicateResumeBuilderDocument(
 
 export async function setActiveResumeBuilderDocument(
   documentId: string,
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     return await db.transaction(async (tx) => {
@@ -435,7 +422,7 @@ export async function setActiveResumeBuilderDocument(
         .where(
           and(
             eq(resumeBuilderDocuments.id, documentId),
-            eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey)
+            eq(resumeBuilderDocuments.ownerKey, ownerKey)
           )
         )
         .limit(1);
@@ -452,7 +439,7 @@ export async function setActiveResumeBuilderDocument(
         })
         .where(
           and(
-            eq(resumeBuilderDocuments.ownerKey, resolvedOwnerKey),
+            eq(resumeBuilderDocuments.ownerKey, ownerKey),
             eq(resumeBuilderDocuments.status, "active")
           )
         );
@@ -481,7 +468,7 @@ export async function setActiveResumeBuilderDocument(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return setActiveFallbackResumeBuilderDocument(documentId, resolvedOwnerKey);
+      return setActiveFallbackResumeBuilderDocument(documentId, ownerKey);
     }
 
     throw error;
