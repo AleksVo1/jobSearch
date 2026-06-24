@@ -126,6 +126,11 @@ export function ApplicationActionButton({
     }
   };
 
+  const appliedLabel =
+    editLabel === "Edit Application"
+      ? `Applied · ${format(new Date(application?.applicationDate ?? new Date().toISOString()), "dd MMM yyyy")}`
+      : editLabel;
+
   const trigger = application ? (
     <Button
       type="button"
@@ -140,18 +145,18 @@ export function ApplicationActionButton({
       )}
     >
       <PencilLineIcon data-icon="inline-start" />
-      {`Applied · ${format(new Date(application.applicationDate), "dd MMM yyyy")}`}
+      {appliedLabel}
     </Button>
   ) : (
     <Button
       type="button"
-      variant={tone === "inverted" ? "outline" : "outline"}
+      variant="outline"
       size="sm"
       onClick={() => setOpen(true)}
       className={cn(
         tone === "inverted"
           ? "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          : className,
+          : undefined,
         className
       )}
     >
