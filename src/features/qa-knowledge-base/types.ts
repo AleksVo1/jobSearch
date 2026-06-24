@@ -35,10 +35,10 @@ export type QaKnowledgeBaseStatus = (typeof qaKnowledgeBaseStatuses)[number];
 export const qaCategoryLabels: Record<QaKnowledgeBaseCategory, string> = {
   manual_qa: "Manual QA",
   api_testing: "API Testing",
-  documentation: "Документація",
+  documentation: "Documentation",
   sql: "SQL",
-  automation_basics: "Автоматизація",
-  general: "Практичні",
+  automation_basics: "Automation",
+  general: "Practical",
   web_testing: "Web Testing",
   mobile_testing: "Mobile Testing",
   http_rest: "HTTP / REST",

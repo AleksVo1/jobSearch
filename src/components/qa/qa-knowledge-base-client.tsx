@@ -94,6 +94,11 @@ const addQuestionCategoryOptions = [
   { value: "automation_basics", label: qaCategoryLabels.automation_basics },
 ] as const;
 
+const questionCategoryFilterOptions = [
+  { value: "all", label: "All categories" },
+  ...addQuestionCategoryOptions,
+];
+
 const editStatusOptions = [
   { value: "new", label: qaStatusLabels.new },
   { value: "pending", label: qaStatusLabels.pending },
@@ -445,7 +450,7 @@ export function QaKnowledgeBaseClient() {
             <div>
               <CardTitle className="text-3xl">QA Knowledge Base</CardTitle>
               <CardDescription className="mt-2 max-w-2xl text-white/80">
-                Додавайте QA-питання списком. AI згенерує відповіді тільки для нових питань, а всі результати будуть збережені.
+                Add QA questions in bulk. AI generates answers only for new questions, and all results are saved.
               </CardDescription>
             </div>
           </CardHeader>
@@ -477,7 +482,7 @@ export function QaKnowledgeBaseClient() {
       <Card className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
         <CardHeader>
           <CardTitle>Add Questions</CardTitle>
-          <CardDescription>Підтримуються нумеровані списки, bullet list і питання по одному на рядок.</CardDescription>
+          <CardDescription>Supports numbered lists, bullet lists, and one question per line.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <textarea
@@ -530,7 +535,7 @@ export function QaKnowledgeBaseClient() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <CardTitle>Questions</CardTitle>
-              <CardDescription>Фільтруйте по статусу, категорії, рівню та тексту питання або відповіді.</CardDescription>
+              <CardDescription>Filter by category, level, and question or answer text.</CardDescription>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <label className="relative">
@@ -542,7 +547,7 @@ export function QaKnowledgeBaseClient() {
                   className="h-10 rounded-xl pl-9"
                 />
               </label>
-              <CustomSelect value={categoryFilter} onValueChange={setCategoryFilter} options={categoryOptions} ariaLabel="Category filter" buttonClassName="h-10 rounded-xl" />
+              <CustomSelect value={categoryFilter} onValueChange={setCategoryFilter} options={questionCategoryFilterOptions} ariaLabel="Category filter" buttonClassName="h-10 rounded-xl" />
               <CustomSelect value={levelFilter} onValueChange={setLevelFilter} options={levelFilterOptions} ariaLabel="Level filter" buttonClassName="h-10 rounded-xl" />
             </div>
           </div>
@@ -798,7 +803,7 @@ export function QaKnowledgeBaseClient() {
         <SheetContent side="right" className="w-full max-w-xl overflow-y-auto border-slate-200 bg-white">
           <SheetHeader>
             <SheetTitle>Edit Question</SheetTitle>
-            <SheetDescription>Оновіть текст питання, категорію, мову, рівень або статус.</SheetDescription>
+            <SheetDescription>Update the question text, category, language, level, or status.</SheetDescription>
           </SheetHeader>
           <div className="grid gap-4 p-4 pt-0">
             <textarea
