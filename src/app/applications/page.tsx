@@ -14,7 +14,7 @@ import { ManualApplicationButton } from "@/components/applications/manual-applic
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   applicationStatusMeta,
@@ -35,19 +35,6 @@ function formatSource(source: string) {
       return "Jooble";
     default:
       return source;
-  }
-}
-
-function formatWorkFormat(value: string) {
-  switch (value) {
-    case "remote":
-      return "Remote";
-    case "hybrid":
-      return "Hybrid";
-    case "office":
-      return "Office";
-    default:
-      return "Not specified";
   }
 }
 
@@ -135,6 +122,33 @@ export default async function ApplicationsPage({
   const status = typeof params.status === "string" ? params.status : "all";
   const source = typeof params.source === "string" ? params.source : "all";
   const workFormat = typeof params.workFormat === "string" ? params.workFormat : "all";
+  const visibleLimit = Math.max(
+    10,
+    Number.isFinite(Number(params.visible))
+      ? Number(params.visible)
+      : 10
+  );
+
+  const buildUrl = (nextVisibleLimit: number) => {
+    const nextParams = new URLSearchParams();
+
+    if (search) {
+      nextParams.set("search", search);
+    }
+    if (status !== "all") {
+      nextParams.set("status", status);
+    }
+    if (source !== "all") {
+      nextParams.set("source", source);
+    }
+    if (workFormat !== "all") {
+      nextParams.set("workFormat", workFormat);
+    }
+    nextParams.set("visible", String(nextVisibleLimit));
+
+    const query = nextParams.toString();
+    return query ? `/applications?${query}` : "/applications";
+  };
 
   const allApplications = await listApplications();
   const filtered = allApplications.filter((item) => {
@@ -161,6 +175,8 @@ export default async function ApplicationsPage({
   });
 
   const matches = await listCachedResumeMatchesForVacancies(filtered.map((item) => item.vacancy));
+  const visibleApplications = filtered.slice(0, visibleLimit);
+  const hasMore = filtered.length > visibleLimit;
   const kpis = buildKpis(filtered);
   const weeklyActivity = buildWeeklyActivity(filtered);
   const funnel = buildFunnel(filtered);
@@ -217,13 +233,13 @@ export default async function ApplicationsPage({
         </Card>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <Card size="sm"><CardHeader><CardTitle>Applications Sent</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{kpis.applicationsSent}</CardContent></Card>
-        <Card size="sm"><CardHeader><CardTitle>Replies Received</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader><CardTitle>Response Rate</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{kpis.responseRate}%</CardContent></Card>
-        <Card size="sm"><CardHeader><CardTitle>Interviews</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{kpis.interviews}</CardContent></Card>
-        <Card size="sm"><CardHeader><CardTitle>Offers</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{kpis.offers}</CardContent></Card>
-        <Card size="sm"><CardHeader><CardTitle>Average Response Time</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.applicationsSent}</CardContent></Card>
+        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.repliesReceived}</CardContent></Card>
+        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Rate</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.responseRate}%</CardContent></Card>
+        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.interviews}</CardContent></Card>
+        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.offers}</CardContent></Card>
+        <Card size="sm"><CardHeader className="pb-2"><CardTitle className="text-xs uppercase tracking-[0.18em] text-slate-500">Average</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">
@@ -259,6 +275,8 @@ export default async function ApplicationsPage({
                 <div
                   key={item.key}
                   className={item.className}
+                  title={item.label}
+                  aria-label={item.label}
                   style={{ width: `${totalOutcomes > 0 ? (item.count / totalOutcomes) * 100 : 0}%` }}
                 />
               ))}
@@ -314,58 +332,76 @@ export default async function ApplicationsPage({
         </CardHeader>
         <CardContent>
           {filtered.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500">
-                    <th className="px-3 py-3 font-medium">Job Title</th>
-                    <th className="px-3 py-3 font-medium">Company</th>
-                    <th className="px-3 py-3 font-medium">Source</th>
-                    <th className="px-3 py-3 font-medium">Resume Match</th>
-                    <th className="px-3 py-3 font-medium">Work Format</th>
-                    <th className="px-3 py-3 font-medium">Application Date</th>
-                    <th className="px-3 py-3 font-medium">Response Status</th>
-                    <th className="px-3 py-3 font-medium">Response Date</th>
-                    <th className="px-3 py-3 font-medium">Notes</th>
-                    <th className="px-3 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((item) => {
-                    const match = matches.get(item.vacancyId);
-                    return (
-                      <tr key={item.id} className="border-b border-slate-100 align-top">
-                        <td className="px-3 py-3 font-medium text-slate-900">{item.vacancy.title}</td>
-                        <td className="px-3 py-3 text-slate-600">{item.vacancy.companyName}</td>
-                        <td className="px-3 py-3 text-slate-600">{formatSource(item.vacancy.source)}</td>
-                        <td className="px-3 py-3 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
-                        <td className="px-3 py-3 text-slate-600">{formatWorkFormat(item.vacancy.workFormat)}</td>
-                        <td className="px-3 py-3 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
-                        <td className="px-3 py-3"><ApplicationStatusBadge status={item.responseStatus} /></td>
-                        <td className="px-3 py-3 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
-                        <td className="max-w-[240px] px-3 py-3 text-slate-600">{item.notes?.trim() || "—"}</td>
-                        <td className="px-3 py-3">
-                          <div className="flex flex-wrap gap-2">
-                            <ApplicationActionButton
-                              vacancyId={item.vacancyId}
-                              editLabel="Edit"
-                              application={{
-                                vacancyId: item.vacancyId,
-                                applicationDate: item.applicationDate.toISOString(),
-                                responseStatus: item.responseStatus,
-                                responseDate: item.responseDate?.toISOString() ?? null,
-                                notes: item.notes,
-                              }}
-                            />
-                            <a href={item.vacancy.vacancyUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>Open Vacancy</a>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-slate-500">
+                      <th className="px-3 py-3 font-medium">Job Title</th>
+                      <th className="px-3 py-3 font-medium">Company</th>
+                      <th className="px-3 py-3 font-medium">Source</th>
+                      <th className="px-3 py-3 font-medium">Resume Match</th>
+                      <th className="px-3 py-3 font-medium">Application Date</th>
+                      <th className="px-3 py-3 font-medium">Response Status</th>
+                      <th className="px-3 py-3 font-medium">Response Date</th>
+                      <th className="px-3 py-3 font-medium">Notes</th>
+                      <th className="px-3 py-3 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleApplications.map((item) => {
+                      const match = matches.get(item.vacancyId);
+                      return (
+                        <tr key={item.id} className="border-b border-slate-100 align-top">
+                          <td className="px-3 py-3 font-medium text-slate-900">
+                            <a
+                              href={item.vacancy.vacancyUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="transition hover:text-slate-700 hover:underline"
+                            >
+                              {item.vacancy.title}
+                            </a>
+                          </td>
+                          <td className="px-3 py-3 text-slate-600">{item.vacancy.companyName}</td>
+                          <td className="px-3 py-3 text-slate-600">{formatSource(item.vacancy.source)}</td>
+                          <td className="px-3 py-3 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
+                          <td className="px-3 py-3 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
+                          <td className="px-3 py-3"><ApplicationStatusBadge status={item.responseStatus} /></td>
+                          <td className="px-3 py-3 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
+                          <td className="max-w-[240px] px-3 py-3 text-slate-600">{item.notes?.trim() || "—"}</td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-wrap gap-2">
+                              <ApplicationActionButton
+                                vacancyId={item.vacancyId}
+                                editLabel="Edit"
+                                application={{
+                                  vacancyId: item.vacancyId,
+                                  applicationDate: item.applicationDate.toISOString(),
+                                  responseStatus: item.responseStatus,
+                                  responseDate: item.responseDate?.toISOString() ?? null,
+                                  notes: item.notes,
+                                }}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {hasMore ? (
+                <div className="flex justify-center pt-4">
+                  <Link
+                    href={buildUrl(visibleLimit + 10)}
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    Load more
+                  </Link>
+                </div>
+              ) : null}
+            </>
           ) : (
             <EmptyState
               title="No applications found"
