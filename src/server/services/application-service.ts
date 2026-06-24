@@ -3,7 +3,8 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { ApplicationResponseStatus } from "@/features/applications/constants";
 import { getDb } from "@/lib/db";
 import { applications, savedVacancies, vacancies } from "@/lib/db/schema";
-import { resolveOwnerKey } from "@/server/services/owner-key-service";
+
+const DEFAULT_OWNER_KEY = "default";
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
@@ -141,16 +142,15 @@ export async function upsertApplication(
     responseDate?: Date | null;
     notes?: string | null;
   },
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [record] = await db
       .insert(applications)
       .values({
-        ownerKey: resolvedOwnerKey,
+        ownerKey,
         vacancyId: input.vacancyId,
         applicationDate: input.applicationDate,
         responseStatus: input.responseStatus,
@@ -173,23 +173,22 @@ export async function upsertApplication(
     return record ?? null;
   } catch (error) {
     if (isMissingApplicationsTableError(error)) {
-      return upsertSavedVacancyFallback(input, resolvedOwnerKey);
+      return upsertSavedVacancyFallback(input, ownerKey);
     }
 
     throw error;
   }
 }
 
-export async function removeApplication(vacancyId: string, ownerKey?: string) {
+export async function removeApplication(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     await db
       .delete(applications)
       .where(
         and(
-          eq(applications.ownerKey, resolvedOwnerKey),
+          eq(applications.ownerKey, ownerKey),
           eq(applications.vacancyId, vacancyId)
         )
       );
@@ -200,7 +199,7 @@ export async function removeApplication(vacancyId: string, ownerKey?: string) {
           .delete(savedVacancies)
           .where(
             and(
-              eq(savedVacancies.ownerKey, resolvedOwnerKey),
+              eq(savedVacancies.ownerKey, ownerKey),
               eq(savedVacancies.vacancyId, vacancyId)
             )
           );
@@ -220,10 +219,9 @@ export async function removeApplication(vacancyId: string, ownerKey?: string) {
 
 export async function getApplicationForVacancy(
   vacancyId: string,
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [record] = await db
@@ -231,7 +229,7 @@ export async function getApplicationForVacancy(
       .from(applications)
       .where(
         and(
-          eq(applications.ownerKey, resolvedOwnerKey),
+          eq(applications.ownerKey, ownerKey),
           eq(applications.vacancyId, vacancyId)
         )
       )
@@ -246,7 +244,7 @@ export async function getApplicationForVacancy(
           .from(savedVacancies)
           .where(
             and(
-              eq(savedVacancies.ownerKey, resolvedOwnerKey),
+              eq(savedVacancies.ownerKey, ownerKey),
               eq(savedVacancies.vacancyId, vacancyId)
             )
           )
@@ -266,15 +264,14 @@ export async function getApplicationForVacancy(
   }
 }
 
-export async function listAppliedVacancyIds(ownerKey?: string) {
+export async function listAppliedVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const rows = await db
       .select({ vacancyId: applications.vacancyId })
       .from(applications)
-      .where(eq(applications.ownerKey, resolvedOwnerKey));
+      .where(eq(applications.ownerKey, ownerKey));
 
     return rows.map((row) => row.vacancyId);
   } catch (error) {
@@ -283,7 +280,7 @@ export async function listAppliedVacancyIds(ownerKey?: string) {
         const rows = await db
           .select({ vacancyId: savedVacancies.vacancyId })
           .from(savedVacancies)
-          .where(eq(savedVacancies.ownerKey, resolvedOwnerKey));
+          .where(eq(savedVacancies.ownerKey, ownerKey));
 
         return rows.map((row) => row.vacancyId);
       } catch (savedError) {
@@ -301,14 +298,13 @@ export async function listAppliedVacancyIds(ownerKey?: string) {
 
 export async function listApplicationsByVacancyIds(
   vacancyIds: string[],
-  ownerKey?: string
+  ownerKey = DEFAULT_OWNER_KEY
 ) {
   if (vacancyIds.length === 0) {
     return new Map<string, ApplicationRecord>();
   }
 
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const rows = await db
@@ -316,7 +312,7 @@ export async function listApplicationsByVacancyIds(
       .from(applications)
       .where(
         and(
-          eq(applications.ownerKey, resolvedOwnerKey),
+          eq(applications.ownerKey, ownerKey),
           inArray(applications.vacancyId, vacancyIds)
         )
       );
@@ -330,7 +326,7 @@ export async function listApplicationsByVacancyIds(
           .from(savedVacancies)
           .where(
             and(
-              eq(savedVacancies.ownerKey, resolvedOwnerKey),
+              eq(savedVacancies.ownerKey, ownerKey),
               inArray(savedVacancies.vacancyId, vacancyIds)
             )
           );
@@ -351,9 +347,8 @@ export async function listApplicationsByVacancyIds(
   }
 }
 
-export async function listApplications(ownerKey?: string) {
+export async function listApplications(ownerKey = DEFAULT_OWNER_KEY) {
   const db = getDb();
-  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const rows = await db
@@ -363,7 +358,7 @@ export async function listApplications(ownerKey?: string) {
       })
       .from(applications)
       .innerJoin(vacancies, eq(applications.vacancyId, vacancies.id))
-      .where(eq(applications.ownerKey, resolvedOwnerKey))
+      .where(eq(applications.ownerKey, ownerKey))
       .orderBy(desc(applications.applicationDate), desc(applications.createdAt));
 
     return rows.map((row) => ({
@@ -380,7 +375,7 @@ export async function listApplications(ownerKey?: string) {
           })
           .from(savedVacancies)
           .innerJoin(vacancies, eq(savedVacancies.vacancyId, vacancies.id))
-          .where(eq(savedVacancies.ownerKey, resolvedOwnerKey))
+          .where(eq(savedVacancies.ownerKey, ownerKey))
           .orderBy(desc(savedVacancies.createdAt));
 
         return rows.map((row) => ({
