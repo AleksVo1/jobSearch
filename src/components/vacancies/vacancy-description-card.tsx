@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useTransition } from "react";
 import { LanguagesIcon, LoaderCircleIcon } from "lucide-react";
 
 import type { VacancyTranslationResult } from "@/features/ai/vacancy-translation";
@@ -15,40 +14,41 @@ export function VacancyDescriptionCard({
   vacancyId: string;
   descriptionHtml: string;
 }) {
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setIsPending] = React.useState(false);
   const [translation, setTranslation] = React.useState<VacancyTranslationResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  const handleTranslate = () => {
-    startTransition(async () => {
-      setError(null);
+  const handleTranslate = async () => {
+    setError(null);
+    setIsPending(true);
 
-      try {
-        const response = await fetch("/api/ai/vacancy-translation", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({ vacancyId }),
-        });
+    try {
+      const response = await fetch("/api/ai/vacancy-translation", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ vacancyId }),
+      });
 
-        const payload = (await response.json().catch(() => null)) as
-          | { error?: string; result?: VacancyTranslationResult }
-          | null;
+      const payload = (await response.json().catch(() => null)) as
+        | { error?: string; result?: VacancyTranslationResult }
+        | null;
 
-        if (!response.ok || !payload?.result) {
-          throw new Error(payload?.error ?? "Vacancy translation failed.");
-        }
-
-        setTranslation(payload.result);
-      } catch (requestError) {
-        setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Vacancy translation failed."
-        );
+      if (!response.ok || !payload?.result) {
+        throw new Error(payload?.error ?? "Vacancy translation failed.");
       }
-    });
+
+      setTranslation(payload.result);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Vacancy translation failed."
+      );
+    } finally {
+      setIsPending(false);
+    }
   };
 
   return (
@@ -59,7 +59,9 @@ export function VacancyDescriptionCard({
           type="button"
           variant="outline"
           size="icon-sm"
-          onClick={handleTranslate}
+          onClick={() => {
+            void handleTranslate();
+          }}
           disabled={isPending}
           aria-label={translation ? "Translate description again" : "Translate description to Ukrainian"}
           title={translation ? "Translate again" : "Translate to Ukrainian"}
