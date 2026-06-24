@@ -4,7 +4,6 @@ import { and, eq } from "drizzle-orm";
 import { resumeBuilderExportRecordSchema } from "@/features/resume-builder/schemas";
 import { getDb } from "@/lib/db";
 import { resumeBuilderExports } from "@/lib/db/schema";
-import { resolveOwnerKey } from "@/server/services/owner-key-service";
 import {
   createFallbackResumeBuilderExport,
   getFallbackResumeBuilderExport,
@@ -12,6 +11,8 @@ import {
 import { renderResumeBuilderPdfBuffer } from "@/server/services/resume-builder-pdf-service";
 import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
 import { uploadResumeBuilderPdf } from "@/server/storage/blob-resume-builder-storage";
+
+const DEFAULT_OWNER_KEY = "default";
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
@@ -77,8 +78,8 @@ export async function exportResumeBuilderPdf(input: {
   documentId: string;
   ownerKey?: string;
 }) {
-  const resolvedOwnerKey = await resolveOwnerKey(input.ownerKey);
-  const document = await getResumeBuilderDocumentById(input.documentId, resolvedOwnerKey);
+  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const document = await getResumeBuilderDocumentById(input.documentId, ownerKey);
 
   if (!document?.activeVersion) {
     throw new Error("Resume builder document not found.");
@@ -106,7 +107,7 @@ export async function exportResumeBuilderPdf(input: {
       .from(resumeBuilderExports)
       .where(
         and(
-          eq(resumeBuilderExports.ownerKey, resolvedOwnerKey),
+          eq(resumeBuilderExports.ownerKey, ownerKey),
           eq(resumeBuilderExports.versionId, document.activeVersion.id),
           eq(resumeBuilderExports.inputHash, inputHash)
         )
@@ -125,14 +126,14 @@ export async function exportResumeBuilderPdf(input: {
       documentId: document.document.id,
       fileName,
       inputHash,
-      ownerKey: resolvedOwnerKey,
+      ownerKey,
       content: pdfBuffer,
     });
 
     const [created] = await db
       .insert(resumeBuilderExports)
       .values({
-        ownerKey: resolvedOwnerKey,
+        ownerKey,
         documentId: document.document.id,
         versionId: document.activeVersion.id,
         fileUrl: blob.url,
@@ -148,7 +149,7 @@ export async function exportResumeBuilderPdf(input: {
   } catch (error) {
     if (isMissingResumeBuilderExportsTableError(error)) {
       const existing = getFallbackResumeBuilderExport({
-        ownerKey: resolvedOwnerKey,
+        ownerKey,
         versionId: document.activeVersion.id,
         inputHash,
       });
@@ -165,12 +166,12 @@ export async function exportResumeBuilderPdf(input: {
         documentId: document.document.id,
         fileName,
         inputHash,
-        ownerKey: resolvedOwnerKey,
+        ownerKey,
         content: pdfBuffer,
       });
 
       return createFallbackResumeBuilderExport({
-        ownerKey: resolvedOwnerKey,
+        ownerKey,
         documentId: document.document.id,
         versionId: document.activeVersion.id,
         fileUrl: blob.url,
