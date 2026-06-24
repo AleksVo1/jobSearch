@@ -2,7 +2,9 @@
 
 import { format } from "date-fns";
 import {
+  EyeIcon,
   LoaderCircleIcon,
+  PencilLineIcon,
   RefreshCwIcon,
   SearchIcon,
   SparklesIcon,
@@ -16,6 +18,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   qaCategoryLabels,
   qaKnowledgeBaseCategories,
@@ -156,6 +166,13 @@ export function QaKnowledgeBaseClient() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
+  const [editQuestionId, setEditQuestionId] = useState<string | null>(null);
+  const [editQuestionText, setEditQuestionText] = useState("");
+  const [editCategory, setEditCategory] = useState<QaKnowledgeBaseCategory>("general");
+  const [editLanguage, setEditLanguage] = useState<QaKnowledgeBaseLanguage>("auto");
+  const [editLevel, setEditLevel] = useState<QaKnowledgeBaseLevel>("middle");
+  const [editStatus, setEditStatus] = useState("new");
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -320,12 +337,49 @@ export function QaKnowledgeBaseClient() {
     }
   }
 
+  async function handleEditSave() {
+    if (!editQuestionId) {
+      return;
+    }
+
+    setBusyId(editQuestionId);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/qa-knowledge-base/questions/${editQuestionId}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question: editQuestionText,
+          category: editCategory,
+          language: editLanguage,
+          level: editLevel,
+          status: editStatus,
+        }),
+      });
+      const payload = await parseApiPayload<{ error?: string }>(response);
+
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Failed to update question.");
+      }
+
+      setEditQuestionId(null);
+      await loadQuestions();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Failed to update question.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const counts = {
     all: questions.length,
     answered: questions.filter((item) => item.status === "answered").length,
     pending: questions.filter((item) => ["new", "pending"].includes(item.status)).length,
     failed: questions.filter((item) => item.status === "failed").length,
   };
+  const openedQuestion = questions.find((item) => item.id === openQuestionId) ?? null;
+  const editingQuestion = questions.find((item) => item.id === editQuestionId) ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -500,8 +554,33 @@ export function QaKnowledgeBaseClient() {
                                 {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
                                 Process
                               </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="rounded-xl"
+                                onClick={() => setOpenQuestionId(item.id)}
+                              >
+                                <EyeIcon />
+                                Open
+                              </Button>
                               <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "regenerate")} disabled={isBusy || !item.answer}>
                                 Regenerate
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="rounded-xl"
+                                onClick={() => {
+                                  setEditQuestionId(item.id);
+                                  setEditQuestionText(item.question);
+                                  setEditCategory(item.category);
+                                  setEditLanguage(item.language);
+                                  setEditLevel(item.level);
+                                  setEditStatus(item.status);
+                                }}
+                              >
+                                <PencilLineIcon />
+                                Edit
                               </Button>
                               <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "archive")} disabled={isBusy || item.status === "archived"}>
                                 Archive
@@ -563,6 +642,126 @@ export function QaKnowledgeBaseClient() {
           )}
         </CardContent>
       </Card>
+
+      <Sheet open={Boolean(openedQuestion)} onOpenChange={(open) => !open && setOpenQuestionId(null)}>
+        <SheetContent side="right" className="w-full max-w-2xl overflow-y-auto border-slate-200 bg-white">
+          {openedQuestion ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>{openedQuestion.question}</SheetTitle>
+                <SheetDescription>
+                  {qaCategoryLabels[openedQuestion.category]} · {qaLevelLabels[openedQuestion.level]} · {qaLanguageLabels[openedQuestion.language]}
+                </SheetDescription>
+              </SheetHeader>
+              <div className="grid gap-4 p-4 pt-0">
+                <div className="flex flex-wrap gap-2">
+                  <Badge className={cn("rounded-full", badgeClassByStatus[openedQuestion.status] ?? badgeClassByStatus.new)}>
+                    {qaStatusLabels[openedQuestion.status as keyof typeof qaStatusLabels] ?? openedQuestion.status}
+                  </Badge>
+                  {openedQuestion.answer?.model ? (
+                    <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
+                      {openedQuestion.answer.model}
+                    </Badge>
+                  ) : null}
+                </div>
+                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Short Answer</div>
+                  <div className="text-sm text-slate-700">{openedQuestion.answer?.shortAnswer ?? "No answer yet."}</div>
+                </section>
+                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Detailed Explanation</div>
+                  <div className="whitespace-pre-wrap text-sm text-slate-700">{openedQuestion.answer?.detailedAnswer ?? "—"}</div>
+                </section>
+                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Practical Example</div>
+                  <div className="whitespace-pre-wrap text-sm text-slate-700">{openedQuestion.answer?.practicalExample ?? "—"}</div>
+                </section>
+                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Common Mistakes</div>
+                  <ul className="space-y-1 text-sm text-slate-700">
+                    {(openedQuestion.answer?.commonMistakes ?? []).length > 0 ? (
+                      openedQuestion.answer!.commonMistakes.map((mistake) => (
+                        <li key={mistake}>- {mistake}</li>
+                      ))
+                    ) : (
+                      <li>- —</li>
+                    )}
+                  </ul>
+                </section>
+                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
+                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Interview Answer</div>
+                  <div className="whitespace-pre-wrap text-sm text-slate-700">{openedQuestion.answer?.interviewAnswer ?? "—"}</div>
+                </section>
+                <section className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-600 sm:grid-cols-2">
+                  <div>Created: {format(new Date(openedQuestion.createdAt), "dd MMM yyyy HH:mm")}</div>
+                  <div>Updated: {format(new Date(openedQuestion.updatedAt), "dd MMM yyyy HH:mm")}</div>
+                  <div>Processed: {openedQuestion.processedAt ? format(new Date(openedQuestion.processedAt), "dd MMM yyyy HH:mm") : "—"}</div>
+                  <div>Status: {qaStatusLabels[openedQuestion.status as keyof typeof qaStatusLabels] ?? openedQuestion.status}</div>
+                </section>
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={Boolean(editingQuestion)} onOpenChange={(open) => !open && setEditQuestionId(null)}>
+        <SheetContent side="right" className="w-full max-w-xl overflow-y-auto border-slate-200 bg-white">
+          <SheetHeader>
+            <SheetTitle>Edit Question</SheetTitle>
+            <SheetDescription>Оновіть текст питання, категорію, мову, рівень або статус.</SheetDescription>
+          </SheetHeader>
+          <div className="grid gap-4 p-4 pt-0">
+            <textarea
+              value={editQuestionText}
+              onChange={(event) => setEditQuestionText(event.target.value)}
+              className="min-h-40 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
+            />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <CustomSelect
+                value={editCategory}
+                onValueChange={(value) => setEditCategory(value as QaKnowledgeBaseCategory)}
+                options={categoryOptions.filter((item) => item.value !== "all")}
+                ariaLabel="Edit category"
+                buttonClassName="h-10 rounded-xl"
+              />
+              <CustomSelect
+                value={editLanguage}
+                onValueChange={(value) => setEditLanguage(value as QaKnowledgeBaseLanguage)}
+                options={languageOptions}
+                ariaLabel="Edit language"
+                buttonClassName="h-10 rounded-xl"
+              />
+              <CustomSelect
+                value={editLevel}
+                onValueChange={(value) => setEditLevel(value as QaKnowledgeBaseLevel)}
+                options={levelOptions}
+                ariaLabel="Edit level"
+                buttonClassName="h-10 rounded-xl"
+              />
+              <CustomSelect
+                value={editStatus}
+                onValueChange={setEditStatus}
+                options={statusOptions.filter((item) => item.value !== "all")}
+                ariaLabel="Edit status"
+                buttonClassName="h-10 rounded-xl"
+              />
+            </div>
+          </div>
+          <SheetFooter className="border-t border-slate-200">
+            <Button variant="outline" className="rounded-xl" onClick={() => setEditQuestionId(null)}>
+              Cancel
+            </Button>
+            <Button
+              className="rounded-xl"
+              onClick={handleEditSave}
+              disabled={!editQuestionId || !editQuestionText.trim() || busyId === editQuestionId}
+            >
+              {busyId === editQuestionId ? <LoaderCircleIcon className="animate-spin" /> : null}
+              Save
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
