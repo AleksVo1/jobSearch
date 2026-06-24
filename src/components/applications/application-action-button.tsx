@@ -102,23 +102,17 @@ export function ApplicationActionButton({
         throw new Error(payload?.error ?? "Could not save application.");
       }
 
-      setCurrentApplication(
-        payload?.application
-          ? {
-              vacancyId: payload.application.vacancyId,
-              applicationDate: payload.application.applicationDate,
-              responseStatus: payload.application.responseStatus,
-              responseDate: payload.application.responseDate,
-              notes: payload.application.notes,
-            }
-          : {
-              vacancyId,
-              applicationDate: toIsoDate(formState.applicationDate),
-              responseStatus: formState.responseStatus,
-              responseDate: formState.responseDate ? toIsoDate(formState.responseDate) : null,
-              notes: formState.notes || null,
-            }
-      );
+      if (!payload?.application) {
+        throw new Error("Could not save application.");
+      }
+
+      setCurrentApplication({
+        vacancyId: payload.application.vacancyId,
+        applicationDate: payload.application.applicationDate,
+        responseStatus: payload.application.responseStatus,
+        responseDate: payload.application.responseDate,
+        notes: payload.application.notes,
+      });
       setOpen(false);
       router.refresh();
     } catch (requestError) {
