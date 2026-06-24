@@ -21,5 +21,3 @@ export async function resolveOwnerKey(ownerKey?: string) {
 
   return FALLBACK_OWNER_KEY;
 }
-
-export const getOwnerKey = resolveOwnerKey;
