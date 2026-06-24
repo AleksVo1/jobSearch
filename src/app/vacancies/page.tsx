@@ -21,8 +21,6 @@ function formatFacetLabel(value: string) {
       return "Djinni";
     case "jooble":
       return "Jooble";
-    case "greenhouse":
-      return "Greenhouse";
     case "unknown":
       return "Not specified";
     case "mixed":
