@@ -127,7 +127,7 @@ export async function getCachedResumeMatchForVacancy(vacancyId: string) {
     return null;
   }
 
-  const resumeText = activeResume.extractedText?.trim();
+  const resumeText = (await ensureResumeExtractedText(activeResume)).trim();
 
   if (!resumeText) {
     return null;
@@ -157,7 +157,7 @@ export async function listCachedResumeMatchesForVacancies(
     return new Map<string, ResumeMatchResult>();
   }
 
-  const resumeText = activeResume.extractedText?.trim();
+  const resumeText = (await ensureResumeExtractedText(activeResume)).trim();
   if (!resumeText) {
     return new Map<string, ResumeMatchResult>();
   }
