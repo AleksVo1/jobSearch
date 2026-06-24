@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
+const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function formatSourceLabel(source: string) {
   switch (source) {
@@ -65,6 +66,10 @@ function getMatchQuality(score: number) {
     return { label: "Partial Match", className: "bg-amber-100 text-amber-700" };
   }
   return { label: "Low Match", className: "bg-slate-200 text-slate-700" };
+}
+
+function isNewVacancy(vacancy: VacancyRecord) {
+  return Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
 }
 
 export function VacancyCard({ vacancy, score }: { vacancy: VacancyRecord; score?: number }) {
@@ -141,6 +146,7 @@ function VacancyCardBase({ vacancy, score, actions }: { vacancy: VacancyRecord; 
   const displayScore = score ?? vacancy.relevanceScore;
   const matchQuality = getMatchQuality(displayScore);
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
+  const isNew = isNewVacancy(vacancy);
   const salaryText = vacancy.salaryCurrency && vacancy.salaryMin
     ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
     : "Salary not specified";
@@ -155,6 +161,7 @@ function VacancyCardBase({ vacancy, score, actions }: { vacancy: VacancyRecord; 
           <div className="space-y-2.5">
             <div className="flex flex-wrap gap-1.5">
               <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatSourceLabel(vacancy.source)}</Badge>
+              {isNew ? <Badge className="rounded-full bg-emerald-600 text-white hover:bg-emerald-600">New</Badge> : null}
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.qaType)}</Badge>
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.workFormat)}</Badge>
