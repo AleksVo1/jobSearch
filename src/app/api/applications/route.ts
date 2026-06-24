@@ -43,6 +43,16 @@ export async function POST(request: NextRequest) {
     notes: parsed.data.notes ?? null,
   });
 
+  if (!result) {
+    return NextResponse.json(
+      {
+        error:
+          "Could not save the application yet. Check that the database migration is applied and try again.",
+      },
+      { status: 503 }
+    );
+  }
+
   revalidateApplicationPaths(parsed.data.vacancyId);
   return NextResponse.json({ application: result });
 }
