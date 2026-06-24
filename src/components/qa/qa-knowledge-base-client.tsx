@@ -71,6 +71,14 @@ type QaQuestionItem = {
   };
 };
 
+type QaQuestionDetail = QaQuestionItem & {
+  answer: QaQuestionItem["answer"] & {
+    promptVersion?: string;
+    inputHash?: string;
+    tokensUsed?: number | null;
+  };
+};
+
 const statusOptions = [
   { value: "all", label: "All statuses" },
   ...qaKnowledgeBaseStatuses.map((value) => ({
@@ -171,6 +179,8 @@ export function QaKnowledgeBaseClient() {
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
+  const [openQuestionData, setOpenQuestionData] = useState<QaQuestionDetail | null>(null);
+  const [openQuestionLoading, setOpenQuestionLoading] = useState(false);
   const [editQuestionId, setEditQuestionId] = useState<string | null>(null);
   const [editQuestionText, setEditQuestionText] = useState("");
   const [editCategory, setEditCategory] = useState<QaKnowledgeBaseCategory>("general");
@@ -376,14 +386,38 @@ export function QaKnowledgeBaseClient() {
     }
   }
 
+  async function handleOpenQuestion(id: string) {
+    setOpenQuestionId(id);
+    setOpenQuestionLoading(true);
+    setOpenQuestionData(null);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/qa-knowledge-base/questions/${id}`);
+      const payload = await parseApiPayload<{ question?: QaQuestionDetail; error?: string }>(
+        response
+      );
+
+      if (!response.ok || !payload.question) {
+        throw new Error(payload.error ?? "Failed to load question details.");
+      }
+
+      setOpenQuestionData(payload.question);
+    } catch (openError) {
+      setError(openError instanceof Error ? openError.message : "Failed to load question.");
+      setOpenQuestionId(null);
+    } finally {
+      setOpenQuestionLoading(false);
+    }
+  }
+
   const counts = {
     all: questions.length,
     answered: questions.filter((item) => item.status === "answered").length,
     pending: questions.filter((item) => ["new", "pending"].includes(item.status)).length,
     failed: questions.filter((item) => item.status === "failed").length,
   };
-  const openedQuestion = questions.find((item) => item.id === openQuestionId) ?? null;
-  const editingQuestion = questions.find((item) => item.id === editQuestionId) ?? null;
+  const openedQuestion = openQuestionData;
 
   return (
     <div className="flex flex-col gap-6">
@@ -562,7 +596,7 @@ export function QaKnowledgeBaseClient() {
                                 size="sm"
                                 variant="outline"
                                 className="rounded-xl"
-                                onClick={() => setOpenQuestionId(item.id)}
+                                onClick={() => void handleOpenQuestion(item.id)}
                               >
                                 <EyeIcon />
                                 Open
@@ -596,47 +630,6 @@ export function QaKnowledgeBaseClient() {
                             </div>
                           </td>
                         </tr>
-                        <tr className="border-b border-slate-100">
-                          <td colSpan={7} className="px-3 pb-4">
-                            <details className="rounded-2xl bg-slate-50 p-4">
-                              <summary className="cursor-pointer list-none text-sm font-medium text-slate-900">Open answer</summary>
-                              <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                                <section className="space-y-3">
-                                  <div>
-                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Short Answer</div>
-                                    <div className="mt-1 text-sm text-slate-700">{item.answer?.shortAnswer ?? "No answer yet."}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Detailed Explanation</div>
-                                    <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.answer?.detailedAnswer ?? "—"}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Practical Example</div>
-                                    <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.answer?.practicalExample ?? "—"}</div>
-                                  </div>
-                                </section>
-                                <section className="space-y-3">
-                                  <div>
-                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Common Mistakes</div>
-                                    <ul className="mt-1 space-y-1 text-sm text-slate-700">
-                                      {(item.answer?.commonMistakes ?? []).length > 0 ? (
-                                        item.answer!.commonMistakes.map((mistake) => (
-                                          <li key={mistake}>- {mistake}</li>
-                                        ))
-                                      ) : (
-                                        <li>- —</li>
-                                      )}
-                                    </ul>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Interview Answer</div>
-                                    <div className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{item.answer?.interviewAnswer ?? "—"}</div>
-                                  </div>
-                                </section>
-                              </div>
-                            </details>
-                          </td>
-                        </tr>
                       </Fragment>
                     );
                   })}
@@ -647,9 +640,23 @@ export function QaKnowledgeBaseClient() {
         </CardContent>
       </Card>
 
-      <Sheet open={Boolean(openedQuestion)} onOpenChange={(open) => !open && setOpenQuestionId(null)}>
+      <Sheet
+        open={Boolean(openQuestionId)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setOpenQuestionId(null);
+            setOpenQuestionData(null);
+            setOpenQuestionLoading(false);
+          }
+        }}
+      >
         <SheetContent side="right" className="w-full max-w-2xl overflow-y-auto border-slate-200 bg-white">
-          {openedQuestion ? (
+          {openQuestionLoading ? (
+            <div className="flex min-h-48 items-center justify-center p-6 text-sm text-slate-500">
+              <LoaderCircleIcon className="mr-2 animate-spin" />
+              Loading question...
+            </div>
+          ) : openedQuestion ? (
             <>
               <SheetHeader>
                 <SheetTitle>{openedQuestion.question}</SheetTitle>
@@ -704,11 +711,13 @@ export function QaKnowledgeBaseClient() {
                 </section>
               </div>
             </>
-          ) : null}
+          ) : (
+            <div className="p-6 text-sm text-slate-500">Question details are unavailable.</div>
+          )}
         </SheetContent>
       </Sheet>
 
-      <Sheet open={Boolean(editingQuestion)} onOpenChange={(open) => !open && setEditQuestionId(null)}>
+      <Sheet open={Boolean(editQuestionId)} onOpenChange={(open) => !open && setEditQuestionId(null)}>
         <SheetContent side="right" className="w-full max-w-xl overflow-y-auto border-slate-200 bg-white">
           <SheetHeader>
             <SheetTitle>Edit Question</SheetTitle>
