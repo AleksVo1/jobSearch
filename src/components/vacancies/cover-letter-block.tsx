@@ -43,7 +43,7 @@ export function CoverLetterBlock({
           headers: {
             "content-type": "application/json",
           },
-          body: JSON.stringify({ vacancyId }),
+          body: JSON.stringify({ vacancyId, force: Boolean(letter) }),
         });
 
         const payload = (await response.json().catch(() => null)) as
