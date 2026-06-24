@@ -3,17 +3,37 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { applicationResponseStatuses } from "@/features/applications/constants";
+import { vacancySources, workFormats } from "@/features/vacancies/types";
 import {
   removeApplication,
   upsertApplication,
 } from "@/server/services/application-service";
+import { createManualVacancy } from "@/server/services/vacancy-query-service";
+
+const manualVacancySchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  companyName: z.string().trim().min(1).max(200),
+  vacancyUrl: z.string().url().optional().or(z.literal("")).nullable(),
+  source: z.enum(vacancySources).optional(),
+  workFormat: z.enum(workFormats).optional(),
+  description: z.string().trim().max(4000).optional().or(z.literal("")).nullable(),
+});
 
 const applicationSchema = z.object({
-  vacancyId: z.string().uuid(),
+  vacancyId: z.string().uuid().optional(),
   applicationDate: z.string().datetime(),
   responseStatus: z.enum(applicationResponseStatuses).optional(),
   responseDate: z.string().datetime().nullable().optional(),
   notes: z.string().max(4000).nullable().optional(),
+  manualVacancy: manualVacancySchema.optional(),
+}).superRefine((value, context) => {
+  if (!value.vacancyId && !value.manualVacancy) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "vacancyId or manualVacancy is required.",
+      path: ["vacancyId"],
+    });
+  }
 });
 
 const deleteSchema = z.object({
@@ -35,8 +55,25 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  const vacancyId = parsed.data.vacancyId
+    ?? (await createManualVacancy({
+      title: parsed.data.manualVacancy!.title,
+      companyName: parsed.data.manualVacancy!.companyName,
+      vacancyUrl: parsed.data.manualVacancy?.vacancyUrl || null,
+      source: parsed.data.manualVacancy?.source,
+      workFormat: parsed.data.manualVacancy?.workFormat,
+      description: parsed.data.manualVacancy?.description || null,
+    }))?.id;
+
+  if (!vacancyId) {
+    return NextResponse.json(
+      { error: "Could not create the vacancy for this application." },
+      { status: 503 }
+    );
+  }
+
   const result = await upsertApplication({
-    vacancyId: parsed.data.vacancyId,
+    vacancyId,
     applicationDate: new Date(parsed.data.applicationDate),
     responseStatus: parsed.data.responseStatus ?? "no_response",
     responseDate: parsed.data.responseDate ? new Date(parsed.data.responseDate) : null,
@@ -53,7 +90,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  revalidateApplicationPaths(parsed.data.vacancyId);
+  revalidateApplicationPaths(vacancyId);
   return NextResponse.json({ application: result });
 }
 
