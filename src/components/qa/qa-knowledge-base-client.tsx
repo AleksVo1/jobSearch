@@ -115,7 +115,11 @@ async function parseApiPayload<T>(response: Response): Promise<T> {
   const raw = await response.text();
 
   if (!raw.trim()) {
-    throw new Error("Empty response from server.");
+    throw new Error(
+      response.ok
+        ? "Server returned an empty response."
+        : `Request failed with status ${response.status}.`
+    );
   }
 
   try {

@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { createQaRouteErrorResponse } from "@/app/api/qa-knowledge-base/route-error";
 import { qaQuestionUpdateSchema } from "@/features/qa-knowledge-base/schemas";
 import {
   deleteQaQuestion,
@@ -21,52 +22,64 @@ function revalidateQaPaths() {
 }
 
 export async function GET(request: NextRequest) {
-  const parsed = querySchema.safeParse(
-    Object.fromEntries(request.nextUrl.searchParams.entries())
-  );
+  try {
+    const parsed = querySchema.safeParse(
+      Object.fromEntries(request.nextUrl.searchParams.entries())
+    );
 
-  const questions = await listQaQuestions({
-    search: parsed.success ? parsed.data.search : undefined,
-    status: parsed.success ? (parsed.data.status as never) : "all",
-    category: parsed.success ? (parsed.data.category as never) : "all",
-    level: parsed.success ? (parsed.data.level as never) : "all",
-  });
+    const questions = await listQaQuestions({
+      search: parsed.success ? parsed.data.search : undefined,
+      status: parsed.success ? (parsed.data.status as never) : "all",
+      category: parsed.success ? (parsed.data.category as never) : "all",
+      level: parsed.success ? (parsed.data.level as never) : "all",
+    });
 
-  return NextResponse.json({ questions });
+    return NextResponse.json({ questions });
+  } catch (error) {
+    return createQaRouteErrorResponse(error, "Failed to load questions.");
+  }
 }
 
 export async function PUT(request: NextRequest) {
-  const body = await request.json().catch(() => null);
-  const id = request.nextUrl.searchParams.get("id");
+  try {
+    const body = await request.json().catch(() => null);
+    const id = request.nextUrl.searchParams.get("id");
 
-  if (!id) {
-    return NextResponse.json({ error: "Question id is required." }, { status: 400 });
+    if (!id) {
+      return NextResponse.json({ error: "Question id is required." }, { status: 400 });
+    }
+
+    const parsed = qaQuestionUpdateSchema.safeParse(body);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+
+    const updated = await updateQaQuestion(id, parsed.data);
+
+    if (!updated) {
+      return NextResponse.json({ error: "Question not found." }, { status: 404 });
+    }
+
+    revalidateQaPaths();
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return createQaRouteErrorResponse(error, "Failed to update question.");
   }
-
-  const parsed = qaQuestionUpdateSchema.safeParse(body);
-
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
-  }
-
-  const updated = await updateQaQuestion(id, parsed.data);
-
-  if (!updated) {
-    return NextResponse.json({ error: "Question not found." }, { status: 404 });
-  }
-
-  revalidateQaPaths();
-  return NextResponse.json({ success: true });
 }
 
 export async function DELETE(request: NextRequest) {
-  const id = request.nextUrl.searchParams.get("id");
+  try {
+    const id = request.nextUrl.searchParams.get("id");
 
-  if (!id) {
-    return NextResponse.json({ error: "Question id is required." }, { status: 400 });
+    if (!id) {
+      return NextResponse.json({ error: "Question id is required." }, { status: 400 });
+    }
+
+    await deleteQaQuestion(id);
+    revalidateQaPaths();
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return createQaRouteErrorResponse(error, "Failed to delete question.");
   }
-
-  await deleteQaQuestion(id);
-  revalidateQaPaths();
-  return NextResponse.json({ success: true });
 }

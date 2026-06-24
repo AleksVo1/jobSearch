@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
+import { createQaRouteErrorResponse } from "@/app/api/qa-knowledge-base/route-error";
 import { processQaQuestion } from "@/server/services/qa-knowledge-base-service";
 
 export async function POST(
@@ -14,12 +15,6 @@ export async function POST(
     revalidatePath("/qa-knowledge-base");
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to regenerate answer.",
-      },
-      { status: 400 }
-    );
+    return createQaRouteErrorResponse(error, "Failed to regenerate answer.", 400);
   }
 }
