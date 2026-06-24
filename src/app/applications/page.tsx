@@ -2,6 +2,7 @@ import Link from "next/link";
 import { format, differenceInCalendarDays, startOfWeek, subWeeks } from "date-fns";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
+import { ApplicationsFilters } from "@/components/applications/applications-filters";
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
@@ -287,45 +288,12 @@ export default async function ApplicationsPage({
         </Card>
       </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Filters</CardTitle>
-          <CardDescription>Search by company, status, source, or work format.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-3 lg:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]" action="/applications">
-            <input
-              type="search"
-              name="search"
-              defaultValue={search}
-              placeholder="Search by title or company"
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
-            />
-            <select name="status" defaultValue={status} className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400">
-              <option value="all">All statuses</option>
-              {Object.entries(applicationStatusMeta).map(([key, meta]) => (
-                <option key={key} value={key}>{meta.label}</option>
-              ))}
-            </select>
-            <select name="source" defaultValue={source} className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400">
-              <option value="all">All sources</option>
-              <option value="djinni">Djinni</option>
-              <option value="dou">DOU</option>
-              <option value="jooble">Jooble</option>
-            </select>
-            <select name="workFormat" defaultValue={workFormat} className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400">
-              <option value="all">All formats</option>
-              <option value="remote">Remote</option>
-              <option value="hybrid">Hybrid</option>
-              <option value="office">Office</option>
-            </select>
-            <div className="lg:col-span-4 flex flex-wrap gap-2">
-              <Button type="submit" size="sm">Apply Filters</Button>
-              <Link href="/applications" className={buttonVariants({ variant: "outline", size: "sm" })}>Clear Filters</Link>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      <ApplicationsFilters
+        search={search}
+        status={status}
+        source={source}
+        workFormat={workFormat}
+      />
 
       <Card>
         <CardHeader>

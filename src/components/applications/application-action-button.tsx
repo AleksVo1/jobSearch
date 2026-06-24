@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { BriefcaseBusinessIcon, LoaderCircleIcon, PencilLineIcon, Trash2Icon } from "lucide-react";
 
+import { CustomSelect } from "@/components/common/custom-select";
 import { Button } from "@/components/ui/button";
 import {
   applicationResponseStatuses,
@@ -38,6 +39,11 @@ function buildInitialFormState(application?: ApplicationButtonState | null) {
     notes: application?.notes ?? "",
   };
 }
+
+const statusOptions = applicationResponseStatuses.map((status) => ({
+  value: status,
+  label: getApplicationStatusLabel(status),
+}));
 
 export function ApplicationActionButton({
   vacancyId,
@@ -233,22 +239,18 @@ export function ApplicationActionButton({
 
           <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Response Status</span>
-            <select
+            <CustomSelect
               value={formState.responseStatus}
-              onChange={(event) =>
+              onValueChange={(value) =>
                 setFormState((current) => ({
                   ...current,
-                  responseStatus: event.target.value as ApplicationResponseStatus,
+                  responseStatus: value as ApplicationResponseStatus,
                 }))
               }
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-            >
-              {applicationResponseStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {getApplicationStatusLabel(status)}
-                </option>
-              ))}
-            </select>
+              options={statusOptions}
+              ariaLabel="Response status"
+              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+            />
             <span className="text-xs text-slate-500">Optional. Default: No response yet.</span>
           </label>
 

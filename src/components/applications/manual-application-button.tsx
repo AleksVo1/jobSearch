@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 
+import { CustomSelect } from "@/components/common/custom-select";
 import { Button } from "@/components/ui/button";
 import {
   applicationResponseStatuses,
@@ -57,6 +58,21 @@ function formatWorkFormat(value: WorkFormat) {
       return "Not specified";
   }
 }
+
+const sourceOptions = vacancySources.map((source) => ({
+  value: source,
+  label: formatSourceLabel(source),
+}));
+
+const workFormatOptions = workFormats.map((workFormat) => ({
+  value: workFormat,
+  label: formatWorkFormat(workFormat),
+}));
+
+const responseStatusOptions = applicationResponseStatuses.map((status) => ({
+  value: status,
+  label: getApplicationStatusLabel(status),
+}));
 
 export function ManualApplicationButton() {
   const router = useRouter();
@@ -168,28 +184,34 @@ export function ManualApplicationButton() {
 
           <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Source</span>
-            <select
+            <CustomSelect
               value={formState.source}
-              onChange={(event) => setFormState((current) => ({ ...current, source: event.target.value as VacancySource }))}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-            >
-              {vacancySources.map((source) => (
-                <option key={source} value={source}>{formatSourceLabel(source)}</option>
-              ))}
-            </select>
+              onValueChange={(value) =>
+                setFormState((current) => ({
+                  ...current,
+                  source: value as VacancySource,
+                }))
+              }
+              options={sourceOptions}
+              ariaLabel="Source"
+              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+            />
           </label>
 
           <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Work Format</span>
-            <select
+            <CustomSelect
               value={formState.workFormat}
-              onChange={(event) => setFormState((current) => ({ ...current, workFormat: event.target.value as WorkFormat }))}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-            >
-              {workFormats.map((item) => (
-                <option key={item} value={item}>{formatWorkFormat(item)}</option>
-              ))}
-            </select>
+              onValueChange={(value) =>
+                setFormState((current) => ({
+                  ...current,
+                  workFormat: value as WorkFormat,
+                }))
+              }
+              options={workFormatOptions}
+              ariaLabel="Work format"
+              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+            />
           </label>
 
           <label className="grid gap-2 text-sm md:col-span-2">
@@ -205,15 +227,18 @@ export function ManualApplicationButton() {
 
           <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Response Status</span>
-            <select
+            <CustomSelect
               value={formState.responseStatus}
-              onChange={(event) => setFormState((current) => ({ ...current, responseStatus: event.target.value as ApplicationResponseStatus }))}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-            >
-              {applicationResponseStatuses.map((status) => (
-                <option key={status} value={status}>{getApplicationStatusLabel(status)}</option>
-              ))}
-            </select>
+              onValueChange={(value) =>
+                setFormState((current) => ({
+                  ...current,
+                  responseStatus: value as ApplicationResponseStatus,
+                }))
+              }
+              options={responseStatusOptions}
+              ariaLabel="Response status"
+              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+            />
           </label>
 
           <label className="grid gap-2 text-sm">
