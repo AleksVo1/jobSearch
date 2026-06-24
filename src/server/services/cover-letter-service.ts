@@ -9,6 +9,7 @@ import {
   createAiOutput,
   getAiOutputByHash,
 } from "@/server/services/ai-output-service";
+import { resolveOwnerKey } from "@/server/services/owner-key-service";
 import { generateCoverLetter } from "@/server/services/openai-service";
 import {
   ensureResumeExtractedText,
@@ -16,7 +17,6 @@ import {
 } from "@/server/services/resume-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
-const DEFAULT_OWNER_KEY = "default";
 const COVER_LETTER_PROMPT_VERSION = "cover_letter_v3";
 
 function buildCoverLetterInputHash(input: {
@@ -63,14 +63,15 @@ function parseStoredCoverLetter(value: unknown) {
   return parsed.success ? parsed.data : null;
 }
 
-async function getCoverLetterRecordByHash(inputHash: string, ownerKey = DEFAULT_OWNER_KEY) {
+async function getCoverLetterRecordByHash(inputHash: string, ownerKey?: string) {
   const db = getDb();
+  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [item] = await db
       .select()
       .from(coverLetters)
-      .where(and(eq(coverLetters.ownerKey, ownerKey), eq(coverLetters.inputHash, inputHash)))
+      .where(and(eq(coverLetters.ownerKey, resolvedOwnerKey), eq(coverLetters.inputHash, inputHash)))
       .limit(1);
 
     return item ?? null;
@@ -93,13 +94,13 @@ async function saveGeneratedCoverLetter(input: {
   ownerKey?: string;
 }) {
   const db = getDb();
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const resolvedOwnerKey = await resolveOwnerKey(input.ownerKey);
 
   try {
     const [created] = await db
       .insert(coverLetters)
       .values({
-        ownerKey,
+        ownerKey: resolvedOwnerKey,
         vacancyId: input.vacancyId,
         resumeId: input.resumeId,
         aiOutputId: input.aiOutputId ?? null,
@@ -115,7 +116,7 @@ async function saveGeneratedCoverLetter(input: {
       return created;
     }
 
-    return getCoverLetterRecordByHash(input.inputHash, ownerKey);
+    return getCoverLetterRecordByHash(input.inputHash, resolvedOwnerKey);
   } catch (error) {
     if (isMissingCoverLettersTableError(error)) {
       return null;
@@ -151,15 +152,16 @@ export async function markCoverLetterCopied(id: string) {
 
 export async function getCoverLetterForVacancy(
   vacancyId: string,
-  options: { force?: boolean; variationHint?: string } = {}
+  options: { force?: boolean; variationHint?: string; ownerKey?: string } = {}
 ) {
+  const resolvedOwnerKey = await resolveOwnerKey(options.ownerKey);
   const vacancy = await getVacancyById(vacancyId);
 
   if (!vacancy) {
     throw new Error("Vacancy not found.");
   }
 
-  const activeResume = await getActiveResume();
+  const activeResume = await getActiveResume(resolvedOwnerKey);
 
   if (!activeResume) {
     throw new Error("Upload and activate a resume before generating a cover letter.");
@@ -175,7 +177,7 @@ export async function getCoverLetterForVacancy(
   });
 
   if (!options.force) {
-    const cachedRecord = await getCoverLetterRecordByHash(inputHash);
+    const cachedRecord = await getCoverLetterRecordByHash(inputHash, resolvedOwnerKey);
     const cachedAiOutput = await getAiOutputByHash("cover_letter", inputHash);
     const cachedResult = parseStoredCoverLetter(cachedAiOutput?.output);
 
@@ -218,6 +220,7 @@ export async function getCoverLetterForVacancy(
         inputHash,
         language: generated.result.language,
         content: generated.result.content,
+        ownerKey: resolvedOwnerKey,
       });
 
   return {
@@ -228,9 +231,10 @@ export async function getCoverLetterForVacancy(
   };
 }
 
-export async function getCachedCoverLetterForVacancy(vacancyId: string) {
+export async function getCachedCoverLetterForVacancy(vacancyId: string, ownerKey?: string) {
+  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
   const vacancy = await getVacancyById(vacancyId);
-  const activeResume = await getActiveResume();
+  const activeResume = await getActiveResume(resolvedOwnerKey);
 
   if (!vacancy || !activeResume) {
     return null;
@@ -251,7 +255,7 @@ export async function getCachedCoverLetterForVacancy(vacancyId: string) {
   });
 
   const [record, cachedAiOutput] = await Promise.all([
-    getCoverLetterRecordByHash(inputHash),
+    getCoverLetterRecordByHash(inputHash, resolvedOwnerKey),
     getAiOutputByHash("cover_letter", inputHash),
   ]);
   const result = parseStoredCoverLetter(cachedAiOutput?.output);
