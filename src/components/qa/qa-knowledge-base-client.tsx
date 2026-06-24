@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import {
   EyeIcon,
   LoaderCircleIcon,
+  MoreHorizontalIcon,
   PencilLineIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -162,6 +163,7 @@ async function fetchQaQuestions(paramsInput: {
 }
 
 export function QaKnowledgeBaseClient() {
+  const PAGE_SIZE = 10;
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("auto");
   const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
@@ -178,6 +180,8 @@ export function QaKnowledgeBaseClient() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [actionMenuId, setActionMenuId] = useState<string | null>(null);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
   const [openQuestionData, setOpenQuestionData] = useState<QaQuestionDetail | null>(null);
   const [openQuestionLoading, setOpenQuestionLoading] = useState(false);
@@ -205,6 +209,7 @@ export function QaKnowledgeBaseClient() {
         level: levelFilter,
       });
       setQuestions(nextQuestions);
+      setVisibleCount(PAGE_SIZE);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load questions.");
     } finally {
@@ -229,6 +234,7 @@ export function QaKnowledgeBaseClient() {
 
         if (active) {
           setQuestions(nextQuestions);
+          setVisibleCount(PAGE_SIZE);
         }
       } catch (loadError) {
         if (active) {
@@ -418,6 +424,8 @@ export function QaKnowledgeBaseClient() {
     failed: questions.filter((item) => item.status === "failed").length,
   };
   const openedQuestion = openQuestionData;
+  const visibleQuestions = questions.slice(0, visibleCount);
+  const hasMore = questions.length > visibleCount;
 
   return (
     <div className="flex flex-col gap-6">
@@ -542,100 +550,164 @@ export function QaKnowledgeBaseClient() {
               No questions found for the current filters.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-left text-slate-500">
-                    <th className="px-3 py-3 font-medium">Question</th>
-                    <th className="px-3 py-3 font-medium">Category</th>
-                    <th className="px-3 py-3 font-medium">Level</th>
-                    <th className="px-3 py-3 font-medium">Status</th>
-                    <th className="px-3 py-3 font-medium">Created</th>
-                    <th className="px-3 py-3 font-medium">Processed</th>
-                    <th className="px-3 py-3 font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {questions.map((item) => {
-                    const isBusy = busyId === item.id;
+            <>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-slate-500">
+                      <th className="px-3 py-3 font-medium">Question</th>
+                      <th className="px-3 py-3 font-medium">Category</th>
+                      <th className="px-3 py-3 font-medium">Level</th>
+                      <th className="px-3 py-3 font-medium">Status</th>
+                      <th className="px-3 py-3 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleQuestions.map((item) => {
+                      const isBusy = busyId === item.id;
 
-                    return (
-                      <Fragment key={item.id}>
-                        <tr className="border-b border-slate-100 align-top">
-                          <td className="max-w-[440px] px-3 py-3">
-                            <div className="font-medium text-slate-900">{item.question}</div>
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                                {qaLanguageLabels[item.language]}
-                              </Badge>
-                              {item.answer?.model ? (
+                      return (
+                        <Fragment key={item.id}>
+                          <tr className="border-b border-slate-100 align-top">
+                            <td className="max-w-[440px] px-3 py-3">
+                              <div className="font-medium text-slate-900">{item.question}</div>
+                              <div className="mt-2 flex flex-wrap gap-2">
                                 <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                                  {item.answer.model}
+                                  {qaLanguageLabels[item.language]}
                                 </Badge>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td className="px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
-                          <td className="px-3 py-3 text-slate-600">{qaLevelLabels[item.level]}</td>
-                          <td className="px-3 py-3">
-                            <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
-                              {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
-                            </Badge>
-                          </td>
-                          <td className="px-3 py-3 text-slate-600">{format(new Date(item.createdAt), "dd MMM yyyy")}</td>
-                          <td className="px-3 py-3 text-slate-600">
-                            {item.processedAt ? format(new Date(item.processedAt), "dd MMM yyyy HH:mm") : "—"}
-                          </td>
-                          <td className="px-3 py-3">
-                            <div className="flex flex-wrap gap-2">
-                              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "process")} disabled={isBusy || item.status === "processing"}>
-                                {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
-                                Process
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="rounded-xl"
-                                onClick={() => void handleOpenQuestion(item.id)}
-                              >
-                                <EyeIcon />
-                                Open
-                              </Button>
-                              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "regenerate")} disabled={isBusy || !item.answer}>
-                                Regenerate
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="rounded-xl"
-                                onClick={() => {
-                                  setEditQuestionId(item.id);
-                                  setEditQuestionText(item.question);
-                                  setEditCategory(item.category);
-                                  setEditLanguage(item.language);
-                                  setEditLevel(item.level);
-                                  setEditStatus(item.status);
-                                }}
-                              >
-                                <PencilLineIcon />
-                                Edit
-                              </Button>
-                              <Button size="sm" variant="outline" className="rounded-xl" onClick={() => handleAction(item.id, "archive")} disabled={isBusy || item.status === "archived"}>
-                                Archive
-                              </Button>
-                              <Button size="sm" variant="destructive" className="rounded-xl" onClick={() => handleAction(item.id, "delete")} disabled={isBusy}>
-                                <Trash2Icon />
-                                Delete
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                                {item.answer?.model ? (
+                                  <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
+                                    {item.answer.model}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
+                            <td className="px-3 py-3 text-slate-600">{qaLevelLabels[item.level]}</td>
+                            <td className="px-3 py-3">
+                              <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
+                                {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
+                              </Badge>
+                            </td>
+                            <td className="px-3 py-3">
+                              <div className="relative flex justify-end">
+                                <Button
+                                  size="icon-sm"
+                                  variant="outline"
+                                  className="rounded-xl"
+                                  onClick={() =>
+                                    setActionMenuId((current) =>
+                                      current === item.id ? null : item.id
+                                    )
+                                  }
+                                >
+                                  <MoreHorizontalIcon />
+                                </Button>
+                                {actionMenuId === item.id ? (
+                                  <div className="absolute right-0 top-10 z-30 flex min-w-44 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="justify-start rounded-xl"
+                                      onClick={() => {
+                                        setActionMenuId(null);
+                                        void handleAction(item.id, "process");
+                                      }}
+                                      disabled={isBusy || item.status === "processing"}
+                                    >
+                                      {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
+                                      Process
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="justify-start rounded-xl"
+                                      onClick={() => {
+                                        setActionMenuId(null);
+                                        void handleOpenQuestion(item.id);
+                                      }}
+                                    >
+                                      <EyeIcon />
+                                      Open
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="justify-start rounded-xl"
+                                      onClick={() => {
+                                        setActionMenuId(null);
+                                        void handleAction(item.id, "regenerate");
+                                      }}
+                                      disabled={isBusy || !item.answer}
+                                    >
+                                      <RefreshCwIcon />
+                                      Regenerate
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="justify-start rounded-xl"
+                                      onClick={() => {
+                                        setActionMenuId(null);
+                                        setEditQuestionId(item.id);
+                                        setEditQuestionText(item.question);
+                                        setEditCategory(item.category);
+                                        setEditLanguage(item.language);
+                                        setEditLevel(item.level);
+                                        setEditStatus(item.status);
+                                      }}
+                                    >
+                                      <PencilLineIcon />
+                                      Edit
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="justify-start rounded-xl"
+                                      onClick={() => {
+                                        setActionMenuId(null);
+                                        void handleAction(item.id, "archive");
+                                      }}
+                                      disabled={isBusy || item.status === "archived"}
+                                    >
+                                      Archive
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
+                                      onClick={() => {
+                                        setActionMenuId(null);
+                                        void handleAction(item.id, "delete");
+                                      }}
+                                      disabled={isBusy}
+                                    >
+                                      <Trash2Icon />
+                                      Delete
+                                    </Button>
+                                  </div>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {hasMore ? (
+                <div className="flex justify-center pt-4">
+                  <Button
+                    variant="outline"
+                    className="rounded-xl"
+                    onClick={() => setVisibleCount((current) => current + PAGE_SIZE)}
+                  >
+                    Load more
+                  </Button>
+                </div>
+              ) : null}
+            </>
           )}
         </CardContent>
       </Card>
