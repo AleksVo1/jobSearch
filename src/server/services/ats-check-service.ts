@@ -15,13 +15,13 @@ import {
   buildAtsAnalysis,
   calculateAnalysisScore,
 } from "@/server/services/ats-analysis-engine";
+import { getOwnerKey } from "@/server/services/owner-key-service";
 import { getAtsStatus } from "@/server/services/ats-score-service";
 import {
   ensureResumeExtractedText,
   getResumeById,
 } from "@/server/services/resume-service";
 
-const DEFAULT_OWNER_KEY = "default";
 const ATS_CHECK_VERSION = "v5";
 const QA_KEYWORDS = [
   "manual testing",
@@ -745,15 +745,16 @@ async function saveAtsCheck(input: {
 
 export async function getLatestAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
   const db = getDb();
+  const resolvedOwnerKey = await getOwnerKey(ownerKey);
 
   try {
     const [item] = await db
       .select()
       .from(atsChecks)
-      .where(and(eq(atsChecks.ownerKey, ownerKey), eq(atsChecks.resumeId, resumeId)))
+      .where(and(eq(atsChecks.ownerKey, resolvedOwnerKey), eq(atsChecks.resumeId, resumeId)))
       .orderBy(desc(atsChecks.updatedAt))
       .limit(1);
 
@@ -769,15 +770,16 @@ export async function getLatestAtsCheckForResume(
 
 export async function getCurrentAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
-  const resume = await getResumeById(resumeId, ownerKey);
+  const resolvedOwnerKey = await getOwnerKey(ownerKey);
+  const resume = await getResumeById(resumeId, resolvedOwnerKey);
 
   if (!resume) {
     return null;
   }
 
-  const cached = await getLatestAtsCheckForResume(resume.id, ownerKey);
+  const cached = await getLatestAtsCheckForResume(resume.id, resolvedOwnerKey);
 
   if (!cached) {
     return null;
@@ -798,9 +800,10 @@ export async function getCurrentAtsCheckForResume(
 
 export async function runAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
-  const resume = await getResumeById(resumeId, ownerKey);
+  const resolvedOwnerKey = await getOwnerKey(ownerKey);
+  const resume = await getResumeById(resumeId, resolvedOwnerKey);
 
   if (!resume) {
     throw new Error("Resume not found.");
@@ -816,7 +819,7 @@ export async function runAtsCheckForResume(
     extractedText,
   });
 
-  const cached = await getLatestAtsCheckForResume(resume.id, ownerKey);
+  const cached = await getLatestAtsCheckForResume(resume.id, resolvedOwnerKey);
 
   if (cached?.inputHash === inputHash) {
     return cached;
@@ -826,7 +829,7 @@ export async function runAtsCheckForResume(
 
   return saveAtsCheck({
     resumeId: resume.id,
-    ownerKey,
+    ownerKey: resolvedOwnerKey,
     score: payload.score,
     status: payload.status,
     summary: payload.summary,
