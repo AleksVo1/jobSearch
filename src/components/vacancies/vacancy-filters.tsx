@@ -99,15 +99,15 @@ function FilterSelect({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         className={cn(
-          "flex w-full items-center justify-between px-3 transition hover:border-slate-300",
+          "flex w-full items-center justify-between gap-2 px-3 transition hover:border-slate-300",
           filterControlClassName
         )}
       >
-        <span className="truncate">{formatOption(selected)}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{formatOption(selected)}</span>
         <ChevronDownIcon className={cn("size-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+        <div className="absolute left-0 top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
           <div role="listbox" aria-label={label} className="grid gap-1">
             {normalizedOptions.map((option) => {
               const active = selected === option;
@@ -122,11 +122,11 @@ function FilterSelect({
                     setOpen(false);
                   }}
                   className={cn(
-                    "flex items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50",
+                    "flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50",
                     active && "bg-slate-900 text-white hover:bg-slate-900"
                   )}
                 >
-                  <span className="truncate">{formatOption(option)}</span>
+                  <span className="min-w-0 flex-1 break-words pr-1">{formatOption(option)}</span>
                   {active ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </button>
               );
