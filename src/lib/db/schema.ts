@@ -79,6 +79,20 @@ export const coverLetterStatusEnum = pgEnum("cover_letter_status", [
   "copied",
 ]);
 
+export const applicationResponseStatusEnum = pgEnum(
+  "application_response_status",
+  [
+    "no_response",
+    "recruiter_replied",
+    "screening",
+    "interview_scheduled",
+    "test_task",
+    "offer",
+    "rejected",
+    "withdrawn",
+  ]
+);
+
 export const resumeBuilderDocumentStatusEnum = pgEnum(
   "resume_builder_document_status",
   ["draft", "active", "archived"]
@@ -275,6 +289,42 @@ export const savedVacancies = pgTable(
   ]
 );
 
+export const applications = pgTable(
+  "applications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    vacancyId: uuid("vacancy_id")
+      .notNull()
+      .references(() => vacancies.id, { onDelete: "cascade" }),
+    applicationDate: timestamp("application_date", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    responseStatus: applicationResponseStatusEnum("response_status")
+      .notNull()
+      .default("no_response"),
+    responseDate: timestamp("response_date", { withTimezone: true }),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("applications_owner_vacancy_uq").on(
+      table.ownerKey,
+      table.vacancyId
+    ),
+    index("applications_owner_application_date_idx").on(
+      table.ownerKey,
+      table.applicationDate
+    ),
+    index("applications_owner_status_idx").on(table.ownerKey, table.responseStatus),
+  ]
+);
+
 export const hiddenVacancies = pgTable(
   "hidden_vacancies",
   {
@@ -448,9 +498,7 @@ export const resumeBuilderDocuments = pgTable(
     ownerKey: text("owner_key").notNull().default("default"),
     title: text("title").notNull(),
     targetRole: text("target_role"),
-    status: resumeBuilderDocumentStatusEnum("status")
-      .notNull()
-      .default("draft"),
+    status: resumeBuilderDocumentStatusEnum("status").notNull().default("draft"),
     templateId: text("template_id").notNull().default("ats-classic"),
     atsScore: integer("ats_score"),
     activeVersionId: uuid("active_version_id"),
@@ -484,7 +532,9 @@ export const resumeBuilderVersions = pgTable(
     ownerKey: text("owner_key").notNull().default("default"),
     versionName: text("version_name").notNull(),
     data: jsonb("data").notNull(),
-    source: resumeBuilderVersionSourceEnum("source").notNull().default("manual"),
+    source: resumeBuilderVersionSourceEnum("source")
+      .notNull()
+      .default("manual"),
     vacancyId: uuid("vacancy_id").references(() => vacancies.id, {
       onDelete: "set null",
     }),
@@ -573,6 +623,3 @@ export const resumeBuilderExports = pgTable(
     index("resume_builder_exports_document_idx").on(table.documentId),
   ]
 );
-
-export type Vacancy = typeof vacancies.$inferSelect;
-export type NewVacancy = typeof vacancies.$inferInsert;
