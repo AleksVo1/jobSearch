@@ -31,6 +31,8 @@ import {
 } from "@/server/services/vacancy-library-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
+const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export default async function VacancyDetailsPage({
   params,
 }: {
@@ -49,6 +51,7 @@ export default async function VacancyDetailsPage({
   }
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
+  const isNew = Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
 
   async function saveAction() {
     "use server";
@@ -88,6 +91,7 @@ export default async function VacancyDetailsPage({
           <CardHeader className="gap-4">
             <div className="flex flex-wrap gap-2">
               <Badge variant="secondary">{vacancy.source}</Badge>
+              {isNew ? <Badge className="bg-emerald-500 text-white hover:bg-emerald-500">New</Badge> : null}
               <Badge variant="secondary">{vacancy.qaType}</Badge>
               <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
               <Badge variant="secondary">{vacancy.workFormat}</Badge>
