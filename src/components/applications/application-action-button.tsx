@@ -43,7 +43,7 @@ export function ApplicationActionButton({
   application,
   className,
   tone = "default",
-  editLabel = "Edit Application",
+  editLabel = "Edit",
 }: {
   vacancyId: string;
   application?: ApplicationButtonState | null;
@@ -56,9 +56,13 @@ export function ApplicationActionButton({
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isRemoving, setIsRemoving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [currentApplication, setCurrentApplication] = React.useState<ApplicationButtonState | null>(
+    application ?? null
+  );
   const [formState, setFormState] = React.useState(() => buildInitialFormState(application));
 
   React.useEffect(() => {
+    setCurrentApplication(application ?? null);
     setFormState(buildInitialFormState(application));
   }, [application]);
 
@@ -75,17 +79,46 @@ export function ApplicationActionButton({
         body: JSON.stringify({
           vacancyId,
           applicationDate: toIsoDate(formState.applicationDate),
-          responseStatus: formState.responseStatus,
+          responseStatus: formState.responseStatus || undefined,
           responseDate: formState.responseDate ? toIsoDate(formState.responseDate) : null,
           notes: formState.notes || null,
         }),
       });
 
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            error?: string;
+            application?: {
+              vacancyId: string;
+              applicationDate: string;
+              responseStatus: ApplicationResponseStatus;
+              responseDate: string | null;
+              notes: string | null;
+            } | null;
+          }
+        | null;
+
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
         throw new Error(payload?.error ?? "Could not save application.");
       }
 
+      setCurrentApplication(
+        payload?.application
+          ? {
+              vacancyId: payload.application.vacancyId,
+              applicationDate: payload.application.applicationDate,
+              responseStatus: payload.application.responseStatus,
+              responseDate: payload.application.responseDate,
+              notes: payload.application.notes,
+            }
+          : {
+              vacancyId,
+              applicationDate: toIsoDate(formState.applicationDate),
+              responseStatus: formState.responseStatus,
+              responseDate: formState.responseDate ? toIsoDate(formState.responseDate) : null,
+              notes: formState.notes || null,
+            }
+      );
       setOpen(false);
       router.refresh();
     } catch (requestError) {
@@ -115,6 +148,8 @@ export function ApplicationActionButton({
         throw new Error(payload?.error ?? "Could not remove application.");
       }
 
+      setCurrentApplication(null);
+      setFormState(buildInitialFormState(null));
       setOpen(false);
       router.refresh();
     } catch (requestError) {
@@ -126,12 +161,7 @@ export function ApplicationActionButton({
     }
   };
 
-  const appliedLabel =
-    editLabel === "Edit Application"
-      ? `Applied · ${format(new Date(application?.applicationDate ?? new Date().toISOString()), "dd MMM yyyy")}`
-      : editLabel;
-
-  const trigger = application ? (
+  const trigger = currentApplication ? (
     <Button
       type="button"
       variant={tone === "inverted" ? "outline" : "secondary"}
@@ -145,7 +175,9 @@ export function ApplicationActionButton({
       )}
     >
       <PencilLineIcon data-icon="inline-start" />
-      {appliedLabel}
+      {editLabel === "Edit"
+        ? "Applied"
+        : `Applied · ${format(new Date(currentApplication.applicationDate), "dd MMM yyyy")}`}
     </Button>
   ) : (
     <Button
@@ -173,10 +205,10 @@ export function ApplicationActionButton({
           <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl">
             <div className="border-b border-slate-200 px-6 py-5">
               <h3 className="text-lg font-semibold text-slate-950">
-                {application ? "Edit Application" : "Add Application"}
+                {currentApplication ? "Edit Application" : "Add Application"}
               </h3>
               <p className="mt-1 text-sm text-slate-600">
-                Track your application after submitting it on the original site.
+                Add an application with a date first, then update status, response date, or notes later.
               </p>
             </div>
 
@@ -220,6 +252,7 @@ export function ApplicationActionButton({
                     </option>
                   ))}
                 </select>
+                <span className="text-xs text-slate-500">Optional. Default: No response yet.</span>
               </label>
 
               <label className="grid gap-2 text-sm">
@@ -235,6 +268,7 @@ export function ApplicationActionButton({
                   }
                   className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
                 />
+                <span className="text-xs text-slate-500">Optional.</span>
               </label>
 
               <label className="grid gap-2 text-sm">
@@ -249,14 +283,14 @@ export function ApplicationActionButton({
                   }
                   rows={4}
                   className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
-                  placeholder="Add recruiter notes, salary expectations, next steps, or follow-up reminders..."
+                  placeholder="Optional notes, recruiter updates, next steps, follow-up reminders..."
                 />
               </label>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
               <div>
-                {application ? (
+                {currentApplication ? (
                   <Button
                     type="button"
                     variant="ghost"
@@ -291,7 +325,7 @@ export function ApplicationActionButton({
                   {isSubmitting ? (
                     <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
                   ) : null}
-                  {application ? "Save Changes" : "Add Application"}
+                  {currentApplication ? "Save Changes" : "Add Application"}
                 </Button>
               </div>
             </div>
