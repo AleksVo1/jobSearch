@@ -5,7 +5,7 @@ import { ApplicationActionButton } from "@/components/applications/application-a
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   applicationStatusMeta,
@@ -158,16 +158,6 @@ export default async function ApplicationsPage({
     count: filtered.filter((item) => item.responseStatus === key).length,
   }));
   const totalOutcomes = outcomeEntries.reduce((sum, item) => sum + item.count, 0);
-
-  const queryWithout = (next: Record<string, string>) => {
-    const query = new URLSearchParams();
-    if (next.search) query.set("search", next.search);
-    if (next.status && next.status !== "all") query.set("status", next.status);
-    if (next.source && next.source !== "all") query.set("source", next.source);
-    if (next.workFormat && next.workFormat !== "all") query.set("workFormat", next.workFormat);
-    const value = query.toString();
-    return value ? `/applications?${value}` : "/applications";
-  };
 
   if (allApplications.length === 0) {
     return (
@@ -322,11 +312,11 @@ export default async function ApplicationsPage({
               <option value="hybrid">Hybrid</option>
               <option value="office">Office</option>
             </select>
+            <div className="lg:col-span-4 flex flex-wrap gap-2">
+              <Button type="submit" size="sm">Apply Filters</Button>
+              <Link href="/applications" className={buttonVariants({ variant: "outline", size: "sm" })}>Clear Filters</Link>
+            </div>
           </form>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={queryWithout({ search, status, source, workFormat })} className={buttonVariants({ size: "sm" })}>Apply Filters</Link>
-            <Link href="/applications" className={buttonVariants({ variant: "outline", size: "sm" })}>Clear Filters</Link>
-          </div>
         </CardContent>
       </Card>
 
@@ -380,7 +370,7 @@ export default async function ApplicationsPage({
                                 notes: item.notes,
                               }}
                             />
-                            <Link href={`/vacancies/${item.vacancyId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Open Vacancy</Link>
+                            <a href={item.vacancy.vacancyUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>Open Vacancy</a>
                           </div>
                         </td>
                       </tr>
