@@ -3,8 +3,8 @@ import Link from "next/link";
 import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
-  BookmarkIcon,
   BookmarkCheckIcon,
+  BookmarkIcon,
   Building2Icon,
   ChevronDownIcon,
   Clock3Icon,
@@ -109,7 +109,7 @@ export function VacancyCardWithActions({
       {isSaved ? (
         <form action={unsaveAction}>
           <input type="hidden" name="id" value={vacancy.id} />
-          <Button type="submit" variant="outline" size="sm">
+          <Button type="submit" variant="outline" size="sm" aria-label="Remove vacancy from saved jobs">
             <BookmarkCheckIcon data-icon="inline-start" />
             Saved
           </Button>
@@ -118,7 +118,7 @@ export function VacancyCardWithActions({
         saveAction && (
           <form action={saveAction}>
             <input type="hidden" name="id" value={vacancy.id} />
-            <Button type="submit" variant="outline" size="sm">
+            <Button type="submit" variant="outline" size="sm" aria-label="Save vacancy">
               <BookmarkIcon data-icon="inline-start" />
               Save Job
             </Button>
@@ -129,7 +129,7 @@ export function VacancyCardWithActions({
       {isHidden ? (
         <form action={unhideAction}>
           <input type="hidden" name="id" value={vacancy.id} />
-          <Button type="submit" variant="ghost" size="sm">
+          <Button type="submit" variant="ghost" size="sm" aria-label="Unhide vacancy">
             <EyeIcon data-icon="inline-start" />
             Unhide
           </Button>
@@ -138,7 +138,7 @@ export function VacancyCardWithActions({
         hideAction && (
           <form action={hideAction}>
             <input type="hidden" name="id" value={vacancy.id} />
-            <Button type="submit" variant="ghost" size="sm">
+            <Button type="submit" variant="ghost" size="sm" aria-label="Hide vacancy">
               <EyeOffIcon data-icon="inline-start" />
               Not a fit
             </Button>
@@ -172,59 +172,61 @@ function VacancyCardBase({
     : "No description provided yet.";
 
   return (
-    <Card className="overflow-hidden border-none bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.96))] shadow-sm ring-1 ring-slate-200/80">
-      <CardHeader className="gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <CardTitle className="text-lg leading-tight text-slate-950">
-            <Link
-              href={`/vacancies/${vacancy.id}`}
-              className="hover:underline"
-            >
-              {vacancy.title}
-            </Link>
-          </CardTitle>
-          <div
-            className={cn(
-              "inline-flex shrink-0 flex-col items-start rounded-full px-2.5 py-1 text-xs font-medium",
-              matchQuality.className
-            )}
-          >
-            <span className="inline-flex items-center gap-1">
-              <RadarIcon className="size-3.5" />
+    <Card className="overflow-hidden border border-white/80 bg-white/88 shadow-sm backdrop-blur-sm transition-transform hover:-translate-y-0.5 hover:shadow-md">
+      <CardHeader className="gap-4 pb-4">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">
+                {formatSourceLabel(vacancy.source)}
+              </Badge>
+              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">
+                {formatBadgeValue(vacancy.qaType)}
+              </Badge>
+              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">
+                {formatBadgeValue(vacancy.experienceLevel)}
+              </Badge>
+              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">
+                {formatBadgeValue(vacancy.workFormat)}
+              </Badge>
+            </div>
+            <CardTitle className="text-xl leading-tight text-slate-950">
+              <Link href={`/vacancies/${vacancy.id}`} className="hover:underline">
+                {vacancy.title}
+              </Link>
+            </CardTitle>
+            <div className="grid gap-3 text-sm text-slate-600 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="inline-flex items-center gap-2">
+                <Building2Icon className="size-4 text-slate-500" />
+                <span>{vacancy.companyName}</span>
+              </div>
+              <div className="inline-flex items-center gap-2">
+                <MapPinIcon className="size-4 text-slate-500" />
+                <span>{vacancy.locationNormalized ?? "Location not specified"}</span>
+              </div>
+              <div className="inline-flex items-center gap-2">
+                <Clock3Icon className="size-4 text-slate-500" />
+                <span>{publishedAt ? format(publishedAt, "dd MMM yyyy") : "Date not specified"}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className={cn("inline-flex min-w-[154px] shrink-0 flex-col rounded-[1.4rem] px-4 py-3 text-sm font-medium", matchQuality.className)}>
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <RadarIcon className="size-4" />
               Resume Match: {displayScore}%
             </span>
-            <span>{matchQuality.label}</span>
+            <span className="mt-1 text-xs uppercase tracking-[0.18em]">
+              {matchQuality.label}
+            </span>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="space-y-4 pt-0">
-        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-white/80 px-4 py-4">
-          <div className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-3">
-            <div className="inline-flex items-center gap-2">
-              <Building2Icon className="size-4 text-slate-500" />
-              <span>{vacancy.companyName}</span>
-            </div>
-            <div className="inline-flex items-center gap-2">
-              <MapPinIcon className="size-4 text-slate-500" />
-              <span>{vacancy.locationNormalized ?? "Location not specified"}</span>
-            </div>
-            <div className="inline-flex items-center gap-2">
-              <Clock3Icon className="size-4 text-slate-500" />
-              <span>{publishedAt ? format(publishedAt, "dd MMM yyyy") : "Date not specified"}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Badge>{formatSourceLabel(vacancy.source)}</Badge>
-            <Badge variant="outline">{formatBadgeValue(vacancy.qaType)}</Badge>
-            <Badge variant="outline">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
-            <Badge variant="outline">{formatBadgeValue(vacancy.workFormat)}</Badge>
-          </div>
-
-          <div className="text-sm font-medium text-slate-700">{salaryText}</div>
-
-          <p className="text-sm leading-6 text-slate-600">
+        <div className="rounded-[1.5rem] border border-slate-200/70 bg-slate-50/80 px-4 py-4">
+          <div className="text-sm font-medium text-slate-800">{salaryText}</div>
+          <p className="mt-3 text-sm leading-6 text-slate-600">
             {descriptionPreview}
             {vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 220
               ? "..."
@@ -232,7 +234,7 @@ function VacancyCardBase({
           </p>
         </div>
 
-        <details className="rounded-xl border border-slate-200/80 bg-white/70">
+        <details className="rounded-[1.5rem] border border-slate-200/80 bg-white/70">
           <summary className="flex list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-slate-900">
             <span>Vacancy details</span>
             <ChevronDownIcon className="size-4 text-slate-500 transition-transform details-open:rotate-180" />
@@ -258,18 +260,17 @@ function VacancyCardBase({
 
             <div className="text-sm text-slate-600">{salaryText}</div>
 
-            <p className="leading-6">
-              {vacancy.description || "No description provided yet."}
-            </p>
+            <p className="leading-6">{vacancy.description || "No description provided yet."}</p>
           </div>
         </details>
       </CardContent>
 
-      <CardFooter className="justify-end">
+      <CardFooter className="justify-end pt-0">
         <div className="flex flex-wrap items-center justify-end gap-2">
           {actions}
           <Link
             href={`/vacancies/${vacancy.id}`}
+            aria-label="Open vacancy details"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             View Details
@@ -278,6 +279,7 @@ function VacancyCardBase({
             href={vacancy.vacancyUrl}
             target="_blank"
             rel="noreferrer"
+            aria-label="Open vacancy"
             className={buttonVariants({ size: "sm" })}
           >
             Open Vacancy
