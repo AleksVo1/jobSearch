@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 
+import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { hideVacancy, listHiddenVacancies, listSavedVacancyIds, saveVacancy, unhideVacancy } from "@/server/services/vacancy-library-service";
+import {
+  listApplicationsByVacancyIds,
+} from "@/server/services/application-service";
+import { hideVacancy, listHiddenVacancies, unhideVacancy } from "@/server/services/vacancy-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,21 +18,12 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
   const visibleLimit = Number.isFinite(limitParam) ? Math.max(10, Math.min(limitParam, 100)) : 10;
 
-  const [allItems, savedIds] = await Promise.all([listHiddenVacancies(), listSavedVacancyIds()]);
+  const allItems = await listHiddenVacancies();
   const hasMore = allItems.length > visibleLimit;
   const items = hasMore ? allItems.slice(0, visibleLimit) : allItems;
+  const applicationsMap = await listApplicationsByVacancyIds(items.map((item) => item.id));
 
   const buildUrl = (nextLimit: number) => `/hidden?limit=${nextLimit}`;
-
-  async function saveAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await saveVacancy(id);
-    revalidatePath("/saved");
-    revalidatePath("/hidden");
-    revalidatePath(`/vacancies/${id}`);
-  }
 
   async function hideAction(formData: FormData) {
     "use server";
@@ -64,9 +59,37 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
       </section>
 
       <section className="grid gap-4">
-        {items.length > 0 ? items.map((vacancy) => (
-          <VacancyCardWithActions key={vacancy.id} vacancy={vacancy} isSaved={savedIds.includes(vacancy.id)} isHidden saveAction={saveAction} hideAction={hideAction} unhideAction={unhideAction} />
-        )) : (
+        {items.length > 0 ? items.map((vacancy) => {
+          const application = applicationsMap.get(vacancy.id);
+          return (
+            <VacancyCardWithActions
+              key={vacancy.id}
+              vacancy={vacancy}
+              application={application ? {
+                vacancyId: application.vacancyId,
+                applicationDate: application.applicationDate.toISOString(),
+                responseStatus: application.responseStatus,
+                responseDate: application.responseDate?.toISOString() ?? null,
+                notes: application.notes,
+              } : null}
+              applicationAction={
+                <ApplicationActionButton
+                  vacancyId={vacancy.id}
+                  application={application ? {
+                    vacancyId: application.vacancyId,
+                    applicationDate: application.applicationDate.toISOString(),
+                    responseStatus: application.responseStatus,
+                    responseDate: application.responseDate?.toISOString() ?? null,
+                    notes: application.notes,
+                  } : null}
+                />
+              }
+              isHidden
+              hideAction={hideAction}
+              unhideAction={unhideAction}
+            />
+          );
+        }) : (
           <Card>
             <CardHeader>
               <CardTitle>No hidden vacancies</CardTitle>
