@@ -5,6 +5,7 @@ import { getCoverLetterForVacancy } from "@/server/services/cover-letter-service
 
 const requestSchema = z.object({
   vacancyId: z.string().uuid(),
+  force: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -16,7 +17,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await getCoverLetterForVacancy(parsed.data.vacancyId);
+    const result = await getCoverLetterForVacancy(parsed.data.vacancyId, {
+      force: parsed.data.force ?? false,
+    });
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
