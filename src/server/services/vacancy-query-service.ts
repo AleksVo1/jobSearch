@@ -1,3 +1,5 @@
+import { randomUUID, createHash } from "node:crypto";
+
 import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import {
@@ -32,6 +34,61 @@ function isMissingVacanciesTableError(error: unknown) {
 
 function isSupportedSource(source: string): source is VacancySource {
   return vacancySources.includes(source as VacancySource);
+}
+
+export async function createManualVacancy(input: {
+  title: string;
+  companyName: string;
+  vacancyUrl?: string | null;
+  source?: VacancySource;
+  workFormat?: WorkFormat;
+  description?: string | null;
+}) {
+  const db = getDb();
+  const now = new Date();
+  const source = input.source ?? "jooble";
+  const title = input.title.trim();
+  const companyName = input.companyName.trim();
+  const description = input.description?.trim() || "Manually added application.";
+  const vacancyUrl = input.vacancyUrl?.trim() || `https://manual.local/vacancies/${randomUUID()}`;
+  const externalId = `manual-${randomUUID()}`;
+  const contentHash = createHash("sha256")
+    .update([source, externalId, title, companyName, vacancyUrl].join("|"))
+    .digest("hex");
+
+  const [vacancy] = await db
+    .insert(vacancies)
+    .values({
+      source,
+      externalId,
+      title,
+      companyName,
+      description,
+      vacancyUrl,
+      originalSourceUrl: null,
+      locationRaw: null,
+      locationNormalized: null,
+      salaryMin: null,
+      salaryMax: null,
+      salaryCurrency: null,
+      employmentType: null,
+      qaType: "unknown",
+      experienceLevel: "unknown",
+      workFormat: input.workFormat ?? "unknown",
+      technologies: [],
+      relevanceScore: 0,
+      isRelevant: false,
+      contentHash,
+      publishedAt: now,
+      discoveredAt: now,
+      sourcePayload: {
+        kind: "manual_application",
+      },
+      updatedAt: now,
+    })
+    .returning();
+
+  return vacancy ?? null;
 }
 
 export async function listVacancies(filters: VacancyListFilters = {}) {
