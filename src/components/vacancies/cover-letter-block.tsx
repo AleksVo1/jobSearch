@@ -2,9 +2,16 @@
 
 import * as React from "react";
 import { useTransition } from "react";
-import { ClipboardCheckIcon, CopyIcon, FilePenLineIcon, LoaderCircleIcon } from "lucide-react";
+import {
+  ClipboardCheckIcon,
+  CopyIcon,
+  FilePenLineIcon,
+  LanguagesIcon,
+  LoaderCircleIcon,
+} from "lucide-react";
 
 import type { CoverLetterResult } from "@/features/ai/cover-letter";
+import type { CoverLetterTranslationResult } from "@/features/ai/cover-letter-translation";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,7 +43,9 @@ export function CoverLetterBlock({
 }) {
   const [isPending, startTransition] = useTransition();
   const [isCopying, startCopyTransition] = useTransition();
+  const [isTranslating, startTranslationTransition] = useTransition();
   const [letter, setLetter] = React.useState(initialLetter);
+  const [translation, setTranslation] = React.useState<CoverLetterTranslationResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
 
@@ -70,11 +79,51 @@ export function CoverLetterBlock({
           coverLetterId: payload.coverLetterId ?? null,
           result: payload.result,
         });
+        setTranslation(null);
       } catch (requestError) {
         setError(
           requestError instanceof Error
             ? requestError.message
             : "Cover letter request failed."
+        );
+      }
+    });
+  };
+
+  const handleTranslate = () => {
+    if (!letter) {
+      return;
+    }
+
+    startTranslationTransition(async () => {
+      setError(null);
+
+      try {
+        const response = await fetch("/api/ai/cover-letter-translation", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            subject: letter.result.subject,
+            content: letter.result.content,
+          }),
+        });
+
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string; result?: CoverLetterTranslationResult }
+          | null;
+
+        if (!response.ok || !payload?.result) {
+          throw new Error(payload?.error ?? "Cover letter translation failed.");
+        }
+
+        setTranslation(payload.result);
+      } catch (requestError) {
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Cover letter translation failed."
         );
       }
     });
@@ -131,6 +180,20 @@ export function CoverLetterBlock({
               )}
               {letter ? "Regenerate" : "Generate"}
             </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              onClick={handleTranslate}
+              disabled={!letter || isTranslating}
+              aria-label={translation ? "Translate cover letter again" : "Translate cover letter to Ukrainian"}
+              title={translation ? "Translate again" : "Translate to Ukrainian"}
+            >
+              {isTranslating ? (
+                <LoaderCircleIcon className="animate-spin" />
+              ) : (
+                <LanguagesIcon />
+              )}
+            </Button>
             <Button variant="outline" onClick={handleCopy} disabled={!letter || isCopying}>
               {isCopying ? (
                 <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
@@ -186,13 +249,43 @@ export function CoverLetterBlock({
             </Card>
 
             <Card size="sm">
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between gap-3">
                 <CardTitle>Letter</CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={handleTranslate}
+                  disabled={isTranslating}
+                  aria-label={translation ? "Translate cover letter again" : "Translate cover letter to Ukrainian"}
+                  title={translation ? "Translate again" : "Translate to Ukrainian"}
+                >
+                  {isTranslating ? (
+                    <LoaderCircleIcon className="animate-spin" />
+                  ) : (
+                    <LanguagesIcon />
+                  )}
+                </Button>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-4">
                 <div className="rounded-lg border bg-white px-4 py-4 text-sm leading-7 whitespace-pre-wrap">
                   {letter.result.content}
                 </div>
+
+                {translation ? (
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-4">
+                    <div className="mb-2 text-sm font-medium text-slate-900">
+                      AI translation to Ukrainian
+                    </div>
+                    <p className="mb-3 text-sm text-slate-600">{translation.summary}</p>
+                    <div className="mb-3 rounded-lg border border-sky-200/80 bg-white/80 px-3 py-2 text-sm font-medium text-slate-900">
+                      {translation.translatedSubject}
+                    </div>
+                    <div className="text-sm leading-7 whitespace-pre-wrap text-slate-800">
+                      {translation.translatedContent}
+                    </div>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           </>
