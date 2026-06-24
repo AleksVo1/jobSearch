@@ -3,9 +3,8 @@ import { desc, eq } from "drizzle-orm";
 import type { ResumeFileType } from "@/features/resume/types";
 import { getDb } from "@/lib/db";
 import { resumes } from "@/lib/db/schema";
+import { resolveOwnerKey } from "@/server/services/owner-key-service";
 import { extractTextFromResumeBuffer } from "@/server/services/resume-text-extractor-service";
-
-const DEFAULT_OWNER_KEY = "default";
 
 function isMissingResumesTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -18,14 +17,15 @@ function isMissingResumesTableError(error: unknown) {
   );
 }
 
-export async function listResumes(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listResumes(ownerKey?: string) {
   const db = getDb();
+  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     return await db
       .select()
       .from(resumes)
-      .where(eq(resumes.ownerKey, ownerKey))
+      .where(eq(resumes.ownerKey, resolvedOwnerKey))
       .orderBy(desc(resumes.createdAt))
       .limit(20);
   } catch (error) {
@@ -46,7 +46,7 @@ export async function saveUploadedResume(input: {
   ownerKey?: string;
 }) {
   const db = getDb();
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const resolvedOwnerKey = await resolveOwnerKey(input.ownerKey);
 
   try {
     return await db.transaction(async (tx) => {
@@ -56,12 +56,12 @@ export async function saveUploadedResume(input: {
           isActive: false,
           updatedAt: new Date(),
         })
-        .where(eq(resumes.ownerKey, ownerKey));
+        .where(eq(resumes.ownerKey, resolvedOwnerKey));
 
       const [created] = await tx
         .insert(resumes)
         .values({
-          ownerKey,
+          ownerKey: resolvedOwnerKey,
           fileName: input.fileName,
           fileType: input.fileType,
           fileUrl: input.fileUrl,
@@ -83,13 +83,14 @@ export async function saveUploadedResume(input: {
   }
 }
 
-export async function getActiveResume(ownerKey = DEFAULT_OWNER_KEY) {
+export async function getActiveResume(ownerKey?: string) {
   const items = await listResumes(ownerKey);
   return items.find((item) => item.isActive) ?? null;
 }
 
-export async function getResumeById(id: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function getResumeById(id: string, ownerKey?: string) {
   const db = getDb();
+  const resolvedOwnerKey = await resolveOwnerKey(ownerKey);
 
   try {
     const [resume] = await db
@@ -98,7 +99,7 @@ export async function getResumeById(id: string, ownerKey = DEFAULT_OWNER_KEY) {
       .where(eq(resumes.id, id))
       .limit(1);
 
-    if (!resume || resume.ownerKey !== ownerKey) {
+    if (!resume || resume.ownerKey !== resolvedOwnerKey) {
       return null;
     }
 
