@@ -5,10 +5,8 @@ import { formatDistanceToNow } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { runArbeitnowSync } from "@/server/cron/run-arbeitnow-sync";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
-import { runGreenhouseSync } from "@/server/cron/run-greenhouse-sync";
 import { runJoobleSync } from "@/server/cron/run-jooble-sync";
 import { listRecentParserRuns, listSourceStatuses } from "@/server/services/source-monitoring-service";
 
@@ -60,9 +58,7 @@ export default async function SettingsPage({
 
     try {
       if (source === "jooble") await runJoobleSync({ triggerType: "manual" });
-      if (source === "arbeitnow") await runArbeitnowSync({ triggerType: "manual" });
       if (source === "dou") await runDouSync({ triggerType: "manual" });
-      if (source === "greenhouse") await runGreenhouseSync({ triggerType: "manual" });
       if (source === "djinni") await runDjinniSync({ triggerType: "manual" });
 
       revalidatePath("/sources");
@@ -70,13 +66,8 @@ export default async function SettingsPage({
       revalidatePath("/dashboard");
       revalidatePath("/vacancies");
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Manual sync failed";
-      redirect(
-        `/settings?status=error&message=${encodeURIComponent(
-          `${source}: ${errorMessage}`
-        )}`
-      );
+      const errorMessage = error instanceof Error ? error.message : "Manual sync failed";
+      redirect(`/settings?status=error&message=${encodeURIComponent(`${source}: ${errorMessage}`)}`);
     }
 
     redirect(`/settings?status=success&message=${encodeURIComponent(`${source} updated`)}`);
@@ -115,9 +106,7 @@ export default async function SettingsPage({
                 {automaticSyncConfigured ? "Active" : "Not Set Up"}
               </Badge>
               {AUTOMATIC_SYNC_TIMES.map((time) => (
-                <Badge key={time} variant="outline">
-                  {time}
-                </Badge>
+                <Badge key={time} variant="outline">{time}</Badge>
               ))}
             </div>
             <p className="text-muted-foreground">
@@ -138,34 +127,26 @@ export default async function SettingsPage({
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {sources
-              .filter((source) => source.mode !== "planned")
-              .map((source) => (
-                <div
-                  key={source.source}
-                  className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 md:flex-row md:items-center md:justify-between"
-                >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap gap-2">
-                      <Badge>{source.name}</Badge>
-                      <Badge variant="outline">{formatSourceStateLabel(source.state)}</Badge>
-                      <Badge variant={source.configured ? "secondary" : "outline"}>
-                        {formatSetupLabel(source.configured)}
-                      </Badge>
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      {source.description}
-                    </div>
+            {sources.filter((source) => source.mode !== "planned").map((source) => (
+              <div
+                key={source.source}
+                className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 md:flex-row md:items-center md:justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Badge>{source.name}</Badge>
+                    <Badge variant="outline">{formatSourceStateLabel(source.state)}</Badge>
+                    <Badge variant={source.configured ? "secondary" : "outline"}>{formatSetupLabel(source.configured)}</Badge>
                   </div>
-
-                  <form action={runSourceAction}>
-                    <input type="hidden" name="source" value={source.source} />
-                    <Button type="submit" variant="outline">
-                      Sync {source.name}
-                    </Button>
-                  </form>
+                  <div className="text-sm text-muted-foreground">{source.description}</div>
                 </div>
-              ))}
+
+                <form action={runSourceAction}>
+                  <input type="hidden" name="source" value={source.source} />
+                  <Button type="submit" variant="outline">Sync {source.name}</Button>
+                </form>
+              </div>
+            ))}
           </CardContent>
         </Card>
       </section>
