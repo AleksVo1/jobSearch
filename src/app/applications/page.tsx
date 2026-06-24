@@ -368,73 +368,77 @@ export default async function ApplicationsPage({
       />
 
       <Card>
-        <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <CardHeader>
           <div>
             <CardTitle>Applications Table</CardTitle>
             <CardDescription>Edit or remove applications manually at any time.</CardDescription>
           </div>
-          <ManualApplicationButton />
         </CardHeader>
         <CardContent>
           {filtered.length > 0 ? (
             <>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-left text-slate-500">
-                      <th className="px-3 py-3 font-medium">Job Title</th>
-                      <th className="px-3 py-3 font-medium">Company</th>
-                      <th className="px-3 py-3 font-medium">Source</th>
-                      <th className="px-3 py-3 font-medium">Resume Match</th>
-                      <th className="px-3 py-3 font-medium">Application Date</th>
-                      <th className="px-3 py-3 font-medium">Response Status</th>
-                      <th className="px-3 py-3 font-medium">Response Date</th>
-                      <th className="px-3 py-3 font-medium">Notes</th>
-                      <th className="px-3 py-3 font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleApplications.map((item) => {
-                      const match = matches.get(item.vacancyId);
-                      return (
-                        <tr key={item.id} className="border-b border-slate-100 align-top">
-                          <td className="px-3 py-3 font-medium text-slate-900">
-                            <a
-                              href={item.vacancy.vacancyUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="transition hover:text-slate-700 hover:underline"
-                            >
-                              {item.vacancy.title}
-                            </a>
-                          </td>
-                          <td className="px-3 py-3 text-slate-600">{item.vacancy.companyName}</td>
-                          <td className="px-3 py-3 text-slate-600">{formatSource(item.vacancy.source)}</td>
-                          <td className="px-3 py-3 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
-                          <td className="px-3 py-3 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
-                          <td className="px-3 py-3"><ApplicationStatusBadge status={item.responseStatus} /></td>
-                          <td className="px-3 py-3 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
-                          <td className="max-w-[240px] px-3 py-3 text-slate-600">{item.notes?.trim() || "—"}</td>
-                          <td className="px-3 py-3">
-                            <div className="flex flex-wrap gap-2">
-                              <ApplicationActionButton
-                                vacancyId={item.vacancyId}
-                                editLabel="Edit"
-                                application={{
-                                  vacancyId: item.vacancyId,
-                                  applicationDate: item.applicationDate.toISOString(),
-                                  responseStatus: item.responseStatus,
-                                  responseDate: item.responseDate?.toISOString() ?? null,
-                                  notes: item.notes,
-                                }}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="mb-4 flex justify-end">
+                <ManualApplicationButton />
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-slate-200">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-left text-slate-900">
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Job Title</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Company</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Source</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Resume Match</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Application Date</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Response Status</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Response Date</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Notes</th>
+                        <th className="border-b border-slate-200 px-3 py-3 font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleApplications.map((item) => {
+                        const match = matches.get(item.vacancyId);
+                        return (
+                          <tr key={item.id} className="align-top">
+                            <td className="border-b border-r border-slate-200 px-3 py-3 font-medium text-slate-900">
+                              <a
+                                href={item.vacancy.vacancyUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="transition hover:text-slate-700 hover:underline"
+                              >
+                                {item.vacancy.title}
+                              </a>
+                            </td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.vacancy.companyName}</td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{formatSource(item.vacancy.source)}</td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3"><ApplicationStatusBadge status={item.responseStatus} /></td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
+                            <td className="max-w-[240px] border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.notes?.trim() || "—"}</td>
+                            <td className="border-b border-slate-200 px-3 py-3">
+                              <div className="flex flex-wrap gap-2">
+                                <ApplicationActionButton
+                                  vacancyId={item.vacancyId}
+                                  editLabel="Edit"
+                                  application={{
+                                    vacancyId: item.vacancyId,
+                                    applicationDate: item.applicationDate.toISOString(),
+                                    responseStatus: item.responseStatus,
+                                    responseDate: item.responseDate?.toISOString() ?? null,
+                                    notes: item.notes,
+                                  }}
+                                />
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
               {hasMore ? (
                 <div className="flex justify-center pt-4">

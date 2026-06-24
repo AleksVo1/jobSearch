@@ -73,10 +73,6 @@ function FilterSelect({
   const rootRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
-    setSelected(initialValue);
-  }, [initialValue]);
-
-  React.useEffect(() => {
     if (!open) return;
 
     const handlePointerDown = (event: MouseEvent) => {
@@ -200,22 +196,15 @@ export function VacancyFilters({
   );
 
   return (
-    <>
-      <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:hidden">
-        <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
-          <span>{mobileSummaryLabel}</span>
-          <SlidersHorizontalIcon className="size-4 text-slate-500" />
-        </summary>
-        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {filterControls}
-          {filterFooter}
-        </form>
-      </details>
-
-      <form className="hidden grid-cols-12 gap-2.5 rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:grid lg:items-end">
+    <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm">
+      <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
+        <span>{mobileSummaryLabel}</span>
+        <SlidersHorizontalIcon className="size-4 text-slate-500" />
+      </summary>
+      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:gap-2.5 lg:items-end">
         {filterControls}
         {filterFooter}
       </form>
-    </>
+    </details>
   );
 }

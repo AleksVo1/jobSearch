@@ -133,25 +133,18 @@ export function ApplicationsFilters({
   );
 
   return (
-    <>
-      <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:hidden">
-        <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
-          <span>{mobileSummaryLabel}</span>
-          <SlidersHorizontalIcon className="size-4 text-slate-500" />
-        </summary>
-        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" action="/applications">
-          {filterControls}
-          {filterFooter}
-        </form>
-      </details>
-
+    <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm">
+      <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
+        <span>{mobileSummaryLabel}</span>
+        <SlidersHorizontalIcon className="size-4 text-slate-500" />
+      </summary>
       <form
-        className="hidden grid-cols-[minmax(0,2.1fr)_repeat(3,minmax(10rem,1fr))] gap-3 rounded-[1.25rem] border border-slate-200 bg-white/92 p-4 shadow-sm lg:grid lg:items-end"
+        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2.1fr)_repeat(3,minmax(10rem,1fr))] lg:items-end"
         action="/applications"
       >
         {filterControls}
         {filterFooter}
       </form>
-    </>
+    </details>
   );
 }

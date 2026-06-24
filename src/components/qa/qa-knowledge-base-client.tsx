@@ -561,150 +561,152 @@ export function QaKnowledgeBaseClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-left text-slate-500">
-                      <th className="px-3 py-3 font-medium">Question</th>
-                      <th className="px-3 py-3 font-medium">Category</th>
-                      <th className="px-3 py-3 font-medium">Level</th>
-                      <th className="px-3 py-3 font-medium">Status</th>
-                      <th className="px-3 py-3 text-center font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleQuestions.map((item) => {
-                      const isBusy = busyId === item.id;
+              <div className="overflow-hidden rounded-2xl border border-slate-200">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-left text-slate-900">
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Question</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Category</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Level</th>
+                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Status</th>
+                        <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleQuestions.map((item) => {
+                        const isBusy = busyId === item.id;
 
-                      return (
-                        <Fragment key={item.id}>
-                          <tr className="border-b border-slate-100 align-top">
-                            <td className="max-w-[440px] px-3 py-3">
-                              <div className="font-medium text-slate-900">{item.question}</div>
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                                  {qaLanguageLabels[item.language]}
-                                </Badge>
-                                {item.answer?.model && item.answer.model !== "gpt-4o-mini-2024-07-18" ? (
+                        return (
+                          <Fragment key={item.id}>
+                            <tr className="align-top">
+                              <td className="max-w-[440px] border-b border-r border-slate-200 px-3 py-3">
+                                <div className="font-medium text-slate-900">{item.question}</div>
+                                <div className="mt-2 flex flex-wrap gap-2">
                                   <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                                    {item.answer.model}
+                                    {qaLanguageLabels[item.language]}
                                   </Badge>
-                                ) : null}
-                              </div>
-                            </td>
-                            <td className="px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
-                            <td className="px-3 py-3 text-slate-600">{qaLevelLabels[item.level]}</td>
-                            <td className="px-3 py-3">
-                              <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
-                                {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
-                              </Badge>
-                            </td>
-                            <td className="px-3 py-3">
-                              <div className="relative flex justify-center">
-                                <Button
-                                  size="icon-sm"
-                                  variant="outline"
-                                  className="rounded-xl"
-                                  onClick={() =>
-                                    setActionMenuId((current) =>
-                                      current === item.id ? null : item.id
-                                    )
-                                  }
-                                >
-                                  <MoreHorizontalIcon />
-                                </Button>
-                                {actionMenuId === item.id ? (
-                                  <div className="absolute right-0 top-10 z-30 flex min-w-44 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="justify-start rounded-xl"
-                                      onClick={() => {
-                                        setActionMenuId(null);
-                                        void handleAction(item.id, "process");
-                                      }}
-                                      disabled={isBusy || item.status === "processing"}
-                                    >
-                                      {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
-                                      Process
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="justify-start rounded-xl"
-                                      onClick={() => {
-                                        setActionMenuId(null);
-                                        void handleOpenQuestion(item.id);
-                                      }}
-                                    >
-                                      <EyeIcon />
-                                      Open
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="justify-start rounded-xl"
-                                      onClick={() => {
-                                        setActionMenuId(null);
-                                        void handleAction(item.id, "regenerate");
-                                      }}
-                                      disabled={isBusy || !item.answer}
-                                    >
-                                      <RefreshCwIcon />
-                                      Regenerate
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="justify-start rounded-xl"
-                                      onClick={() => {
-                                        setActionMenuId(null);
-                                        setEditQuestionId(item.id);
-                                        setEditQuestionText(item.question);
-                                        setEditCategory(item.category);
-                                        setEditLanguage(item.language);
-                                        setEditLevel(item.level);
-                                        setEditStatus(item.status);
-                                      }}
-                                    >
-                                      <PencilLineIcon />
-                                      Edit
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="justify-start rounded-xl"
-                                      onClick={() => {
-                                        setActionMenuId(null);
-                                        void handleAction(item.id, "archive");
-                                      }}
-                                      disabled={isBusy || item.status === "archived"}
-                                    >
-                                      Archive
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
-                                      onClick={() => {
-                                        setActionMenuId(null);
-                                        void handleAction(item.id, "delete");
-                                      }}
-                                      disabled={isBusy}
-                                    >
-                                      <Trash2Icon />
-                                      Delete
-                                    </Button>
-                                  </div>
-                                ) : null}
-                              </div>
-                            </td>
-                          </tr>
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                  {item.answer?.model && item.answer.model !== "gpt-4o-mini-2024-07-18" ? (
+                                    <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
+                                      {item.answer.model}
+                                    </Badge>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
+                              <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{qaLevelLabels[item.level]}</td>
+                              <td className="border-b border-r border-slate-200 px-3 py-3">
+                                <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
+                                  {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
+                                </Badge>
+                              </td>
+                              <td className="border-b border-slate-200 px-3 py-3">
+                                <div className="relative flex justify-center">
+                                  <Button
+                                    size="icon-sm"
+                                    variant="outline"
+                                    className="rounded-xl"
+                                    onClick={() =>
+                                      setActionMenuId((current) =>
+                                        current === item.id ? null : item.id
+                                      )
+                                    }
+                                  >
+                                    <MoreHorizontalIcon />
+                                  </Button>
+                                  {actionMenuId === item.id ? (
+                                    <div className="absolute right-0 top-10 z-30 flex min-w-44 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="justify-start rounded-xl"
+                                        onClick={() => {
+                                          setActionMenuId(null);
+                                          void handleAction(item.id, "process");
+                                        }}
+                                        disabled={isBusy || item.status === "processing"}
+                                      >
+                                        {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
+                                        Process
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="justify-start rounded-xl"
+                                        onClick={() => {
+                                          setActionMenuId(null);
+                                          void handleOpenQuestion(item.id);
+                                        }}
+                                      >
+                                        <EyeIcon />
+                                        Open
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="justify-start rounded-xl"
+                                        onClick={() => {
+                                          setActionMenuId(null);
+                                          void handleAction(item.id, "regenerate");
+                                        }}
+                                        disabled={isBusy || !item.answer}
+                                      >
+                                        <RefreshCwIcon />
+                                        Regenerate
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="justify-start rounded-xl"
+                                        onClick={() => {
+                                          setActionMenuId(null);
+                                          setEditQuestionId(item.id);
+                                          setEditQuestionText(item.question);
+                                          setEditCategory(item.category);
+                                          setEditLanguage(item.language);
+                                          setEditLevel(item.level);
+                                          setEditStatus(item.status);
+                                        }}
+                                      >
+                                        <PencilLineIcon />
+                                        Edit
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="justify-start rounded-xl"
+                                        onClick={() => {
+                                          setActionMenuId(null);
+                                          void handleAction(item.id, "archive");
+                                        }}
+                                        disabled={isBusy || item.status === "archived"}
+                                      >
+                                        Archive
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
+                                        onClick={() => {
+                                          setActionMenuId(null);
+                                          void handleAction(item.id, "delete");
+                                        }}
+                                        disabled={isBusy}
+                                      >
+                                        <Trash2Icon />
+                                        Delete
+                                      </Button>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
               {hasMore ? (
                 <div className="flex justify-center pt-4">
