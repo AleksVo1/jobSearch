@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { BriefcaseBusinessIcon, LoaderCircleIcon, PencilLineIcon, Trash2Icon } from "lucide-react";
@@ -52,6 +53,7 @@ export function ApplicationActionButton({
   editLabel?: string;
 }) {
   const router = useRouter();
+  const [isMounted, setIsMounted] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isRemoving, setIsRemoving] = React.useState(false);
@@ -60,6 +62,10 @@ export function ApplicationActionButton({
     application ?? null
   );
   const [formState, setFormState] = React.useState(() => buildInitialFormState(application));
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   React.useEffect(() => {
     setCurrentApplication(application ?? null);
@@ -191,141 +197,143 @@ export function ApplicationActionButton({
     </Button>
   );
 
+  const modal = open ? (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4 py-6">
+      <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        <div className="border-b border-slate-200 px-6 py-5">
+          <h3 className="text-lg font-semibold text-slate-950">
+            {currentApplication ? "Edit Application" : "Add Application"}
+          </h3>
+          <p className="mt-1 text-sm text-slate-600">
+            Add an application with a date first, then update status, response date, or notes later.
+          </p>
+        </div>
+
+        <div className="grid gap-4 px-6 py-5">
+          {error ? (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {error}
+            </div>
+          ) : null}
+
+          <label className="grid gap-2 text-sm">
+            <span className="font-medium text-slate-800">Application Date</span>
+            <input
+              type="date"
+              value={formState.applicationDate}
+              onChange={(event) =>
+                setFormState((current) => ({
+                  ...current,
+                  applicationDate: event.target.value,
+                }))
+              }
+              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
+            />
+          </label>
+
+          <label className="grid gap-2 text-sm">
+            <span className="font-medium text-slate-800">Response Status</span>
+            <select
+              value={formState.responseStatus}
+              onChange={(event) =>
+                setFormState((current) => ({
+                  ...current,
+                  responseStatus: event.target.value as ApplicationResponseStatus,
+                }))
+              }
+              className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+            >
+              {applicationResponseStatuses.map((status) => (
+                <option key={status} value={status}>
+                  {getApplicationStatusLabel(status)}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-slate-500">Optional. Default: No response yet.</span>
+          </label>
+
+          <label className="grid gap-2 text-sm">
+            <span className="font-medium text-slate-800">Response Date</span>
+            <input
+              type="date"
+              value={formState.responseDate}
+              onChange={(event) =>
+                setFormState((current) => ({
+                  ...current,
+                  responseDate: event.target.value,
+                }))
+              }
+              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
+            />
+            <span className="text-xs text-slate-500">Optional.</span>
+          </label>
+
+          <label className="grid gap-2 text-sm">
+            <span className="font-medium text-slate-800">Notes</span>
+            <textarea
+              value={formState.notes}
+              onChange={(event) =>
+                setFormState((current) => ({
+                  ...current,
+                  notes: event.target.value,
+                }))
+              }
+              rows={4}
+              className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
+              placeholder="Optional notes, recruiter updates, next steps, follow-up reminders..."
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
+          <div>
+            {currentApplication ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  void handleRemove();
+                }}
+                disabled={isRemoving || isSubmitting}
+                className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+              >
+                {isRemoving ? (
+                  <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
+                ) : (
+                  <Trash2Icon data-icon="inline-start" />
+                )}
+                Remove Application
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                void handleSave();
+              }}
+              disabled={isSubmitting || isRemoving}
+            >
+              {isSubmitting ? (
+                <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
+              ) : null}
+              {currentApplication ? "Save Changes" : "Add Application"}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <>
       {trigger}
-      {open ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 px-4 py-6">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl">
-            <div className="border-b border-slate-200 px-6 py-5">
-              <h3 className="text-lg font-semibold text-slate-950">
-                {currentApplication ? "Edit Application" : "Add Application"}
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Add an application with a date first, then update status, response date, or notes later.
-              </p>
-            </div>
-
-            <div className="grid gap-4 px-6 py-5">
-              {error ? (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                  {error}
-                </div>
-              ) : null}
-
-              <label className="grid gap-2 text-sm">
-                <span className="font-medium text-slate-800">Application Date</span>
-                <input
-                  type="date"
-                  value={formState.applicationDate}
-                  onChange={(event) =>
-                    setFormState((current) => ({
-                      ...current,
-                      applicationDate: event.target.value,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
-                />
-              </label>
-
-              <label className="grid gap-2 text-sm">
-                <span className="font-medium text-slate-800">Response Status</span>
-                <select
-                  value={formState.responseStatus}
-                  onChange={(event) =>
-                    setFormState((current) => ({
-                      ...current,
-                      responseStatus: event.target.value as ApplicationResponseStatus,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-                >
-                  {applicationResponseStatuses.map((status) => (
-                    <option key={status} value={status}>
-                      {getApplicationStatusLabel(status)}
-                    </option>
-                  ))}
-                </select>
-                <span className="text-xs text-slate-500">Optional. Default: No response yet.</span>
-              </label>
-
-              <label className="grid gap-2 text-sm">
-                <span className="font-medium text-slate-800">Response Date</span>
-                <input
-                  type="date"
-                  value={formState.responseDate}
-                  onChange={(event) =>
-                    setFormState((current) => ({
-                      ...current,
-                      responseDate: event.target.value,
-                    }))
-                  }
-                  className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
-                />
-                <span className="text-xs text-slate-500">Optional.</span>
-              </label>
-
-              <label className="grid gap-2 text-sm">
-                <span className="font-medium text-slate-800">Notes</span>
-                <textarea
-                  value={formState.notes}
-                  onChange={(event) =>
-                    setFormState((current) => ({
-                      ...current,
-                      notes: event.target.value,
-                    }))
-                  }
-                  rows={4}
-                  className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
-                  placeholder="Optional notes, recruiter updates, next steps, follow-up reminders..."
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
-              <div>
-                {currentApplication ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void handleRemove();
-                    }}
-                    disabled={isRemoving || isSubmitting}
-                    className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
-                  >
-                    {isRemoving ? (
-                      <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
-                    ) : (
-                      <Trash2Icon data-icon="inline-start" />
-                    )}
-                    Remove Application
-                  </Button>
-                ) : null}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    void handleSave();
-                  }}
-                  disabled={isSubmitting || isRemoving}
-                >
-                  {isSubmitting ? (
-                    <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
-                  ) : null}
-                  {currentApplication ? "Save Changes" : "Add Application"}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {isMounted && modal ? createPortal(modal, document.body) : null}
     </>
   );
 }
