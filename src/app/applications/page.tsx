@@ -323,7 +323,7 @@ export default async function ApplicationsPage({
       <Card>
         <CardHeader>
           <CardTitle>Applications Table</CardTitle>
-          <CardDescription>Track submitted jobs, responses, and hiring progress.</CardDescription>
+          <CardDescription>Edit or remove applications manually at any time.</CardDescription>
         </CardHeader>
         <CardContent>
           {filtered.length > 0 ? (
