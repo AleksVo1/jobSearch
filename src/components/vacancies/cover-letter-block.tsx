@@ -180,20 +180,6 @@ export function CoverLetterBlock({
               )}
               {letter ? "Regenerate" : "Generate"}
             </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={handleTranslate}
-              disabled={!letter || isTranslating}
-              aria-label={translation ? "Translate cover letter again" : "Translate cover letter to Ukrainian"}
-              title={translation ? "Translate again" : "Translate to Ukrainian"}
-            >
-              {isTranslating ? (
-                <LoaderCircleIcon className="animate-spin" />
-              ) : (
-                <LanguagesIcon />
-              )}
-            </Button>
             <Button variant="outline" onClick={handleCopy} disabled={!letter || isCopying}>
               {isCopying ? (
                 <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
