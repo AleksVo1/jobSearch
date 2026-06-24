@@ -121,10 +121,10 @@ export default async function VacanciesPage({
           <Card className="border-none bg-[radial-gradient(circle_at_top_left,#eff6ff_0%,#dbeafe_35%,#f8fafc_100%)] ring-1 ring-sky-200/70">
             <CardHeader>
               <CardTitle className="text-3xl text-slate-950">
-                Job Feed
+                Relevant QA Vacancies
               </CardTitle>
               <CardDescription className="max-w-2xl text-slate-600">
-                Browse the latest opportunities aggregated from your connected job sources.
+                Browse QA roles from connected sources, filter by level, work format, and source, then save the most relevant opportunities.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -132,13 +132,13 @@ export default async function VacanciesPage({
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
             <Card size="sm">
               <CardHeader>
-                <CardTitle>Total relevant</CardTitle>
+                <CardTitle>Best Matches</CardTitle>
               </CardHeader>
               <CardContent className="text-3xl font-semibold">{stats.relevant}</CardContent>
             </Card>
             <Card size="sm">
               <CardHeader>
-                <CardTitle>Fresh in 24h</CardTitle>
+                <CardTitle>New Today</CardTitle>
               </CardHeader>
               <CardContent className="text-3xl font-semibold">{stats.fresh24h}</CardContent>
             </Card>

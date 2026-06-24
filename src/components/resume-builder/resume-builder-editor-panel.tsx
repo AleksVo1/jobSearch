@@ -212,7 +212,7 @@ export function ResumeBuilderEditorPanel({
         <CardHeader>
           <CardTitle>Editor</CardTitle>
           <CardDescription>
-            Fill the structured resume once, then export it as ATS Classic or Modern Two Column.
+            Build your resume section by section, keep it ATS-friendly, and export the version you need.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -437,7 +437,7 @@ export function ResumeBuilderEditorPanel({
 
       <CardSection
         title="Professional Summary"
-        description="Keep it focused on actual QA responsibilities, domains, and tools."
+        description="Write a short overview of your QA experience, tools, domains, and strongest achievements."
         icon={ScrollTextIcon}
         isOpen={sectionOpen.summary}
         onToggle={() =>
@@ -459,7 +459,7 @@ export function ResumeBuilderEditorPanel({
 
       <CardSection
         title="Skills"
-        description="Use grouped skills as plain text lists without ratings or graphics."
+        description="Group your skills by category, such as testing types, tools, programming languages, and methodologies."
         icon={ListChecksIcon}
         isOpen={sectionOpen.skills}
         onToggle={() =>
@@ -510,7 +510,7 @@ export function ResumeBuilderEditorPanel({
 
       <CardSection
         title="Work Experience"
-        description="Describe roles with dates, responsibilities, and tools actually used."
+        description="Describe your role, responsibilities, tools used, and measurable results."
         icon={BriefcaseBusinessIcon}
         isOpen={sectionOpen.experience}
         onToggle={() =>

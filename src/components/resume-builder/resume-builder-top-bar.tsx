@@ -41,7 +41,7 @@ export function ResumeBuilderTopBar({
 }) {
   const displayTitle =
     title === "Smoke ATS Resume" || title === "New ATS Resume"
-      ? "My Resume"
+      ? "Resume Builder"
       : title;
 
   return (
@@ -54,7 +54,7 @@ export function ResumeBuilderTopBar({
               <span className="truncate">{displayTitle}</span>
             </div>
             <p className="mt-1 text-sm text-slate-600">
-              Build once, preview instantly, and export the version you need.
+              Create an ATS-friendly resume, preview it instantly, and export the version you need for job applications.
             </p>
             <p className="mt-2 text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
               {saveLabel}

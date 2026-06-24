@@ -32,28 +32,32 @@ export default async function DashboardPage() {
   const stats = await getVacancyStats();
   const statusCards = [
     {
-      title: "Active Opportunities",
+      title: "Open Vacancies",
       tooltip: "Total number of open positions aggregated from your selected sources.",
       icon: DatabaseZapIcon,
       status: String(stats.total),
+      helper: "All active roles collected from connected sources.",
     },
     {
-      title: "Top Matches",
-      tooltip: "Jobs currently marked as relevant based on your active resume profile and feed filters.",
+      title: "Best Matches",
+      tooltip: "Vacancies with the strongest match to your resume based on the current relevance and match logic in the app.",
       icon: SearchCheckIcon,
       status: String(stats.relevant),
+      helper: "Vacancies with the strongest match to your resume.",
     },
     {
-      title: "Remote Friendly",
+      title: "Remote Roles",
       tooltip: "Positions offering fully remote or hybrid work environments.",
       icon: WifiIcon,
       status: String(stats.remote),
+      helper: "Jobs that support remote or hybrid work.",
     },
     {
-      title: "Added Today",
+      title: "New Today",
       tooltip: "Fresh listings parsed within the last 24 hours.",
       icon: BellRingIcon,
       status: String(stats.fresh24h),
+      helper: "Fresh vacancies added in the last 24 hours.",
     },
   ];
 
@@ -63,9 +67,9 @@ export default async function DashboardPage() {
         <section className="grid gap-4 xl:grid-cols-[1.45fr_0.95fr]">
           <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1d4ed8_58%,#60a5fa_100%)] text-white ring-0">
             <CardHeader>
-              <CardTitle className="text-3xl">Streamline Your Job Search.</CardTitle>
+              <CardTitle className="text-3xl">QA Job Search Workspace</CardTitle>
               <CardDescription className="max-w-2xl text-white/78">
-                One centralized workspace to track opportunities, analyze AI-driven match scores, and organize your applications across top tech boards.
+                Track QA vacancies from connected sources, compare them with your resume, and focus on the roles with the highest match.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -101,7 +105,7 @@ export default async function DashboardPage() {
             <CardHeader>
               <CardTitle>Overview</CardTitle>
               <CardDescription>
-                A quick view of what matters most right now.
+                A quick snapshot of your job search progress and the most relevant opportunities.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-sm text-muted-foreground">
@@ -140,6 +144,7 @@ export default async function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <Badge>{card.status}</Badge>
+                <p className="mt-2 text-sm text-muted-foreground">{card.helper}</p>
               </CardContent>
             </Card>
           ))}

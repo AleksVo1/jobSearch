@@ -67,17 +67,19 @@ export function VacancyFilters({
   const activeFilterCount = [search, qaType, experienceLevel, workFormat, source].filter(
     (value) => value && value !== "all"
   ).length;
+  const mobileSummaryLabel =
+    activeFilterCount > 0 ? `Filters · ${activeFilterCount} active` : "Filters";
 
   const filterFields = (
     <>
       <label className="flex flex-col gap-2">
         <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-          Search
+          Search QA
         </span>
         <Input
           name="search"
           defaultValue={search ?? ""}
-          placeholder="Search by keyword, title, or company..."
+          placeholder="Search by title or company"
           className="h-9"
         />
       </label>
@@ -91,13 +93,13 @@ export function VacancyFilters({
       <SelectField
         name="experienceLevel"
         value={experienceLevel}
-        label="Level"
+        label="Experience Level"
         options={[...experienceLevels]}
       />
       <SelectField
         name="workFormat"
         value={workFormat}
-        label="Format"
+        label="Work Format"
         options={[...workFormats]}
       />
       <SelectField
@@ -109,7 +111,7 @@ export function VacancyFilters({
       <SelectField
         name="sort"
         value={sort}
-        label="Added"
+        label="Sort by Date"
         options={["newest", "oldest"]}
         includeAll={false}
         defaultValue="newest"
@@ -117,7 +119,7 @@ export function VacancyFilters({
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
         <Button type="submit" className="h-9 sm:flex-1 lg:flex-none">
-          Apply
+          Apply Filters
         </Button>
         <Link
           href="/vacancies"
@@ -128,7 +130,7 @@ export function VacancyFilters({
             "h-9 sm:flex-1 lg:flex-none"
           )}
         >
-          Reset
+          Clear Filters
         </Link>
       </div>
     </>
@@ -138,7 +140,7 @@ export function VacancyFilters({
     <>
       <details className="rounded-2xl border bg-card p-4 shadow-sm lg:hidden">
         <summary className="cursor-pointer list-none text-sm font-semibold text-slate-950">
-          Job Feed filters
+          {mobileSummaryLabel}
         </summary>
         <form className="mt-4 grid gap-4">
           {filterFields}

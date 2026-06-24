@@ -22,6 +22,59 @@ import { vacancies } from "@/lib/db/schema";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
 
+function formatSourceLabel(source: string) {
+  switch (source) {
+    case "dou":
+      return "DOU";
+    case "djinni":
+      return "Djinni";
+    case "jooble":
+      return "Jooble";
+    case "greenhouse":
+      return "Greenhouse";
+    case "arbeitnow":
+      return "Arbeitnow";
+    default:
+      return source;
+  }
+}
+
+function formatBadgeValue(value: string) {
+  switch (value) {
+    case "unknown":
+      return "Not specified";
+    case "mixed":
+      return "Manual + Automation";
+    case "remote":
+      return "Remote";
+    case "office":
+      return "Office";
+    case "hybrid":
+      return "Hybrid";
+    default:
+      return value
+        .split("_")
+        .map((item) => item.charAt(0).toUpperCase() + item.slice(1))
+        .join(" ");
+  }
+}
+
+function getMatchQuality(score: number) {
+  if (score >= 90) {
+    return { label: "Strong Match", className: "bg-emerald-100 text-emerald-700" };
+  }
+
+  if (score >= 70) {
+    return { label: "Good Match", className: "bg-sky-100 text-sky-700" };
+  }
+
+  if (score >= 50) {
+    return { label: "Partial Match", className: "bg-amber-100 text-amber-700" };
+  }
+
+  return { label: "Low Match", className: "bg-slate-200 text-slate-700" };
+}
+
 export function VacancyCard({
   vacancy,
   score,
@@ -108,6 +161,7 @@ function VacancyCardBase({
   actions?: ReactNode;
 }) {
   const displayScore = score ?? vacancy.relevanceScore;
+  const matchQuality = getMatchQuality(displayScore);
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const salaryText =
     vacancy.salaryCurrency && vacancy.salaryMin
@@ -131,14 +185,15 @@ function VacancyCardBase({
           </CardTitle>
           <div
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
-              displayScore >= 70
-                ? "bg-emerald-100 text-emerald-700"
-                : "bg-amber-100 text-amber-700"
+              "inline-flex shrink-0 flex-col items-start rounded-full px-2.5 py-1 text-xs font-medium",
+              matchQuality.className
             )}
           >
-            <RadarIcon className="size-3.5" />
-            QA score {displayScore}/100
+            <span className="inline-flex items-center gap-1">
+              <RadarIcon className="size-3.5" />
+              Resume Match: {displayScore}%
+            </span>
+            <span>{matchQuality.label}</span>
           </div>
         </div>
       </CardHeader>
@@ -161,10 +216,10 @@ function VacancyCardBase({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Badge>{vacancy.source}</Badge>
-            <Badge variant="outline">{vacancy.qaType}</Badge>
-            <Badge variant="outline">{vacancy.experienceLevel}</Badge>
-            <Badge variant="outline">{vacancy.workFormat}</Badge>
+            <Badge>{formatSourceLabel(vacancy.source)}</Badge>
+            <Badge variant="outline">{formatBadgeValue(vacancy.qaType)}</Badge>
+            <Badge variant="outline">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
+            <Badge variant="outline">{formatBadgeValue(vacancy.workFormat)}</Badge>
           </div>
 
           <div className="text-sm font-medium text-slate-700">{salaryText}</div>
@@ -195,10 +250,10 @@ function VacancyCardBase({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Badge>{vacancy.source}</Badge>
-              <Badge variant="outline">{vacancy.qaType}</Badge>
-              <Badge variant="outline">{vacancy.experienceLevel}</Badge>
-              <Badge variant="outline">{vacancy.workFormat}</Badge>
+              <Badge>{formatSourceLabel(vacancy.source)}</Badge>
+              <Badge variant="outline">{formatBadgeValue(vacancy.qaType)}</Badge>
+              <Badge variant="outline">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
+              <Badge variant="outline">{formatBadgeValue(vacancy.workFormat)}</Badge>
             </div>
 
             <div className="text-sm text-slate-600">{salaryText}</div>
@@ -217,7 +272,7 @@ function VacancyCardBase({
             href={`/vacancies/${vacancy.id}`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            Details
+            View Details
           </Link>
           <a
             href={vacancy.vacancyUrl}
@@ -225,7 +280,7 @@ function VacancyCardBase({
             rel="noreferrer"
             className={buttonVariants({ size: "sm" })}
           >
-            Apply on Original Site
+            Open Vacancy
             <ArrowUpRightIcon data-icon="inline-end" />
           </a>
         </div>

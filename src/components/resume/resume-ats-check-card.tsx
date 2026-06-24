@@ -240,7 +240,7 @@ export function ResumeAtsCheckCard({
         <div className="space-y-2">
           <CardTitle className="text-3xl">ATS Resume Check</CardTitle>
           <CardDescription className="max-w-3xl text-base text-slate-600">
-            Upload your resume to see how well it works with ATS systems, what needs improvement, and which parts can be rewritten more clearly without inventing experience.
+            Upload your resume to check ATS readability, identify weak sections, and get improvement suggestions based only on your real experience.
           </CardDescription>
         </div>
 
@@ -311,7 +311,7 @@ export function ResumeAtsCheckCard({
               ) : (
                 <SparklesIcon data-icon="inline-start" />
               )}
-              Generate AI Improvements
+              Generate Improvements
             </Button>
           ) : null}
         </div>
@@ -420,6 +420,9 @@ export function ResumeAtsCheckCard({
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-4 text-sm text-slate-700 lg:grid-cols-2">
+                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-3 text-sm text-sky-900 lg:col-span-2">
+                    AI suggestions are based only on the information already present in your resume. Review every change before using it.
+                  </div>
                   <div className="space-y-3">
                     <div>
                       <p className="mb-1 font-medium text-slate-900">Improved Summary</p>
@@ -471,7 +474,7 @@ export function ResumeAtsCheckCard({
 
             <Card size="sm" className="bg-white/90 ring-slate-200">
               <CardHeader>
-                <CardTitle>Optional: Match with selected vacancy</CardTitle>
+                <CardTitle>Compare with a Vacancy</CardTitle>
                 <CardDescription>
                   Compare your active resume against a specific vacancy without leaving this page.
                 </CardDescription>

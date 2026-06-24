@@ -68,7 +68,7 @@ export function ResumeBuilderAiPanel({
       <CardHeader>
         <CardTitle>AI Suggestions</CardTitle>
         <CardDescription>
-          Review suggestions first. AI suggestions rewrite existing facts only and do not apply automatically.
+          Use AI suggestions to improve clarity and structure without adding experience you do not have.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

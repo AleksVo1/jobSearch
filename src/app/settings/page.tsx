@@ -16,6 +16,25 @@ export const dynamic = "force-dynamic";
 
 const AUTOMATIC_SYNC_TIMES = ["09:00", "12:00"] as const;
 
+function formatSourceStateLabel(state: string) {
+  switch (state) {
+    case "healthy":
+      return "Active";
+    case "warning":
+      return "Setup Required";
+    case "error":
+      return "Failed";
+    case "idle":
+      return "Ready";
+    default:
+      return "Not specified";
+  }
+}
+
+function formatSetupLabel(configured: boolean) {
+  return configured ? "Active" : "Setup Required";
+}
+
 export default async function SettingsPage({
   searchParams,
 }: {
@@ -36,7 +55,7 @@ export default async function SettingsPage({
 
     const source = formData.get("source");
     if (typeof source !== "string") {
-      redirect("/settings?status=error&message=Unknown+source");
+      redirect("/settings?status=error&message=Source+not+specified");
     }
 
     try {
@@ -60,7 +79,7 @@ export default async function SettingsPage({
       );
     }
 
-    redirect(`/settings?status=success&message=${encodeURIComponent(`${source} sync completed`)}`);
+    redirect(`/settings?status=success&message=${encodeURIComponent(`${source} updated`)}`);
   }
 
   return (
@@ -68,9 +87,9 @@ export default async function SettingsPage({
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#1f2937_0%,#334155_48%,#93c5fd_100%)] text-white ring-0">
           <CardHeader>
-            <CardTitle className="text-3xl">Operational configuration and manual sync</CardTitle>
+            <CardTitle className="text-3xl">Vacancy Sources &amp; Sync</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
-              Run source syncs manually without opening external dashboards.
+              Manage connected vacancy sources and run manual updates when you want to refresh job listings.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -93,7 +112,7 @@ export default async function SettingsPage({
           <CardContent className="grid gap-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={automaticSyncConfigured ? "secondary" : "outline"}>
-                {automaticSyncConfigured ? "configured" : "not configured"}
+                {automaticSyncConfigured ? "Active" : "Not Set Up"}
               </Badge>
               {AUTOMATIC_SYNC_TIMES.map((time) => (
                 <Badge key={time} variant="outline">
@@ -105,8 +124,8 @@ export default async function SettingsPage({
               {automaticSyncConfigured
                 ? "Automatic refresh is configured for both time windows."
                 : latestRun?.startedAt
-                  ? `Automatic refresh is not configured. Last recorded update started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
-                  : "Automatic refresh is not configured, and there are no recorded updates yet."}
+                  ? `Automatic refresh is not set up yet. The last manual sync started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
+                  : "Automatic refresh is not set up yet, and there are no recorded updates yet."}
             </p>
           </CardContent>
         </Card>
@@ -115,7 +134,7 @@ export default async function SettingsPage({
           <CardHeader>
             <CardTitle>Manual source sync</CardTitle>
             <CardDescription>
-              Trigger one source at a time. Results will appear in Sources, Parser Runs, and Vacancies after completion.
+              Run one source at a time. Results will appear in Job Sources, Parser Runs, and vacancies after completion.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
@@ -129,9 +148,9 @@ export default async function SettingsPage({
                   <div className="space-y-2">
                     <div className="flex flex-wrap gap-2">
                       <Badge>{source.name}</Badge>
-                      <Badge variant="outline">{source.state}</Badge>
+                      <Badge variant="outline">{formatSourceStateLabel(source.state)}</Badge>
                       <Badge variant={source.configured ? "secondary" : "outline"}>
-                        {source.configured ? "configured" : "missing env"}
+                        {formatSetupLabel(source.configured)}
                       </Badge>
                     </div>
                     <div className="text-sm text-muted-foreground">
@@ -142,7 +161,7 @@ export default async function SettingsPage({
                   <form action={runSourceAction}>
                     <input type="hidden" name="source" value={source.source} />
                     <Button type="submit" variant="outline">
-                      Run {source.name} sync
+                      Sync {source.name}
                     </Button>
                   </form>
                 </div>

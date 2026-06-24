@@ -60,7 +60,7 @@ const sourceDefinitions: SourceDefinition[] = [
   {
     source: "greenhouse",
     name: "Greenhouse",
-    description: "Direct employer boards with highest source priority.",
+    description: "Direct employer career pages with high-priority QA openings.",
     mode: "direct",
     priority: 1,
     enabledByDefault: true,
@@ -69,7 +69,7 @@ const sourceDefinitions: SourceDefinition[] = [
   {
     source: "dou",
     name: "DOU",
-    description: "Ukrainian IT vacancies with direct job pages.",
+    description: "Ukrainian tech vacancies collected from direct job pages.",
     mode: "direct",
     priority: 2,
     enabledByDefault: true,
@@ -78,7 +78,7 @@ const sourceDefinitions: SourceDefinition[] = [
   {
     source: "djinni",
     name: "Djinni",
-    description: "HTML source with rate limiting and structured data parsing.",
+    description: "QA vacancies from Djinni with direct listings and structured matching.",
     mode: "direct",
     priority: 3,
     enabledByDefault: true,
@@ -87,7 +87,7 @@ const sourceDefinitions: SourceDefinition[] = [
   {
     source: "arbeitnow",
     name: "Arbeitnow",
-    description: "Remote and international openings from the public API.",
+    description: "Remote and international roles collected from a public jobs feed.",
     mode: "api",
     priority: 4,
     enabledByDefault: true,
@@ -96,7 +96,7 @@ const sourceDefinitions: SourceDefinition[] = [
   {
     source: "jooble",
     name: "Jooble",
-    description: "Aggregator feed with strong deduplication requirements.",
+    description: "Aggregator source used to discover additional QA opportunities.",
     mode: "api",
     priority: 5,
     enabledByDefault: true,

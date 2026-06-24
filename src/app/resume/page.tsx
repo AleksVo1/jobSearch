@@ -19,8 +19,8 @@ export default async function ResumePage() {
     <div className="flex flex-col gap-6">
       <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1d4ed8_48%,#93c5fd_100%)] text-white ring-0">
         <CardHeader>
-          <Badge variant="secondary">My Resume</Badge>
-          <CardTitle className="text-3xl">My Resume Profile</CardTitle>
+          <Badge variant="secondary">ATS Resume Check</Badge>
+          <CardTitle className="text-3xl">ATS Resume Check</CardTitle>
           <CardDescription className="max-w-3xl text-white/78">
             Keep your skills and experience up to date. The better your profile, the more accurate our match-scoring algorithm becomes.
           </CardDescription>
