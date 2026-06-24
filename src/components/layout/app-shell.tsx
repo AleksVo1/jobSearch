@@ -8,9 +8,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset className="bg-background">
+      <SidebarInset className="min-h-svh bg-transparent">
         <AppHeader />
-        <main className="flex-1 px-4 py-6 md:px-6">{children}</main>
+        <main className="flex-1 px-4 pb-8 pt-6 md:px-6 lg:px-8">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6">
+            {children}
+          </div>
+        </main>
       </SidebarInset>
     </SidebarProvider>
   );
