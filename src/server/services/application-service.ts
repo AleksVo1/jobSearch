@@ -35,11 +35,19 @@ function isMissingApplicationsTableError(error: unknown) {
     }
 
     const errorWithCode = item as Error & { code?: unknown };
+    const message = item.message.toLowerCase();
 
     return (
-      item.message.includes('relation "applications" does not exist') ||
-      item.message.includes("DATABASE_URL is not configured") ||
-      errorWithCode.code === "42P01"
+      message.includes('relation "applications" does not exist') ||
+      message.includes("database_url is not configured") ||
+      message.includes('type "application_response_status" does not exist') ||
+      message.includes('column "application_date" does not exist') ||
+      message.includes('column "response_status" does not exist') ||
+      message.includes('column "response_date" does not exist') ||
+      message.includes('column "notes" does not exist') ||
+      errorWithCode.code === "42P01" ||
+      errorWithCode.code === "42703" ||
+      errorWithCode.code === "42704"
     );
   });
 }
