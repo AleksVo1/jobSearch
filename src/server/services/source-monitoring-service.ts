@@ -3,7 +3,6 @@ import { desc, sql } from "drizzle-orm";
 import { vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { parserErrors, parserRuns, vacancies } from "@/lib/db/schema";
-import { countConfiguredGreenhouseBoards } from "@/server/services/greenhouse-company-service";
 
 type SourceMode = "api" | "direct" | "planned";
 type SourceState = "healthy" | "warning" | "error" | "idle" | "planned";
@@ -58,47 +57,29 @@ export interface ParserErrorListItem {
 
 const sourceDefinitions: SourceDefinition[] = [
   {
-    source: "greenhouse",
-    name: "Greenhouse",
-    description: "Direct employer career pages with high-priority QA openings.",
-    mode: "direct",
-    priority: 1,
-    enabledByDefault: true,
-    cronPath: "/api/cron/greenhouse",
-  },
-  {
     source: "dou",
     name: "DOU",
     description: "Ukrainian tech vacancies collected from direct job pages.",
     mode: "direct",
-    priority: 2,
+    priority: 1,
     enabledByDefault: true,
     cronPath: "/api/cron/dou",
   },
   {
     source: "djinni",
     name: "Djinni",
-    description: "QA vacancies from Djinni with direct listings and structured matching.",
+    description: "Vacancies from Djinni with direct listings and structured matching.",
     mode: "direct",
-    priority: 3,
+    priority: 2,
     enabledByDefault: true,
     cronPath: "/api/cron/djinni",
   },
   {
-    source: "arbeitnow",
-    name: "Arbeitnow",
-    description: "Remote and international roles collected from a public jobs feed.",
-    mode: "api",
-    priority: 4,
-    enabledByDefault: true,
-    cronPath: "/api/cron/arbeitnow",
-  },
-  {
     source: "jooble",
     name: "Jooble",
-    description: "Aggregator source used to discover additional QA opportunities.",
+    description: "Aggregator source used to discover additional opportunities.",
     mode: "api",
-    priority: 5,
+    priority: 3,
     enabledByDefault: true,
     cronPath: "/api/cron/jooble",
   },
@@ -117,12 +98,15 @@ function isMissingOperationalTablesError(error: unknown) {
   );
 }
 
+function isSupportedSource(source: string): source is VacancySource {
+  return vacancySources.includes(source as VacancySource);
+}
+
 function isSourceConfigured(source: VacancySource) {
   switch (source) {
     case "jooble":
       return Boolean(process.env.JOOBLE_API_KEY?.trim());
     case "dou":
-    case "arbeitnow":
     case "djinni":
       return true;
     default:
@@ -140,27 +124,21 @@ function deriveSourceState(input: {
   if (input.mode === "planned") {
     return "planned" satisfies SourceState;
   }
-
   if (!input.configured) {
     return "warning" satisfies SourceState;
   }
-
   if (input.latestRunStatus === "failed") {
     return "error" satisfies SourceState;
   }
-
   if (input.latestRunStatus === "partial") {
     return "warning" satisfies SourceState;
   }
-
   if (input.latestRunStatus === "success" || input.lastSuccessAt) {
     return "healthy" satisfies SourceState;
   }
-
   if (input.lastErrorAt) {
     return "error" satisfies SourceState;
   }
-
   return "idle" satisfies SourceState;
 }
 
@@ -168,15 +146,9 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
-    const [runs, errors, counts, greenhouseBoardCount] = await Promise.all([
-      db
-        .select()
-        .from(parserRuns)
-        .orderBy(desc(parserRuns.startedAt)),
-      db
-        .select()
-        .from(parserErrors)
-        .orderBy(desc(parserErrors.occurredAt)),
+    const [runs, errors, counts] = await Promise.all([
+      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)),
+      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)),
       db
         .select({
           source: vacancies.source,
@@ -184,23 +156,14 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         })
         .from(vacancies)
         .groupBy(vacancies.source),
-      countConfiguredGreenhouseBoards(),
     ]);
 
     return sourceDefinitions.map((definition) => {
       const latestRun = runs.find((item) => item.source === definition.source) ?? null;
-      const latestError =
-        errors.find((item) => item.source === definition.source) ?? null;
-      const lastSuccessRun =
-        runs.find(
-          (item) => item.source === definition.source && item.status === "success"
-        ) ?? null;
-      const countEntry =
-        counts.find((item) => item.source === definition.source) ?? null;
-      const configured =
-        definition.source === "greenhouse"
-          ? greenhouseBoardCount > 0
-          : isSourceConfigured(definition.source);
+      const latestError = errors.find((item) => item.source === definition.source) ?? null;
+      const lastSuccessRun = runs.find((item) => item.source === definition.source && item.status === "success") ?? null;
+      const countEntry = counts.find((item) => item.source === definition.source) ?? null;
+      const configured = isSourceConfigured(definition.source);
 
       return {
         ...definition,
@@ -222,13 +185,9 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
     });
   } catch (error) {
     if (isMissingOperationalTablesError(error)) {
-      const greenhouseBoardCount = await countConfiguredGreenhouseBoards();
       return sourceDefinitions.map((definition) => ({
         ...definition,
-        configured:
-          definition.source === "greenhouse"
-            ? greenhouseBoardCount > 0
-            : isSourceConfigured(definition.source),
+        configured: isSourceConfigured(definition.source),
         state: definition.mode === "planned" ? "planned" : "idle",
         lastRunAt: null,
         lastSuccessAt: null,
@@ -247,11 +206,8 @@ export async function listRecentParserRuns(limit = 20): Promise<ParserRunListIte
   const db = getDb();
 
   try {
-    return await db
-      .select()
-      .from(parserRuns)
-      .orderBy(desc(parserRuns.startedAt))
-      .limit(limit);
+    const runs = await db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(limit * 3);
+    return runs.filter((item) => isSupportedSource(String(item.source))).slice(0, limit) as ParserRunListItem[];
   } catch (error) {
     if (isMissingOperationalTablesError(error)) {
       return [];
@@ -261,17 +217,12 @@ export async function listRecentParserRuns(limit = 20): Promise<ParserRunListIte
   }
 }
 
-export async function listRecentParserErrors(
-  limit = 20
-): Promise<ParserErrorListItem[]> {
+export async function listRecentParserErrors(limit = 20): Promise<ParserErrorListItem[]> {
   const db = getDb();
 
   try {
-    return await db
-      .select()
-      .from(parserErrors)
-      .orderBy(desc(parserErrors.occurredAt))
-      .limit(limit);
+    const errors = await db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(limit * 3);
+    return errors.filter((item) => isSupportedSource(String(item.source))).slice(0, limit) as ParserErrorListItem[];
   } catch (error) {
     if (isMissingOperationalTablesError(error)) {
       return [];
