@@ -70,7 +70,7 @@ function SidebarSection({
 }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="px-2 text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500">
+      <SidebarGroupLabel className="px-2 text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500 group-data-[collapsible=icon]:hidden">
         {label}
       </SidebarGroupLabel>
       <SidebarGroupContent>
@@ -82,7 +82,7 @@ function SidebarSection({
                 render={<Link href={item.href} />}
                 tooltip={item.title}
                 onClick={onNavigate}
-                className="h-11 rounded-2xl px-3 text-[0.95rem] text-slate-700 transition-all data-[active=true]:bg-slate-900 data-[active=true]:text-white data-[active=true]:shadow-sm hover:bg-white/80"
+                className="h-10 rounded-2xl px-3 text-[0.92rem] text-slate-700 transition-all duration-150 data-[active=true]:bg-slate-900 data-[active=true]:text-white data-[active=true]:shadow-sm hover:bg-white/80"
               >
                 <item.icon />
                 <span>{item.title}</span>
@@ -107,18 +107,18 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="gap-3 px-3 py-4 group-data-[collapsible=icon]:px-2">
-        <div className="rounded-[1.5rem] border border-white/80 bg-white/86 p-3 shadow-sm group-data-[collapsible=icon]:px-2.5 group-data-[collapsible=icon]:py-3">
-          <div className="flex items-start justify-between gap-3 group-data-[collapsible=icon]:justify-center">
+      <SidebarHeader className="gap-3 px-3 py-3 group-data-[collapsible=icon]:px-2">
+        <div className="rounded-[1.35rem] border border-white/80 bg-white/86 p-3 shadow-sm group-data-[collapsible=icon]:p-2.5">
+          <div className="flex items-center justify-between gap-3 group-data-[collapsible=icon]:justify-center">
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                QA Career Hub
+                Career Hub
               </p>
               <h2 className="mt-1 text-sm font-semibold text-slate-950">
-                Job Search Control Center
+                Job Search Center
               </h2>
             </div>
-            <SidebarTrigger className="rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm" />
+            <SidebarTrigger className="rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm transition-none" />
           </div>
           <div className="mt-3 flex flex-wrap gap-2 group-data-[collapsible=icon]:hidden">
             <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
@@ -132,30 +132,10 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-2 px-2 pb-4">
-        <SidebarSection
-          label="Main Menu"
-          items={primaryNav}
-          pathname={pathname}
-          onNavigate={handleNavigate}
-        />
-        <SidebarSection
-          label="Job Management"
-          items={jobManagementNav}
-          pathname={pathname}
-          onNavigate={handleNavigate}
-        />
-        <SidebarSection
-          label="Profile & Data"
-          items={profileNav}
-          pathname={pathname}
-          onNavigate={handleNavigate}
-        />
-        <SidebarSection
-          label="Manage Integrations"
-          items={systemNav}
-          pathname={pathname}
-          onNavigate={handleNavigate}
-        />
+        <SidebarSection label="Main Menu" items={primaryNav} pathname={pathname} onNavigate={handleNavigate} />
+        <SidebarSection label="Job Management" items={jobManagementNav} pathname={pathname} onNavigate={handleNavigate} />
+        <SidebarSection label="Profile & Data" items={profileNav} pathname={pathname} onNavigate={handleNavigate} />
+        <SidebarSection label="Manage Integrations" items={systemNav} pathname={pathname} onNavigate={handleNavigate} />
       </SidebarContent>
 
       <SidebarFooter className="px-3 pb-4 group-data-[collapsible=icon]:px-2">
