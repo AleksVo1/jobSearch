@@ -14,9 +14,7 @@ import {
 
 export const vacancySourceEnum = pgEnum("vacancy_source", [
   "jooble",
-  "arbeitnow",
   "dou",
-  "greenhouse",
   "djinni",
 ]);
 
@@ -315,23 +313,6 @@ export const sourceConnectors = pgTable(
       .defaultNow(),
   },
   (table) => [uniqueIndex("source_connectors_source_uq").on(table.source)]
-);
-
-export const greenhouseCompanies = pgTable(
-  "greenhouse_companies",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    boardToken: text("board_token").notNull(),
-    companyName: text("company_name").notNull(),
-    isEnabled: boolean("is_enabled").notNull().default(true),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (table) => [uniqueIndex("greenhouse_companies_board_token_uq").on(table.boardToken)]
 );
 
 export const resumes = pgTable(
