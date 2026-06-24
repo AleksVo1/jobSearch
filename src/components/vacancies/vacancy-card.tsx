@@ -3,8 +3,6 @@ import Link from "next/link";
 import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
-  BookmarkCheckIcon,
-  BookmarkIcon,
   Building2Icon,
   Clock3Icon,
   EyeIcon,
@@ -15,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ApplicationButtonState } from "@/components/applications/application-action-button";
 import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
 
@@ -71,50 +70,38 @@ function isNewVacancy(vacancy: VacancyRecord) {
   return Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
 }
 
-export function VacancyCard({ vacancy, score }: { vacancy: VacancyRecord; score?: number }) {
-  return <VacancyCardBase vacancy={vacancy} score={score} />;
+export function VacancyCard({
+  vacancy,
+  score,
+  application,
+}: {
+  vacancy: VacancyRecord;
+  score?: number;
+  application?: ApplicationButtonState | null;
+}) {
+  return <VacancyCardBase vacancy={vacancy} score={score} application={application} />;
 }
 
 export function VacancyCardWithActions({
   vacancy,
   score,
-  isSaved = false,
+  application,
+  applicationAction,
   isHidden = false,
-  saveAction,
-  unsaveAction,
   hideAction,
   unhideAction,
 }: {
   vacancy: VacancyRecord;
   score?: number;
-  isSaved?: boolean;
+  application?: ApplicationButtonState | null;
+  applicationAction?: ReactNode;
   isHidden?: boolean;
-  saveAction?: (formData: FormData) => Promise<void>;
-  unsaveAction?: (formData: FormData) => Promise<void>;
   hideAction?: (formData: FormData) => Promise<void>;
   unhideAction?: (formData: FormData) => Promise<void>;
 }) {
   const actions = (
     <>
-      {isSaved ? (
-        <form action={unsaveAction}>
-          <input type="hidden" name="id" value={vacancy.id} />
-          <Button type="submit" variant="outline" size="sm" aria-label="Remove vacancy from saved jobs">
-            <BookmarkCheckIcon data-icon="inline-start" />
-            Saved
-          </Button>
-        </form>
-      ) : (
-        saveAction && (
-          <form action={saveAction}>
-            <input type="hidden" name="id" value={vacancy.id} />
-            <Button type="submit" variant="outline" size="sm" aria-label="Save vacancy">
-              <BookmarkIcon data-icon="inline-start" />
-              Save
-            </Button>
-          </form>
-        )
-      )}
+      {applicationAction}
 
       {isHidden ? (
         <form action={unhideAction}>
@@ -138,10 +125,27 @@ export function VacancyCardWithActions({
     </>
   );
 
-  return <VacancyCardBase vacancy={vacancy} score={score} actions={actions} />;
+  return (
+    <VacancyCardBase
+      vacancy={vacancy}
+      score={score}
+      actions={actions}
+      application={application}
+    />
+  );
 }
 
-function VacancyCardBase({ vacancy, score, actions }: { vacancy: VacancyRecord; score?: number; actions?: ReactNode }) {
+function VacancyCardBase({
+  vacancy,
+  score,
+  actions,
+  application,
+}: {
+  vacancy: VacancyRecord;
+  score?: number;
+  actions?: ReactNode;
+  application?: ApplicationButtonState | null;
+}) {
   const hasResumeMatch = typeof score === "number";
   const matchQuality = hasResumeMatch ? getMatchQuality(score) : null;
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
@@ -161,6 +165,11 @@ function VacancyCardBase({ vacancy, score, actions }: { vacancy: VacancyRecord; 
             <div className="flex flex-wrap gap-1.5">
               <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatSourceLabel(vacancy.source)}</Badge>
               {isNew ? <Badge className="rounded-full bg-emerald-600 text-white hover:bg-emerald-600">New</Badge> : null}
+              {application ? (
+                <Badge className="rounded-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
+                  {`Applied · ${format(new Date(application.applicationDate), "dd MMM yyyy")}`}
+                </Badge>
+              ) : null}
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.qaType)}</Badge>
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.workFormat)}</Badge>
