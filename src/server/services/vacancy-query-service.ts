@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
 
 import {
   vacancySources,
@@ -36,7 +36,7 @@ function isSupportedSource(source: string): source is VacancySource {
 
 export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
-  const conditions = [inArray(vacancies.source, [...vacancySources])];
+  const conditions: SQL<unknown>[] = [inArray(vacancies.source, [...vacancySources])];
   const hiddenVacancyIds = await listHiddenVacancyIds();
   const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 100));
@@ -44,7 +44,16 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
 
   if (filters.search?.trim()) {
     const term = `%${filters.search.trim()}%`;
-    conditions.push(or(ilike(vacancies.title, term), ilike(vacancies.companyName, term), ilike(vacancies.description, term), ilike(vacancies.locationNormalized, term)));
+    const searchCondition = or(
+      ilike(vacancies.title, term),
+      ilike(vacancies.companyName, term),
+      ilike(vacancies.description, term),
+      ilike(vacancies.locationNormalized, term)
+    );
+
+    if (searchCondition) {
+      conditions.push(searchCondition);
+    }
   }
   if (filters.qaType && filters.qaType !== "all") {
     conditions.push(eq(vacancies.qaType, filters.qaType));
