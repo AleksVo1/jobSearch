@@ -150,6 +150,7 @@ export async function generateCoverLetter(input: {
   vacancyTitle: string;
   companyName: string;
   vacancyDescription: string;
+  variationHint?: string;
 }) {
   const env = getAiEnv();
   const completion = await parseStructuredCompletion({
@@ -177,6 +178,7 @@ export async function generateCoverLetter(input: {
           "Subject must be short and useful.",
           "Summary must be a one-line overview of why this draft fits.",
           "Key points must be short and specific, not generic soft skills.",
+          "When a variation hint is provided, write a materially different version with different wording, sentence structure, and emphasis while staying fully factual.",
         ].join("\n"),
       },
       {
@@ -189,7 +191,10 @@ export async function generateCoverLetter(input: {
           `Company: ${input.companyName}`,
           "Vacancy description:",
           input.vacancyDescription,
-        ].join("\n"),
+          input.variationHint ? `Variation hint: ${input.variationHint}` : null,
+        ]
+          .filter(Boolean)
+          .join("\n"),
       },
     ],
     responseFormat: zodResponseFormat(coverLetterResultSchema, "cover_letter"),
