@@ -2,6 +2,7 @@ import Link from "next/link";
 import { format, differenceInCalendarDays, startOfWeek, subWeeks } from "date-fns";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
+import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -164,12 +165,15 @@ export default async function ApplicationsPage({
       <div className="flex flex-col gap-6">
         <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
           <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
-            <CardHeader>
-              <Badge variant="secondary">Applications</Badge>
-              <CardTitle className="text-3xl">Applications</CardTitle>
-              <CardDescription className="max-w-2xl text-white/80">
-                Track submitted applications, responses, and hiring progress manually.
-              </CardDescription>
+            <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <Badge variant="secondary">Applications</Badge>
+                <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
+                <CardDescription className="max-w-2xl text-white/80">
+                  Track submitted applications, responses, and hiring progress manually.
+                </CardDescription>
+              </div>
+              <ManualApplicationButton />
             </CardHeader>
           </Card>
         </section>
@@ -177,7 +181,7 @@ export default async function ApplicationsPage({
         <EmptyState
           title="No applications tracked yet"
           description="Mark a vacancy as applied after submitting your application externally. You’ll be able to track response dates, statuses, and job-search statistics here."
-          action={<Link href="/vacancies" className={buttonVariants({ size: "sm" })}>Open Job Feed</Link>}
+          action={<div className="flex flex-wrap gap-2"><ManualApplicationButton /><Link href="/vacancies" className={buttonVariants({ size: "sm" })}>Open Job Feed</Link></div>}
         />
       </div>
     );
@@ -187,12 +191,15 @@ export default async function ApplicationsPage({
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
-          <CardHeader>
-            <Badge variant="secondary">Applications</Badge>
-            <CardTitle className="text-3xl">Applications</CardTitle>
-            <CardDescription className="max-w-2xl text-white/80">
-              Track submitted applications, responses, and hiring progress manually.
-            </CardDescription>
+          <CardHeader className="gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <Badge variant="secondary">Applications</Badge>
+              <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
+              <CardDescription className="max-w-2xl text-white/80">
+                Track submitted applications, responses, and hiring progress manually.
+              </CardDescription>
+            </div>
+            <ManualApplicationButton />
           </CardHeader>
         </Card>
       </section>
