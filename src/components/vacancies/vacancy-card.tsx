@@ -29,10 +29,6 @@ function formatSourceLabel(source: string) {
       return "Djinni";
     case "jooble":
       return "Jooble";
-    case "greenhouse":
-      return "Greenhouse";
-    case "arbeitnow":
-      return "Arbeitnow";
     default:
       return source;
   }
