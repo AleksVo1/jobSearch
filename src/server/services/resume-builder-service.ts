@@ -168,7 +168,7 @@ export async function getResumeBuilderDocumentById(
     });
   } catch (error) {
     if (isMissingResumeBuilderTablesError(error)) {
-      return getFallbackResumeBuilderDocumentById(id, resolvedOwnerKey);
+      return getFallbackResumeBuilderDocumentById(id);
     }
 
     throw error;
