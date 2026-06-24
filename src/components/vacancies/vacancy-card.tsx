@@ -10,7 +10,6 @@ import {
   EyeIcon,
   EyeOffIcon,
   MapPinIcon,
-  RadarIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -143,8 +142,8 @@ export function VacancyCardWithActions({
 }
 
 function VacancyCardBase({ vacancy, score, actions }: { vacancy: VacancyRecord; score?: number; actions?: ReactNode }) {
-  const displayScore = score ?? vacancy.relevanceScore;
-  const matchQuality = getMatchQuality(displayScore);
+  const hasResumeMatch = typeof score === "number";
+  const matchQuality = hasResumeMatch ? getMatchQuality(score) : null;
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = isNewVacancy(vacancy);
   const salaryText = vacancy.salaryCurrency && vacancy.salaryMin
@@ -176,10 +175,12 @@ function VacancyCardBase({ vacancy, score, actions }: { vacancy: VacancyRecord; 
             </div>
           </div>
 
-          <div className={cn("inline-flex min-w-[142px] shrink-0 flex-col rounded-2xl px-3 py-2 text-sm font-medium", matchQuality.className)}>
-            <span className="inline-flex items-center gap-1.5 font-semibold"><RadarIcon className="size-4" />Resume Match: {displayScore}%</span>
-            <span className="mt-1 text-[11px] uppercase tracking-[0.18em]">{matchQuality.label}</span>
-          </div>
+          {matchQuality ? (
+            <div className={cn("inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold", matchQuality.className)}>
+              <span>{matchQuality.label}</span>
+              <span>{score}%</span>
+            </div>
+          ) : null}
         </div>
       </CardHeader>
 
