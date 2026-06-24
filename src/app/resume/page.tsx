@@ -10,9 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function ResumePage() {
   const resumes = await listResumes();
   const activeResume = resumes.find((item) => item.isActive);
-  const initialAtsCheck = activeResume
-    ? await getCurrentAtsCheckForResume(activeResume.id)
-    : null;
+  const initialAtsCheck = activeResume ? await getCurrentAtsCheckForResume(activeResume.id) : null;
   const vacancies = await listVacancies({ limit: 100, onlyRelevant: false });
 
   return (
@@ -22,29 +20,15 @@ export default async function ResumePage() {
           <Badge variant="secondary">ATS Resume Check</Badge>
           <CardTitle className="text-3xl">ATS Resume Check</CardTitle>
           <CardDescription className="max-w-3xl text-white/78">
-            Keep your skills and experience up to date. The better your profile, the more accurate our match-scoring algorithm becomes.
+            Keep your skills and experience up to date. The better your profile, the more accurate the match-scoring algorithm becomes.
           </CardDescription>
         </CardHeader>
       </Card>
 
       <ResumeAtsCheckCard
-        initialResume={
-          activeResume
-            ? {
-                id: activeResume.id,
-                fileName: activeResume.fileName,
-                fileType: activeResume.fileType,
-                fileSizeBytes: activeResume.fileSizeBytes,
-                fileUrl: activeResume.fileUrl,
-              }
-            : null
-        }
+        initialResume={activeResume ? { id: activeResume.id, fileName: activeResume.fileName, fileType: activeResume.fileType, fileSizeBytes: activeResume.fileSizeBytes, fileUrl: activeResume.fileUrl } : null}
         initialAtsCheck={initialAtsCheck}
-        vacancies={vacancies.map((vacancy) => ({
-          id: vacancy.id,
-          title: vacancy.title,
-          companyName: vacancy.companyName,
-        }))}
+        vacancies={vacancies.map((vacancy) => ({ id: vacancy.id, title: vacancy.title, companyName: vacancy.companyName }))}
       />
     </div>
   );
