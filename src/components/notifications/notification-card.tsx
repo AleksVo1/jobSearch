@@ -8,23 +8,12 @@ import { notifications } from "@/lib/db/schema";
 
 type NotificationRecord = typeof notifications.$inferSelect;
 
-export function NotificationCard({
-  notification,
-  markReadAction,
-  hideAction,
-}: {
-  notification: NotificationRecord;
-  markReadAction: (formData: FormData) => Promise<void>;
-  hideAction: (formData: FormData) => Promise<void>;
-}) {
-  const friendlyType =
-    notification.type === "new_relevant_vacancy"
-      ? "New matching vacancy"
-      : notification.type;
+export function NotificationCard({ notification, markReadAction, hideAction }: { notification: NotificationRecord; markReadAction: (formData: FormData) => Promise<void>; hideAction: (formData: FormData) => Promise<void>; }) {
+  const friendlyType = notification.type === "new_relevant_vacancy" ? "New matching vacancy" : notification.type;
 
   return (
-    <Card className="border-none bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.96))] shadow-sm ring-1 ring-slate-200/80">
-      <CardHeader className="gap-3">
+    <Card className="border border-slate-200 bg-white shadow-sm">
+      <CardHeader className="gap-3 pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2">
@@ -37,20 +26,13 @@ export function NotificationCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 pt-0">
         <p className="text-sm leading-6 text-slate-700">{notification.message}</p>
-        <div className="text-xs text-muted-foreground">
-          {formatDistanceToNow(notification.createdAt, { addSuffix: true })}
-        </div>
+        <div className="text-xs text-muted-foreground">{formatDistanceToNow(notification.createdAt, { addSuffix: true })}</div>
       </CardContent>
 
-      <CardFooter className="flex flex-wrap gap-2 justify-between">
-        <a
-          href={notification.vacancyUrl}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ size: "sm", variant: "outline" })}
-        >
+      <CardFooter className="flex flex-wrap justify-between gap-2">
+        <a href={notification.vacancyUrl} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "outline" })}>
           Open vacancy
           <ExternalLinkIcon data-icon="inline-end" />
         </a>
@@ -66,7 +48,7 @@ export function NotificationCard({
           )}
           <form action={hideAction}>
             <input type="hidden" name="id" value={notification.id} />
-            <Button type="submit" size="sm" variant="ghost">
+            <Button type="submit" size="sm" variant="outline">
               <EyeOffIcon data-icon="inline-start" />
               Hide
             </Button>
