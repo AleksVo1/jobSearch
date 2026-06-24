@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, ilike, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
 
-import type {
-  ExperienceLevel,
-  QaType,
-  VacancySource,
-  WorkFormat,
+import {
+  vacancySources,
+  type ExperienceLevel,
+  type QaType,
+  type VacancySource,
+  type WorkFormat,
 } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { vacancies } from "@/lib/db/schema";
@@ -26,15 +27,16 @@ function isMissingVacanciesTableError(error: unknown) {
     return false;
   }
 
-  return (
-    error.message.includes('relation "vacancies" does not exist') ||
-    error.message.includes("DATABASE_URL is not configured")
-  );
+  return error.message.includes('relation "vacancies" does not exist') || error.message.includes("DATABASE_URL is not configured");
+}
+
+function isSupportedSource(source: string): source is VacancySource {
+  return vacancySources.includes(source as VacancySource);
 }
 
 export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
-  const conditions = [];
+  const conditions = [inArray(vacancies.source, [...vacancySources])];
   const hiddenVacancyIds = await listHiddenVacancyIds();
   const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 100));
@@ -42,57 +44,33 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
 
   if (filters.search?.trim()) {
     const term = `%${filters.search.trim()}%`;
-    conditions.push(
-      or(
-        ilike(vacancies.title, term),
-        ilike(vacancies.companyName, term),
-        ilike(vacancies.description, term),
-        ilike(vacancies.locationNormalized, term)
-      )
-    );
+    conditions.push(or(ilike(vacancies.title, term), ilike(vacancies.companyName, term), ilike(vacancies.description, term), ilike(vacancies.locationNormalized, term)));
   }
-
   if (filters.qaType && filters.qaType !== "all") {
     conditions.push(eq(vacancies.qaType, filters.qaType));
   }
-
   if (filters.experienceLevel && filters.experienceLevel !== "all") {
     conditions.push(eq(vacancies.experienceLevel, filters.experienceLevel));
   }
-
   if (filters.workFormat && filters.workFormat !== "all") {
     conditions.push(eq(vacancies.workFormat, filters.workFormat));
   }
-
   if (filters.source && filters.source !== "all") {
     conditions.push(eq(vacancies.source, filters.source));
   }
-
   if (filters.onlyRelevant ?? true) {
     conditions.push(eq(vacancies.isRelevant, true));
   }
-
   if (hiddenVacancyIds.length > 0) {
     conditions.push(notInArray(vacancies.id, hiddenVacancyIds));
   }
 
   try {
-    return await db
-      .select()
-      .from(vacancies)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(
-        sortBy === "oldest"
-          ? asc(vacancyDateExpression)
-          : desc(vacancyDateExpression),
-        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt)
-      )
-      .limit(pageLimit);
+    return await db.select().from(vacancies).where(and(...conditions)).orderBy(sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression), sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt)).limit(pageLimit);
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
       return [];
     }
-
     throw error;
   }
 }
@@ -100,18 +78,15 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
 export async function getVacancyById(id: string) {
   const db = getDb();
   try {
-    const [vacancy] = await db
-      .select()
-      .from(vacancies)
-      .where(eq(vacancies.id, id))
-      .limit(1);
-
-    return vacancy ?? null;
+    const [vacancy] = await db.select().from(vacancies).where(eq(vacancies.id, id)).limit(1);
+    if (!vacancy || !isSupportedSource(String(vacancy.source))) {
+      return null;
+    }
+    return vacancy;
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
       return null;
     }
-
     throw error;
   }
 }
@@ -126,7 +101,8 @@ export async function getVacancyStats() {
         remote: sql<number>`count(*) filter (where ${vacancies.workFormat} = 'remote')::int`,
         fresh24h: sql<number>`count(*) filter (where coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt}) >= now() - interval '24 hours')::int`,
       })
-      .from(vacancies);
+      .from(vacancies)
+      .where(inArray(vacancies.source, [...vacancySources]));
 
     return {
       total: stats?.total ?? 0,
@@ -136,14 +112,8 @@ export async function getVacancyStats() {
     };
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
-      return {
-        total: 0,
-        relevant: 0,
-        remote: 0,
-        fresh24h: 0,
-      };
+      return { total: 0, relevant: 0, remote: 0, fresh24h: 0 };
     }
-
     throw error;
   }
 }
@@ -152,30 +122,9 @@ export async function getVacancyFacetCounts() {
   const db = getDb();
   try {
     const [sources, qaTypes, workFormats] = await Promise.all([
-      db
-        .select({
-          value: vacancies.source,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(vacancies)
-        .groupBy(vacancies.source)
-        .orderBy(desc(sql`count(*)`)),
-      db
-        .select({
-          value: vacancies.qaType,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(vacancies)
-        .groupBy(vacancies.qaType)
-        .orderBy(desc(sql`count(*)`)),
-      db
-        .select({
-          value: vacancies.workFormat,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(vacancies)
-        .groupBy(vacancies.workFormat)
-        .orderBy(desc(sql`count(*)`)),
+      db.select({ value: vacancies.source, count: sql<number>`count(*)::int` }).from(vacancies).where(inArray(vacancies.source, [...vacancySources])).groupBy(vacancies.source).orderBy(desc(sql`count(*)`)),
+      db.select({ value: vacancies.qaType, count: sql<number>`count(*)::int` }).from(vacancies).where(inArray(vacancies.source, [...vacancySources])).groupBy(vacancies.qaType).orderBy(desc(sql`count(*)`)),
+      db.select({ value: vacancies.workFormat, count: sql<number>`count(*)::int` }).from(vacancies).where(inArray(vacancies.source, [...vacancySources])).groupBy(vacancies.workFormat).orderBy(desc(sql`count(*)`)),
     ]);
 
     return { sources, qaTypes, workFormats };
@@ -183,7 +132,6 @@ export async function getVacancyFacetCounts() {
     if (isMissingVacanciesTableError(error)) {
       return { sources: [], qaTypes: [], workFormats: [] };
     }
-
     throw error;
   }
 }
