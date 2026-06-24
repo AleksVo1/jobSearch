@@ -15,7 +15,7 @@ import {
   type ResumeBuilderVersionSource,
 } from "@/features/resume-builder/types";
 
-const DEFAULT_OWNER_KEY = "system";
+const DEFAULT_OWNER_KEY = "default";
 const DEFAULT_TEMPLATE_ID = "ats-classic";
 
 const documents = new Map<string, ReturnType<typeof resumeBuilderDocumentSummarySchema.parse>>();
@@ -246,7 +246,6 @@ export function setActiveFallbackResumeBuilderDocument(
 }
 
 export function createFallbackResumeBuilderImport(input: {
-  ownerKey?: string;
   documentId: string;
   fileName: string;
   fileUrl: string;
@@ -257,7 +256,7 @@ export function createFallbackResumeBuilderImport(input: {
   const createdAt = nowIso();
   const record = resumeBuilderImportRecordSchema.parse({
     id: crypto.randomUUID(),
-    ownerKey: input.ownerKey ?? DEFAULT_OWNER_KEY,
+    ownerKey: DEFAULT_OWNER_KEY,
     documentId: input.documentId,
     fileName: input.fileName,
     fileUrl: input.fileUrl,
