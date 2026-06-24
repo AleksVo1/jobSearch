@@ -106,7 +106,7 @@ export function CoverLetterBlock({
           <div className="space-y-1">
             <CardTitle className="text-xl">Generate cover letter</CardTitle>
             <CardDescription>
-              Create a concise English cover letter using the active resume and this vacancy.
+              Create a short English cover letter using the active resume and this vacancy.
             </CardDescription>
           </div>
 
@@ -186,7 +186,7 @@ export function CoverLetterBlock({
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-amber-200 bg-white/70 px-4 py-5 text-sm text-muted-foreground">
-            Generate a draft to get a subject line, focus points, and a ready-to-copy cover letter.
+            Generate a short draft to get a subject line, focus points, and a ready-to-copy cover letter.
           </div>
         )}
       </CardContent>
