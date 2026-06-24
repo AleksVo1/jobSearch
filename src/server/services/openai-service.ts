@@ -3,6 +3,10 @@ import { zodResponseFormat } from "openai/helpers/zod";
 
 import { getAiEnv } from "@/env";
 import {
+  type CoverLetterTranslationResult,
+  coverLetterTranslationResultSchema,
+} from "@/features/ai/cover-letter-translation";
+import {
   atsAiImprovementResultSchema,
 } from "@/features/ats/schemas";
 import type {
@@ -208,6 +212,53 @@ export async function generateCoverLetter(input: {
 
   return {
     result: message.parsed as CoverLetterResult,
+    rawText: message.content ?? JSON.stringify(message.parsed),
+    model: completion.model,
+  };
+}
+
+export async function generateCoverLetterTranslation(input: {
+  subject: string;
+  content: string;
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You translate English cover letters into clear natural Ukrainian.",
+          "Preserve the original meaning, tone, and structure.",
+          "Do not add new claims, experience, tools, or achievements.",
+          "Keep company names, product names, and technology names in their natural form when translation would hurt clarity.",
+          "The translation should read like a real professional cover letter in Ukrainian.",
+          "Return concise Ukrainian.",
+        ].join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          `Subject: ${input.subject}`,
+          "Cover letter:",
+          input.content,
+        ].join("\n"),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      coverLetterTranslationResultSchema,
+      "cover_letter_translation"
+    ),
+  });
+
+  const message = completion.choices[0]?.message;
+
+  if (!message?.parsed) {
+    throw new Error("OpenAI did not return a cover letter translation.");
+  }
+
+  return {
+    result: message.parsed as CoverLetterTranslationResult,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
   };
