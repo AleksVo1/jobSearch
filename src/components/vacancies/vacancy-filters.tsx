@@ -24,6 +24,9 @@ interface VacancyFiltersProps {
   sort?: string;
 }
 
+const filterLabelClassName = "text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
+const filterControlClassName = "h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
+
 function formatOption(option: string) {
   switch (option) {
     case "all":
@@ -53,6 +56,7 @@ function FilterSelect({
   options,
   includeAll = true,
   defaultValue,
+  className,
 }: {
   name: string;
   value?: string;
@@ -60,6 +64,7 @@ function FilterSelect({
   options: string[];
   includeAll?: boolean;
   defaultValue?: string;
+  className?: string;
 }) {
   const normalizedOptions = includeAll ? ["all", ...options] : options;
   const initialValue = value ?? defaultValue ?? normalizedOptions[0] ?? "";
@@ -85,20 +90,21 @@ function FilterSelect({
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative flex flex-col gap-2">
-      <span className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500">
-        {label}
-      </span>
+    <div ref={rootRef} className={cn("relative flex min-w-0 flex-col gap-1.5", className)}>
+      <span className={filterLabelClassName}>{label}</span>
       <input type="hidden" name={name} value={selected} />
       <button
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm transition hover:border-slate-300"
+        className={cn(
+          "flex w-full items-center justify-between px-3 transition hover:border-slate-300",
+          filterControlClassName
+        )}
       >
         <span className="truncate">{formatOption(selected)}</span>
-        <ChevronDownIcon className={cn("size-4 text-slate-500 transition-transform", open && "rotate-180")} />
+        <ChevronDownIcon className={cn("size-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
         <div className="absolute left-0 top-full z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
@@ -120,8 +126,8 @@ function FilterSelect({
                     active && "bg-slate-900 text-white hover:bg-slate-900"
                   )}
                 >
-                  <span>{formatOption(option)}</span>
-                  {active ? <CheckIcon className="size-4" /> : null}
+                  <span className="truncate">{formatOption(option)}</span>
+                  {active ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </button>
               );
             })}
@@ -145,17 +151,15 @@ export function VacancyFilters({
   ).length;
   const mobileSummaryLabel = activeFilterCount > 0 ? `Filters · ${activeFilterCount} active` : "Filters";
 
-  const filterFields = (
+  const filterControls = (
     <>
-      <label className="flex flex-col gap-2 lg:col-span-2">
-        <span className="text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500">
-          Search
-        </span>
+      <label className="col-span-full flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-2">
+        <span className={filterLabelClassName}>Search</span>
         <Input
           name="search"
           defaultValue={search ?? ""}
           placeholder="Search by title or company"
-          className="h-10 rounded-xl border-slate-200 bg-white shadow-sm"
+          className={cn("px-3", filterControlClassName)}
         />
       </label>
 
@@ -171,43 +175,46 @@ export function VacancyFilters({
         includeAll={false}
         defaultValue="newest"
       />
+    </>
+  );
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end xl:col-span-2">
-        <Button type="submit" className="h-10 rounded-xl sm:flex-1 lg:flex-none">Apply Filters</Button>
+  const filterFooter = (
+    <div className="col-span-full flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2">
+        {activeFilterCount > 0 ? (
+          <Badge variant="secondary">{activeFilterCount} active filters</Badge>
+        ) : (
+          <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">No active filters</Badge>
+        )}
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <Button type="submit" size="sm" className="rounded-xl px-4">Apply</Button>
         <Link
           href="/vacancies"
-          className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-xl border-slate-200 bg-white sm:flex-1 lg:flex-none")}
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-xl border-slate-200 bg-white px-4")}
         >
-          Clear Filters
+          Clear
         </Link>
       </div>
-    </>
+    </div>
   );
 
   return (
     <>
-      <details className="rounded-[1.35rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:hidden">
+      <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:hidden">
         <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
           <span>{mobileSummaryLabel}</span>
           <SlidersHorizontalIcon className="size-4 text-slate-500" />
         </summary>
-        <form className="mt-4 grid gap-3">
-          {filterFields}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {activeFilterCount > 0 ? <Badge variant="secondary">{activeFilterCount} active filters</Badge> : null}
-          </div>
+        <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {filterControls}
+          {filterFooter}
         </form>
       </details>
 
-      <form className="hidden gap-3 rounded-[1.35rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:grid lg:grid-cols-[minmax(0,1.3fr)_repeat(5,minmax(0,1fr))_minmax(0,1.15fr)] lg:items-end">
-        {filterFields}
-        <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-full">
-          {activeFilterCount > 0 ? (
-            <Badge variant="secondary">{activeFilterCount} active filters</Badge>
-          ) : (
-            <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">No active filters</Badge>
-          )}
-        </div>
+      <form className="hidden grid-cols-12 gap-2.5 rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm lg:grid lg:items-end">
+        {filterControls}
+        {filterFooter}
       </form>
     </>
   );
