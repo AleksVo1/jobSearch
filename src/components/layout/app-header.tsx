@@ -18,7 +18,7 @@ export function AppHeader() {
         >
           <Image
             src="/site-logo.png"
-            alt="QA Job Search Workspace"
+            alt="Job Search Workspace"
             width={96}
             height={96}
             className="h-full w-full object-contain"
@@ -29,36 +29,26 @@ export function AppHeader() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">
-              QA Focused
+              Resume Match
             </Badge>
             <Badge variant="outline" className="rounded-full border-indigo-200 bg-white/70 text-slate-700">
               Daily Vacancy Tracking
             </Badge>
           </div>
           <h1 className="mt-2 truncate text-base font-semibold tracking-tight text-slate-950 sm:text-lg">
-            QA Job Search Workspace
+            Job Search Workspace
           </h1>
           <p className="hidden text-sm text-slate-600 sm:block">
-            Review the newest QA roles, track resume match quality, and keep your best opportunities close.
+            Review the newest roles, track resume match quality, and keep your best opportunities close.
           </p>
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-slate-200 bg-white/75"
-            render={<Link href="/vacancies" />}
-          >
+          <Button variant="outline" size="sm" className="border-slate-200 bg-white/75" render={<Link href="/vacancies" />}>
             <SparklesIcon data-icon="inline-start" />
             Job Feed
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="border-slate-200 bg-white/75"
-            render={<Link href="/notifications" />}
-          >
+          <Button variant="outline" size="sm" className="border-slate-200 bg-white/75" render={<Link href="/notifications" />}>
             <BellIcon data-icon="inline-start" />
             Notifications
           </Button>
