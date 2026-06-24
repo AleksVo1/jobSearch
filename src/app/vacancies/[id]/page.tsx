@@ -4,8 +4,6 @@ import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
-  BookmarkCheckIcon,
-  BookmarkIcon,
   Building2Icon,
   Clock3Icon,
   EyeIcon,
@@ -13,6 +11,7 @@ import {
   MapPinIcon,
 } from "lucide-react";
 
+import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,12 +21,11 @@ import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-descripti
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
 import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
+import { getApplicationForVacancy } from "@/server/services/application-service";
 import {
   getVacancyLibraryState,
   hideVacancy,
-  saveVacancy,
   unhideVacancy,
-  unsaveVacancy,
 } from "@/server/services/vacancy-library-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
@@ -39,11 +37,12 @@ export default async function VacancyDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [vacancy, cachedResumeMatch, cachedCoverLetter, libraryState] = await Promise.all([
+  const [vacancy, cachedResumeMatch, cachedCoverLetter, libraryState, application] = await Promise.all([
     getVacancyById(id),
     getCachedResumeMatchForVacancy(id),
     getCachedCoverLetterForVacancy(id),
     getVacancyLibraryState(id),
+    getApplicationForVacancy(id),
   ]);
 
   if (!vacancy) {
@@ -52,22 +51,6 @@ export default async function VacancyDetailsPage({
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
-
-  async function saveAction() {
-    "use server";
-    await saveVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/saved");
-    revalidatePath(`/vacancies/${id}`);
-  }
-
-  async function unsaveAction() {
-    "use server";
-    await unsaveVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/saved");
-    revalidatePath(`/vacancies/${id}`);
-  }
 
   async function hideAction() {
     "use server";
@@ -92,6 +75,7 @@ export default async function VacancyDetailsPage({
             <div className="flex flex-wrap gap-2">
               <Badge variant="secondary">{vacancy.source}</Badge>
               {isNew ? <Badge className="bg-emerald-500 text-white hover:bg-emerald-500">New</Badge> : null}
+              {application ? <Badge className="bg-emerald-500 text-white hover:bg-emerald-500">{`Applied · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
               <Badge variant="secondary">{vacancy.qaType}</Badge>
               <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
               <Badge variant="secondary">{vacancy.workFormat}</Badge>
@@ -129,29 +113,17 @@ export default async function VacancyDetailsPage({
               Apply on Original Site
               <ArrowUpRightIcon data-icon="inline-end" />
             </a>
-            {libraryState.isSaved ? (
-              <form action={unsaveAction}>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                >
-                  <BookmarkCheckIcon data-icon="inline-start" />
-                  Saved
-                </Button>
-              </form>
-            ) : (
-              <form action={saveAction}>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-                >
-                  <BookmarkIcon data-icon="inline-start" />
-                  Save Job
-                </Button>
-              </form>
-            )}
+            <ApplicationActionButton
+              vacancyId={vacancy.id}
+              tone="inverted"
+              application={application ? {
+                vacancyId: application.vacancyId,
+                applicationDate: application.applicationDate.toISOString(),
+                responseStatus: application.responseStatus,
+                responseDate: application.responseDate?.toISOString() ?? null,
+                notes: application.notes,
+              } : null}
+            />
             {libraryState.isHidden ? (
               <form action={unhideAction}>
                 <Button
