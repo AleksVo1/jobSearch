@@ -158,12 +158,13 @@ export async function generateCoverLetter(input: {
   variationHint?: string;
 }) {
   const env = getAiEnv();
+  for (let attempt = 0; attempt < 2; attempt++) {
   const completion = await parseStructuredCompletion({
     model: env.OPENAI_MODEL,
     messages: [
       {
         role: "developer",
-        content: coverLetterInstructions,
+        content: coverLetterInstructions + (attempt ? "\nThe previous draft failed validation. Check every evidence quote is an exact substring in the original source language and content contains 45-90 words." : ""),
       },
       {
         role: "user",
@@ -190,11 +191,17 @@ export async function generateCoverLetter(input: {
     throw new Error("OpenAI did not return a structured cover letter result.");
   }
 
+  try {
   return {
     result: validateCoverLetterGrounding(message.parsed, input),
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
   };
+  } catch (error) {
+    if (attempt === 1) throw error;
+  }
+  }
+  throw new Error("Could not generate a verified vacancy-specific reply.");
 }
 
 export async function generateCoverLetterTranslation(input: {
