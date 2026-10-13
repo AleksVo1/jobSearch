@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { Separator } from "@/components/ui/separator";
+import { useLanguage } from "@/components/providers/language-provider";
 import {
   Sidebar,
   SidebarContent,
@@ -97,6 +98,14 @@ function SidebarSection({
 export function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const { t } = useLanguage();
+
+  const localizedSections = [
+    { label: t("nav.mainMenu"), items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
+    { label: t("nav.jobManagement"), items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
+    { label: t("nav.profileData"), items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : "sqlTrainer"}`) })) },
+    { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
+  ];
 
   const handleNavigate = () => {
     if (isMobile) {
@@ -118,10 +127,9 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-2 px-2 pb-4">
-        <SidebarSection label="Main Menu" items={primaryNav} pathname={pathname} onNavigate={handleNavigate} />
-        <SidebarSection label="Job Management" items={jobManagementNav} pathname={pathname} onNavigate={handleNavigate} />
-        <SidebarSection label="Profile & Data" items={profileNav} pathname={pathname} onNavigate={handleNavigate} />
-        <SidebarSection label="Manage Integrations" items={systemNav} pathname={pathname} onNavigate={handleNavigate} />
+        {localizedSections.map((section) => (
+          <SidebarSection key={section.label} label={section.label} items={section.items} pathname={pathname} onNavigate={handleNavigate} />
+        ))}
       </SidebarContent>
 
       <SidebarFooter className="px-3 pb-4 group-data-[collapsible=icon]:px-2">
