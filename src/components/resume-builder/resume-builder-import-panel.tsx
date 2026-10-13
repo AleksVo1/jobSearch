@@ -29,6 +29,7 @@ export function ResumeBuilderImportPanel({
   const [isParsing, setIsParsing] = React.useState(false);
   const [isApplying, setIsApplying] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
+  const [selectedFileName, setSelectedFileName] = React.useState<string | null>(null);
 
   const handleUpload = async () => {
     const file = fileInputRef.current?.files?.[0];
@@ -154,20 +155,34 @@ export function ResumeBuilderImportPanel({
 
   return (
     <Card className="border-none bg-[linear-gradient(135deg,#eff6ff_0%,#ecfccb_100%)] ring-1 ring-sky-200/80">
-      <CardHeader>
-        <CardTitle>Import PDF Resume</CardTitle>
+      <CardHeader className="gap-1 px-5 py-4">
+        <CardTitle className="text-xl">Import PDF Resume</CardTitle>
         <CardDescription>
-          Upload a text-based PDF resume, parse it into builder fields, review the result, then apply it to the current draft.
+          Upload a text-based PDF, review the extracted fields, and apply them to this draft.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="mx-auto grid w-full max-w-3xl gap-3 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-end">
-          <label className="block">
+      <CardContent className="space-y-3 px-5 pb-5">
+        <div className="grid w-full gap-3 lg:grid-cols-[minmax(0,1fr)_180px] lg:items-center">
+          <label
+            htmlFor="resume-builder-pdf-upload"
+            className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sky-300 bg-white/70 px-4 py-3 transition hover:border-sky-500 hover:bg-white"
+          >
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+              <FileUpIcon className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-slate-900">
+                {selectedFileName ?? "Choose a PDF file"}
+              </span>
+              <span className="block text-xs text-slate-500">PDF only · text-based resumes work best</span>
+            </span>
             <input
+              id="resume-builder-pdf-upload"
               ref={fileInputRef}
               type="file"
               accept="application/pdf,.pdf"
-              className="block h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+              className="sr-only"
+              onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? null)}
             />
           </label>
           <Button

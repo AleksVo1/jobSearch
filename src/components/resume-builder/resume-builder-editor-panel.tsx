@@ -208,26 +208,16 @@ export function ResumeBuilderEditorPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
-        <CardHeader>
-          <CardTitle>Editor</CardTitle>
-          <CardDescription>
-            Build your resume section by section, keep it ATS-friendly, and export the version you need.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {validationMessages.length > 0 ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              <p className="font-medium">Builder checks</p>
-              <ul className="mt-2 list-disc pl-5">
-                {validationMessages.map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
+      {validationMessages.length > 0 ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-medium">Builder checks</p>
+          <ul className="mt-2 list-disc pl-5">
+            {validationMessages.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <CardSection
         title="Personal Information"
