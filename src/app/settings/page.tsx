@@ -15,6 +15,8 @@ import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runJoobleSync } from "@/server/cron/run-jooble-sync";
 import { listRecentParserRuns, listSourceStatuses } from "@/server/services/source-monitoring-service";
 
+export const maxDuration = 300;
+
 export const dynamic = "force-dynamic";
 
 const AUTOMATIC_SYNC_TIMES = getAutomaticSyncTimes();

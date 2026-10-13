@@ -21,6 +21,7 @@ export interface VacancyListFilters {
   source?: VacancySource | "all";
   onlyRelevant?: boolean;
   limit?: number;
+  offset?: number;
   sort?: "newest" | "oldest";
 }
 
@@ -96,7 +97,7 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   const conditions: SQL<unknown>[] = [inArray(vacancies.source, [...vacancySources])];
   const hiddenVacancyIds = await listHiddenVacancyIds();
   const sortBy = filters.sort ?? "newest";
-  const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 100));
+  const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 101));
   const vacancyDateExpression = sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`;
 
   if (filters.search?.trim()) {
@@ -132,7 +133,7 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   }
 
   try {
-    return await db.select().from(vacancies).where(and(...conditions)).orderBy(sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression), sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt)).limit(pageLimit);
+    return await db.select().from(vacancies).where(and(...conditions)).orderBy(sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression), sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt), asc(vacancies.id)).limit(pageLimit).offset(Math.max(0, filters.offset ?? 0));
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
       return [];

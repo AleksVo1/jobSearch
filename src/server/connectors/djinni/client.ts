@@ -100,38 +100,20 @@ function normalizeLocation(
   return remote ? "Remote" : undefined;
 }
 
-function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
-  const matches = [
-    ...html.matchAll(
-      /<script type="application\/ld\+json">\s*([\s\S]*?)\s*<\/script>/gi
-    ),
-  ];
-
-  const script = matches
-    .map((match) => match[1]?.trim())
-    .find((value) => value?.startsWith("[") || value?.startsWith("{"));
-
-  if (!script) {
-    throw new DjinniHtmlError(
-      "Djinni page does not contain job structured data",
-      "djinni_html_structure_error"
-    );
+export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
+  const matches = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const items: Record<string, unknown>[] = [];
+  const collect = (node: unknown): void => {
+    if (Array.isArray(node)) { node.forEach(collect); return; }
+    if (!node || typeof node !== "object") return;
+    const item = node as Record<string, unknown>;
+    if (item["@type"] === "JobPosting") { items.push(item); return; }
+    Object.values(item).forEach(collect);
+  };
+  for (const match of matches) {
+    try { collect(JSON.parse(match[1])); } catch { /* Another script may contain valid jobs. */ }
   }
-
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(script);
-  } catch (error) {
-    throw new DjinniHtmlError(
-      "Djinni returned invalid structured data",
-      "djinni_invalid_json",
-      undefined,
-      error instanceof Error ? error.message : String(error)
-    );
-  }
-
-  const items = Array.isArray(parsed) ? parsed : [parsed];
+  if (!items.length) throw new DjinniHtmlError("Djinni page does not contain job structured data", "djinni_html_structure_error");
 
   return items
     .filter(
@@ -143,7 +125,9 @@ function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
     .map((item) => ({
       id:
         item.identifier != null
-          ? String(item.identifier)
+          ? (typeof item.identifier === "object"
+            ? String((item.identifier as { value?: unknown }).value ?? item.url ?? "")
+            : String(item.identifier))
           : typeof item.url === "string"
             ? item.url
             : undefined,
@@ -177,7 +161,7 @@ function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
 function hasNextPage(html: string, currentPage: number) {
   const nextPage = currentPage + 1;
   return (
-    html.includes(`page=${nextPage}`) ||
+    new RegExp(`(?:[?&]|&amp;)page=${nextPage}(?:[&#"\']|$)`).test(html) ||
     html.includes(`rel="next"`) ||
     html.includes(`page=${nextPage}&amp;`)
   );
@@ -213,7 +197,7 @@ async function fetchDjinniPage(
       const retryAfterHeader = response.headers.get("retry-after");
       const retryAfterSeconds = Number(retryAfterHeader);
       const waitMs = Number.isFinite(retryAfterSeconds)
-        ? Math.max(1, retryAfterSeconds) * 1000
+        ? Math.min(10, Math.max(1, retryAfterSeconds)) * 1000
         : 5_000;
       await sleep(waitMs);
       return fetchDjinniPage(params, attempt + 1);

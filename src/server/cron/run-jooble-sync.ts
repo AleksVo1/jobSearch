@@ -71,7 +71,7 @@ export async function runJoobleSync(options: JoobleSyncOptions = {}) {
         const vacancy = mapJoobleVacancy(job);
         stats.acceptedCount += 1;
 
-        const result = await persistVacancy(vacancy);
+        const result = await persistVacancy(vacancy, { precomputeMatch: false });
         if (result.action === "created") {
           stats.createdCount += 1;
         } else if (result.action === "updated") {

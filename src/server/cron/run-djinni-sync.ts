@@ -18,7 +18,7 @@ export interface DjinniSyncOptions {
 
 export async function runDjinniSync(options: DjinniSyncOptions = {}) {
   const keyword = options.keyword?.trim() || "QA";
-  const pages = Math.max(1, Math.min(options.pages ?? 2, 3));
+  const pages = Math.max(1, Math.min(options.pages ?? 20, 50));
   const run = await createParserRun("djinni", options.triggerType ?? "manual");
 
   const stats = {
@@ -30,6 +30,8 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
     errorCount: 0,
   };
 
+  let hasMore = false;
+  let pagesFetched = 0;
   try {
     for (let page = 1; page <= pages; page += 1) {
       const response = await searchDjinniVacancies({
@@ -37,13 +39,15 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
         page,
       });
 
+      hasMore = response.hasNextPage;
+      pagesFetched = page;
       stats.fetchedCount += response.jobs.length;
 
       for (const job of response.jobs) {
         const vacancy = mapDjinniVacancy(job);
         stats.acceptedCount += 1;
 
-        const result = await persistVacancy(vacancy);
+        const result = await persistVacancy(vacancy, { precomputeMatch: false });
         if (result.action === "created") {
           stats.createdCount += 1;
         } else if (result.action === "updated") {
@@ -59,17 +63,19 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
     }
 
     await completeParserRun(run.id, {
-      status: "success",
+      status: hasMore ? "partial" : "success",
       ...stats,
       details: {
         keyword,
         pages,
+        pagesFetched,
+        hasMore,
       },
     });
 
     return {
       runId: run.id,
-      status: "success" as const,
+      status: hasMore ? "partial" as const : "success" as const,
       ...stats,
     };
   } catch (error) {
@@ -105,6 +111,8 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
       details: {
         keyword,
         pages,
+        pagesFetched,
+        hasMore,
         errorCode: normalizedError.code,
       },
     });

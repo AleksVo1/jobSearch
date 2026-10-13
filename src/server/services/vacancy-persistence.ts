@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 
 import type { Vacancy } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
@@ -43,7 +43,8 @@ function mapVacancyToInsert(vacancy: Vacancy) {
 }
 
 export async function persistVacancy(
-  vacancy: Vacancy
+  vacancy: Vacancy,
+  options: { precomputeMatch?: boolean } = {}
 ): Promise<VacancyPersistenceResult> {
   const db = getDb();
 
@@ -53,7 +54,9 @@ export async function persistVacancy(
     .where(
       and(
       eq(vacancies.source, vacancy.source),
-      eq(vacancies.externalId, vacancy.externalId)
+      vacancy.source === "dou"
+        ? or(eq(vacancies.externalId, vacancy.externalId), sql`split_part(${vacancies.vacancyUrl}, '?', 1) = ${vacancy.vacancyUrl.split("?")[0]}`)
+        : eq(vacancies.externalId, vacancy.externalId)
       )
     )
     .limit(1);
@@ -126,7 +129,7 @@ export async function persistVacancy(
       vacancyUrl: vacancy.vacancyUrl,
     });
 
-    const activeResume = await getActiveResume();
+    const activeResume = options.precomputeMatch === false ? null : await getActiveResume();
     if (activeResume) {
       try {
         await getResumeMatchForVacancyUsingResume(created.id, activeResume);

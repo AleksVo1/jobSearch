@@ -50,7 +50,9 @@ function parseDouRss(xml: string): DouVacancyPayload[] {
   });
 }
 
-export async function searchDouVacancies(): Promise<DouFeedResponse> {
+export { searchDouListings as searchDouVacancies } from "./listings-client";
+
+export async function searchDouRssVacancies(): Promise<DouFeedResponse> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 

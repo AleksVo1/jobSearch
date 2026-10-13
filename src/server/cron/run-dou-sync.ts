@@ -34,7 +34,7 @@ export async function runDouSync(options: DouSyncOptions = {}) {
       const vacancy = mapDouVacancy(job);
       stats.acceptedCount += 1;
 
-      const result = await persistVacancy(vacancy);
+      const result = await persistVacancy(vacancy, { precomputeMatch: false });
       if (result.action === "created") {
         stats.createdCount += 1;
       } else if (result.action === "updated") {
@@ -44,17 +44,24 @@ export async function runDouSync(options: DouSyncOptions = {}) {
       }
     }
 
+    stats.errorCount += response.errors.length;
+    if (response.errors.length) await logParserError(run.id, {
+      source: "dou", code: "dou_detail_error", message: `Could not load ${response.errors.length} vacancy descriptions`,
+      details: { urls: response.errors }, retryable: true,
+    });
+    const status = response.hasMore || response.errors.length ? "partial" as const : "success" as const;
     await completeParserRun(run.id, {
-      status: "success",
+      status,
       ...stats,
       details: {
-        source: "dou_rss_qa",
+        source: "dou_listings_qa",
+        pages: response.pages, hasMore: response.hasMore,
       },
     });
 
     return {
       runId: run.id,
-      status: "success" as const,
+      status,
       ...stats,
     };
   } catch (error) {

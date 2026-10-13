@@ -50,8 +50,11 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
   const visibleLimit = Number.isFinite(limitParam) ? Math.max(10, Math.min(limitParam, 100)) : 10;
 
+  const pageParam = typeof params.page === "string" ? Number(params.page) : 1;
+  const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant: true, sort, limit: visibleLimit + 1 }),
+    listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant: false, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit }),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
@@ -64,7 +67,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
     listApplicationsByVacancyIds(visibleVacancies.map((item) => item.id)),
   ]);
 
-  const buildVacanciesUrl = (nextLimit: number) => {
+  const buildVacanciesUrl = (nextPage: number) => {
     const query = new URLSearchParams();
     if (search) query.set("search", search);
     if (qaType && qaType !== "all") query.set("qaType", qaType);
@@ -72,7 +75,8 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
     if (workFormat && workFormat !== "all") query.set("workFormat", workFormat);
     if (source && source !== "all") query.set("source", source);
     if (sort !== "newest") query.set("sort", sort);
-    query.set("limit", String(nextLimit));
+    query.set("limit", String(visibleLimit));
+    query.set("page", String(nextPage));
     return `/vacancies?${query.toString()}#vacancy-list`;
   };
 
@@ -164,14 +168,16 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           }) : (
             <EmptyState
               title="We are scanning the boards!"
-              description="Your job feed is currently empty. Our parsers are working in the background to fetch the latest opportunities based on your sources."
+              description="No vacancies match the selected filters. Clear filters or run a manual sync in Settings."
               action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Check Sources Settings</Link></div>}
             />
           )}
 
-          {hasMore ? (
+          {hasMore || page > 1 ? (
             <div className="flex justify-center pt-2">
-              <Link href={buildVacanciesUrl(visibleLimit + 10)} className={buttonVariants({ variant: "outline" })}>Load more</Link>
+              {page > 1 && <Link href={buildVacanciesUrl(page - 1)} className={buttonVariants({ variant: "outline" })}>Previous</Link>}
+              <span className="px-4 py-2 text-sm">Page {page}</span>
+              {hasMore && <Link href={buildVacanciesUrl(page + 1)} className={buttonVariants({ variant: "outline" })}>Next</Link>}
             </div>
           ) : null}
         </div>
