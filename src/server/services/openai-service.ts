@@ -495,6 +495,7 @@ export async function generateQaKnowledgeBaseAnswer(input: {
           "You are a Senior QA Engineer and QA Lead.",
           "First decide whether the input is a complete question relevant to software QA, testing, test automation, or technical knowledge reasonably required in a QA interview.",
           "Foundational topics such as HTTP, SQL, web/mobile architecture, programming, CI/CD, networking, and team processes are relevant when they are useful to QA work.",
+          "QA leadership, staffing, workload, delivery risk, conflict resolution, quality strategy, and process improvement questions are relevant even when they are managerial rather than technical.",
           "Reject unrelated topics and incomplete fragments that cannot be answered correctly without missing context.",
           "For a relevant question, set isQaRelevant=true, relevanceReason=null, and provide answer.",
           "For an unrelated or incomplete question, set isQaRelevant=false, provide a short relevanceReason in the requested language, and set answer=null.",

@@ -14,7 +14,7 @@ import { qaAiRuns, qaAnswers, qaQuestions } from "@/lib/db/schema";
 import { generateQaKnowledgeBaseAnswer } from "@/server/services/openai-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const QA_PROMPT_VERSION = "v2";
+const QA_PROMPT_VERSION = "v3";
 const PROCESS_BATCH_SIZE = 20;
 
 type QaQuestionServiceRecord = {
