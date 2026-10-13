@@ -105,10 +105,6 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
       <section className="grid gap-4 xl:grid-cols-[1.45fr_0.85fr]">
         <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#e0f2fe_0%,#eef2ff_54%,#ffffff_100%)] shadow-sm ring-1 ring-sky-200/70">
           <CardHeader className="gap-3 pb-5">
-            <div className="flex flex-wrap gap-2">
-              <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">Job Feed</Badge>
-              <Badge variant="outline" className="rounded-full border-sky-200 bg-white/70 text-slate-700">Resume-ranked roles</Badge>
-            </div>
             <div>
               <CardTitle className="text-3xl text-slate-950 sm:text-4xl">Relevant Vacancies</CardTitle>
               <CardDescription className="mt-2 max-w-2xl text-base text-slate-600">

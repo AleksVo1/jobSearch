@@ -15,7 +15,6 @@ import { ApplicationsFilters } from "@/components/applications/applications-filt
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -212,7 +211,6 @@ export default async function ApplicationsPage({
           <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
             <CardHeader className="gap-4">
               <div>
-                <Badge variant="secondary">Applications</Badge>
                 <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
                 <CardDescription className="max-w-2xl text-white/80">
                   Keep your job applications in one place, follow recruiter responses, and stay on top of every next step.
@@ -237,7 +235,6 @@ export default async function ApplicationsPage({
         <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
           <CardHeader className="gap-4">
             <div>
-              <Badge variant="secondary">Applications</Badge>
               <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
               <CardDescription className="max-w-2xl text-white/80">
                 Keep your job applications in one place, follow recruiter responses, and stay on top of every next step.

@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -49,7 +48,6 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#3f0d12_0%,#a61e4d_50%,#fda4af_100%)] text-white ring-0">
           <CardHeader>
-            <Badge variant="secondary">Hidden Jobs</Badge>
             <CardTitle className="text-3xl">Hidden Jobs</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">Hidden vacancies are removed from the main feed until you restore them here.</CardDescription>
           </CardHeader>

@@ -1,9 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BellIcon, SparklesIcon } from "lucide-react";
-
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export function AppHeader() {
@@ -27,15 +23,7 @@ export function AppHeader() {
         </Link>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">
-              Resume Match
-            </Badge>
-            <Badge variant="outline" className="rounded-full border-indigo-200 bg-white/70 text-slate-700">
-              Daily Vacancy Tracking
-            </Badge>
-          </div>
-          <h1 className="mt-2 truncate text-base font-semibold tracking-tight text-slate-950 sm:text-lg">
+          <h1 className="truncate text-base font-semibold tracking-tight text-slate-950 sm:text-lg">
             Job Search Workspace
           </h1>
           <p className="hidden text-sm text-slate-600 sm:block">
@@ -43,16 +31,6 @@ export function AppHeader() {
           </p>
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
-          <Button variant="outline" size="sm" className="border-slate-200 bg-white/75" render={<Link href="/vacancies" />}>
-            <SparklesIcon data-icon="inline-start" />
-            Job Feed
-          </Button>
-          <Button variant="outline" size="sm" className="border-slate-200 bg-white/75" render={<Link href="/notifications" />}>
-            <BellIcon data-icon="inline-start" />
-            Notifications
-          </Button>
-        </div>
       </div>
     </header>
   );
