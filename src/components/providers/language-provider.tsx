@@ -298,6 +298,17 @@ const pageTranslations: Record<string, string> = {
 };
 
 const additionalPageTranslations: Record<string, string> = {
+  "ATS Parseability": "Читабельність ATS",
+  "Contact Information": "Контактна інформація",
+  "Resume Structure": "Структура резюме",
+  "Content Quality": "Якість змісту",
+  "Impact & Achievements": "Вплив і досягнення",
+  "Keyword Optimization": "Оптимізація ключових слів",
+  "How to improve:": "Як покращити:",
+  "20 of 34 bullets start with a strong action verb.": "20 із 34 пунктів починаються з сильного дієслова дії.",
+  "9 of 34 bullets contain measurable scope or results.": "9 із 34 пунктів містять вимірюваний обсяг або результати.",
+  "Start bullets with verbs such as Tested, Validated, Automated, Created, or Improved.": "Починайте пункти з дієслів на кшталт Tested, Validated, Automated, Created або Improved.",
+  "Where true, add counts, percentages, release cadence, test coverage, or time saved.": "За можливості додавайте кількість, відсотки, частоту релізів, покриття тестами або заощаджений час.",
   Passed: "Пройдено",
   Review: "Перевірити",
   Fix: "Виправити",
