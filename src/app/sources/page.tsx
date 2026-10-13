@@ -61,11 +61,11 @@ export default async function SourcesPage() {
             <div className="pt-1">
               <Link
                 href="/parser-runs"
-                className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/70 px-4 py-2 text-sm font-semibold shadow-sm transition-colors hover:bg-slate-100"
-                style={{ color: "#0f172a", backgroundColor: "#ffffff", WebkitTextFillColor: "#0f172a" }}
+                className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-900 px-4 py-2 text-sm font-semibold shadow-sm transition-colors hover:bg-slate-800"
+                style={{ color: "#ffffff", backgroundColor: "#0f172a", WebkitTextFillColor: "#ffffff" }}
               >
-                <ActivityIcon className="size-4" style={{ color: "#0f172a" }} />
-                <span style={{ color: "#0f172a", WebkitTextFillColor: "#0f172a" }}>Parser Runs</span>
+                <ActivityIcon className="size-4" style={{ color: "#ffffff" }} />
+                <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Parser Runs</span>
               </Link>
             </div>
           </CardHeader>
