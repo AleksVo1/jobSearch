@@ -17,7 +17,7 @@ import {
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const COVER_LETTER_PROMPT_VERSION = "cover_letter_v3";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v4_grounded_short";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;
@@ -166,6 +166,9 @@ export async function getCoverLetterForVacancy(
   }
 
   const resumeText = await ensureResumeExtractedText(activeResume);
+  if (vacancy.description.trim().length < 80) {
+    throw new Error("The vacancy description is too short to write a specific reply. Add the full description first.");
+  }
   const inputHash = buildCoverLetterInputHash({
     vacancy,
     resumeId: activeResume.id,
