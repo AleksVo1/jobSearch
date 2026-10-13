@@ -293,35 +293,37 @@ export function SqlTrainerClient() {
       </section>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="gap-1 px-4 py-4">
           <div className="flex items-center gap-2">
-            <BookOpenIcon className="size-5 text-teal-700" />
-            <CardTitle>SQL Knowledge Base</CardTitle>
+            <BookOpenIcon className="size-4 text-teal-700" />
+            <CardTitle className="text-lg">SQL Knowledge Base</CardTitle>
           </div>
-          <CardDescription>
+          <CardDescription className="text-xs">
             Open a topic to see what it does, when to use it, its syntax, and a working example.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 lg:grid-cols-2">
+        <CardContent className="grid gap-2 px-4 pb-4">
           {sqlKnowledgeTopics.map((topic) => (
             <details
               key={topic.keyword}
-              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white open:border-teal-200 open:shadow-sm"
+              className="group overflow-hidden rounded-xl border border-slate-200 bg-white open:border-teal-200 open:shadow-sm"
             >
-              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 [&::-webkit-details-marker]:hidden">
-                <code className="rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-semibold text-emerald-300">{topic.keyword}</code>
-                <span className="min-w-0 flex-1 text-sm text-slate-600">{topic.summary}</span>
-                <ChevronDownIcon className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                <code className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-semibold text-emerald-300">{topic.keyword}</code>
+                <span className="min-w-0 flex-1 text-xs text-slate-600">{topic.summary}</span>
+                <ChevronDownIcon className="size-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
               </summary>
-              <div className="grid gap-4 border-t border-slate-100 px-4 pb-4 pt-3">
-                <p className="text-sm leading-6 text-slate-700">{topic.explanation}</p>
-                <div>
-                  <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Syntax</div>
-                  <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-200">{topic.syntax}</pre>
-                </div>
-                <div>
-                  <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Example</div>
-                  <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-teal-50 p-3 font-mono text-xs leading-5 text-teal-950">{topic.example}</pre>
+              <div className="grid gap-3 border-t border-slate-100 px-3 pb-3 pt-2.5">
+                <p className="text-xs leading-5 text-slate-700">{topic.explanation}</p>
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Syntax</div>
+                    <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-2.5 font-mono text-[11px] leading-4 text-slate-200">{topic.syntax}</pre>
+                  </div>
+                  <div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Example</div>
+                    <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-teal-50 p-2.5 font-mono text-[11px] leading-4 text-teal-950">{topic.example}</pre>
+                  </div>
                 </div>
               </div>
             </details>
