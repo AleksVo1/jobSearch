@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { SourceSyncButton } from "@/components/source-sync-button";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
@@ -96,8 +95,12 @@ export default async function SettingsPage({
                 Manage connected vacancy sources and run manual updates when you want to refresh job listings.
               </CardDescription>
             </div>
-            <Link href="/parser-runs" className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Parser Runs
+            <Link
+              href="/parser-runs"
+              className="inline-flex w-fit items-center rounded-xl border border-slate-900 px-4 py-2 text-sm font-semibold transition-colors hover:bg-slate-800"
+              style={{ color: "#ffffff", backgroundColor: "#0f172a", WebkitTextFillColor: "#ffffff" }}
+            >
+              <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Parser Runs</span>
             </Link>
           </CardHeader>
         </Card>
