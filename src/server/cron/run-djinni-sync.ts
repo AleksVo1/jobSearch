@@ -17,7 +17,8 @@ export interface DjinniSyncOptions {
 }
 
 export async function runDjinniSync(options: DjinniSyncOptions = {}) {
-  const keyword = options.keyword?.trim() || "QA";
+  const keywords = options.keyword?.trim() ? [options.keyword.trim()] : ["QA", "QA Automation"];
+  const seenIds = new Set<string>();
   const pages = Math.max(1, Math.min(options.pages ?? 20, 50));
   const run = await createParserRun("djinni", options.triggerType ?? "manual");
 
@@ -33,18 +34,22 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
   let hasMore = false;
   let pagesFetched = 0;
   try {
+    for (const keyword of keywords) {
+    let categoryHasMore = false;
     for (let page = 1; page <= pages; page += 1) {
       const response = await searchDjinniVacancies({
         keyword,
         page,
       });
 
-      hasMore = response.hasNextPage;
-      pagesFetched = page;
+      categoryHasMore = response.hasNextPage;
+      pagesFetched++;
       stats.fetchedCount += response.jobs.length;
 
       for (const job of response.jobs) {
         const vacancy = mapDjinniVacancy(job);
+        if (seenIds.has(vacancy.externalId)) continue;
+        seenIds.add(vacancy.externalId);
         stats.acceptedCount += 1;
 
         const result = await persistVacancy(vacancy, { precomputeMatch: false });
@@ -62,11 +67,14 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
       }
     }
 
+    hasMore = hasMore || categoryHasMore;
+    }
+
     await completeParserRun(run.id, {
       status: hasMore ? "partial" : "success",
       ...stats,
       details: {
-        keyword,
+        keywords,
         pages,
         pagesFetched,
         hasMore,
@@ -109,7 +117,7 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
       status: "failed",
       ...stats,
       details: {
-        keyword,
+        keywords,
         pages,
         pagesFetched,
         hasMore,
