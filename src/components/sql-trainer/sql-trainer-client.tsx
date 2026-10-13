@@ -44,6 +44,8 @@ const levelClasses: Record<SqlTrainerLevel, string> = {
   advanced: "bg-violet-100 text-violet-800 hover:bg-violet-100",
 };
 
+const exerciseLevels: SqlTrainerLevel[] = ["beginner", "intermediate", "advanced"];
+
 function displayValue(value: unknown) {
   if (value === null || value === undefined) return "NULL";
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
@@ -165,27 +167,47 @@ export function SqlTrainerClient() {
             <CardTitle>Exercises</CardTitle>
             <CardDescription>From beginner to advanced</CardDescription>
           </CardHeader>
-          <CardContent className="grid max-h-[46rem] gap-2 overflow-y-auto px-3 pb-4">
-            {sqlTrainerExercises.map((item, index) => {
-              const active = item.id === exercise.id;
-              const done = completed.has(item.id);
+          <CardContent className="grid max-h-[46rem] gap-3 overflow-y-auto px-3 pb-4">
+            {exerciseLevels.map((level) => {
+              const levelExercises = sqlTrainerExercises.filter((item) => item.level === level);
+              const completedInLevel = levelExercises.filter((item) => completed.has(item.id)).length;
+
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => selectExercise(item.id)}
-                  className={cn(
-                    "flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition",
-                    active ? "border-slate-900 bg-slate-900 text-white shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"
-                  )}
+                <details
+                  key={level}
+                  name="exercise-level"
+                  className="group overflow-hidden rounded-2xl border border-slate-200 bg-white open:border-slate-300"
                 >
-                  {done ? <CheckCircle2Icon className={cn("mt-0.5 size-5 shrink-0", active ? "text-emerald-300" : "text-emerald-600")} /> : <CircleIcon className={cn("mt-0.5 size-5 shrink-0", active ? "text-slate-400" : "text-slate-300")} />}
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("block text-xs", active ? "text-white/60" : "text-slate-400")}>Exercise {index + 1}</span>
-                    <span className="mt-0.5 block text-sm font-semibold">{item.title}</span>
-                    <Badge className={cn("mt-2 rounded-full", active ? "bg-white/15 text-white hover:bg-white/15" : levelClasses[item.level])}>{sqlTrainerLevelLabels[item.level]}</Badge>
-                  </span>
-                </button>
+                  <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                    <Badge className={cn("rounded-full", levelClasses[level])}>{sqlTrainerLevelLabels[level]}</Badge>
+                    <span className="ml-auto text-xs text-slate-500">{completedInLevel}/{levelExercises.length} completed</span>
+                    <ChevronDownIcon className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="grid gap-2 border-t border-slate-100 p-2">
+                    {levelExercises.map((item, index) => {
+                      const active = item.id === exercise.id;
+                      const done = completed.has(item.id);
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => selectExercise(item.id)}
+                          className={cn(
+                            "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition",
+                            active ? "border-slate-900 bg-slate-900 text-white shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"
+                          )}
+                        >
+                          {done ? <CheckCircle2Icon className={cn("mt-0.5 size-5 shrink-0", active ? "text-emerald-300" : "text-emerald-600")} /> : <CircleIcon className={cn("mt-0.5 size-5 shrink-0", active ? "text-slate-400" : "text-slate-300")} />}
+                          <span className="min-w-0 flex-1">
+                            <span className={cn("block text-xs", active ? "text-white/60" : "text-slate-400")}>Exercise {index + 1}</span>
+                            <span className="mt-0.5 block text-sm font-semibold">{item.title}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
               );
             })}
           </CardContent>
