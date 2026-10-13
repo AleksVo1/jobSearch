@@ -8,6 +8,7 @@ const STORAGE_KEY = "job-search-language";
 
 const pageTranslations: Record<string, string> = {
   "Relevant Vacancies": "Релевантні вакансії",
+  "Keep your applications in one place, track recruiter responses, and stay on top of every next step.": "Зберігайте відгуки в одному місці, відстежуйте відповіді рекрутерів і контролюйте кожен наступний крок.",
   "Browse vacancies from connected sources, filter by experience, work format, and source, and keep track of your applications.": "Переглядайте вакансії з підключених джерел, фільтруйте їх за досвідом, форматом роботи та джерелом і відстежуйте свої відгуки.",
   "Browse roles from connected sources, filter by level, work format, and source, then track submitted applications manually.": "Переглядайте вакансії з підключених джерел, фільтруйте їх за рівнем, форматом і джерелом та вручну відстежуйте відгуки.",
   Filters: "Фільтри",
