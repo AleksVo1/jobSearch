@@ -14,7 +14,7 @@ import { qaAiRuns, qaAnswers, qaQuestions } from "@/lib/db/schema";
 import { generateQaKnowledgeBaseAnswer } from "@/server/services/openai-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const QA_PROMPT_VERSION = "v1";
+const QA_PROMPT_VERSION = "v2";
 const PROCESS_BATCH_SIZE = 20;
 
 type QaQuestionServiceRecord = {
@@ -29,6 +29,7 @@ type QaQuestionServiceRecord = {
   createdAt: Date;
   updatedAt: Date;
   processedAt: Date | null;
+  latestAiError: string | null;
   answer: null | {
     id: string;
     shortAnswer: string;
@@ -103,12 +104,25 @@ export function splitBulkQuestions(text: string) {
     .map((line) => line.trim())
     .filter(Boolean);
 
-  const numberedOrBulleted = lines
-    .map((line) => trimQuestionPrefix(line))
-    .filter(Boolean);
+  const explicitlySeparated = lines.filter((line) => /^\s*(?:\d+[.)]|[-*•])\s+/u.test(line));
+  if (explicitlySeparated.length > 1 && explicitlySeparated.length === lines.length) {
+    return lines.map((line) => trimQuestionPrefix(line)).filter(Boolean);
+  }
 
-  if (numberedOrBulleted.length > 1) {
-    return numberedOrBulleted;
+  const paragraphs = text
+    .split(/\r?\n\s*\r?\n/u)
+    .map((paragraph) => cleanupQaQuestion(paragraph))
+    .filter(Boolean);
+  if (paragraphs.length > 1) {
+    return paragraphs;
+  }
+
+  if (lines.length > 1 && lines.every((line) => /[?？]\s*$/u.test(line))) {
+    return lines.map((line) => cleanupQaQuestion(line));
+  }
+
+  if (lines.length > 1) {
+    return [cleanupQaQuestion(lines.join(" "))];
   }
 
   return text
@@ -116,6 +130,13 @@ export function splitBulkQuestions(text: string) {
     .map((part) => cleanupQaQuestion(part))
     .filter(Boolean)
     .map((part) => (part.endsWith("?") ? part : `${part}?`));
+}
+
+export class QaQuestionNotRelevantError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "QaQuestionNotRelevantError";
+  }
 }
 
 function formatFullAnswer(answer: QaAiAnswer) {
@@ -229,6 +250,13 @@ export async function listQaQuestions(filters?: {
 }) {
   const ownerKey = filters?.ownerKey ?? DEFAULT_OWNER_KEY;
   const db = getDb();
+  const latestAiError = sql<string | null>`(
+    select ${qaAiRuns.errorMessage}
+    from ${qaAiRuns}
+    where ${qaAiRuns.questionId} = ${qaQuestions.id}
+    order by ${qaAiRuns.startedAt} desc
+    limit 1
+  )`;
   const conditions = [eq(qaQuestions.ownerKey, ownerKey)];
 
   if (filters?.status && filters.status !== "all") {
@@ -267,6 +295,7 @@ export async function listQaQuestions(filters?: {
       createdAt: qaQuestions.createdAt,
       updatedAt: qaQuestions.updatedAt,
       processedAt: qaQuestions.processedAt,
+      latestAiError,
       answerId: qaAnswers.id,
       shortAnswer: qaAnswers.shortAnswer,
       detailedAnswer: qaAnswers.detailedAnswer,
@@ -307,6 +336,13 @@ export async function getQaQuestionById(
   ownerKey = DEFAULT_OWNER_KEY
 ): Promise<QaQuestionServiceRecord | null> {
   const db = getDb();
+  const latestAiError = sql<string | null>`(
+    select ${qaAiRuns.errorMessage}
+    from ${qaAiRuns}
+    where ${qaAiRuns.questionId} = ${qaQuestions.id}
+    order by ${qaAiRuns.startedAt} desc
+    limit 1
+  )`;
   const [row] = await db
     .select({
       id: qaQuestions.id,
@@ -320,6 +356,7 @@ export async function getQaQuestionById(
       createdAt: qaQuestions.createdAt,
       updatedAt: qaQuestions.updatedAt,
       processedAt: qaQuestions.processedAt,
+      latestAiError,
       answerId: qaAnswers.id,
       shortAnswer: qaAnswers.shortAnswer,
       detailedAnswer: qaAnswers.detailedAnswer,
@@ -391,6 +428,9 @@ export async function updateQaQuestion(
     language: nextLanguage,
     level: nextLevel,
   });
+  const answerInputChanged =
+    nextHash !== current.questionHash ||
+    (input.category !== undefined && input.category !== current.category);
 
   const db = getDb();
   const [updated] = await db
@@ -402,12 +442,20 @@ export async function updateQaQuestion(
       category: input.category ?? current.category,
       language: nextLanguage,
       level: nextLevel,
-      status: input.status ?? current.status,
+      status: answerInputChanged ? "new" : (input.status ?? current.status),
       updatedAt: new Date(),
-      processedAt: input.status === "answered" ? new Date() : current.processedAt,
+      processedAt: answerInputChanged
+        ? null
+        : input.status === "answered"
+          ? new Date()
+          : current.processedAt,
     })
     .where(and(eq(qaQuestions.id, id), eq(qaQuestions.ownerKey, ownerKey)))
     .returning({ id: qaQuestions.id });
+
+  if (updated && answerInputChanged) {
+    await db.delete(qaAnswers).where(eq(qaAnswers.questionId, id));
+  }
 
   return updated ?? null;
 }
@@ -571,10 +619,17 @@ export async function processQaQuestion(
       level: record.level,
     });
 
+    if (!completion.result.isQaRelevant || !completion.result.answer) {
+      throw new QaQuestionNotRelevantError(
+        completion.result.relevanceReason ??
+          "This question is unrelated to software QA or lacks enough context."
+      );
+    }
+
     await saveQaAnswer({
       questionId: record.id,
       ownerKey,
-      answer: completion.result,
+      answer: completion.result.answer,
       questionHash: record.questionHash,
       language: record.language,
       model: completion.model,
@@ -586,7 +641,10 @@ export async function processQaQuestion(
   } catch (error) {
     await db
       .update(qaQuestions)
-      .set({ status: "failed", updatedAt: new Date() })
+      .set({
+        status: error instanceof QaQuestionNotRelevantError ? "archived" : "failed",
+        updatedAt: new Date(),
+      })
       .where(eq(qaQuestions.id, record.id));
     await updateLatestRun(
       record.id,

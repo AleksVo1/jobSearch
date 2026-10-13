@@ -31,8 +31,8 @@ import {
 } from "@/features/resume-builder/ai";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import {
-  type QaAiAnswer,
-  qaAiAnswerSchema,
+  type QaAiAnswerEvaluation,
+  qaAiAnswerEvaluationSchema,
 } from "@/features/qa-knowledge-base/schemas";
 
 let client: OpenAI | null = null;
@@ -493,7 +493,11 @@ export async function generateQaKnowledgeBaseAnswer(input: {
         role: "developer",
         content: [
           "You are a Senior QA Engineer and QA Lead.",
-          "Answer only about software testing and QA.",
+          "First decide whether the input is a complete question relevant to software QA, testing, test automation, or technical knowledge reasonably required in a QA interview.",
+          "Foundational topics such as HTTP, SQL, web/mobile architecture, programming, CI/CD, networking, and team processes are relevant when they are useful to QA work.",
+          "Reject unrelated topics and incomplete fragments that cannot be answered correctly without missing context.",
+          "For a relevant question, set isQaRelevant=true, relevanceReason=null, and provide answer.",
+          "For an unrelated or incomplete question, set isQaRelevant=false, provide a short relevanceReason in the requested language, and set answer=null.",
           "Be practical, accurate, and useful for real work and interviews.",
           "Do not invent standards, tools, or facts not implied by common QA practice.",
           "If the language is uk, answer in Ukrainian.",
@@ -513,7 +517,7 @@ export async function generateQaKnowledgeBaseAnswer(input: {
           `Language: ${input.language}`,
           `Category: ${input.category}`,
           `Level: ${input.level}`,
-          "Return:",
+          "Return the relevance decision and, when relevant:",
           "1. shortAnswer",
           "2. detailedAnswer",
           "3. practicalExample",
@@ -526,8 +530,8 @@ export async function generateQaKnowledgeBaseAnswer(input: {
       },
     ],
     responseFormat: zodResponseFormat(
-      qaAiAnswerSchema,
-      "qa_knowledge_base_answer"
+      qaAiAnswerEvaluationSchema,
+      "qa_knowledge_base_evaluation"
     ),
   });
 
@@ -538,7 +542,7 @@ export async function generateQaKnowledgeBaseAnswer(input: {
   }
 
   return {
-    result: message.parsed as QaAiAnswer,
+    result: message.parsed as QaAiAnswerEvaluation,
     rawText: message.content ?? JSON.stringify(message.parsed),
     model: completion.model,
     tokensUsed: completion.usage?.total_tokens ?? null,

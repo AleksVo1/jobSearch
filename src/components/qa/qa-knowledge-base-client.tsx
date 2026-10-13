@@ -48,6 +48,12 @@ type ImportSummary = {
   pendingProcessing: number;
 };
 
+type ProcessingSummary = {
+  processed: number;
+  failed: number;
+  skipped: number;
+};
+
 type QaQuestionItem = {
   id: string;
   question: string;
@@ -58,6 +64,7 @@ type QaQuestionItem = {
   createdAt: string;
   updatedAt: string;
   processedAt: string | null;
+  latestAiError: string | null;
   answer: null | {
     shortAnswer: string;
     detailedAnswer: string;
@@ -87,12 +94,10 @@ const categoryOptions = [
   })),
 ];
 
-const addQuestionCategoryOptions = [
-  { value: "documentation", label: qaCategoryLabels.documentation },
-  { value: "general", label: qaCategoryLabels.general },
-  { value: "sql", label: qaCategoryLabels.sql },
-  { value: "automation_basics", label: qaCategoryLabels.automation_basics },
-] as const;
+const addQuestionCategoryOptions = qaKnowledgeBaseCategories.map((value) => ({
+  value,
+  label: qaCategoryLabels[value],
+}));
 
 const questionCategoryFilterOptions = [
   { value: "all", label: "All categories" },
@@ -190,6 +195,7 @@ export function QaKnowledgeBaseClient() {
   const [processingAll, setProcessingAll] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [processingSummary, setProcessingSummary] = useState<ProcessingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
@@ -299,17 +305,19 @@ export function QaKnowledgeBaseClient() {
   async function handleProcessNew() {
     setProcessingAll(true);
     setError(null);
+    setProcessingSummary(null);
 
     try {
       const response = await fetch("/api/qa-knowledge-base/questions/process-new", {
         method: "POST",
       });
-      const payload = await parseApiPayload<{ error?: string }>(response);
+      const payload = await parseApiPayload<ProcessingSummary & { error?: string }>(response);
 
       if (!response.ok) {
         throw new Error(payload.error ?? "Failed to process new questions.");
       }
 
+      setProcessingSummary(payload);
       await loadQuestions();
     } catch (processError) {
       setError(
@@ -526,6 +534,11 @@ export function QaKnowledgeBaseClient() {
               <div>New for AI processing: <span className="font-semibold text-slate-950">{summary.pendingProcessing}</span></div>
             </div>
           ) : null}
+          {processingSummary ? (
+            <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              AI processing: {processingSummary.processed} answered, {processingSummary.failed} rejected or failed, {processingSummary.skipped} skipped.
+            </div>
+          ) : null}
           {error ? <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
         </CardContent>
       </Card>
@@ -582,6 +595,9 @@ export function QaKnowledgeBaseClient() {
                             <tr className="align-top">
                               <td className="max-w-[440px] border-b border-r border-slate-200 px-3 py-3">
                                 <div className="font-medium text-slate-900">{item.question}</div>
+                                {item.latestAiError && ["failed", "archived"].includes(item.status) ? (
+                                  <div className="mt-1 text-xs text-rose-600">{item.latestAiError}</div>
+                                ) : null}
                                 <div className="mt-2 flex flex-wrap gap-2">
                                   <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                                     {qaLanguageLabels[item.language]}

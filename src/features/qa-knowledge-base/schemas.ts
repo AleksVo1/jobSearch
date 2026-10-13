@@ -35,4 +35,11 @@ export const qaAiAnswerSchema = z.object({
   interviewAnswer: z.string().trim().min(1).nullable(),
 });
 
+export const qaAiAnswerEvaluationSchema = z.object({
+  isQaRelevant: z.boolean(),
+  relevanceReason: z.string().trim().min(1).nullable(),
+  answer: qaAiAnswerSchema.nullable(),
+});
+
 export type QaAiAnswer = z.infer<typeof qaAiAnswerSchema>;
+export type QaAiAnswerEvaluation = z.infer<typeof qaAiAnswerEvaluationSchema>;

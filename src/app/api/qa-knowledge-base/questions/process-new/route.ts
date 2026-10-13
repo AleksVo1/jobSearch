@@ -14,3 +14,5 @@ export async function POST() {
     return createQaRouteErrorResponse(error, "Failed to process new questions.");
   }
 }
+
+export const maxDuration = 300;
