@@ -64,8 +64,8 @@ export default async function SourcesPage() {
               <Link
                 href="/parser-runs"
                 className={cn(
-                  buttonVariants({ variant: "secondary", size: "sm" }),
-                  "w-fit rounded-xl border-white/70 bg-white px-4 font-semibold text-slate-900 shadow-sm hover:bg-slate-100"
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "w-fit rounded-xl border-white/70 !bg-white px-4 font-semibold !text-slate-900 shadow-sm hover:!bg-slate-100"
                 )}
               >
                 <ActivityIcon data-icon="inline-start" />
