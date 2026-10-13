@@ -55,6 +55,7 @@ export function SqlTrainerClient() {
   const [running, setRunning] = useState(false);
   const [showAnswer, setShowAnswer] = useState(false);
   const [completed, setCompleted] = useState<Set<string>>(new Set());
+  const [expandedTables, setExpandedTables] = useState<Set<string>>(new Set());
 
   const exercise = useMemo(
     () => sqlTrainerExercises.find((item) => item.id === selectedId) ?? sqlTrainerExercises[0],
@@ -268,13 +269,30 @@ export function SqlTrainerClient() {
             <div key={table.name} className="min-w-0 overflow-hidden rounded-2xl border border-slate-200">
               <div className="flex items-center justify-between gap-3 bg-slate-50 px-4 py-3">
                 <div className="flex items-center gap-2"><Table2Icon className="size-4 text-teal-700" /><code className="font-semibold text-slate-950">{table.name}</code></div>
-                <span className="text-xs text-slate-500">{table.rows.length} rows</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-500">{table.rows.length} rows · {table.columns.length} columns</span>
+                  {table.rows.length > 4 ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 rounded-lg bg-white px-2 text-xs"
+                      onClick={() => setExpandedTables((current) => {
+                        const next = new Set(current);
+                        if (next.has(table.name)) next.delete(table.name);
+                        else next.add(table.name);
+                        return next;
+                      })}
+                    >
+                      {expandedTables.has(table.name) ? "Згорнути" : "Усі дані"}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <div className="border-y border-slate-200 px-4 py-2 text-xs text-slate-500">{table.description}</div>
               <div className="overflow-x-auto">
                 <table className="min-w-full text-xs">
                   <thead><tr className="bg-white">{table.columns.map((column) => <th key={column.name} className="border-b border-slate-200 px-3 py-2 text-left font-semibold text-slate-700"><span>{column.name}</span>{column.key ? <span className="ml-1 text-[10px] text-teal-700">{column.key}</span> : null}<span className="block font-normal text-slate-400">{column.type}</span></th>)}</tr></thead>
-                  <tbody>{table.rows.slice(0, 4).map((row, index) => <tr key={index}>{table.columns.map((column) => <td key={column.name} className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-600">{displayValue(row[column.name])}</td>)}</tr>)}</tbody>
+                  <tbody>{(expandedTables.has(table.name) ? table.rows : table.rows.slice(0, 4)).map((row, index) => <tr key={index}>{table.columns.map((column) => <td key={column.name} className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-600">{displayValue(row[column.name])}</td>)}</tr>)}</tbody>
                 </table>
               </div>
             </div>
