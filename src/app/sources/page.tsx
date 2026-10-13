@@ -11,8 +11,6 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { listSourceStatuses } from "@/server/services/source-monitoring-service";
 
 export const dynamic = "force-dynamic";
@@ -63,14 +61,11 @@ export default async function SourcesPage() {
             <div className="pt-1">
               <Link
                 href="/parser-runs"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                  "w-fit rounded-xl border-white/70 !bg-white px-4 font-semibold !text-slate-900 shadow-sm hover:!bg-slate-100"
-                )}
-                style={{ color: "#0f172a", backgroundColor: "#ffffff" }}
+                className="inline-flex w-fit items-center gap-2 rounded-xl border border-white/70 px-4 py-2 text-sm font-semibold shadow-sm transition-colors hover:bg-slate-100"
+                style={{ color: "#0f172a", backgroundColor: "#ffffff", WebkitTextFillColor: "#0f172a" }}
               >
-                <ActivityIcon data-icon="inline-start" />
-                Parser Runs
+                <ActivityIcon className="size-4" style={{ color: "#0f172a" }} />
+                <span style={{ color: "#0f172a", WebkitTextFillColor: "#0f172a" }}>Parser Runs</span>
               </Link>
             </div>
           </CardHeader>
