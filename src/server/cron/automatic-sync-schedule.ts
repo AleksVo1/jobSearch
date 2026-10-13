@@ -6,7 +6,7 @@ export function getAutomaticSyncTimes() {
 }
 
 export function isAutomaticSyncConfigured() {
-  return true;
+  return false;
 }
 
 export function isAutomaticSyncWindow(date = new Date()) {

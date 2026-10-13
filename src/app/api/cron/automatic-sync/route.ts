@@ -8,6 +8,7 @@ import {
   AUTOMATIC_SYNC_TIMEZONE,
   getAutomaticSyncTimes,
   isAutomaticSyncWindow,
+  isAutomaticSyncConfigured,
 } from "@/server/cron/automatic-sync-schedule";
 
 function isAuthorized(request: NextRequest) {
@@ -19,6 +20,10 @@ function isAuthorized(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!isAutomaticSyncConfigured()) {
+    return NextResponse.json({ status: "disabled", message: "Automatic sync is disabled. Use manual source sync in Settings." });
+  }
+
   if (!isAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

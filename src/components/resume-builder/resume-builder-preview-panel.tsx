@@ -104,7 +104,7 @@ export function ResumeBuilderPreviewPanel({
       <CardHeader>
         <CardTitle>Live PDF Preview</CardTitle>
         <CardDescription>
-          ATS Classic preview uses the same React PDF document as the download action.
+          The preview matches your selected template and the downloaded PDF.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

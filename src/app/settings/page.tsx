@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { SourceSyncButton } from "@/components/source-sync-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
@@ -50,7 +50,7 @@ export default async function SettingsPage({
     listSourceStatuses(),
     listRecentParserRuns(12),
   ]);
-  const latestRun = recentRuns[0] ?? null;
+  const latestRun = recentRuns.find((run) => run.triggerType === "manual") ?? null;
   const latestAutomaticRun = recentRuns.find((run) => run.triggerType === "cron") ?? null;
   const automaticSyncConfigured = isAutomaticSyncConfigured();
 
@@ -58,7 +58,7 @@ export default async function SettingsPage({
     "use server";
 
     const source = formData.get("source");
-    if (typeof source !== "string") {
+    if (typeof source !== "string" || !["dou", "djinni", "jooble"].includes(source)) {
       redirect("/settings?status=error&message=Source+not+specified");
     }
 
@@ -67,6 +67,8 @@ export default async function SettingsPage({
       if (source === "dou") await runDouSync({ triggerType: "manual" });
       if (source === "djinni") await runDjinniSync({ triggerType: "manual" });
 
+      revalidatePath("/settings");
+      revalidatePath("/hidden");
       revalidatePath("/sources");
       revalidatePath("/parser-runs");
       revalidatePath("/dashboard");
@@ -103,15 +105,17 @@ export default async function SettingsPage({
           <CardHeader>
             <CardTitle>Automatic vacancy updates</CardTitle>
             <CardDescription>
-              Expected schedule: twice a day at {AUTOMATIC_SYNC_TIMES.join(" and ")} {AUTOMATIC_SYNC_TIMEZONE}.
+              {automaticSyncConfigured
+                ? `Expected schedule: twice a day at ${AUTOMATIC_SYNC_TIMES.join(" and ")} ${AUTOMATIC_SYNC_TIMEZONE}.`
+                : "Scheduled updates are disabled. Use manual source sync below to refresh vacancies."}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={automaticSyncConfigured ? "secondary" : "outline"}>
-                {automaticSyncConfigured ? "Active" : "Not Set Up"}
+                {automaticSyncConfigured ? "Active" : "Disabled"}
               </Badge>
-              {AUTOMATIC_SYNC_TIMES.map((time) => (
+              {automaticSyncConfigured && AUTOMATIC_SYNC_TIMES.map((time) => (
                 <Badge key={time} variant="outline">{time}</Badge>
               ))}
             </div>
@@ -121,8 +125,8 @@ export default async function SettingsPage({
                   ? `Automatic refresh is active. The last automatic sync started ${formatDistanceToNow(latestAutomaticRun.startedAt, { addSuffix: true })}.`
                   : "Automatic refresh is active. The scheduler is configured and will start recording runs after the next sync window."
                 : latestRun?.startedAt
-                  ? `Automatic refresh is not set up yet. The last manual sync started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
-                  : "Automatic refresh is not set up yet, and there are no recorded updates yet."}
+                  ? `Automatic refresh is disabled. The last manual sync started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
+                  : "Automatic refresh is disabled. No manual updates recorded yet."}
             </p>
           </CardContent>
         </Card>
@@ -131,7 +135,7 @@ export default async function SettingsPage({
           <CardHeader>
             <CardTitle>Manual source sync</CardTitle>
             <CardDescription>
-              Run one source at a time. Results will appear in Job Sources, Parser Runs, and vacancies after completion.
+              Run one source at a time. Results appear after completion. Vacancies older than one month are removed after a successful sync; vacancies you applied to are kept.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
@@ -143,15 +147,20 @@ export default async function SettingsPage({
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-2">
                     <Badge>{source.name}</Badge>
-                    <Badge variant="outline">{formatSourceStateLabel(source.state)}</Badge>
+                    <Badge variant={source.state === "error" ? "destructive" : "outline"}>{source.latestRunStatus === "running" ? "Syncing…" : formatSourceStateLabel(source.state)}</Badge>
                     <Badge variant={source.configured ? "secondary" : "outline"}>{formatSetupLabel(source.configured)}</Badge>
                   </div>
                   <div className="text-sm text-muted-foreground">{source.description}</div>
+                  <p className="text-xs text-slate-600">
+                    Last successful update: {source.lastSuccessAt
+                      ? new Intl.DateTimeFormat("uk-UA", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Kyiv" }).format(source.lastSuccessAt) + " (Kyiv)"
+                      : "Not updated yet"}
+                  </p>
                 </div>
 
                 <form action={runSourceAction}>
                   <input type="hidden" name="source" value={source.source} />
-                  <Button type="submit" variant="outline">Sync {source.name}</Button>
+                  <SourceSyncButton name={source.name} />
                 </form>
               </div>
             ))}

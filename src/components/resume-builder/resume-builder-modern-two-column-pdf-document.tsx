@@ -19,6 +19,17 @@ function joinParts(values: Array<string | null | undefined>) {
   return values.map((value) => value?.trim()).filter(Boolean).join(" | ");
 }
 
+function webLink(value: string) {
+  const raw = value.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+    return ["http:", "https:"].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function truncateText(text: string, limit: number) {
   const normalized = text.trim();
   if (normalized.length <= limit) {
@@ -52,16 +63,16 @@ function createStyles(isCompact: boolean) {
     },
     header: {
       flexDirection: "row",
-      gap: 16,
-      marginBottom: isCompact ? 12 : 16,
-      padding: isCompact ? 12 : 14,
-      borderRadius: 12,
-      backgroundColor: "#eff6ff",
-      borderWidth: 1,
-      borderColor: "#bfdbfe",
+      alignItems: "center",
+      gap: 18,
+      marginBottom: isCompact ? 16 : 22,
+      paddingBottom: isCompact ? 14 : 18,
+      borderBottomWidth: 2,
+      borderBottomColor: "#0f766e",
     },
     headerText: {
       flex: 1,
+      minWidth: 0,
     },
     titleBlock: {
       marginBottom: isCompact ? 8 : 10,
@@ -69,46 +80,49 @@ function createStyles(isCompact: boolean) {
     photo: {
       width: isCompact ? 68 : 78,
       height: isCompact ? 68 : 78,
-      borderRadius: 39,
+      borderRadius: 8,
       objectFit: "cover",
     },
     name: {
-      fontSize: isCompact ? 24 : 29,
+      fontSize: isCompact ? 26 : 32,
       fontFamily: "Helvetica-Bold",
-      lineHeight: 1.04,
+      lineHeight: 1.12,
       marginBottom: isCompact ? 6 : 8,
     },
     role: {
       fontSize: isCompact ? 11.5 : 13.5,
       lineHeight: 1.18,
-      color: "#2563eb",
+      color: "#0f766e",
       marginBottom: 0,
     },
     contacts: {
-      fontSize: isCompact ? 8.8 : 9.4,
-      color: "#475569",
-      marginBottom: 0,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 12,
+      rowGap: 5,
+      marginTop: 2,
     },
     contactRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
-      marginBottom: isCompact ? 2 : 3,
-    },
-    contactBadge: {
-      width: isCompact ? 16 : 18,
-      height: isCompact ? 16 : 18,
-      borderRadius: 4,
-      backgroundColor: "#dbeafe",
-      borderWidth: 1,
-      borderColor: "#93c5fd",
-      alignItems: "center",
-      justifyContent: "center",
+      gap: 4,
+      maxWidth: "100%",
     },
     contactValue: {
-      flex: 1,
-      fontSize: isCompact ? 8.8 : 9.4,
+      fontSize: isCompact ? 8.2 : 8.8,
       color: "#475569",
+    },
+    socialRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginTop: 10,
+    },
+    socialLink: {
+      width: 27,
+      height: 27,
+      padding: 6,
+      backgroundColor: "#eaf3f2",
+      borderRadius: 6,
     },
     columns: {
       flexDirection: "row",
@@ -116,12 +130,14 @@ function createStyles(isCompact: boolean) {
       alignItems: "flex-start",
     },
     mainColumn: {
-      width: "66%",
+      flex: 1,
+      minWidth: 0,
     },
     sidebar: {
-      width: "34%",
-      backgroundColor: "#eff6ff",
-      borderRadius: 8,
+      width: "31%",
+      flexShrink: 0,
+      backgroundColor: "#f1f5f5",
+      borderRadius: 4,
       paddingTop: isCompact ? 10 : 12,
       paddingBottom: isCompact ? 10 : 12,
       paddingHorizontal: isCompact ? 9 : 11,
@@ -142,7 +158,7 @@ function createStyles(isCompact: boolean) {
       width: isCompact ? 10 : 11,
       height: isCompact ? 10 : 11,
       borderRadius: 2,
-      backgroundColor: "#2563eb",
+      backgroundColor: "#0f766e",
     },
     sectionTitle: {
       fontSize: isCompact ? 9.1 : 10,
@@ -164,7 +180,7 @@ function createStyles(isCompact: boolean) {
     itemTitle: {
       fontSize: isCompact ? 9.3 : 10,
       fontFamily: "Helvetica-Bold",
-      marginBottom: 1,
+      marginBottom: 3,
     },
     itemMeta: {
       fontSize: isCompact ? 8.7 : 9.2,
@@ -194,13 +210,13 @@ function createStyles(isCompact: boolean) {
     skillLabel: {
       fontSize: isCompact ? 8.9 : 9.4,
       fontFamily: "Helvetica-Bold",
-      marginBottom: 1,
+      marginBottom: 3,
     },
     iconLine: {
       marginBottom: isCompact ? 2 : 3,
     },
     link: {
-      color: "#2563eb",
+      color: "#0f766e",
       textDecoration: "none",
     },
   });
@@ -211,11 +227,12 @@ function ContactIcon({
 }: {
   kind: "location" | "email" | "phone" | "linkedin" | "github" | "portfolio";
 }) {
-  const stroke = "#1d4ed8";
+  const size = kind === "linkedin" || kind === "github" || kind === "portfolio" ? 15 : 11;
+  const stroke = kind === "linkedin" ? "#0a66c2" : kind === "github" ? "#181717" : "#0f766e";
 
   if (kind === "location") {
     return (
-      <Svg width="11" height="11" viewBox="0 0 24 24">
+      <Svg width={size} height={size} viewBox="0 0 24 24">
         <Path
           d="M12 21s-6-4.35-6-10a6 6 0 1 1 12 0c0 5.65-6 10-6 10z"
           stroke={stroke}
@@ -229,7 +246,7 @@ function ContactIcon({
 
   if (kind === "email") {
     return (
-      <Svg width="11" height="11" viewBox="0 0 24 24">
+      <Svg width={size} height={size} viewBox="0 0 24 24">
         <Rect
           x="3.5"
           y="6"
@@ -247,7 +264,7 @@ function ContactIcon({
 
   if (kind === "phone") {
     return (
-      <Svg width="11" height="11" viewBox="0 0 24 24">
+      <Svg width={size} height={size} viewBox="0 0 24 24">
         <Path
           d="M7.5 4.5h3l1.2 3.2-1.7 1.7a13 13 0 0 0 4.5 4.5l1.7-1.7 3.3 1.2v3c0 .8-.7 1.5-1.5 1.5C10.6 18.9 5.1 13.4 5.1 6c0-.8.7-1.5 1.5-1.5z"
           stroke={stroke}
@@ -260,7 +277,7 @@ function ContactIcon({
 
   if (kind === "linkedin") {
     return (
-      <Svg width="11" height="11" viewBox="0 0 24 24">
+      <Svg width={size} height={size} viewBox="0 0 24 24">
         <Rect
           x="4"
           y="4"
@@ -280,15 +297,14 @@ function ContactIcon({
 
   if (kind === "github") {
     return (
-      <Svg width="11" height="11" viewBox="0 0 24 24">
-        <Circle cx="12" cy="12" r="7.5" stroke={stroke} strokeWidth="1.8" fill="none" />
-        <Path d="M9.5 18v-2.2c0-.9-.4-1.5-1.2-1.9M14.5 18v-2.2c0-.9.4-1.5 1.2-1.9M9 10.2c.8-1 2-1.5 3-1.5s2.2.5 3 1.5M9.8 12.5h.1M14.1 12.5h.1" stroke={stroke} strokeWidth="1.6" fill="none" />
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Path fill={stroke} d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.34-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.6-2.81 5.63-5.49 5.93.43.37.81 1.1.81 2.22v3.29c0 .32.22.69.83.57A12 12 0 0 0 12 .3z" />
       </Svg>
     );
   }
 
   return (
-    <Svg width="11" height="11" viewBox="0 0 24 24">
+    <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx="12" cy="12" r="7.5" stroke={stroke} strokeWidth="1.8" fill="none" />
       <Path d="M4.5 12h15M12 4.5a12.5 12.5 0 0 1 0 15M12 4.5a12.5 12.5 0 0 0 0 15" stroke={stroke} strokeWidth="1.4" fill="none" />
       <Line x1="12" y1="4.5" x2="12" y2="19.5" stroke={stroke} strokeWidth="1.4" />
@@ -334,58 +350,48 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
   ] as const;
   const contactItems = [
     { kind: "location" as const, value: resume.personalInfo.location.trim(), href: null },
-    { kind: "email" as const, value: resume.personalInfo.email.trim(), href: null },
-    { kind: "phone" as const, value: resume.personalInfo.phone.trim(), href: null },
-    {
-      kind: "linkedin" as const,
-      value: resume.personalInfo.linkedin.trim(),
-      href: resume.personalInfo.linkedin.trim() || null,
-    },
-    {
-      kind: "github" as const,
-      value: resume.personalInfo.github.trim(),
-      href: resume.personalInfo.github.trim() || null,
-    },
-    {
-      kind: "portfolio" as const,
-      value: resume.personalInfo.portfolio.trim(),
-      href: resume.personalInfo.portfolio.trim() || null,
-    },
+    { kind: "email" as const, value: resume.personalInfo.email.trim(), href: `mailto:${resume.personalInfo.email.trim()}` },
+    { kind: "phone" as const, value: resume.personalInfo.phone.trim(), href: `tel:${resume.personalInfo.phone.replace(/[^+\d]/g, "")}` },
   ].filter((item) => item.value);
+  const socialLinks = [
+    { kind: "linkedin" as const, href: webLink(resume.personalInfo.linkedin) },
+    { kind: "github" as const, href: webLink(resume.personalInfo.github) },
+    { kind: "portfolio" as const, href: webLink(resume.personalInfo.portfolio) },
+  ].filter((item) => item.href);
   const hasSkills = skillGroups.some(([, values]) => values.length > 0);
 
   return (
     <Document title="Modern Resume">
       <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          {showPhoto ? (
-            <PdfImage
-              src={resume.personalInfo.photoUrl.trim()}
-              style={styles.photo}
-            />
-          ) : null}
+        <View style={styles.header} wrap={false}>
           <View style={styles.headerText}>
             {fullName || jobTitle ? (
               <View style={styles.titleBlock}>
-                {fullName ? <Text style={styles.name}>{fullName}</Text> : null}
+                {fullName ? <Text style={[styles.name, fullName.length > 30 ? { fontSize: isCompact ? 22 : 25 } : {}]} hyphenationCallback={(word) => [word]}>{fullName}</Text> : null}
                 {jobTitle ? <Text style={styles.role}>{jobTitle}</Text> : null}
               </View>
             ) : null}
-            {contactItems.map((item) => (
-              <View key={`${item.kind}-${item.value}`} style={styles.contactRow}>
-                <View style={styles.contactBadge}>
+            <View style={styles.contacts}>
+              {contactItems.map((item) => (
+                <View key={item.kind} style={styles.contactRow}>
                   <ContactIcon kind={item.kind} />
+                  {item.href ? (
+                    <Link src={item.href} style={[styles.contactValue, styles.link]}>{item.value}</Link>
+                  ) : <Text style={styles.contactValue}>{item.value}</Text>}
                 </View>
-                {item.href ? (
-                  <Link src={item.href} style={[styles.contactValue, styles.link]}>
-                    {item.value}
+              ))}
+            </View>
+            {socialLinks.length > 0 ? (
+              <View style={styles.socialRow}>
+                {socialLinks.map((item) => (
+                  <Link key={item.kind} src={item.href!} style={styles.socialLink}>
+                    <ContactIcon kind={item.kind} />
                   </Link>
-                ) : (
-                  <Text style={styles.contactValue}>{item.value}</Text>
-                )}
+                ))}
               </View>
-            ))}
+            ) : null}
           </View>
+          {showPhoto ? <PdfImage src={resume.personalInfo.photoUrl.trim()} style={styles.photo} /> : null}
         </View>
 
         <View style={styles.columns}>
@@ -526,9 +532,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                     <Text style={styles.sidebarBody}>
                       {joinParts([item.issuer, item.date])}
                     </Text>
-                    {item.credentialUrl.trim() ? (
-                      <Link src={item.credentialUrl.trim()} style={[styles.sidebarBody, styles.link]}>
-                        {item.credentialUrl.trim()}
+                    {webLink(item.credentialUrl) ? (
+                      <Link src={webLink(item.credentialUrl)!} style={[styles.socialLink, { marginTop: 4 }]}>
+                        <ContactIcon kind="portfolio" />
                       </Link>
                     ) : null}
                   </View>

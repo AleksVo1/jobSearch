@@ -63,6 +63,7 @@ export function ResumeBuilderWorkspace({
   const [atsTemplateWarning, setAtsTemplateWarning] = React.useState<string | null>(null);
   const [aiSuggestions, setAiSuggestions] =
     React.useState<ResumeBuilderAiSuggestions | null>(null);
+  const [aiBaseline, setAiBaseline] = React.useState(resume);
   const [previewDraft, setPreviewDraft] = React.useState(resume);
   const [previewTemplateId, setPreviewTemplateId] =
     React.useState<"ats-classic" | "modern-two-column">(templateId);
@@ -312,6 +313,7 @@ export function ResumeBuilderWorkspace({
         throw new Error(payload?.error ?? "AI suggestions failed.");
       }
 
+      setAiBaseline(draft);
       setAiSuggestions(payload.suggestions);
       setAiSuggestionRevision((current) => current + 1);
     } catch (error) {
@@ -471,6 +473,7 @@ export function ResumeBuilderWorkspace({
           <ResumeBuilderAiPanel
             key={`ai-suggestions-${aiSuggestionRevision}`}
             suggestions={aiSuggestions}
+            baseline={aiBaseline}
             isGenerating={isGeneratingAi}
             canApplyExperience={
               draft.workExperience.length > 0 &&

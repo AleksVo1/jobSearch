@@ -3,6 +3,9 @@
 import * as React from "react";
 import { BrainCircuitIcon, CheckIcon, SparklesIcon, XIcon } from "lucide-react";
 
+import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { SuggestionChanges } from "@/components/resume-builder/suggestion-changes";
+
 import type { ResumeBuilderAiSuggestions } from "@/features/resume-builder/ai";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,6 +41,7 @@ function splitItems(value: string) {
 
 export function ResumeBuilderAiPanel({
   suggestions,
+  baseline,
   isGenerating,
   canApplyExperience,
   onGenerate,
@@ -49,6 +53,7 @@ export function ResumeBuilderAiPanel({
   onClear,
 }: {
   suggestions: ResumeBuilderAiSuggestions | null;
+  baseline: ResumeBuilderData;
   isGenerating: boolean;
   canApplyExperience: boolean;
   onGenerate: () => void;
@@ -107,6 +112,10 @@ export function ResumeBuilderAiPanel({
           </div>
         ) : (
           <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              <mark className="bg-emerald-100 text-emerald-900 underline decoration-emerald-600 underline-offset-2">Added or changed text</mark>{" "}
+              is highlighted below each field compared with the resume used to generate these suggestions.
+            </p>
             {draft.atsPriorities.length > 0 ? (
               <div className="rounded-xl bg-rose-50 p-4 ring-1 ring-rose-200">
                 <div className="mb-2 flex items-center gap-2">
@@ -152,6 +161,7 @@ export function ResumeBuilderAiPanel({
                   )
                 }
               />
+              <SuggestionChanges original={baseline.summary} suggested={draft.summary} />
               {draft.summaryRationale.length > 0 ? (
                 <div className="mt-3 space-y-2">
                   {draft.summaryRationale.map((item) => (
@@ -212,6 +222,7 @@ export function ResumeBuilderAiPanel({
                           )
                         }
                       />
+                      <SuggestionChanges original={joinItems(baseline.skills[key])} suggested={joinItems(draft.skills[key])} />
                       {rationale.length > 0 ? (
                         <div className="mt-3 space-y-2">
                           {rationale.map((item) => (
@@ -297,6 +308,10 @@ export function ResumeBuilderAiPanel({
                                   : current
                               )
                             }
+                          />
+                          <SuggestionChanges
+                            original={baseline.workExperience.find((entry) => entry.id === item.experienceId)?.bullets.join("\n") ?? ""}
+                            suggested={item.suggestedBullets.join("\n")}
                           />
                           {item.rationale.length > 0 ? (
                             <div className="mt-3 space-y-2">

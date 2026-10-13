@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 
 import type { VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
+import { deleteExpiredVacancies } from "@/server/services/vacancy-retention-service";
 import { parserErrors, parserRuns } from "@/lib/db/schema";
 
 export async function createParserRun(
@@ -35,6 +36,7 @@ export async function completeParserRun(
   }
 ) {
   const db = getDb();
+  const removedExpiredCount = payload.status === "success" ? await deleteExpiredVacancies() : 0;
   const now = new Date();
   const [existingRun] = await db
     .select({ startedAt: parserRuns.startedAt })
@@ -58,7 +60,7 @@ export async function completeParserRun(
       duplicateCount: payload.duplicateCount,
       errorCount: payload.errorCount,
       durationMs,
-      details: payload.details ?? null,
+      details: { ...payload.details, removedExpiredCount },
     })
     .where(eq(parserRuns.id, runId));
 }

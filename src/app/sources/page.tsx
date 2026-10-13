@@ -115,7 +115,7 @@ export default async function SourcesPage() {
                 <Badge variant="outline">{source.mode}</Badge>
                 <Badge variant="outline">Priority {source.priority}</Badge>
                 {source.latestRunStatus ? (
-                  <Badge variant="outline">Last run: {source.latestRunStatus}</Badge>
+                  <Badge variant={source.latestRunStatus === "failed" ? "destructive" : "outline"}>Last run: {source.latestRunStatus}</Badge>
                 ) : null}
               </div>
 
