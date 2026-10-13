@@ -9,6 +9,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { useLanguage } from "@/components/providers/language-provider";
 
 export function ResumeBuilderTopBar({
   title,
@@ -39,9 +40,10 @@ export function ResumeBuilderTopBar({
   onDownload: () => void;
   onRunAtsCheck: () => void;
 }) {
+  const { t } = useLanguage();
   const displayTitle =
     title === "Smoke ATS Resume" || title === "New ATS Resume"
-      ? "Resume Builder"
+      ? t("Resume Builder")
       : title;
 
   return (
@@ -54,29 +56,29 @@ export function ResumeBuilderTopBar({
               <span className="truncate">{displayTitle}</span>
             </div>
             <p className="mt-1 text-sm text-slate-600">
-              Create an ATS-friendly resume, preview it instantly, and export the version you need for job applications.
+              {t("Create an ATS-friendly resume, preview it instantly, and export the version you need for job applications.")}
             </p>
             <p className="mt-2 text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
-              {saveLabel}
+              {t(saveLabel)}
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2 xl:justify-end">
             <Button variant="outline" type="button" onClick={onSave} disabled={isSaving}>
               <SaveIcon data-icon="inline-start" />
-              {isSaving ? "Saving..." : "Save Draft"}
+              {isSaving ? t("Saving...") : t("Save Draft")}
             </Button>
             <Button variant="outline" type="button" onClick={onRunAtsCheck} disabled={isChecking}>
               <CheckCircle2Icon data-icon="inline-start" />
-              {isChecking ? "Checking..." : "Run ATS Check"}
+              {isChecking ? t("Checking...") : t("Run ATS Check")}
             </Button>
             <Button variant="outline" type="button" onClick={onPreview}>
               <EyeIcon data-icon="inline-start" />
-              Preview PDF
+              {t("Preview PDF")}
             </Button>
             <Button type="button" onClick={onDownload} disabled={isExporting}>
               <DownloadIcon data-icon="inline-start" />
-              {isExporting ? "Preparing PDF..." : "Download PDF"}
+              {isExporting ? t("Preparing PDF...") : t("Download PDF")}
             </Button>
           </div>
         </div>
@@ -84,7 +86,7 @@ export function ResumeBuilderTopBar({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
-              Template
+              {t("Template")}
             </span>
             <Button
               type="button"
@@ -92,7 +94,7 @@ export function ResumeBuilderTopBar({
               variant={templateId === "ats-classic" ? "default" : "outline"}
               onClick={() => onTemplateChange("ats-classic")}
             >
-              ATS Classic
+              {t("ATS Classic")}
             </Button>
             <Button
               type="button"
@@ -100,13 +102,13 @@ export function ResumeBuilderTopBar({
               variant={templateId === "modern-two-column" ? "default" : "outline"}
               onClick={() => onTemplateChange("modern-two-column")}
             >
-              Modern Two Column
+              {t("Modern Two Column")}
             </Button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
-              Resume density
+              {t("Resume density")}
             </span>
             <Button
               type="button"
@@ -114,7 +116,7 @@ export function ResumeBuilderTopBar({
               variant={density === "comfortable" ? "default" : "outline"}
               onClick={() => onDensityChange("comfortable")}
             >
-              Comfortable
+              {t("Comfortable")}
             </Button>
             <Button
               type="button"
@@ -123,7 +125,7 @@ export function ResumeBuilderTopBar({
               onClick={() => onDensityChange("compact")}
             >
               <PanelTopCloseIcon data-icon="inline-start" />
-              Compact
+              {t("Compact")}
             </Button>
           </div>
         </div>
