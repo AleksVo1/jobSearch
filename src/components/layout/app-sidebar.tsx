@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   BellIcon,
   BriefcaseBusinessIcon,
+  DatabaseIcon,
   EyeOffIcon,
   FileTextIcon,
   FileUpIcon,
@@ -49,6 +50,7 @@ const profileNav = [
   { title: "My Resume", href: "/resume", icon: FileTextIcon },
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
   { title: "QA Knowledge Base", href: "/qa-knowledge-base", icon: GraduationCapIcon },
+  { title: "SQL Trainer", href: "/sql-trainer", icon: DatabaseIcon },
 ];
 
 const systemNav = [
