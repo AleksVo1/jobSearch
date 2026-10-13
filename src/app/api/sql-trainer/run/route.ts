@@ -13,14 +13,14 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Некоректний запит." }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
 
   try {
     return NextResponse.json(runSqlTrainerQuery(parsed.data.exerciseId, parsed.data.query));
   } catch (error) {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Не вдалося виконати SQL-запит." },
+      { error: error instanceof Error ? error.message : "The SQL query could not be executed." },
       { status: 400 }
     );
   }

@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BookOpenIcon,
   CheckCircle2Icon,
+  ChevronDownIcon,
   CircleIcon,
   DatabaseIcon,
   LightbulbIcon,
@@ -19,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   sqlTrainerExercises,
+  sqlKnowledgeTopics,
   sqlTrainerLevelLabels,
   sqlTrainerTables,
   type SqlTrainerLevel,
@@ -63,12 +66,16 @@ export function SqlTrainerClient() {
   );
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]") as string[];
-      setCompleted(new Set(saved));
-    } catch {
-      setCompleted(new Set());
-    }
+    const timeoutId = window.setTimeout(() => {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]") as string[];
+        setCompleted(new Set(saved));
+      } catch {
+        setCompleted(new Set());
+      }
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, []);
 
   function selectExercise(id: string) {
@@ -97,7 +104,7 @@ export function SqlTrainerClient() {
       });
       const payload = (await response.json()) as QueryResult & { error?: string };
 
-      if (!response.ok) throw new Error(payload.error ?? "Не вдалося виконати запит.");
+      if (!response.ok) throw new Error(payload.error ?? "The query could not be executed.");
       setResult(payload);
 
       if (payload.isCorrect && !completed.has(exercise.id)) {
@@ -106,7 +113,7 @@ export function SqlTrainerClient() {
         saveCompleted(next);
       }
     } catch (runError) {
-      setError(runError instanceof Error ? runError.message : "Не вдалося виконати запит.");
+      setError(runError instanceof Error ? runError.message : "The query could not be executed.");
     } finally {
       setRunning(false);
     }
@@ -122,9 +129,9 @@ export function SqlTrainerClient() {
               <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15">Safe Practice Database</Badge>
             </div>
             <div>
-              <CardTitle className="text-3xl">Практика SQL на реальних таблицях</CardTitle>
+              <CardTitle className="text-3xl">Practice SQL with realistic tables</CardTitle>
               <CardDescription className="mt-2 max-w-2xl text-white/80">
-                Пишіть SELECT-запити, одразу бачте результат і переходьте від простих фільтрів до JOIN, агрегацій та підзапитів.
+                Write SELECT queries, see results immediately, and progress from simple filters to joins, aggregates, and subqueries.
               </CardDescription>
             </div>
           </CardHeader>
@@ -132,17 +139,17 @@ export function SqlTrainerClient() {
 
         <div className="grid grid-cols-2 gap-3">
           <Card size="sm">
-            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Вправи</CardTitle></CardHeader>
+            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Exercises</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4 text-3xl font-semibold">{sqlTrainerExercises.length}</CardContent>
           </Card>
           <Card size="sm">
-            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Виконано</CardTitle></CardHeader>
+            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Completed</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4 text-3xl font-semibold text-emerald-700">{completed.size}</CardContent>
           </Card>
           <Card size="sm" className="col-span-2">
             <CardContent className="px-4 py-4">
               <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-                <span>Прогрес</span><span>{Math.round((completed.size / sqlTrainerExercises.length) * 100)}%</span>
+                <span>Progress</span><span>{Math.round((completed.size / sqlTrainerExercises.length) * 100)}%</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(completed.size / sqlTrainerExercises.length) * 100}%` }} />
@@ -155,8 +162,8 @@ export function SqlTrainerClient() {
       <section className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
         <Card className="overflow-hidden">
           <CardHeader>
-            <CardTitle>Завдання</CardTitle>
-            <CardDescription>Від простих до складних</CardDescription>
+            <CardTitle>Exercises</CardTitle>
+            <CardDescription>From beginner to advanced</CardDescription>
           </CardHeader>
           <CardContent className="grid max-h-[46rem] gap-2 overflow-y-auto px-3 pb-4">
             {sqlTrainerExercises.map((item, index) => {
@@ -174,7 +181,7 @@ export function SqlTrainerClient() {
                 >
                   {done ? <CheckCircle2Icon className={cn("mt-0.5 size-5 shrink-0", active ? "text-emerald-300" : "text-emerald-600")} /> : <CircleIcon className={cn("mt-0.5 size-5 shrink-0", active ? "text-slate-400" : "text-slate-300")} />}
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block text-xs", active ? "text-white/60" : "text-slate-400")}>Вправа {index + 1}</span>
+                    <span className={cn("block text-xs", active ? "text-white/60" : "text-slate-400")}>Exercise {index + 1}</span>
                     <span className="mt-0.5 block text-sm font-semibold">{item.title}</span>
                     <Badge className={cn("mt-2 rounded-full", active ? "bg-white/15 text-white hover:bg-white/15" : levelClasses[item.level])}>{sqlTrainerLevelLabels[item.level]}</Badge>
                   </span>
@@ -219,29 +226,33 @@ export function SqlTrainerClient() {
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void runQuery()} disabled={running || !query.trim()} className="rounded-xl">
                   {running ? <LoaderCircleIcon className="animate-spin" /> : <PlayIcon />}
-                  Виконати запит
+                  Run query
                 </Button>
                 <Button variant="outline" className="rounded-xl" onClick={() => { setQuery("SELECT "); setResult(null); setError(null); }}>
-                  <RotateCcwIcon /> Очистити
+                  <RotateCcwIcon /> Clear
                 </Button>
                 <Button variant="outline" className="rounded-xl" onClick={() => setShowAnswer((current) => !current)}>
-                  <SparklesIcon /> {showAnswer ? "Сховати відповідь" : "Згенерувати правильну відповідь"}
+                  <SparklesIcon /> {showAnswer ? "Hide answer" : "Generate correct answer"}
                 </Button>
               </div>
 
               {showAnswer ? (
                 <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
-                  <div className="mb-2 text-sm font-semibold text-sky-900">Правильний запит</div>
+                  <div className="mb-2 text-sm font-semibold text-sky-900">Correct query</div>
                   <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-sm leading-6 text-sky-950">{exercise.expectedQuery}</pre>
+                  <div className="mt-4 border-t border-sky-200 pt-3">
+                    <div className="text-sm font-semibold text-sky-900">How it works</div>
+                    <p className="mt-1 text-sm leading-6 text-sky-900/80">{exercise.explanation}</p>
+                  </div>
                   <Button size="sm" variant="outline" className="mt-3 rounded-xl bg-white" onClick={() => { setQuery(exercise.expectedQuery); setResult(null); setError(null); }}>
-                    Вставити в редактор
+                    Insert into editor
                   </Button>
                 </div>
               ) : null}
 
               {error ? (
                 <div className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                  <XCircleIcon className="mt-0.5 size-5 shrink-0" /><span><strong>SQL-помилка:</strong> {error}</span>
+                  <XCircleIcon className="mt-0.5 size-5 shrink-0" /><span><strong>SQL error:</strong> {error}</span>
                 </div>
               ) : null}
 
@@ -249,7 +260,7 @@ export function SqlTrainerClient() {
                 <div className="grid gap-3">
                   <div className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm", result.isCorrect ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-800")}>
                     {result.isCorrect ? <CheckCircle2Icon className="mt-0.5 size-5 shrink-0" /> : <XCircleIcon className="mt-0.5 size-5 shrink-0" />}
-                    <span>{result.isCorrect ? "Правильно! Результат відповідає завданню." : "Запит виконався, але результат не відповідає завданню. Перевірте колонки, умови та групування."}</span>
+                    <span>{result.isCorrect ? "Correct! The result matches the exercise." : "The query ran, but the result does not match the exercise. Check the columns, conditions, and grouping."}</span>
                   </div>
                   <ResultTable result={result} />
                 </div>
@@ -261,8 +272,45 @@ export function SqlTrainerClient() {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2"><DatabaseIcon className="size-5 text-teal-700" /><CardTitle>Навчальна база даних</CardTitle></div>
-          <CardDescription>Схема та приклади даних. Кожен запит виконується в ізольованій копії цих таблиць.</CardDescription>
+          <div className="flex items-center gap-2">
+            <BookOpenIcon className="size-5 text-teal-700" />
+            <CardTitle>SQL Knowledge Base</CardTitle>
+          </div>
+          <CardDescription>
+            Open a topic to see what it does, when to use it, its syntax, and a working example.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 lg:grid-cols-2">
+          {sqlKnowledgeTopics.map((topic) => (
+            <details
+              key={topic.keyword}
+              className="group overflow-hidden rounded-2xl border border-slate-200 bg-white open:border-teal-200 open:shadow-sm"
+            >
+              <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 [&::-webkit-details-marker]:hidden">
+                <code className="rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-semibold text-emerald-300">{topic.keyword}</code>
+                <span className="min-w-0 flex-1 text-sm text-slate-600">{topic.summary}</span>
+                <ChevronDownIcon className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="grid gap-4 border-t border-slate-100 px-4 pb-4 pt-3">
+                <p className="text-sm leading-6 text-slate-700">{topic.explanation}</p>
+                <div>
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Syntax</div>
+                  <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-200">{topic.syntax}</pre>
+                </div>
+                <div>
+                  <div className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Example</div>
+                  <pre className="overflow-x-auto whitespace-pre-wrap rounded-xl bg-teal-50 p-3 font-mono text-xs leading-5 text-teal-950">{topic.example}</pre>
+                </div>
+              </div>
+            </details>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2"><DatabaseIcon className="size-5 text-teal-700" /><CardTitle>Training Database</CardTitle></div>
+          <CardDescription>Schema and sample data. Every query runs against an isolated copy of these tables.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 xl:grid-cols-2">
           {sqlTrainerTables.map((table) => (
@@ -283,7 +331,7 @@ export function SqlTrainerClient() {
                         return next;
                       })}
                     >
-                      {expandedTables.has(table.name) ? "Згорнути" : "Усі дані"}
+                      {expandedTables.has(table.name) ? "Collapse" : "All data"}
                     </Button>
                   ) : null}
                 </div>
@@ -305,12 +353,12 @@ export function SqlTrainerClient() {
 
 function ResultTable({ result }: { result: QueryResult }) {
   if (result.rows.length === 0) {
-    return <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">Запит повернув 0 рядків.</div>;
+    return <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">The query returned 0 rows.</div>;
   }
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200">
-      <div className="flex items-center justify-between bg-slate-50 px-4 py-2 text-xs text-slate-500"><span>Результат</span><span>{result.rowCount} rows{result.truncated ? " · показано перші 100" : ""}</span></div>
+      <div className="flex items-center justify-between bg-slate-50 px-4 py-2 text-xs text-slate-500"><span>Result</span><span>{result.rowCount} rows{result.truncated ? " · first 100 shown" : ""}</span></div>
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead><tr>{result.columns.map((column) => <th key={column} className="border-b border-r border-slate-200 bg-white px-3 py-2 text-left font-semibold text-slate-800 last:border-r-0">{column}</th>)}</tr></thead>

@@ -28,15 +28,15 @@ function isSameResult(actual: SqlRow[], expected: SqlRow[]) {
 
 function validateReadOnlyQuery(query: string) {
   const trimmed = query.trim();
-  if (!trimmed) throw new Error("Введіть SQL-запит.");
-  if (trimmed.length > MAX_QUERY_LENGTH) throw new Error("Запит занадто довгий.");
+  if (!trimmed) throw new Error("Enter a SQL query.");
+  if (trimmed.length > MAX_QUERY_LENGTH) throw new Error("The query is too long.");
 
   const withoutTrailingSemicolon = trimmed.replace(/;\s*$/u, "");
   if (!/^select\b/iu.test(withoutTrailingSemicolon)) {
-    throw new Error("У тренажері дозволені лише SELECT-запити.");
+    throw new Error("Only SELECT queries are allowed in the trainer.");
   }
   if (/;|--|\/\*/u.test(withoutTrailingSemicolon)) {
-    throw new Error("Виконайте один SELECT-запит без SQL-коментарів.");
+    throw new Error("Run one SELECT query without SQL comments.");
   }
   return withoutTrailingSemicolon;
 }
@@ -58,13 +58,13 @@ function createTrainingDatabase() {
 
 function executeQuery(db: alasql.Database, query: string) {
   const result = db.exec(query) as unknown;
-  if (!Array.isArray(result)) throw new Error("SELECT-запит не повернув таблицю результатів.");
+  if (!Array.isArray(result)) throw new Error("The SELECT query did not return a result table.");
   return result as SqlRow[];
 }
 
 export function runSqlTrainerQuery(exerciseId: string, query: string) {
   const exercise = sqlTrainerExercises.find((item) => item.id === exerciseId);
-  if (!exercise) throw new Error("Вправу не знайдено.");
+  if (!exercise) throw new Error("Exercise not found.");
 
   const safeQuery = validateReadOnlyQuery(query);
   const db = createTrainingDatabase();
@@ -82,7 +82,7 @@ export function runSqlTrainerQuery(exerciseId: string, query: string) {
       truncated: rows.length > MAX_RESULT_ROWS,
     };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Невідома SQL-помилка.";
-    throw new Error(message.replace(/^Parse error[^:]*:/u, "Помилка синтаксису:").slice(0, 500));
+    const message = error instanceof Error ? error.message : "Unknown SQL error.";
+    throw new Error(message.replace(/^Parse error[^:]*:/u, "Syntax error:").slice(0, 500));
   }
 }
