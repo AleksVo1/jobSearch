@@ -14,7 +14,6 @@ import {
   Link2Icon,
   SearchIcon,
   Settings2Icon,
-  ShieldCheckIcon,
 } from "lucide-react";
 
 import { Separator } from "@/components/ui/separator";
@@ -54,7 +53,6 @@ const profileNav = [
 
 const systemNav = [
   { title: "Job Sources", href: "/sources", icon: Link2Icon },
-  { title: "Parser Runs", href: "/parser-runs", icon: ShieldCheckIcon },
   { title: "Settings", href: "/settings", icon: Settings2Icon },
 ];
 

@@ -53,51 +53,50 @@ export default async function ParserRunsPage({
   const visibleRuns = showAllRuns ? runs : runs.slice(0, visibleRunLimit);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#1e3a8a_50%,#38bdf8_100%)] text-white ring-0">
-          <CardHeader>
-            <Badge variant="secondary">Parser runs</Badge>
-            <CardTitle className="text-3xl">Recent sync executions and source failures</CardTitle>
+          <CardHeader className="gap-2 px-5 py-5">
+            <CardTitle className="text-2xl">Recent sync executions and source failures</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Inspect the most recent cron executions, imported counts, and source-level errors without leaving the app.
             </CardDescription>
           </CardHeader>
         </Card>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
           <Card size="sm">
-            <CardHeader>
+            <CardHeader className="px-4 pb-1 pt-3">
               <CardTitle>Visible runs</CardTitle>
             </CardHeader>
-            <CardContent className="text-3xl font-semibold">{visibleRuns.length}</CardContent>
+            <CardContent className="px-4 pb-3 text-2xl font-semibold">{visibleRuns.length}</CardContent>
           </Card>
           <Card size="sm">
-            <CardHeader>
+            <CardHeader className="px-4 pb-1 pt-3">
               <CardTitle>Recent errors</CardTitle>
             </CardHeader>
-            <CardContent className="text-3xl font-semibold">{errors.length}</CardContent>
+            <CardContent className="px-4 pb-3 text-2xl font-semibold">{errors.length}</CardContent>
           </Card>
         </div>
       </section>
 
       <section className="grid gap-4">
         <Card>
-          <CardHeader>
+          <CardHeader className="gap-1 px-5 py-4">
             <CardTitle>Run history</CardTitle>
             <CardDescription>
               Showing the latest {showAllRuns ? visibleRuns.length : Math.min(visibleRuns.length, 3)} parser executions.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3">
+          <CardContent className="grid gap-2 px-5 pb-5">
             {visibleRuns.length > 0 ? (
               visibleRuns.map((run, index) => (
                 <div
                   key={run.id}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       <div className="flex flex-wrap gap-2">
                         <Badge>{run.source}</Badge>
                         <Badge
@@ -119,7 +118,7 @@ export default async function ParserRunsPage({
                     </div>
                   </div>
 
-                  <div className="mt-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
                     <Metric label="Fetched" value={run.fetchedCount} />
                     <Metric label="Accepted" value={run.acceptedCount} />
                     <Metric label="Created" value={run.createdCount} />
@@ -151,15 +150,15 @@ export default async function ParserRunsPage({
 
       <section className="grid gap-4">
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader className="gap-1 px-5 py-4">
             <CardTitle>Latest errors</CardTitle>
             <CardDescription>
               Collapsed by default to keep the page focused on run history.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-5 pb-5">
             <details className="group rounded-xl border border-slate-200 bg-slate-50/60">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-slate-700">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 text-sm font-medium text-slate-700">
                 <span>
                   {errors.length > 0
                     ? `${errors.length} recent error${errors.length === 1 ? "" : "s"}`
@@ -167,7 +166,7 @@ export default async function ParserRunsPage({
                 </span>
                 <ChevronDownIcon className="size-4 text-slate-400 transition group-open:rotate-180" />
               </summary>
-              <div className="grid gap-2 border-t border-slate-200 px-4 py-3">
+              <div className="grid gap-2 border-t border-slate-200 px-3 py-2.5">
                 {errors.length > 0 ? (
                   errors.map((error) => (
                     <div

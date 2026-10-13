@@ -1,9 +1,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { SourceSyncButton } from "@/components/source-sync-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
@@ -87,11 +89,16 @@ export default async function SettingsPage({
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#1f2937_0%,#334155_48%,#93c5fd_100%)] text-white ring-0">
-          <CardHeader>
-            <CardTitle className="text-3xl">Vacancy Sources &amp; Sync</CardTitle>
-            <CardDescription className="max-w-2xl text-white/78">
-              Manage connected vacancy sources and run manual updates when you want to refresh job listings.
-            </CardDescription>
+          <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-3xl">Vacancy Sources &amp; Sync</CardTitle>
+              <CardDescription className="max-w-2xl text-white/78">
+                Manage connected vacancy sources and run manual updates when you want to refresh job listings.
+              </CardDescription>
+            </div>
+            <Link href="/parser-runs" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              Parser Runs
+            </Link>
           </CardHeader>
         </Card>
       </section>
