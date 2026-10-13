@@ -3,7 +3,6 @@ import {
   JoobleApiError,
   searchJoobleVacancies,
 } from "@/server/connectors/jooble/client";
-import { searchJoobleVacanciesByBrowser } from "@/server/connectors/jooble/browser-client";
 import {
   completeParserRun,
   createParserRun,
@@ -36,29 +35,7 @@ export async function runJoobleSync(options: JoobleSyncOptions = {}) {
   };
 
   async function loadPage(page: number) {
-    try {
-      return await searchJoobleVacancies({
-        keywords,
-        location,
-        page,
-        resultOnPage,
-      });
-    } catch (error) {
-      if (
-        error instanceof JoobleApiError &&
-        ((error.code === "jooble_http_error" && error.status === 403) ||
-          error.code === "jooble_api_key_missing")
-      ) {
-        return searchJoobleVacanciesByBrowser({
-          keywords,
-          location,
-          page,
-          resultOnPage,
-        });
-      }
-
-      throw error;
-    }
+    return searchJoobleVacancies({ keywords, location, page, resultOnPage });
   }
 
   try {

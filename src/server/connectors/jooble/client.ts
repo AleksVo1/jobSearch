@@ -46,6 +46,7 @@ export async function searchJoobleVacancies(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Accept: "application/json",
       },
       body: JSON.stringify({
         keywords: params.keywords,
@@ -57,22 +58,43 @@ export async function searchJoobleVacancies(
       cache: "no-store",
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
+    const body = await response.text();
+    const contentType = response.headers.get("content-type") ?? "";
+    const cloudflare = response.headers.get("cf-mitigated") === "challenge" ||
+      (contentType.includes("text/html") && /just a moment|cf-chl-|challenge-platform/i.test(body));
+    const details = {
+      status: response.status,
+      contentType,
+      rayId: response.headers.get("cf-ray"),
+      endpoint: "https://ua.jooble.org/api/[redacted]",
+    };
+    if (cloudflare) {
       throw new JoobleApiError(
-        `Jooble request failed with status ${response.status}`,
-        "jooble_http_error",
-        response.status,
-        errorText
+        `Jooble official API is blocked by Cloudflare (HTTP ${response.status}). Contact Jooble support with the request Ray ID: ${details.rayId ?? "unavailable"}.`,
+        "jooble_api_cloudflare_blocked", response.status >= 400 ? response.status : 502, details
       );
     }
+    if (!response.ok) {
+      let explanation = "";
+      try {
+        const error = JSON.parse(body) as { message?: unknown; error?: unknown };
+        const value = error.message ?? error.error;
+        if (typeof value === "string") explanation = value.split(apiKey).join("[redacted]").slice(0, 300);
+      } catch { /* Do not expose HTML or a URL containing the API key. */ }
+      throw new JoobleApiError(
+        `Jooble official API returned HTTP ${response.status}${explanation ? `: ${explanation}` : ". Check API access, key validity and quota with Jooble."}`,
+        "jooble_http_error", response.status, details
+      );
+    }
+    let data: Partial<JoobleSearchResponse> | null;
+    try { data = JSON.parse(body); } catch {
+      throw new JoobleApiError("Jooble API returned invalid JSON", "jooble_invalid_response", 502, details);
+    }
+    if (!data || data.totalCount == null || !Array.isArray(data.jobs) || !Number.isFinite(Number(data.totalCount)) || Number(data.totalCount) < 0) {
+      throw new JoobleApiError("Jooble API response is missing valid jobs or totalCount", "jooble_invalid_response", 502, details);
+    }
+    return { totalCount: Number(data.totalCount), jobs: data.jobs };
 
-    const data = (await response.json()) as Partial<JoobleSearchResponse>;
-
-    return {
-      totalCount: Number(data.totalCount ?? 0),
-      jobs: Array.isArray(data.jobs) ? data.jobs : [],
-    };
   } catch (error) {
     if (error instanceof JoobleApiError) {
       throw error;
@@ -83,7 +105,7 @@ export async function searchJoobleVacancies(
     }
 
     throw new JoobleApiError(
-      error instanceof Error ? error.message : "Unknown Jooble error",
+      "Could not reach the Jooble official API. Check network access and try again.",
       "jooble_network_error"
     );
   } finally {
