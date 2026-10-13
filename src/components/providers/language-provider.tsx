@@ -298,6 +298,24 @@ const pageTranslations: Record<string, string> = {
 };
 
 const additionalPageTranslations: Record<string, string> = {
+  "Upload your resume to check ATS readability, identify weak sections, and get improvement suggestions based only on your real experience.": "Завантажте резюме, щоб перевірити його читабельність для ATS, знайти слабкі розділи та отримати поради на основі лише вашого реального досвіду.",
+  "PDF, DOCX, or TXT · choose a new file to replace it": "PDF, DOCX або TXT · виберіть новий файл для заміни",
+  "Upload Resume": "Завантажити резюме",
+  "File:": "Файл:",
+  "No file selected": "Файл не вибрано",
+  "Run ATS Check": "Запустити ATS-перевірку",
+  "ATS Score": "ATS-оцінка",
+  "Good": "Добре",
+  "Medium": "Середньо",
+  "High Risk": "Високий ризик",
+  "Checks passed": "Перевірки пройдено",
+  "Needs attention": "Потребує уваги",
+  Words: "Слів",
+  "Estimated pages": "Орієнтовна кількість сторінок",
+  "Measured bullets": "Пункти з вимірюваними результатами",
+  "of": "із",
+  "checks passed": "перевірок пройдено",
+  "Upload a resume and run ATS Check. This area will then show your score, issues, concrete fixes, AI improvements, and vacancy match insights.": "Завантажте резюме та запустіть ATS-перевірку. Тут з'являться оцінка, проблеми, конкретні виправлення, покращення AI та відповідність вакансії.",
   "ATS Parseability": "Читабельність ATS",
   "Contact Information": "Контактна інформація",
   "Resume Structure": "Структура резюме",
@@ -543,7 +561,11 @@ function translateStaticUi(language: AppLanguage) {
   nodes.forEach((node) => {
     const value = node.nodeValue ?? "";
     const trimmed = value.trim();
-    const translated = dictionary[trimmed];
+    const exactTranslation = dictionary[trimmed];
+    const prefixKey = exactTranslation
+      ? undefined
+      : Object.keys(dictionary).find((key) => key.endsWith(":") && trimmed.startsWith(`${key} `));
+    const translated = exactTranslation ?? (prefixKey ? `${dictionary[prefixKey]}${trimmed.slice(prefixKey.length)}` : undefined);
     if (translated) node.nodeValue = value.replace(trimmed, translated);
   });
 
