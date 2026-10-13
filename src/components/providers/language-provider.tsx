@@ -368,9 +368,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     const observer = new MutationObserver(() => {
       observer.disconnect();
       translateStaticUi(language);
-      observer.observe(document.body, { childList: true, subtree: true });
+      observer.observe(document.body, { childList: true, characterData: true, subtree: true });
     });
-    observer.observe(document.body, { childList: true, subtree: true });
+    observer.observe(document.body, { childList: true, characterData: true, subtree: true });
     return () => observer.disconnect();
   }, [language]);
 
