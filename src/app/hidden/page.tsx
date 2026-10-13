@@ -48,8 +48,8 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#3f0d12_0%,#a61e4d_50%,#fda4af_100%)] text-white ring-0">
           <CardHeader>
-            <CardTitle className="text-3xl">Hidden Jobs</CardTitle>
-            <CardDescription className="max-w-2xl text-white/78">Hidden vacancies are removed from the main feed until you restore them here.</CardDescription>
+            <CardTitle className="text-3xl">Hidden Vacancies</CardTitle>
+            <CardDescription className="max-w-2xl text-white/78">Hidden vacancies stay out of the main feed until you restore them.</CardDescription>
           </CardHeader>
         </Card>
 
@@ -91,7 +91,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
           <Card>
             <CardHeader>
               <CardTitle>No hidden vacancies</CardTitle>
-              <CardDescription>Hidden vacancies from the live feed will appear here for recovery.</CardDescription>
+              <CardDescription>Hidden vacancies from the live feed will appear here when they are ready to restore.</CardDescription>
             </CardHeader>
           </Card>
         )}

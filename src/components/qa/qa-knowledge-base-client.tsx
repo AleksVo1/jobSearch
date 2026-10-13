@@ -453,7 +453,7 @@ export function QaKnowledgeBaseClient() {
           <CardHeader className="gap-4">
             <div className="flex flex-wrap gap-2">
               <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">QA Knowledge Base</Badge>
-              <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">AI for New Questions Only</Badge>
+              <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">AI for New Questions</Badge>
             </div>
             <div>
               <CardTitle className="text-3xl">QA Knowledge Base</CardTitle>

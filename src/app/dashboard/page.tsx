@@ -78,31 +78,31 @@ export default async function DashboardPage() {
               </div>
               <div className="space-y-3">
                 <CardTitle className="max-w-3xl text-3xl leading-tight sm:text-4xl">
-                  Job Search Workspace
+                  Job Search Center
                 </CardTitle>
                 <CardDescription className="max-w-2xl text-base text-white/78">
-                  Track vacancies from connected sources, compare them with your resume, and focus on the roles with the highest match.
+                  Review vacancies from connected sources, compare them with your resume, and focus on the strongest opportunities.
                 </CardDescription>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border border-white/12 bg-white/10 px-4 py-3 backdrop-blur-sm">
-                  <div className="text-xs uppercase tracking-[0.22em] text-white/60">Connected boards</div>
+                  <div className="text-xs uppercase tracking-[0.22em] text-white/60">Connected sources</div>
                   <div className="mt-2 text-lg font-semibold">Jooble, Djinni, DOU</div>
                 </div>
                 <div className="rounded-2xl border border-white/12 bg-white/10 px-4 py-3 backdrop-blur-sm">
-                  <div className="text-xs uppercase tracking-[0.22em] text-white/60">Match engine</div>
+                  <div className="text-xs uppercase tracking-[0.22em] text-white/60">Resume matching</div>
                   <div className="mt-2 text-lg font-semibold">Resume-first ranking</div>
                 </div>
                 <div className="rounded-2xl border border-white/12 bg-white/10 px-4 py-3 backdrop-blur-sm">
-                  <div className="text-xs uppercase tracking-[0.22em] text-white/60">Daily focus</div>
-                  <div className="mt-2 text-lg font-semibold">Fresh roles</div>
+                  <div className="text-xs uppercase tracking-[0.22em] text-white/60">Today’s focus</div>
+                  <div className="mt-2 text-lg font-semibold">Fresh opportunities</div>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href="/vacancies" className={buttonVariants({ variant: "secondary" })}>
-                  Explore Job Feed
+                  Browse Vacancies
                   <ArrowUpRightIcon data-icon="inline-end" />
                 </Link>
                 <Link

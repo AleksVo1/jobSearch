@@ -165,7 +165,7 @@ export function CoverLetterBlock({
       <CardHeader className="gap-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div className="space-y-1">
-            <CardTitle className="text-xl">Generate cover letter</CardTitle>
+            <CardTitle className="text-xl">Generate a cover letter</CardTitle>
             <CardDescription>
               Create a short English cover letter using the active resume and this vacancy.
             </CardDescription>
@@ -215,7 +215,7 @@ export function CoverLetterBlock({
 
               <Card size="sm">
                 <CardHeader>
-                  <CardTitle>Focus points</CardTitle>
+                  <CardTitle>Key focus points</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   {letter.result.keyPoints.map((item) => (

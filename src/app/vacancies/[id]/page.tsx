@@ -196,7 +196,7 @@ export default async function VacancyDetailsPage({
 
             <Card size="sm">
               <CardHeader>
-                <CardTitle>Metadata</CardTitle>
+                <CardTitle>Vacancy details</CardTitle>
               </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   <div className="flex items-center justify-between gap-3">

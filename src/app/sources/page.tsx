@@ -52,11 +52,11 @@ export default async function SourcesPage() {
         <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#082f49_0%,#155e75_48%,#67e8f9_100%)] text-white shadow-xl shadow-cyan-950/10 ring-0">
           <CardHeader>
             <Badge className="w-fit rounded-full bg-white/14 text-white hover:bg-white/14">
-              Job Sources
+              Vacancy Sources
             </Badge>
-            <CardTitle className="text-3xl">Connector health and feed coverage</CardTitle>
+            <CardTitle className="text-3xl">Source health and feed coverage</CardTitle>
           <CardDescription className="max-w-2xl text-white/78">
-              Track which vacancy sources are configured, when they last ran, and how much feed coverage they currently contribute.
+              See which sources are configured, when they last ran, and how many vacancies they contribute.
             </CardDescription>
             <div className="pt-1">
               <Link
@@ -65,7 +65,7 @@ export default async function SourcesPage() {
                 style={{ color: "#ffffff", backgroundColor: "#0f172a", WebkitTextFillColor: "#ffffff" }}
               >
                 <ActivityIcon className="size-4" style={{ color: "#ffffff" }} />
-                <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Parser Runs</span>
+                <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Sync History</span>
               </Link>
             </div>
           </CardHeader>

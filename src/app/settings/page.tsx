@@ -90,9 +90,9 @@ export default async function SettingsPage({
         <Card className="border-none bg-[linear-gradient(135deg,#1f2937_0%,#334155_48%,#93c5fd_100%)] text-white ring-0">
           <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-3xl">Vacancy Sources &amp; Sync</CardTitle>
+              <CardTitle className="text-3xl">Vacancy Sources &amp; Synchronization</CardTitle>
               <CardDescription className="max-w-2xl text-white/78">
-                Manage connected vacancy sources and run manual updates when you want to refresh job listings.
+                Manage connected sources and run a manual update whenever you need the latest vacancies.
               </CardDescription>
             </div>
             <Link
@@ -100,7 +100,7 @@ export default async function SettingsPage({
               className="inline-flex w-fit items-center rounded-xl border border-slate-900 px-4 py-2 text-sm font-semibold transition-colors hover:bg-slate-800"
               style={{ color: "#ffffff", backgroundColor: "#0f172a", WebkitTextFillColor: "#ffffff" }}
             >
-              <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Parser Runs</span>
+              <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Sync History</span>
             </Link>
           </CardHeader>
         </Card>
@@ -119,7 +119,7 @@ export default async function SettingsPage({
             <CardDescription>
               {automaticSyncConfigured
                 ? `Expected schedule: twice a day at ${AUTOMATIC_SYNC_TIMES.join(" and ")} ${AUTOMATIC_SYNC_TIMEZONE}.`
-                : "Scheduled updates are disabled. Use manual source sync below to refresh vacancies."}
+                : "Scheduled updates are disabled. Use the manual sync controls below to refresh vacancies."}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 text-sm">
@@ -145,9 +145,9 @@ export default async function SettingsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Manual source sync</CardTitle>
+            <CardTitle>Manual source synchronization</CardTitle>
             <CardDescription>
-              Run one source at a time. Results appear after completion. Vacancies older than one month are removed after a successful sync; vacancies you applied to are kept.
+              Synchronize one source at a time. Results appear after completion. Vacancies older than one month are removed after a successful run, while applications remain preserved.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">

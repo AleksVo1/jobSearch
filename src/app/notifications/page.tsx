@@ -41,7 +41,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#1d4ed8_48%,#38bdf8_100%)] text-white ring-0">
           <CardHeader>
-            <CardTitle className="text-3xl">Track newly discovered vacancies</CardTitle>
+            <CardTitle className="text-3xl">Newly discovered vacancies</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Notifications appear when the app finds a new vacancy that matches your current filters and saves it for the first time.
             </CardDescription>
@@ -61,7 +61,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
           <Card>
             <CardHeader>
               <CardTitle>No notifications yet</CardTitle>
-              <CardDescription>Run a source sync and new matching vacancies will appear here.</CardDescription>
+              <CardDescription>Run a source sync to see newly discovered matching vacancies here.</CardDescription>
             </CardHeader>
           </Card>
         )}

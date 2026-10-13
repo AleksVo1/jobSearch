@@ -222,8 +222,8 @@ export default async function ApplicationsPage({
 
         <EmptyState
           title="No applications tracked yet"
-          description="Mark a vacancy as applied after submitting your application externally. You’ll be able to track response dates, statuses, and job-search statistics here."
-          action={<div className="flex flex-wrap gap-2"><ManualApplicationButton /><Link href="/vacancies" className={buttonVariants({ size: "sm" })}>Open Job Feed</Link></div>}
+          description="After applying on the employer’s site, mark the vacancy as applied here to track responses, statuses, and search progress."
+          action={<div className="flex flex-wrap gap-2"><ManualApplicationButton /><Link href="/vacancies" className={buttonVariants({ size: "sm" })}>Browse Vacancies</Link></div>}
         />
       </div>
     );
@@ -237,7 +237,7 @@ export default async function ApplicationsPage({
             <div>
               <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
               <CardDescription className="max-w-2xl text-white/80">
-                Keep your job applications in one place, follow recruiter responses, and stay on top of every next step.
+                Keep your applications in one place, track recruiter responses, and stay on top of every next step.
               </CardDescription>
             </div>
           </CardHeader>
@@ -247,10 +247,10 @@ export default async function ApplicationsPage({
       <section className="grid grid-cols-3 gap-2 xl:grid-cols-6">
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.applicationsSent}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Rate</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.responseRate}%</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Response rate</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.responseRate}%</CardContent></Card>
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.interviews}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.offers}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Average</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Avg. response time</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">
@@ -274,7 +274,7 @@ export default async function ApplicationsPage({
               </Link>
             </div>
             <div>
-              <CardTitle>Applications Sent Over Time</CardTitle>
+              <CardTitle>Applications Over Time</CardTitle>
               <CardDescription>{weeklyActivity.label}</CardDescription>
             </div>
           </CardHeader>

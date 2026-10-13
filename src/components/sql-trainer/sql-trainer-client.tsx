@@ -131,7 +131,7 @@ export function SqlTrainerClient() {
               <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15">Safe Practice Database</Badge>
             </div>
             <div>
-              <CardTitle className="text-3xl">Practice SQL with realistic tables</CardTitle>
+              <CardTitle className="text-3xl">Practice SQL with realistic data</CardTitle>
               <CardDescription className="mt-2 max-w-2xl text-white/80">
                 Write SELECT queries, see results immediately, and progress from simple filters to joins, aggregates, and subqueries.
               </CardDescription>

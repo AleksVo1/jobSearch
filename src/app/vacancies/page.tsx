@@ -108,7 +108,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
             <div>
               <CardTitle className="text-3xl text-slate-950 sm:text-4xl">Relevant Vacancies</CardTitle>
               <CardDescription className="mt-2 max-w-2xl text-base text-slate-600">
-                Browse roles from connected sources, filter by level, work format, and source, then track submitted applications manually.
+                Browse vacancies from connected sources, filter by experience, work format, and source, and keep track of your applications.
               </CardDescription>
             </div>
           </CardHeader>
@@ -117,7 +117,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
             <CardHeader><CardTitle>Best Matches</CardTitle></CardHeader>
-            <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{stats.relevant}</span><Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Strong fit</Badge></CardContent>
+            <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{stats.relevant}</span><Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Strong match</Badge></CardContent>
           </Card>
           <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
             <CardHeader><CardTitle>Applications</CardTitle></CardHeader>
@@ -163,9 +163,9 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
             );
           }) : (
             <EmptyState
-              title="We are scanning the boards!"
-              description="No vacancies match the selected filters. Clear filters or run a manual sync in Settings."
-              action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Check Sources Settings</Link></div>}
+              title="Finding relevant vacancies"
+              description="No vacancies match the selected filters. Adjust the filters or run a manual sync in Settings."
+              action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Review Source Settings</Link></div>}
             />
           )}
 
@@ -180,7 +180,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
 
         <div className="grid gap-4 self-start xl:sticky xl:top-24">
           <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
-            <CardHeader><CardTitle>Sources</CardTitle><CardDescription>Connected boards contributing roles right now.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>Sources</CardTitle><CardDescription>Connected sources currently contributing vacancies.</CardDescription></CardHeader>
             <CardContent className="space-y-2">{facets.sources.map((item) => <div key={item.value} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
 
@@ -190,7 +190,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           </Card>
 
           <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
-            <CardHeader><CardTitle>Work Format</CardTitle><CardDescription>Remote, hybrid, and office availability.</CardDescription></CardHeader>
+            <CardHeader><CardTitle>Work Format</CardTitle><CardDescription>Remote, hybrid, and on-site opportunities.</CardDescription></CardHeader>
             <CardContent className="space-y-2">{facets.workFormats.map((item) => <div key={item.value} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
         </div>

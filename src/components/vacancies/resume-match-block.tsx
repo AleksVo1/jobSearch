@@ -128,7 +128,7 @@ export function ResumeMatchBlock({
                   {result.strongMatches.length > 0 ? (
                     result.strongMatches.map((item) => <p key={item}>• {item}</p>)
                   ) : (
-                    <p className="text-muted-foreground">No strong matches found yet.</p>
+                    <p className="text-muted-foreground">No strong matches identified yet.</p>
                   )}
                 </CardContent>
               </Card>
@@ -141,7 +141,7 @@ export function ResumeMatchBlock({
                   {result.possibleGaps.length > 0 ? (
                     result.possibleGaps.map((item) => <p key={item}>• {item}</p>)
                   ) : (
-                    <p className="text-muted-foreground">No major gaps identified.</p>
+                    <p className="text-muted-foreground">No significant gaps identified.</p>
                   )}
                 </CardContent>
               </Card>

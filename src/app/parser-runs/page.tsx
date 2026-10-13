@@ -57,7 +57,7 @@ export default async function ParserRunsPage({
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#1e3a8a_50%,#38bdf8_100%)] text-white ring-0">
           <CardHeader className="gap-2 px-5 py-5">
-            <CardTitle className="text-2xl">Recent sync executions and source failures</CardTitle>
+            <CardTitle className="text-2xl">Recent sync runs and source errors</CardTitle>
             <CardDescription className="max-w-2xl text-white/78">
               Inspect the most recent cron executions, imported counts, and source-level errors without leaving the app.
             </CardDescription>
