@@ -166,17 +166,23 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
 
   return (
     <Card className="border-none bg-[linear-gradient(160deg,#f8fafc_0%,#eefbf6_32%,#e0f2fe_100%)] ring-1 ring-sky-200/80">
-      <CardHeader className="gap-4">
+      <CardHeader className="gap-3 px-5 py-5">
         <div className="space-y-2">
-          <CardTitle className="text-3xl">ATS Resume Check</CardTitle>
-          <CardDescription className="max-w-3xl text-base text-slate-600">
+          <CardTitle className="text-2xl">ATS Resume Check</CardTitle>
+          <CardDescription className="max-w-3xl text-sm leading-6 text-slate-600">
             Upload your resume to check ATS readability, identify weak sections, and get improvement suggestions based only on your real experience.
           </CardDescription>
         </div>
 
-        <div className="mx-auto grid w-full max-w-3xl gap-4 rounded-2xl border border-white/70 bg-white/75 p-4 shadow-sm md:grid-cols-[minmax(0,1fr)_200px] md:items-end">
-          <div className="grid gap-2">
-            <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">Resume Upload</span>
+        <div className="grid w-full gap-3 rounded-2xl border border-white/70 bg-white/75 p-3 shadow-sm md:grid-cols-[minmax(0,1fr)_180px] md:items-center">
+          <label htmlFor="resume-upload-input" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sky-300 bg-white px-3 py-2 transition hover:border-sky-500">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+              <UploadIcon className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-slate-900">{selectedFileName}</span>
+              <span className="block text-xs text-slate-500">PDF, DOCX, or TXT · choose a new file to replace it</span>
+            </span>
             <input
               id="resume-upload-input"
               ref={fileInputRef}
@@ -185,11 +191,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
               className="hidden"
               onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "No file selected")}
             />
-            <label htmlFor="resume-upload-input" className="flex h-10 items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700">
-              <span className="truncate">{selectedFileName}</span>
-              <span className="rounded-md bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700">Choose file</span>
-            </label>
-          </div>
+          </label>
 
           <Button onClick={handleUpload} disabled={isUploading} className="h-10 w-full">
             {isUploading ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
@@ -198,7 +200,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         </div>
 
         {resume ? (
-          <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-700">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm text-slate-700">
             <a href={resume.fileUrl} target="_blank" rel="noreferrer" className="font-medium text-sky-700 underline-offset-4 hover:underline">File: {resume.fileName}</a>
             <Badge variant="outline">{resume.fileType.toUpperCase()}</Badge>
             <Badge variant="outline">{formatBytes(resume.fileSizeBytes)}</Badge>
@@ -206,7 +208,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         ) : null}
       </CardHeader>
 
-      <CardContent className="grid gap-6">
+      <CardContent className="grid gap-4 px-5 pb-5">
         {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
 
         <div className="flex flex-wrap gap-3">
