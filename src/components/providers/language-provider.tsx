@@ -653,6 +653,7 @@ function translateStaticUi(language: AppLanguage) {
 const translations: Record<AppLanguage, Record<string, string>> = {
   en: {
     "nav.mainMenu": "Main Menu",
+    "nav.menu": "Menu",
     "nav.jobManagement": "Job Management",
     "nav.profileData": "Profile & Data",
     "nav.manageIntegrations": "Manage Integrations",
@@ -691,6 +692,7 @@ const translations: Record<AppLanguage, Record<string, string>> = {
   },
   uk: {
     "nav.mainMenu": "Головне меню",
+    "nav.menu": "Меню",
     "nav.jobManagement": "Керування вакансіями",
     "nav.profileData": "Профіль і дані",
     "nav.manageIntegrations": "Керування інтеграціями",

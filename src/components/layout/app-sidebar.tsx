@@ -70,9 +70,7 @@ function SidebarSection({
 }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="px-2 text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500 group-data-[collapsible=icon]:hidden">
-        {label}
-      </SidebarGroupLabel>
+      {label ? <SidebarGroupLabel className="px-2 text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500 group-data-[collapsible=icon]:hidden">{label}</SidebarGroupLabel> : null}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => (
@@ -101,10 +99,10 @@ export function AppSidebar() {
   const { t } = useLanguage();
 
   const localizedSections = [
-    { label: t("nav.mainMenu"), items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
-    { label: t("nav.jobManagement"), items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
-    { label: t("nav.profileData"), items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : "sqlTrainer"}`) })) },
-    { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
+    { label: "", items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
+    { label: "", items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
+    { label: "", items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : "sqlTrainer"}`) })) },
+    { label: "", items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];
 
   const handleNavigate = () => {
@@ -119,7 +117,7 @@ export function AppSidebar() {
         <div className="rounded-[1.35rem] border border-white/80 bg-white/86 p-3 shadow-sm group-data-[collapsible=icon]:p-2.5">
           <div className="flex items-center justify-between gap-3 group-data-[collapsible=icon]:justify-center">
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <h2 className="mt-1 text-sm font-semibold text-slate-950">Job Search Center</h2>
+              <h2 className="mt-1 text-sm font-semibold text-slate-950">{t("nav.menu")}</h2>
             </div>
             <SidebarTrigger className="rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm transition-none" />
           </div>
