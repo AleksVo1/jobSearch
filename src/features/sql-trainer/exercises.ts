@@ -590,6 +590,10 @@ export const sqlKnowledgeTopics = [
     explanation: "SELECT defines the shape of the result. List specific columns when possible, use aliases with AS for readable output, and use * only when every column is truly needed.",
     syntax: "SELECT column_name, another_column AS alias\nFROM table_name;",
     example: "SELECT first_name, salary AS annual_salary\nFROM employees;",
+    examples: [
+      "SELECT name, budget\nFROM projects;",
+      "SELECT COUNT(*) AS employee_count\nFROM employees;",
+    ],
   },
   {
     keyword: "WHERE",
@@ -597,6 +601,10 @@ export const sqlKnowledgeTopics = [
     explanation: "WHERE keeps only rows whose condition is true. Combine conditions with AND or OR, use parentheses to control logic, and use IS NULL for missing values.",
     syntax: "SELECT columns\nFROM table_name\nWHERE condition;",
     example: "SELECT first_name, city\nFROM employees\nWHERE city = 'Kyiv' AND is_active = TRUE;",
+    examples: [
+      "SELECT title, severity\nFROM defects\nWHERE status = 'open';",
+      "SELECT name, budget\nFROM projects\nWHERE budget >= 100000;",
+    ],
   },
   {
     keyword: "ORDER BY & LIMIT",
@@ -604,6 +612,10 @@ export const sqlKnowledgeTopics = [
     explanation: "ORDER BY sorts ascending by default; DESC reverses the order. LIMIT is applied after sorting, which makes patterns such as top salaries predictable.",
     syntax: "SELECT columns\nFROM table_name\nORDER BY column_name DESC\nLIMIT number;",
     example: "SELECT first_name, salary\nFROM employees\nORDER BY salary DESC\nLIMIT 3;",
+    examples: [
+      "SELECT name, deadline\nFROM projects\nORDER BY deadline ASC\nLIMIT 5;",
+      "SELECT title, created_at\nFROM defects\nORDER BY created_at DESC;",
+    ],
   },
   {
     keyword: "JOIN",
@@ -611,6 +623,10 @@ export const sqlKnowledgeTopics = [
     explanation: "INNER JOIN returns rows that match on both sides. The ON clause defines the relationship, usually by connecting a foreign key to a primary key. Aliases make multi-table queries easier to read.",
     syntax: "SELECT a.column, b.column\nFROM table_a AS a\nJOIN table_b AS b ON b.id = a.foreign_id;",
     example: "SELECT e.first_name, d.name\nFROM employees AS e\nJOIN departments AS d ON d.id = e.department_id;",
+    examples: [
+      "SELECT p.name, d.name AS department\nFROM projects AS p\nJOIN departments AS d ON d.id = p.department_id;",
+      "SELECT d.title, e.first_name AS reporter\nFROM defects AS d\nJOIN employees AS e ON e.id = d.reporter_id;",
+    ],
   },
   {
     keyword: "LEFT JOIN",
@@ -618,6 +634,10 @@ export const sqlKnowledgeTopics = [
     explanation: "LEFT JOIN fills columns from the right table with NULL when there is no match. It is useful for finding missing relationships and for reports that must include zero counts.",
     syntax: "SELECT a.column, b.column\nFROM table_a AS a\nLEFT JOIN table_b AS b ON b.id = a.foreign_id;",
     example: "SELECT e.first_name\nFROM employees AS e\nLEFT JOIN employee_projects AS ep ON ep.employee_id = e.id\nWHERE ep.project_id IS NULL;",
+    examples: [
+      "SELECT d.name, COUNT(p.id) AS project_count\nFROM departments AS d\nLEFT JOIN projects AS p ON p.department_id = d.id\nGROUP BY d.id, d.name;",
+      "SELECT p.name\nFROM projects AS p\nLEFT JOIN defects AS d ON d.project_id = p.id\nWHERE d.id IS NULL;",
+    ],
   },
   {
     keyword: "GROUP BY",
@@ -625,6 +645,10 @@ export const sqlKnowledgeTopics = [
     explanation: "GROUP BY produces one result row per unique grouping value. Aggregate functions such as COUNT, SUM, AVG, MIN, and MAX then calculate values inside each group.",
     syntax: "SELECT group_column, COUNT(*) AS total\nFROM table_name\nGROUP BY group_column;",
     example: "SELECT severity, COUNT(*) AS defect_count\nFROM defects\nGROUP BY severity;",
+    examples: [
+      "SELECT city, AVG(salary) AS average_salary\nFROM employees\nGROUP BY city;",
+      "SELECT status, SUM(budget) AS total_budget\nFROM projects\nGROUP BY status;",
+    ],
   },
   {
     keyword: "HAVING",
@@ -632,6 +656,10 @@ export const sqlKnowledgeTopics = [
     explanation: "WHERE filters source rows before GROUP BY. HAVING filters the grouped result, so it can use aggregate expressions such as COUNT(*) or AVG(salary).",
     syntax: "SELECT group_column, COUNT(*) AS total\nFROM table_name\nGROUP BY group_column\nHAVING COUNT(*) > number;",
     example: "SELECT department_id, AVG(salary) AS average_salary\nFROM employees\nGROUP BY department_id\nHAVING AVG(salary) > 60000;",
+    examples: [
+      "SELECT project_id, COUNT(*) AS defect_count\nFROM defects\nGROUP BY project_id\nHAVING COUNT(*) >= 2;",
+      "SELECT city, COUNT(*) AS employee_count\nFROM employees\nGROUP BY city\nHAVING COUNT(*) > 3;",
+    ],
   },
   {
     keyword: "CASE",
@@ -639,6 +667,10 @@ export const sqlKnowledgeTopics = [
     explanation: "CASE checks WHEN conditions in order and returns the value from the first match. ELSE handles any row that did not match an earlier condition.",
     syntax: "CASE\n  WHEN condition THEN value\n  ELSE fallback\nEND AS alias",
     example: "SELECT title,\n  CASE WHEN severity = 'critical' THEN 'high' ELSE 'normal' END AS risk\nFROM defects;",
+    examples: [
+      "SELECT name,\n  CASE WHEN budget >= 150000 THEN 'large' ELSE 'standard' END AS size\nFROM projects;",
+      "SELECT first_name,\n  CASE WHEN is_active = TRUE THEN 'active' ELSE 'inactive' END AS status\nFROM employees;",
+    ],
   },
   {
     keyword: "SUBQUERY",
@@ -646,6 +678,10 @@ export const sqlKnowledgeTopics = [
     explanation: "A scalar subquery returns one value that the outer query can compare against. A correlated subquery refers to the current outer row and runs logically once for each row.",
     syntax: "SELECT columns\nFROM table_name\nWHERE column > (SELECT aggregate(column) FROM table_name);",
     example: "SELECT first_name, salary\nFROM employees\nWHERE salary > (SELECT AVG(salary) FROM employees);",
+    examples: [
+      "SELECT name, budget\nFROM projects\nWHERE budget = (SELECT MAX(budget) FROM projects);",
+      "SELECT first_name, experience_years\nFROM employees\nWHERE experience_years >= (SELECT AVG(experience_years) FROM employees);",
+    ],
   },
   {
     keyword: "NULL",
@@ -653,5 +689,9 @@ export const sqlKnowledgeTopics = [
     explanation: "NULL is not equal to any value, including another NULL. Use IS NULL or IS NOT NULL. Aggregate functions generally ignore NULL values, while COUNT(*) counts rows regardless of NULLs.",
     syntax: "SELECT columns\nFROM table_name\nWHERE column_name IS NULL;",
     example: "SELECT id, title\nFROM defects\nWHERE assignee_id IS NULL;",
+    examples: [
+      "SELECT id, title\nFROM defects\nWHERE resolved_at IS NOT NULL;",
+      "SELECT first_name, last_name\nFROM employees\nWHERE email IS NULL;",
+    ],
   },
 ] as const;

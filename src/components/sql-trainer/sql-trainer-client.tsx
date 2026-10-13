@@ -302,7 +302,7 @@ export function SqlTrainerClient() {
             Open a topic to see what it does, when to use it, its syntax, and a working example.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-2 px-4 pb-4">
+        <CardContent className="grid gap-2 px-4 pb-4 lg:grid-cols-2">
           {sqlKnowledgeTopics.map((topic) => (
             <details
               key={topic.keyword}
@@ -315,14 +315,19 @@ export function SqlTrainerClient() {
               </summary>
               <div className="grid gap-3 border-t border-slate-100 px-3 pb-3 pt-2.5">
                 <p className="text-xs leading-5 text-slate-700">{topic.explanation}</p>
-                <div className="grid gap-3 lg:grid-cols-2">
+                <div className="grid gap-3">
                   <div>
                     <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Syntax</div>
                     <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-2.5 font-mono text-[11px] leading-4 text-slate-200">{topic.syntax}</pre>
                   </div>
                   <div>
-                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Example</div>
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Examples</div>
                     <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-teal-50 p-2.5 font-mono text-[11px] leading-4 text-teal-950">{topic.example}</pre>
+                    <div className="mt-2 grid gap-2">
+                      {topic.examples.map((example, index) => (
+                        <pre key={index} className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 font-mono text-[11px] leading-4 text-slate-800">{example}</pre>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
