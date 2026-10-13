@@ -277,22 +277,107 @@ const pageTranslations: Record<string, string> = {
   Settings: "Налаштування",
 };
 
-const reversePageTranslations = Object.fromEntries(Object.entries(pageTranslations).map(([english, ukrainian]) => [ukrainian, english]));
+const additionalPageTranslations: Record<string, string> = {
+  "Total number of open positions aggregated from your selected sources.": "Загальна кількість відкритих позицій з вибраних джерел.",
+  "Vacancies with the strongest match to your resume based on the current relevance and match logic in the app.": "Вакансії з найкращою відповідністю резюме за поточною логікою релевантності застосунку.",
+  "Positions offering fully remote or hybrid work environments.": "Позиції з повністю віддаленим або гібридним форматом роботи.",
+  "Fresh listings parsed within the last 24 hours.": "Нові оголошення, спарсені за останні 24 години.",
+  Automation: "Автоматизація",
+  Trainee: "Стажер",
+  Office: "Офіс",
+  Remote: "Віддалено",
+  mixed: "змішаний",
+  trainee: "стажер",
+  unknown: "невідомо",
+  "Page 1": "Сторінка 1",
+  "Apply on Original Site": "Відгукнутися на сайті",
+  "Not a fit": "Не підходить",
+  "Back to Job Feed": "Назад до вакансій",
+  Unhide: "Повернути",
+  "No technologies extracted yet.": "Технології ще не знайдено.",
+  "Upload and activate a resume to see the resume match score.": "Завантажте й активуйте резюме, щоб побачити оцінку відповідності.",
+  "Generate an AI-based fit check using the active PDF resume and this vacancy.": "Згенеруйте AI-перевірку відповідності за активним PDF-резюме та цією вакансією.",
+  "Run the comparison to see match percentage, strong matches, and possible gaps.": "Запустіть порівняння, щоб побачити відсоток відповідності, сильні збіги та можливі прогалини.",
+  Compare: "Порівняти",
+  "Analyze Match": "Проаналізувати відповідність",
+  "Create a short English cover letter using the active resume and this vacancy.": "Створіть короткий англомовний супровідний лист на основі активного резюме та цієї вакансії.",
+  Generate: "Згенерувати",
+  Copy: "Копіювати",
+  "Generate a short draft to get a subject line, focus points, and a ready-to-copy cover letter.": "Згенеруйте коротку чернетку з темою, ключовими тезами та готовим до копіювання супровідним листом.",
+  "A new matching vacancy was found at GoIT.": "У GoIT знайдено нову релевантну вакансію.",
+  "about 8 hours ago": "близько 8 годин тому",
+  "Applications Sent": "Відправлені відгуки",
+  "Replies Received": "Отримані відповіді",
+  Screenings: "Скринінги",
+  "No response yet": "Відповіді ще немає",
+  "Recruiter replied": "Рекрутер відповів",
+  "Interview scheduled": "Співбесіду заплановано",
+  "Test task": "Тестове завдання",
+  Offer: "Пропозиція",
+  Rejected: "Відхилено",
+  Withdrawn: "Відкликано",
+  "Edit Application": "Редагувати відгук",
+  "Add an application with a date first, then update status, response date, or notes later.": "Спочатку додайте відгук із датою, а потім оновлюйте статус, дату відповіді або нотатки.",
+  "Optional notes, recruiter updates, next steps, follow-up reminders...": "Необов'язкові нотатки, оновлення від рекрутера, наступні кроки, нагадування...",
+  "Remove Application": "Видалити відгук",
+  Cancel: "Скасувати",
+  "Save Changes": "Зберегти зміни",
+  Applied: "Є відгук",
+  Excellent: "Відмінно",
+  "Run Check Again": "Запустити перевірку ще раз",
+  "Generate Improvements": "Згенерувати покращення",
+  "File readability, extraction quality, and reading order.": "Читабельність файлу, якість вилучення та порядок читання.",
+  "Candidate identity and recruiter contact details.": "Дані кандидата та контакти для рекрутера.",
+  "Standard sections, headings, dates, and chronology.": "Стандартні розділи, заголовки, дати та хронологія.",
+  "Length, clarity, writing style, and experience detail.": "Довжина, зрозумілість, стиль написання та деталізація досвіду.",
+  "Action verbs, evidence, and measurable achievements.": "Дієслова дії, докази та вимірювані досягнення.",
+  "Role focus and relevant keywords used in context.": "Фокус ролі та релевантні ключові слова в контексті.",
+  "Detailed ATS checks": "Детальні ATS-перевірки",
+  passed: "пройдено",
+  "Upload a text-based PDF, review the extracted fields, and apply them to this draft.": "Завантажте текстовий PDF, перевірте вилучені поля та застосуйте їх до цієї чернетки.",
+  "Choose a PDF file": "Вибрати PDF-файл",
+  "PDF only · text-based resumes work best": "Лише PDF · текстові резюме працюють найкраще",
+  "Upload PDF": "Завантажити PDF",
+  "Personal Information": "Особиста інформація",
+  "Photo in PDF": "Фото в PDF",
+  "Choose file": "Вибрати файл",
+  "No file chosen": "Файл не вибрано",
+  "Add experience": "Додати досвід",
+  Remove: "Видалити",
+  "A quick snapshot of your job search progress and the most relevant opportunities.": "Швидкий огляд прогресу пошуку та найрелевантніших можливостей.",
+  "Vacancies with the strongest match to your resume.": "Вакансії з найкращою відповідністю вашому резюме.",
+};
+
+const allPageTranslations = { ...pageTranslations, ...additionalPageTranslations };
+const reversePageTranslations = Object.fromEntries(Object.entries(allPageTranslations).map(([english, ukrainian]) => [ukrainian, english]));
 
 function translateStaticUi(language: AppLanguage) {
-  const dictionary = language === "uk" ? pageTranslations : reversePageTranslations;
+  const dictionary = language === "uk" ? allPageTranslations : reversePageTranslations;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   let current: Node | null;
   while ((current = walker.nextNode())) {
     const parent = current.parentElement;
-    if (parent && !["SCRIPT", "STYLE", "PRE", "TEXTAREA", "SELECT", "OPTION"].includes(parent.tagName)) nodes.push(current as Text);
+    if (parent && !["SCRIPT", "STYLE", "PRE", "TEXTAREA", "SELECT"].includes(parent.tagName)) nodes.push(current as Text);
   }
   nodes.forEach((node) => {
     const value = node.nodeValue ?? "";
     const trimmed = value.trim();
     const translated = dictionary[trimmed];
     if (translated) node.nodeValue = value.replace(trimmed, translated);
+  });
+
+  document.querySelectorAll<HTMLElement>("[placeholder], [title], [aria-label], option").forEach((element) => {
+    for (const attribute of ["placeholder", "title", "aria-label"]) {
+      const value = element.getAttribute(attribute);
+      const translated = value ? dictionary[value.trim()] : undefined;
+      if (translated) element.setAttribute(attribute, value!.replace(value!.trim(), translated));
+    }
+    if (element.tagName === "OPTION") {
+      const value = element.textContent?.trim() ?? "";
+      const translated = dictionary[value];
+      if (translated) element.textContent = translated;
+    }
   });
 }
 
