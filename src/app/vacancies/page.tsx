@@ -46,6 +46,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   const experienceLevel = typeof params.experienceLevel === "string" ? params.experienceLevel : undefined;
   const workFormat = typeof params.workFormat === "string" ? params.workFormat : undefined;
   const source = typeof params.source === "string" ? params.source : undefined;
+  const onlyRelevant = params.onlyRelevant === "true";
   const sort = typeof params.sort === "string" && params.sort === "oldest" ? "oldest" : "newest";
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
   const visibleLimit = Number.isFinite(limitParam) ? Math.max(10, Math.min(limitParam, 100)) : 10;
@@ -54,7 +55,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant: false, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit }),
+    listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit }),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
