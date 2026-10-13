@@ -67,6 +67,7 @@ export default async function SourcesPage() {
                   buttonVariants({ variant: "outline", size: "sm" }),
                   "w-fit rounded-xl border-white/70 !bg-white px-4 font-semibold !text-slate-900 shadow-sm hover:!bg-slate-100"
                 )}
+                style={{ color: "#0f172a", backgroundColor: "#ffffff" }}
               >
                 <ActivityIcon data-icon="inline-start" />
                 Parser Runs
