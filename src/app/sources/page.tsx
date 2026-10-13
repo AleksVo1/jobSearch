@@ -1,5 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
 import {
+  ActivityIcon,
   ChevronDownIcon,
   CircleAlertIcon,
   CircleCheckBigIcon,
@@ -9,6 +11,8 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { listSourceStatuses } from "@/server/services/source-monitoring-service";
 
 export const dynamic = "force-dynamic";
@@ -53,9 +57,21 @@ export default async function SourcesPage() {
               Job Sources
             </Badge>
             <CardTitle className="text-3xl">Connector health and feed coverage</CardTitle>
-            <CardDescription className="max-w-2xl text-white/78">
+          <CardDescription className="max-w-2xl text-white/78">
               Track which vacancy sources are configured, when they last ran, and how much feed coverage they currently contribute.
             </CardDescription>
+            <div className="pt-1">
+              <Link
+                href="/parser-runs"
+                className={cn(
+                  buttonVariants({ variant: "secondary", size: "sm" }),
+                  "w-fit rounded-xl border-white/70 bg-white px-4 font-semibold text-slate-900 shadow-sm hover:bg-slate-100"
+                )}
+              >
+                <ActivityIcon data-icon="inline-start" />
+                Parser Runs
+              </Link>
+            </div>
           </CardHeader>
         </Card>
 
