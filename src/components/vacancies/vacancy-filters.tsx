@@ -24,7 +24,7 @@ interface VacancyFiltersProps {
   sort?: string;
 }
 
-const filterLabelClassName = "text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
+const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
 const filterControlClassName = "h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
 
 function formatOption(option: string) {
@@ -86,7 +86,7 @@ function FilterSelect({
   }, [open]);
 
   return (
-    <div ref={rootRef} className={cn("relative flex min-w-0 flex-col gap-1.5", className)}>
+      <div ref={rootRef} className={cn("relative flex min-w-0 flex-col gap-1.5", className)}>
       <span className={filterLabelClassName}>{label}</span>
       <input type="hidden" name={name} value={selected} />
       <button
@@ -122,7 +122,7 @@ function FilterSelect({
                     active && "bg-slate-900 text-white hover:bg-slate-900"
                   )}
                 >
-                  <span className="min-w-0 flex-1 break-words pr-1">{formatOption(option)}</span>
+                  <span className="min-w-0 flex-1 whitespace-nowrap pr-1">{formatOption(option)}</span>
                   {active ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </button>
               );
@@ -159,11 +159,12 @@ export function VacancyFilters({
         />
       </label>
 
-      <FilterSelect name="qaType" value={qaType} label="Type" options={[...qaTypes]} />
-      <FilterSelect name="experienceLevel" value={experienceLevel} label="Experience" options={[...experienceLevels]} />
-      <FilterSelect name="workFormat" value={workFormat} label="Work Format" options={[...workFormats]} />
-      <FilterSelect name="source" value={source} label="Source" options={[...vacancySources]} />
+      <FilterSelect className="lg:col-span-2" name="qaType" value={qaType} label="Type" options={[...qaTypes]} />
+      <FilterSelect className="lg:col-span-2" name="experienceLevel" value={experienceLevel} label="Experience" options={[...experienceLevels]} />
+      <FilterSelect className="lg:col-span-2" name="workFormat" value={workFormat} label="Work Format" options={[...workFormats]} />
+      <FilterSelect className="lg:col-span-2" name="source" value={source} label="Source" options={[...vacancySources]} />
       <FilterSelect
+        className="lg:col-span-2"
         name="sort"
         value={sort}
         label="Sort"
