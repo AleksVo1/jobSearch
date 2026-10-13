@@ -12,7 +12,7 @@ export default async function ResumePage() {
   const vacancies = await listVacancies({ limit: 100, onlyRelevant: false });
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <ResumeAtsCheckCard
         initialResume={activeResume ? { id: activeResume.id, fileName: activeResume.fileName, fileType: activeResume.fileType, fileSizeBytes: activeResume.fileSizeBytes, fileUrl: activeResume.fileUrl } : null}
         initialAtsCheck={initialAtsCheck}

@@ -165,7 +165,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
   };
 
   return (
-    <Card className="border-none bg-[linear-gradient(160deg,#f8fafc_0%,#eefbf6_32%,#e0f2fe_100%)] ring-1 ring-sky-200/80">
+    <Card className="min-w-0 border-none bg-[linear-gradient(160deg,#f8fafc_0%,#eefbf6_32%,#e0f2fe_100%)] ring-1 ring-sky-200/80">
       <CardHeader className="gap-3 px-5 py-5">
         <div className="space-y-2">
           <CardTitle className="text-2xl">ATS Resume Check</CardTitle>
