@@ -465,6 +465,7 @@ const additionalPageTranslations: Record<string, string> = {
   Trainee: "Стажер",
   Office: "Офіс",
   Remote: "Віддалено",
+  Hybrid: "Гібридний",
   mixed: "змішаний",
   trainee: "стажер",
   unknown: "невідомо",
