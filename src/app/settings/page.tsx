@@ -1,10 +1,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { SourceSyncButton } from "@/components/source-sync-button";
+import { SyncScheduleStatus } from "@/components/settings/sync-schedule-status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
@@ -132,13 +132,11 @@ export default async function SettingsPage({
               ))}
             </div>
             <p className="text-muted-foreground">
-              {automaticSyncConfigured
-                ? latestAutomaticRun?.startedAt
-                  ? `Automatic refresh is active. The last automatic sync started ${formatDistanceToNow(latestAutomaticRun.startedAt, { addSuffix: true })}.`
-                  : "Automatic refresh is active. The scheduler is configured and will start recording runs after the next sync window."
-                : latestRun?.startedAt
-                  ? `Automatic refresh is disabled. The last manual sync started ${formatDistanceToNow(latestRun.startedAt, { addSuffix: true })}.`
-                  : "Automatic refresh is disabled. No manual updates recorded yet."}
+              <SyncScheduleStatus
+                automaticSyncConfigured={automaticSyncConfigured}
+                latestAutomaticRunAt={latestAutomaticRun?.startedAt ?? null}
+                latestManualRunAt={latestRun?.startedAt ?? null}
+              />
             </p>
           </CardContent>
         </Card>
