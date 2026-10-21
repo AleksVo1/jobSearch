@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { and, eq } from "drizzle-orm";
 
 import { type CoverLetterResult, coverLetterResultSchema } from "@/features/ai/cover-letter";
+import { validateCoverLetterPresentation } from "@/features/ai/cover-letter-grounding";
 import { getDb } from "@/lib/db";
 import { coverLetters, vacancies } from "@/lib/db/schema";
 import {
@@ -17,7 +18,7 @@ import {
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const COVER_LETTER_PROMPT_VERSION = "cover_letter_v4_grounded_short";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v9_source_references";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;
@@ -60,7 +61,13 @@ function isMissingCoverLettersTableError(error: unknown) {
 
 function parseStoredCoverLetter(value: unknown) {
   const parsed = coverLetterResultSchema.safeParse(value);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) return null;
+  try {
+    validateCoverLetterPresentation(parsed.data);
+    return parsed.data;
+  } catch {
+    return null;
+  }
 }
 
 async function getCoverLetterRecordByHash(inputHash: string, ownerKey = DEFAULT_OWNER_KEY) {
@@ -207,6 +214,7 @@ export async function getCoverLetterForVacancy(
         vacancyId: vacancy.id,
         resumeId: activeResume.id,
         inputHash,
+        promptVersion: COVER_LETTER_PROMPT_VERSION,
         model: generated.model,
         rawText: generated.rawText,
         output: generated.result as unknown as Record<string, unknown>,

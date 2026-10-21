@@ -167,7 +167,7 @@ export function SqlTrainerClient() {
             <CardTitle>Exercises</CardTitle>
             <CardDescription>From beginner to advanced</CardDescription>
           </CardHeader>
-          <CardContent className="grid max-h-[46rem] gap-3 overflow-y-auto px-3 pb-4">
+          <CardContent className="grid gap-3 px-3 pb-4">
             {exerciseLevels.map((level) => {
               const levelExercises = sqlTrainerExercises.filter((item) => item.level === level);
               const completedInLevel = levelExercises.filter((item) => completed.has(item.id)).length;
@@ -183,7 +183,11 @@ export function SqlTrainerClient() {
                     <span className="ml-auto text-xs text-slate-500">{completedInLevel}/{levelExercises.length} completed</span>
                     <ChevronDownIcon className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                   </summary>
-                  <div className="grid gap-2 border-t border-slate-100 p-2">
+                  <div
+                    className="h-96 space-y-2 overflow-y-scroll overscroll-contain border-t border-slate-100 p-2 [scrollbar-gutter:stable]"
+                    aria-label={`${sqlTrainerLevelLabels[level]} exercises`}
+                    tabIndex={0}
+                  >
                     {levelExercises.map((item, index) => {
                       const active = item.id === exercise.id;
                       const done = completed.has(item.id);
@@ -293,47 +297,52 @@ export function SqlTrainerClient() {
       </section>
 
       <Card>
-        <CardHeader className="gap-1 px-4 py-4">
-          <div className="flex items-center gap-2">
-            <BookOpenIcon className="size-4 text-teal-700" />
-            <CardTitle className="text-lg">SQL Knowledge Base</CardTitle>
-          </div>
-          <CardDescription className="text-xs">
-            Open a topic to see what it does, when to use it, its syntax, and a working example.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-2 px-4 pb-4 lg:grid-cols-2">
-          {sqlKnowledgeTopics.map((topic) => (
-            <details
-              key={topic.keyword}
-              className="group overflow-hidden rounded-xl border border-slate-200 bg-white open:border-teal-200 open:shadow-sm"
-            >
-              <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
-                <code className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-semibold text-emerald-300">{topic.keyword}</code>
-                <span className="min-w-0 flex-1 text-xs text-slate-600">{topic.summary}</span>
-                <ChevronDownIcon className="size-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
-              </summary>
-              <div className="grid gap-3 border-t border-slate-100 px-3 pb-3 pt-2.5">
-                <p className="text-xs leading-5 text-slate-700">{topic.explanation}</p>
-                <div className="grid gap-3">
-                  <div>
-                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Syntax</div>
-                    <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-2.5 font-mono text-[11px] leading-4 text-slate-200">{topic.syntax}</pre>
-                  </div>
-                  <div>
-                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Examples</div>
-                    <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-teal-50 p-2.5 font-mono text-[11px] leading-4 text-teal-950">{topic.example}</pre>
-                    <div className="mt-2 grid gap-2">
-                      {topic.examples.map((example, index) => (
-                        <pre key={index} className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 font-mono text-[11px] leading-4 text-slate-800">{example}</pre>
-                      ))}
+        <details className="group">
+          <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <CardHeader className="gap-1 px-4 py-4">
+              <div className="flex items-center gap-2">
+                <BookOpenIcon className="size-4 text-teal-700" />
+                <CardTitle className="text-lg">SQL Knowledge Base</CardTitle>
+                <ChevronDownIcon className="ml-auto size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+              </div>
+              <CardDescription className="text-xs">
+                Open a topic to see what it does, when to use it, its syntax, and a working example.
+              </CardDescription>
+            </CardHeader>
+          </summary>
+          <CardContent className="grid gap-2 px-4 pb-4 lg:grid-cols-2">
+            {sqlKnowledgeTopics.map((topic) => (
+              <details
+                key={topic.keyword}
+                className="group/topic overflow-hidden rounded-xl border border-slate-200 bg-white open:border-teal-200 open:shadow-sm"
+              >
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                  <code className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-semibold text-emerald-300">{topic.keyword}</code>
+                  <span className="min-w-0 flex-1 text-xs text-slate-600">{topic.summary}</span>
+                  <ChevronDownIcon className="size-3.5 shrink-0 text-slate-400 transition-transform group-open/topic:rotate-180" />
+                </summary>
+                <div className="grid gap-3 border-t border-slate-100 px-3 pb-3 pt-2.5">
+                  <p className="text-xs leading-5 text-slate-700">{topic.explanation}</p>
+                  <div className="grid gap-3">
+                    <div>
+                      <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Syntax</div>
+                      <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-2.5 font-mono text-[11px] leading-4 text-slate-200">{topic.syntax}</pre>
+                    </div>
+                    <div>
+                      <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Examples</div>
+                      <pre className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-teal-50 p-2.5 font-mono text-[11px] leading-4 text-teal-950">{topic.example}</pre>
+                      <div className="mt-2 grid gap-2">
+                        {topic.examples.map((example, index) => (
+                          <pre key={index} className="overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 font-mono text-[11px] leading-4 text-slate-800">{example}</pre>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </details>
-          ))}
-        </CardContent>
+              </details>
+            ))}
+          </CardContent>
+        </details>
       </Card>
 
       <Card>
