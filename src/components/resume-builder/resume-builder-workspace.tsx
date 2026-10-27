@@ -107,6 +107,12 @@ export function ResumeBuilderWorkspace({
     [draft, validateDraft]
   );
 
+  const openPreview = React.useCallback(() => {
+    setPreviewDraft(draft);
+    setPreviewTemplateId(selectedTemplateId);
+    setActiveTab("preview");
+  }, [draft, selectedTemplateId]);
+
   const saveDraft = React.useCallback(async () => {
     setIsSaving(true);
     setSaveLabel("Saving draft...");
@@ -414,7 +420,7 @@ export function ResumeBuilderWorkspace({
           );
         }}
         onSave={() => void saveDraft()}
-        onPreview={() => setActiveTab("preview")}
+        onPreview={openPreview}
         onDownload={() => void handleDownloadPdf()}
         onRunAtsCheck={() => void handleRunAtsCheck()}
       />
@@ -438,7 +444,14 @@ export function ResumeBuilderWorkspace({
               "min-w-24",
               activeTab === tab.id && "ring-2 ring-slate-900/20"
             )}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              if (tab.id === "preview") {
+                openPreview();
+                return;
+              }
+
+              setActiveTab(tab.id);
+            }}
           >
             {tab.label}
           </Button>

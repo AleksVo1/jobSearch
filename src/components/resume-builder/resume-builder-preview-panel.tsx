@@ -52,6 +52,7 @@ export function ResumeBuilderPreviewPanel({
     templateId === "modern-two-column"
       ? ResumeBuilderModernTwoColumnPdfDocument
       : ResumeBuilderPdfDocument;
+  const experienceOrderKey = resume.workExperience.map((item) => item.id).join(":");
 
   React.useEffect(() => {
     if (!isMobile) {
@@ -158,7 +159,10 @@ export function ResumeBuilderPreviewPanel({
           </div>
         ) : (
           <div className="overflow-hidden rounded-[28px] bg-white p-2 shadow-[0_24px_80px_rgba(15,23,42,0.12)] ring-1 ring-slate-200">
-            <PdfViewer className="h-[820px] w-full rounded-[22px] border-0">
+            <PdfViewer
+              key={`${templateId}:${experienceOrderKey}`}
+              className="h-[820px] w-full rounded-[22px] border-0"
+            >
               <PreviewDocument resume={resume} />
             </PdfViewer>
           </div>
