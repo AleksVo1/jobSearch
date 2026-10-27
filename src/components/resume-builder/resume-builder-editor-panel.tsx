@@ -8,6 +8,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   FolderKanbanIcon,
+  GripVerticalIcon,
   GraduationCapIcon,
   ImageUpIcon,
   LanguagesIcon,
@@ -133,6 +134,8 @@ export function ResumeBuilderEditorPanel({
     projects: true,
   });
   const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
+  const [draggedExperienceId, setDraggedExperienceId] = React.useState<string | null>(null);
+  const [dragOverExperienceId, setDragOverExperienceId] = React.useState<string | null>(null);
   const [skillDrafts, setSkillDrafts] = React.useState(() => buildSkillDrafts(resume.skills));
   const [experienceBulletDrafts, setExperienceBulletDrafts] = React.useState(() =>
     buildExperienceBulletDrafts(resume.workExperience)
@@ -204,6 +207,20 @@ export function ResumeBuilderEditorPanel({
     } finally {
       setIsUploadingPhoto(false);
     }
+  };
+
+  const reorderExperience = (sourceId: string, targetId: string) => {
+    if (sourceId === targetId) return;
+
+    const nextWorkExperience = [...resume.workExperience];
+    const sourceIndex = nextWorkExperience.findIndex((item) => item.id === sourceId);
+    const targetIndex = nextWorkExperience.findIndex((item) => item.id === targetId);
+
+    if (sourceIndex === -1 || targetIndex === -1) return;
+
+    const [movedExperience] = nextWorkExperience.splice(sourceIndex, 1);
+    nextWorkExperience.splice(targetIndex, 0, movedExperience);
+    onChange({ ...resume, workExperience: nextWorkExperience });
   };
 
   return (
@@ -536,25 +553,70 @@ export function ResumeBuilderEditorPanel({
         </div>
 
         {resume.workExperience.map((item) => (
-          <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div
+            key={item.id}
+            className={`space-y-3 rounded-xl border bg-slate-50 p-4 transition ${
+              dragOverExperienceId === item.id
+                ? "border-amber-400 ring-2 ring-amber-200"
+                : "border-slate-200"
+            } ${draggedExperienceId === item.id ? "opacity-60" : ""}`}
+            onDragOver={(event) => {
+              if (!draggedExperienceId) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = "move";
+              setDragOverExperienceId(item.id);
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setDragOverExperienceId((current) => (current === item.id ? null : current));
+              }
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              const sourceId = draggedExperienceId || event.dataTransfer.getData("text/plain");
+              if (sourceId) reorderExperience(sourceId, item.id);
+              setDraggedExperienceId(null);
+              setDragOverExperienceId(null);
+            }}
+          >
             <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                className="flex items-center gap-2 text-left text-sm font-medium text-slate-900"
-                onClick={() =>
-                  setExperienceOpen((current) => ({
-                    ...current,
-                    [item.id]: current[item.id] === false,
-                  }))
-                }
-              >
-                {experienceOpen[item.id] === false ? (
-                  <ChevronRightIcon className="size-4" />
-                ) : (
-                  <ChevronDownIcon className="size-4" />
-                )}
-                <span>{item.position || "Experience"}</span>
-              </button>
+              <div className="flex min-w-0 items-center gap-1">
+                <button
+                  type="button"
+                  draggable
+                  className="cursor-grab rounded-md p-1.5 text-slate-400 transition hover:bg-white hover:text-slate-700 active:cursor-grabbing"
+                  aria-label={`Drag ${item.position || "experience"} to reorder`}
+                  title="Drag to reorder"
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    event.dataTransfer.setData("text/plain", item.id);
+                    setDraggedExperienceId(item.id);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedExperienceId(null);
+                    setDragOverExperienceId(null);
+                  }}
+                >
+                  <GripVerticalIcon className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  className="flex min-w-0 items-center gap-2 text-left text-sm font-medium text-slate-900"
+                  onClick={() =>
+                    setExperienceOpen((current) => ({
+                      ...current,
+                      [item.id]: current[item.id] === false,
+                    }))
+                  }
+                >
+                  {experienceOpen[item.id] === false ? (
+                    <ChevronRightIcon className="size-4 shrink-0" />
+                  ) : (
+                    <ChevronDownIcon className="size-4 shrink-0" />
+                  )}
+                  <span className="truncate">{item.position || "Experience"}</span>
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <Badge variant="secondary">
                   {item.company || "Company"}

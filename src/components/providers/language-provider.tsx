@@ -624,6 +624,7 @@ const additionalPageTranslations: Record<string, string> = {
   "Choose file": "Вибрати файл",
   "No file chosen": "Файл не вибрано",
   "Add experience": "Додати досвід",
+  "Drag to reorder": "Перетягніть, щоб змінити порядок",
   "A quick snapshot of your job search progress and the most relevant opportunities.": "Швидкий огляд прогресу пошуку та найрелевантніших можливостей.",
   "Vacancies with the strongest match to your resume.": "Вакансії з найкращою відповідністю вашому резюме.",
 };
