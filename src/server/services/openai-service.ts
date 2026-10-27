@@ -2,7 +2,7 @@ import { buildCoverLetterSources, coverLetterInstructions, groundedCoverLetterSc
 import OpenAI, { APIError } from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 
-import { getAiEnv } from "@/env";
+import { DEFAULT_OPENAI_MODEL, getAiEnv } from "@/env";
 import {
   type CoverLetterTranslationResult,
   coverLetterTranslationResultSchema,
@@ -37,8 +37,7 @@ import {
 
 let client: OpenAI | null = null;
 
-const DEFAULT_MODEL = "gpt-4o-mini";
-const ACCESS_FALLBACK_MODELS = ["gpt-4.1-mini", "gpt-4o-mini"] as const;
+const ACCESS_FALLBACK_MODELS = ["gpt-5.4-mini", "gpt-5.4-nano"] as const;
 
 function isModelAccessError(error: unknown) {
   return (
@@ -55,7 +54,7 @@ async function parseStructuredCompletion(input: {
   responseFormat: ReturnType<typeof zodResponseFormat>;
 }) {
   const modelCandidates = Array.from(
-    new Set([input.model, ...ACCESS_FALLBACK_MODELS, DEFAULT_MODEL])
+    new Set([input.model, ...ACCESS_FALLBACK_MODELS, DEFAULT_OPENAI_MODEL])
   );
 
   let lastError: unknown;

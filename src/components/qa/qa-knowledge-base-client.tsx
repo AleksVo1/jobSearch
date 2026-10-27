@@ -602,7 +602,7 @@ export function QaKnowledgeBaseClient() {
                                   <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                                     {qaLanguageLabels[item.language]}
                                   </Badge>
-                                  {item.answer?.model && item.answer.model !== "gpt-4o-mini-2024-07-18" ? (
+                                  {item.answer?.model ? (
                                     <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                                       {item.answer.model}
                                     </Badge>
@@ -769,7 +769,7 @@ export function QaKnowledgeBaseClient() {
                   <Badge className={cn("rounded-full", badgeClassByStatus[openedQuestion.status] ?? badgeClassByStatus.new)}>
                     {qaStatusLabels[openedQuestion.status as keyof typeof qaStatusLabels] ?? openedQuestion.status}
                   </Badge>
-                  {openedQuestion.answer?.model && openedQuestion.answer.model !== "gpt-4o-mini-2024-07-18" ? (
+                  {openedQuestion.answer?.model ? (
                     <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
                       {openedQuestion.answer.model}
                     </Badge>

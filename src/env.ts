@@ -18,6 +18,22 @@ const aiEnvSchema = z.object({
   OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
 });
 
+export const ALLOWED_OPENAI_MODELS = [
+  "gpt-5.5",
+  "gpt-5.4-mini",
+  "gpt-5.5-2026-04-23",
+  "gpt-5.4-mini-2026-03-17",
+  "gpt-5.4-nano",
+  "gpt-5.4-nano-2026-03-17",
+  "gpt-5.4",
+  "gpt-5.4-pro-2026-03-05",
+  "gpt-5.4-2026-03-05",
+] as const;
+
+export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini" as const;
+
+const openAiModelSchema = z.enum(ALLOWED_OPENAI_MODELS);
+
 const storageEnvSchema = z.object({
   BLOB_READ_WRITE_TOKEN: z.string().min(1, "BLOB_READ_WRITE_TOKEN is required"),
 });
@@ -27,25 +43,7 @@ const publicEnvSchema = z.object({
 });
 
 function normalizeOpenAiModel(model?: string) {
-  const normalized = model?.trim();
-
-  if (!normalized) {
-    return "gpt-4o-mini";
-  }
-
-  if (normalized === "gpt-5.5" || normalized.startsWith("gpt-5.5-")) {
-    return "gpt-4o-mini";
-  }
-
-  if (normalized === "gpt-4.1 mini") {
-    return "gpt-4.1-mini";
-  }
-
-  if (normalized === "gpt-4o mini") {
-    return "gpt-4o-mini";
-  }
-
-  return normalized;
+  return openAiModelSchema.parse(model?.trim() || DEFAULT_OPENAI_MODEL);
 }
 
 export function getDatabaseEnv() {

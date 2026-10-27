@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 
+import { getAiEnv } from "@/env";
 import type { QaAiAnswer } from "@/features/qa-knowledge-base/schemas";
 import type {
   QaKnowledgeBaseCategory,
@@ -554,7 +555,8 @@ async function markQaRun(input: {
 async function updateLatestRun(
   questionId: string,
   status: "success" | "failed",
-  errorMessage?: string | null
+  errorMessage?: string | null,
+  model?: string
 ) {
   const db = getDb();
   const [latest] = await db
@@ -573,6 +575,7 @@ async function updateLatestRun(
     .set({
       status,
       errorMessage: errorMessage ?? null,
+      ...(model ? { model } : {}),
       finishedAt: new Date(),
     })
     .where(eq(qaAiRuns.id, latest.id));
@@ -607,7 +610,7 @@ export async function processQaQuestion(
   await markQaRun({
     questionId: record.id,
     ownerKey,
-    model: "gpt-4.1-mini",
+    model: getAiEnv().OPENAI_MODEL,
     status: "started",
   });
 
@@ -636,7 +639,7 @@ export async function processQaQuestion(
       tokensUsed: completion.tokensUsed,
     });
 
-    await updateLatestRun(record.id, "success");
+    await updateLatestRun(record.id, "success", null, completion.model);
     return { skipped: false, id: record.id };
   } catch (error) {
     await db
