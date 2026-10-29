@@ -179,15 +179,15 @@ async function fetchQaQuestions(paramsInput: {
   return payload.questions ?? [];
 }
 
-export function QaKnowledgeBaseClient() {
+export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "all" }: { initialSearch?: string; initialCategory?: string }) {
   const PAGE_SIZE = 10;
   const [text, setText] = useState("");
   const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("uk");
   const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
   const [level, setLevel] = useState<QaKnowledgeBaseLevel>("middle");
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [levelFilter, setLevelFilter] = useState("all");
   const [questions, setQuestions] = useState<QaQuestionItem[]>([]);
   const [loading, setLoading] = useState(true);

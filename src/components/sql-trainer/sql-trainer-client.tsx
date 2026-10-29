@@ -52,8 +52,8 @@ function displayValue(value: unknown) {
   return String(value);
 }
 
-export function SqlTrainerClient() {
-  const [selectedId, setSelectedId] = useState(sqlTrainerExercises[0].id);
+export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: string }) {
+  const [selectedId, setSelectedId] = useState(initialExerciseId ?? sqlTrainerExercises[0].id);
   const [query, setQuery] = useState("SELECT ");
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);

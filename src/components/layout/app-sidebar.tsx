@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BellIcon,
+  CompassIcon,
   BriefcaseBusinessIcon,
   DatabaseIcon,
   EyeOffIcon,
@@ -46,6 +47,7 @@ const jobManagementNav = [
 ];
 
 const profileNav = [
+  { title: "HR Agent", href: "/hr-agent", icon: CompassIcon },
   { title: "My Resume", href: "/resume", icon: FileTextIcon },
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
   { title: "QA Knowledge Base", href: "/qa-knowledge-base", icon: GraduationCapIcon },
@@ -101,7 +103,7 @@ export function AppSidebar() {
   const localizedSections = [
     { label: "", items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
     { label: "", items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
-    { label: "", items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : "sqlTrainer"}`) })) },
+    { label: "", items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : "sqlTrainer"}`) })) },
     { label: "", items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];
 
@@ -126,7 +128,7 @@ export function AppSidebar() {
 
       <SidebarContent className="gap-2 px-2 pb-4">
         {localizedSections.map((section) => (
-          <SidebarSection key={section.label} label={section.label} items={section.items} pathname={pathname} onNavigate={handleNavigate} />
+          <SidebarSection key={section.items[0]?.href} label={section.label} items={section.items} pathname={pathname} onNavigate={handleNavigate} />
         ))}
       </SidebarContent>
 
