@@ -22,6 +22,11 @@ let failUploadedAts = false;
 const builderAts = { score: 88, status: "good", createdAt: null, updatedAt: null, detectedSkills: ["SQL", "API"], issues: [], improvements: [] };
 let aiPayload;
 let shouldFailAi = false;
+let providerFailure = null;
+let configFailure = false;
+let requestedTestModel = "configured-model";
+let aiCalls = 0;
+let applicationRecords = ["no_response", "rejected", "offer", "withdrawn"].map((responseStatus, index) => ({ vacancyId: String(index), responseStatus, applicationDate: "2026-01-01" }));
 const modelOutput = {
   tailored: {
     summary: { text: "QA Engineer with SQL and API testing experience.", evidence: [builderData.summary] },
@@ -32,8 +37,8 @@ const modelOutput = {
   recommendations: [{ section: "About", recommendation: "Виділіть API testing.", evidence: builderData.summary }],
 };
 const mocks = {
-  "@/env": { getAiEnv: () => ({ OPENAI_MODEL: "configured-model", OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }) },
-  "@/server/services/resume-service": { getActiveResume: async () => { activeResumeReads++; return uploadedResume; }, ensureResumeExtractedText: async () => "Uploaded resume SQL API text" },
+  "@/env": { getAiEnv: () => { if(configFailure) throw new Error("missing key"); return { OPENAI_MODEL: requestedTestModel, OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }; } },
+  "@/server/services/resume-service": { getActiveResume: async () => { activeResumeReads++; return uploadedResume; }, getResumeById: async id => uploadedResume?.id === id ? uploadedResume : null, ensureResumeExtractedText: async () => "Uploaded resume SQL API text" },
   "@/server/services/ats-check-service": {
     getCurrentAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); if (failUploadedAts) throw new Error("ATS database unavailable"); return currentUploadedAts; },
     getLatestAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); return latestUploadedAts; },
@@ -41,8 +46,8 @@ const mocks = {
   "@/server/services/resume-builder-ats-service": { runAtsCheckForResumeBuilder: input => input.documentId === alternateBuilderId ? { ...builderAts, score: 92, detectedSkills: ["Cypress", "JavaScript"] } : builderAts },
   "@/server/services/resume-builder-service": { listResumeBuilderDocuments: async () => [{ id: "builder", status: "active", title: "Default builder" }, { id: alternateBuilderId, status: "draft", title: "Automation draft" }], getResumeBuilderDocumentById: async id => ({ document: { id, title: id === alternateBuilderId ? "Automation draft" : "Active resume", atsScore: 75 }, activeVersion: { data: id === alternateBuilderId ? alternateBuilderData : builderData } }) },
   "@/server/services/vacancy-query-service": { listVacancies: async () => [vacancy], getVacancyById: async () => null },
-  "@/server/services/application-service": { listApplications: async () => ["no_response", "rejected", "offer", "withdrawn"].map((responseStatus, index) => ({ vacancyId: String(index), responseStatus, applicationDate: "2026-01-01" })) },
-  openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { if (shouldFailAi) throw new Error("offline"); aiPayload = payload; return { model: "actual-model", choices: [{ message: { parsed: modelOutput } }] }; } } }; } },
+  "@/server/services/application-service": { listApplications: async () => applicationRecords },
+  openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { aiCalls++; if (providerFailure) throw providerFailure; if (shouldFailAi) throw new Error("offline"); aiPayload = payload; return { model: "actual-model", choices: [{ message: { parsed: modelOutput } }] }; } } }; } },
 };
 const i18nModule = { exports: {} };
 const i18nSource = readFileSync(new URL("../src/features/hr-agent/i18n.ts", import.meta.url), "utf8");
@@ -63,8 +68,25 @@ const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts"
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
 vm.runInNewContext(compiled, { module: sandboxModule, exports: sandboxModule.exports, require: (id) => mocks[id] ?? require(id), console: { info() {} }, setTimeout, clearTimeout, Date, URL });
-const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft } = sandboxModule.exports;
+const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, getHrAgentAiResponseFormat } = sandboxModule.exports;
 
+const strictSchema = getHrAgentAiResponseFormat().json_schema.schema;
+let strictObjects = 0;
+function checkStrict(value) {
+  if (!value || typeof value !== "object") return;
+  if (value.type === "object") {
+    strictObjects++;
+    assert.equal(value.additionalProperties, false);
+    assert.deepEqual([...value.required].sort(), Object.keys(value.properties).sort());
+  }
+  Object.values(value).forEach(child => Array.isArray(child) ? child.forEach(checkStrict) : checkStrict(child));
+}
+checkStrict(strictSchema);
+assert.equal(strictObjects, 7);
+assert.doesNotThrow(() => validateHrAgentDraft({ text: "I have experience with SQL.", evidence: ["Worked with SQL and Postman."] }, "Worked with SQL and Postman."));
+assert.throws(() => validateHrAgentDraft({ text: "I have experience with Kubernetes.", evidence: ["Worked with SQL and Postman."] }, "Worked with SQL and Postman."));
+assert.equal(hrAgentInputSchema.safeParse({ resumeId: "bad" }).success, false);
+assert.equal(hrAgentInputSchema.safeParse({ resumeId: "66666666-6666-4666-8666-666666666666", resumeBuilderDocumentId: alternateBuilderId }).success, false);
 assert.equal(hrAgentInputSchema.safeParse({ linkedinUrl: "https://evil.example/in/person" }).success, false);
 assert.equal(hrAgentInputSchema.safeParse({ linkedinUrl: "https://www.linkedin.com/in/person" }).success, true);
 assert.equal(hrAgentInputSchema.safeParse({ selectedVacancyId: vacancy.id, externalVacancyText: "other" }).success, false);
@@ -82,6 +104,7 @@ assert.equal(context.resume.atsScore, 88, "Builder score must be computed from t
 assert.equal(context.resume.ats.mode, "live");
 assert.equal(context.resume.atsState, "ready");
 assert.equal(context.applications.replied, 2);
+assert.equal(context.applications.considered, 3);
 assert.equal(context.applications.responseRate, 67);
 assert.equal(context.appliedVacancyIds.length, 4);
 const result = await analyzeHrAgent({ selectedVacancyId: vacancy.id });
@@ -121,6 +144,9 @@ assert.equal(aiResult.ai.model, "actual-model");
 assert.equal(aiPayload.model, "configured-model");
 assert.equal(aiResult.metrics.targetMatch, result.metrics.targetMatch, "AI must not replace backend scores");
 assert.equal(aiResult.tailored.coverLetter, modelOutput.tailored.coverLetter.text);
+const callsBeforeSuccessCache = aiCalls;
+await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true });
+assert.equal(aiCalls, callsBeforeSuccessCache);
 const englishResult = await analyzeHrAgent({ selectedVacancyId: vacancy.id, language: "en" });
 assert.equal(englishResult.metrics.targetMatch, result.metrics.targetMatch);
 assert(englishResult.matches[0].reason.startsWith("Found 2 of 4"));
@@ -213,4 +239,55 @@ assert(aiMultiRole.audit.find(item => item.section === "Experience").suggested.i
 builderData.workExperience = originalJobs;
 const ukrainianHeadings = await analyzeHrAgent({ linkedinText: "Заголовок профілю\nІнженер з тестування\nПро себе\nМаю досвід перевірки вебзастосунків та тестування API.\nДосвід роботи\nПеревіряв API і складав тестову документацію.\nНавички\nSQL" });
 assert.equal(ukrainianHeadings.audit.find(item => item.section === "Headline").current, "Інженер з тестування");
+const inline = await analyzeHrAgent({ linkedinText: "Заголовок: Middle QA Engineer\nПро себе: Маю три роки досвіду в тестуванні вебзастосунків.\nДосвід роботи: Перевіряв API та створював тестові сценарії.", language: "uk" });
+assert.equal(inline.audit.find(item => item.section === "Headline").current, "Middle QA Engineer");
+assert(!inline.audit.find(item => item.section === "Headline").suggested.startsWith("SQL |"), "A headline must contain a role, not only skill tags");
+assert.equal(inline.audit.find(item => item.section === "About").current, "Маю три роки досвіду в тестуванні вебзастосунків.");
+const aliases = await analyzeHrAgent({ externalVacancyText: "Manual QA with REST API and Postman.", language: "en" });
+assert.equal(aliases.metrics.targetMatch, 100);
+assert(!aliases.preparation.some(item => item.skill === "REST"));
+assert(aliases.tailored.coverLetter.includes("API"));
+applicationRecords = Array.from({ length: 35 }, (_, index) => ({ vacancyId: String(index), responseStatus: index ? "no_response" : "recruiter_replied", applicationDate: "2026-01-01" }));
+const lowFunnel = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API low funnel target", language: "en" });
+assert.equal(lowFunnel.funnel.responseRate, 3);
+assert(lowFunnel.funnel.recommendations[0].includes("Priority"));
+assert(lowFunnel.funnel.recommendations[0].includes("1 replies from 35"));
+assert.equal(JSON.parse(aiPayload.messages[1].content).funnel.responseRate, 3);
+uploadedResume = { id: "66666666-6666-4666-8666-666666666666", fileName: "Exact CV.pdf", extractedText: "Summary\nMiddle QA with API testing experience.\nExperience\n- Tested APIs.", updatedAt: new Date("2026-01-01") };
+const exactSource = await analyzeHrAgent({ resumeId: uploadedResume.id, language: "en" });
+assert.equal(exactSource.resume.id, uploadedResume.id);
+assert.equal(exactSource.resume.source, "uploaded");
+assert.equal(exactSource.tailored.summary, "Middle QA with API testing experience.");
+await assert.rejects(() => analyzeHrAgent({ resumeId: "77777777-7777-4777-8777-777777777777" }), /HR_RESUME_NOT_FOUND/);
+uploadedResume = null;
+const savedCover = modelOutput.tailored.coverLetter;
+modelOutput.tailored.coverLetter = { text: "I use Kubernetes.", evidence: [builderData.summary] };
+const partial = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API partial validation", language: "en" });
+assert.equal(partial.ai.available, true, "One bad draft must not discard valid recommendations");
+assert(partial.ai.reason.includes("could not be verified"));
+assert(!partial.tailored.coverLetter.includes("Kubernetes"));
+modelOutput.tailored.coverLetter = savedCover;
+providerFailure = Object.assign(new Error("SECRET_SHOULD_NEVER_APPEAR"), { status: 401 });
+const authFailure = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API auth failure", language: "en" });
+assert.equal(authFailure.ai.errorCode, "authentication");
+assert(!JSON.stringify(authFailure).includes("SECRET_SHOULD_NEVER_APPEAR"));
+const callsBeforeCache = aiCalls;
+await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API auth failure", language: "en" });
+assert.equal(aiCalls, callsBeforeCache, "Repeated failed input must not repeatedly call OpenAI");
+providerFailure = Object.assign(new Error("budget exceeded"), { status: 429, code: "insufficient_quota" });
+assert.equal((await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API quota failure" })).ai.errorCode, "quota");
+providerFailure = Object.assign(new Error("timeout"), { name: "APIConnectionTimeoutError" });
+assert.equal((await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API timeout failure" })).ai.errorCode, "timeout");
+providerFailure = Object.assign(new Error("length"), { name: "LengthFinishReasonError" });
+assert.equal((await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API length failure" })).ai.errorCode, "output_truncated");
+providerFailure = null;
+configFailure = true;
+assert.equal((await getHrAgentContext("en")).ai.configured, false);
+assert.equal((await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API configuration failure" })).ai.errorCode, "configuration");
+configFailure = false;
+requestedTestModel = "gpt-5.4-mini-2026-03-17";
+await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API requested snapshot", language: "en" });
+assert.equal(aiPayload.model, "gpt-5.4-mini-2026-03-17");
+assert.equal(aiPayload.reasoning_effort, "none");
+assert.equal(aiPayload.max_completion_tokens, 5000);
 console.log("HR Agent checks passed: validation, provenance, score boundaries, funnel, links, AI routing and fallback, active uploaded ATS provenance and stale/missing/failed states.");

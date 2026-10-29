@@ -4,15 +4,17 @@ import { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema } from "@/server/
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
   const language = getHrAgentLanguage(new URL(request.url).searchParams.get("language"));
   const t = hrAgentTranslator(language);
   const selectedId = new URL(request.url).searchParams.get("resumeBuilderDocumentId") || undefined;
-  const parsed = hrAgentInputSchema.safeParse({ resumeBuilderDocumentId: selectedId });
+  const resumeId = new URL(request.url).searchParams.get("resumeId") || undefined;
+  const parsed = hrAgentInputSchema.safeParse({ resumeBuilderDocumentId: selectedId, resumeId });
   if (!parsed.success) return NextResponse.json({ error: t("Некоректні дані.") }, { status: 400 });
   try {
-    return NextResponse.json(await getHrAgentContext(language, parsed.data.resumeBuilderDocumentId));
+    return NextResponse.json(await getHrAgentContext(language, parsed.data.resumeBuilderDocumentId, parsed.data.resumeId));
   } catch (error) {
     if (error instanceof Error && error.message === "HR_RESUME_NOT_FOUND") return NextResponse.json({ error: t("Вибрану чернетку резюме не знайдено. Оновіть список резюме.") }, { status: 404 });
     return NextResponse.json({ error: t("Не вдалося завантажити джерела HR Агента.") }, { status: 500 });

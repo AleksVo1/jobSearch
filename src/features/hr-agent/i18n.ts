@@ -246,7 +246,27 @@ const english: Record<string, string> = {
   "Заголовок профілю, Про себе, Досвід роботи, Навички…": "Headline, About, Experience, Skills…",
   "Дотепер": "Present",
   "Показано весь досвід із вибраного резюме. Місця роботи та пункти не відкидаються через вимоги вакансії.": "All experience from the selected resume is shown. Roles and bullets are not discarded based on job requirements.",
-  "Додаткові варіанти пунктів для цільової вакансії — перенесіть до відповідної посади:": "Additional bullet suggestions for the target job — move them to the appropriate role:"
+  "Додаткові варіанти пунктів для цільової вакансії — перенесіть до відповідної посади:": "Additional bullet suggestions for the target job — move them to the appropriate role:",
+  "Оберіть одне джерело резюме.": "Select one resume source.",
+  "Вкажіть цільову посаду": "Enter Your Target Role",
+  "Пріоритет — перше повідомлення рекрутеру: {p0} відповідей із {p1} відгуків ({p2}%). Перед наступними відгуками скоротіть вступ до конкретного збігу з вакансією та додайте одне запитання. Причину мовчання ці дані не встановлюють.": "Priority: your first recruiter message. You received {p0} replies from {p1} applications ({p2}%). Before applying again, lead with a concrete match to the role and add one question. These data do not establish why employers stayed silent.",
+  "AI не налаштовано на цьому сервері. Перевірте ключ OpenAI та модель у налаштуваннях проєкту.": "AI is not configured on this server. Check the OpenAI key and model in project settings.",
+  "OpenAI відхилив ключ доступу. Оновіть ключ у налаштуваннях сервера.": "OpenAI rejected the API key. Update it in the server settings.",
+  "Немає доступу до вибраної моделі OpenAI. Перевірте модель і дозволи проєкту.": "The selected OpenAI model is unavailable for this project. Check the model and project permissions.",
+  "Ліміт коштів OpenAI вичерпано. Перевірте баланс і бюджет API-проєкту.": "The OpenAI spending limit has been reached. Check your API project balance and budget.",
+  "OpenAI тимчасово обмежив запити. Повторіть спробу пізніше.": "OpenAI temporarily limited requests. Try again later.",
+  "OpenAI не відповів у відведений час. Спробуйте ще раз або скоротіть опис вакансії.": "OpenAI did not respond within the allotted time. Try again or shorten the job description.",
+  "Відповідь AI перевищила ліміт довжини. Скоротіть опис вакансії та повторіть спробу.": "The AI response exceeded the length limit. Shorten the job description and try again.",
+  "AI повернув непідтверджені дані. Показано лише факти з резюме та оцінки сервера.": "AI returned unsupported data. Only resume facts and server-calculated scores are shown.",
+  "Сервіс OpenAI зараз недоступний. Базовий аналіз збережено; спробуйте пізніше.": "OpenAI is currently unavailable. Basic analysis has been preserved; try again later.",
+  "Частину текстів AI не підтверджено джерелами. Для цих розділів залишено факти з резюме.": "Some AI drafts could not be verified against the sources. Resume facts have been retained for those sections.",
+  "Результат належить іншому резюме. Оновіть дані та повторіть аналіз.": "The result belongs to a different resume. Refresh the data and run the analysis again.",
+  "Запустити AI-аналіз": "Run AI Analysis",
+  "AI налаштовано. Модель: {p0}. Запуск — кнопкою вище.": "AI is configured. Model: {p0}. Start it with the button above.",
+  "На цьому сервері AI ще не налаштовано. Додайте ключ OpenAI в налаштуваннях проєкту; базовий аналіз доступний без AI.": "AI is not configured on this server yet. Add the OpenAI key in project settings; basic analysis is available without AI.",
+  "Відповідей лише {p0} із {p1} ({p2}%). Перший пріоритет — перевірити релевантність вакансій і покращити перше повідомлення рекрутеру.": "Only {p0} replies from {p1} applications ({p2}%). First priority: review job relevance and improve your initial recruiter message.",
+  "Покращити перше повідомлення": "Improve the First Message",
+  "Резюме в цьому результаті:": "Resume Used for This Result:"
 };
 
 export function getHrAgentLanguage(value: unknown): HrAgentLanguage {

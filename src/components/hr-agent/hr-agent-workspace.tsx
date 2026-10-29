@@ -65,7 +65,7 @@ export function HrAgentWorkspace() {
   const notice = messages?.language === language ? messages.notice : "";
   const setError = useCallback((message: string) => setMessages(previous => ({ language, error: message, notice: previous?.language === language ? previous.notice : "" })), [language]);
   const setNotice = useCallback((message: string) => setMessages(previous => ({ language, notice: message, error: previous?.language === language ? previous.error : "" })), [language]);
-  const [useAi, setUseAi] = useState(false);
+  const [useAi, setUseAi] = useState(true);
 
   async function load() {
     setLoading(true); setError("");
@@ -119,7 +119,8 @@ export function HrAgentWorkspace() {
     if (!vacancyId && externalText.trim() && (/^https?:\/\/\S+$/i.test(externalText.trim()) || externalText.trim().length < 40)) { setError(t("Виберіть вакансію зі списку або вставте її повний опис нижче. Самого посилання недостатньо.")); return; }
     setBusy(true); setError(""); setNotice(""); setResult(null);
     try {
-      const data = await requestJson("/api/hr-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkedinUrl: normalizedLinkedinUrl || linkedinUrl, linkedinText, selectedVacancyId: vacancyId || undefined, externalVacancyText: vacancyId ? undefined : externalText, resumeBuilderDocumentId: resumeBuilderDocumentId || undefined, useAi, language }) }, language);
+      const data = await requestJson("/api/hr-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkedinUrl: normalizedLinkedinUrl || linkedinUrl, linkedinText, selectedVacancyId: vacancyId || undefined, externalVacancyText: vacancyId ? undefined : externalText, resumeId: context.resume.source === "uploaded" ? context.resume.id : undefined, resumeBuilderDocumentId: context.resume.source === "builder" ? context.resume.builderDocumentId || undefined : undefined, useAi: useAi && context.ai?.configured !== false, language }) }, language);
+      if (!data.resume || data.resume.id !== context.resume.id || data.resume.source !== context.resume.source) throw new Error(t("Результат належить іншому резюме. Оновіть дані та повторіть аналіз."));
       setResult(data);
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка аналізу.")); }
     finally { setBusy(false); }
@@ -232,9 +233,14 @@ export function HrAgentWorkspace() {
         <Link href="/vacancies" className="text-sm text-blue-700 hover:underline">{t("Переглянути всі вакансії →")}</Link>
       </CardContent></Card>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={useAi} disabled={busy} onChange={e => { setUseAi(e.target.checked); setResult(null); }} />{t("AI-адаптація та пояснення (резюме й текст профілю буде передано AI)")}</label><Button disabled={busy || linkedinLoading || loading || !context || contextLanguage !== language} onClick={analyze} className="bg-blue-600 text-white hover:bg-blue-700">{busy && <LoaderCircleIcon className="animate-spin" />}{busy ? t("Аналізуємо ваше резюме й вимоги вакансії…") : t("Показати рекомендації")}</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={useAi && context?.ai?.configured !== false} disabled={busy || context?.ai?.configured === false} onChange={e => { setUseAi(e.target.checked); setResult(null); }} />{t("AI-адаптація та пояснення (резюме й текст профілю буде передано AI)")}</label><Button disabled={busy || linkedinLoading || loading || !context || contextLanguage !== language} onClick={analyze} className="bg-blue-600 text-white hover:bg-blue-700">{busy && <LoaderCircleIcon className="animate-spin" />}{busy ? t("Аналізуємо ваше резюме й вимоги вакансії…") : useAi && context?.ai?.configured ? t("Запустити AI-аналіз") : t("Показати рекомендації")}</Button></div>
+    {context?.ai && <p role="status" className={`rounded-xl p-3 text-sm ${context.ai.configured ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{context.ai.configured ? t("AI налаштовано. Модель: {p0}. Запуск — кнопкою вище.", { p0: context.ai.model || "OpenAI" }) : t("На цьому сервері AI ще не налаштовано. Додайте ключ OpenAI в налаштуваннях проєкту; базовий аналіз доступний без AI.")}</p>}
     <p className="text-sm leading-6 text-slate-600">{t("Без AI отримаєте збіг навичок і конкретні наступні кроки. Увімкніть AI, якщо потрібні додаткові пояснення й адаптація текстів.")}</p>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{kpis.map(([label, value, suffix, help]) => <Card key={label}><CardContent className="p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-3 text-2xl font-semibold">{value == null ? "—" : `${value}${suffix}`}</p><p className="mt-1 text-xs text-slate-500">{value == null ? t("Недостатньо даних") : help}</p></CardContent></Card>)}</div>
+    {result && (result.funnel.considered ?? result.funnel.total) >= 10 && result.funnel.responseRate !== null && result.funnel.responseRate <= 10 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <p>{t("Відповідей лише {p0} із {p1} ({p2}%). Перший пріоритет — перевірити релевантність вакансій і покращити перше повідомлення рекрутеру.", { p0: result.funnel.replied, p1: result.funnel.considered ?? result.funnel.total, p2: result.funnel.responseRate })}</p>
+      <Button variant="outline" onClick={() => setTab(2)}>{t("Покращити перше повідомлення")}</Button>
+    </div>}
     {warnings.length > 0 && <details className="rounded-xl border border-slate-200 bg-white/70 p-3 text-sm text-slate-600" data-testid="hr-analysis-notes">
       <summary className="flex cursor-pointer items-center gap-2 font-medium"><InfoIcon className="size-4 shrink-0" />{t("Орієнтовна оцінка за наданими даними")} ({warnings.length})</summary>
       <ul className="mt-3 list-disc space-y-2 pl-5">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
@@ -243,7 +249,8 @@ export function HrAgentWorkspace() {
     <div role="tabpanel" id={`hr-panel-${tab}`} aria-labelledby={`hr-tab-${tab}`} className="space-y-4">
       {!result ? <Card><CardContent className="p-8 text-center text-sm text-slate-500">{t("Додайте джерела та запустіть аналіз. Тут з’являться персональні рекомендації.")}</CardContent></Card> : <>
         <div className="text-xs text-slate-500">{t("Аналіз:")} {new Date(result.generatedAt).toLocaleString(language === "en" ? "en-GB" : "uk-UA")} · {result.ai.available ? t("AI-пояснення доступне") : t("Аналіз без AI")}</div>
-        {result.ai.reason && <p className="text-xs text-slate-500">{result.ai.reason}</p>}
+        {result.resume && <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">{t("Резюме в цьому результаті:")} {result.resume.title}</p>}
+        {result.ai.reason && <p role={result.ai.errorCode ? "alert" : "status"} className={`rounded-xl p-3 text-sm ${result.ai.errorCode ? "bg-amber-50 text-amber-950" : "bg-slate-50 text-slate-600"}`}>{result.ai.reason}</p>}
         {tab === 0 && <>
           {result.audit.map((item, i) => <Card key={i}><CardHeader><CardTitle>{t(({ Headline: "Заголовок профілю", About: "Про себе", Experience: "Досвід роботи" } as Record<string, string>)[item.section] || item.section)}</CardTitle></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 md:grid-cols-2"><div className="min-w-0 rounded-xl bg-slate-50 p-4"><p className="mb-2 text-xs font-semibold text-slate-500">{t("ЗАРАЗ")}</p><p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{item.current || t("Не надано")}</p></div><DraftText title={t("Як покращити")} text={item.suggested} /></div><p className="text-sm text-slate-500">{item.reason}</p></CardContent></Card>)}
           <DraftText title={t("Короткий профіль для резюме · перевірте перед застосуванням")} text={result.tailored.summary} />
@@ -261,6 +268,7 @@ export function HrAgentWorkspace() {
         {tab === 2 && <>
           <Card><CardHeader><CardTitle>{t("Суміжні ролі")}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-2">{result.pathfinder.roles.map(role => <div key={role.title} className="rounded-xl bg-slate-50 p-4"><h3 className="font-semibold">{role.title}</h3><p className="mt-2 text-sm text-blue-700">{t("Поріг входу:")} {role.entryBarrier}</p><p className="mt-2 text-sm text-slate-600">{role.reason}</p></div>)}</CardContent></Card>
           <Card><CardHeader><CardTitle>{t("План виходу на компанію")}</CardTitle></CardHeader><CardContent><ol className="list-decimal space-y-3 pl-5 text-sm text-slate-600">{result.pathfinder.contacts.map((contact, i) => <li key={i}>{contact}</li>)}</ol></CardContent></Card>
+          {result.pathfinder.recommendation && <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">{result.pathfinder.recommendation}</p>}
           <DraftText title={t("Перше повідомлення у LinkedIn")} text={result.pathfinder.outreach} actions={vacancyId ? (context?.appliedVacancyIds.includes(vacancyId) ? <Link href="/applications" className="text-sm text-blue-700 underline">{t("Вакансія вже у трекері →")}</Link> : <Button variant="outline" size="sm" disabled={busy} onClick={() => track(vacancyId, result.pathfinder.outreach)}>{t("Додати вакансію в Трекер")}</Button>) : <Link href="/vacancies" className="text-sm text-blue-700 underline">{t("Оберіть вакансію з бази для збереження в Трекер")}</Link>} />
           <Card><CardHeader><CardTitle>{t("Діагностика воронки")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm">{t("Відгуків:")} {result.funnel.total} {t("· Відповідей:")} {result.funnel.replied} {t("· Оферів:")} {result.funnel.offers} {t("· Частка відповідей:")} {result.funnel.responseRate == null ? "—" : `${result.funnel.responseRate}%`}</p>{result.funnel.recommendations.map((text, i) => <p key={i} className="text-sm text-slate-600">{text}</p>)}<Link href="/applications" className="text-sm text-blue-700">{t("Перейти до трекера →")}</Link></CardContent></Card>
         </>}

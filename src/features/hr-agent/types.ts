@@ -11,6 +11,7 @@ export interface HrAgentVacancy {
 }
 
 export interface HrAgentFunnel {
+  considered?: number;
   total: number;
   noResponse: number;
   replied: number;
@@ -20,7 +21,10 @@ export interface HrAgentFunnel {
   recommendations: string[];
 }
 
+export type HrAgentAiError = "configuration" | "authentication" | "permission" | "quota" | "rate_limit" | "timeout" | "output_truncated" | "output_validation" | "provider_error";
+
 export interface HrAgentContext {
+  ai: { configured: boolean; model: string | null };
   builderResumes: { id: string; title: string }[];
   resume: {
     id: string;
@@ -49,6 +53,7 @@ export interface HrAgentContext {
 }
 
 export interface HrAgentInput {
+  resumeId?: string;
   resumeBuilderDocumentId?: string;
   language?: "en" | "uk";
   linkedinUrl?: string;
@@ -59,14 +64,15 @@ export interface HrAgentInput {
 }
 
 export interface HrAgentResult {
+  resume?: { id: string; source: "uploaded" | "builder"; title: string; updatedAt: string | null };
   generatedAt: string;
   metrics: { linkedinScore: number | null; consistency: number | null; targetMatch: number | null; topMatches: number };
   audit: { section: string; current: string; suggested: string; reason: string }[];
   matches: { vacancyId: string; title: string; companyName: string; score: number | null; matchedSkills: string[]; missingSkills: string[]; reason: string }[];
-  pathfinder: { roles: { title: string; entryBarrier: string; reason: string }[]; contacts: string[]; outreach: string };
+  pathfinder: { roles: { title: string; entryBarrier: string; reason: string }[]; contacts: string[]; outreach: string; recommendation?: string };
   preparation: { skill: string; reason: string; href: string }[];
   tailored: { summary: string; experienceBullets: string[]; coverLetter: string; elevatorPitch: string };
   funnel: HrAgentFunnel;
-  ai: { available: boolean; model: string | null; reason: string | null };
+  ai: { available: boolean; model: string | null; reason: string | null; errorCode?: HrAgentAiError };
   warnings: string[];
 }
