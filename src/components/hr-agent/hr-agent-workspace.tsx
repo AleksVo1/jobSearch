@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRightIcon, CompassIcon, CopyIcon, LoaderCircleIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowRightIcon, CompassIcon, CopyIcon, InfoIcon, LoaderCircleIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,13 +21,13 @@ async function requestJson(url: string, options?: RequestInit, language: HrAgent
   return data;
 }
 
-function DraftText({ title, text }: { title: string; text: string }) {
+function DraftText({ title, text, actions }: { title: string; text: string; actions?: ReactNode }) {
   const { language } = useLanguage();
   const t = hrAgentTranslator(language);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
   return <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
-    <div className="flex items-center justify-between gap-3"><h3 className="font-semibold">{title}</h3><Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setError(false); } catch { setError(true); } }}><CopyIcon />{copied ? t("Скопійовано") : t("Копіювати")}</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">{title}</h3><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setError(false); } catch { setError(true); } }}><CopyIcon />{copied ? t("Скопійовано") : t("Копіювати")}</Button>{actions}</div></div>
     <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{text || t("Недостатньо даних для підготовки тексту.")}</p>
     {error && <p role="alert" className="text-sm text-red-700">{t("Копіювання недоступне. Виділіть текст вручну.")}</p>}
   </div>;
@@ -134,14 +134,15 @@ export function HrAgentWorkspace() {
     finally { setBusy(false); }
   }
 
-  async function track(id: string) {
+  async function track(id: string, notes = result?.tailored.coverLetter) {
     if (context?.appliedVacancyIds.includes(id)) { setNotice(t("Ця вакансія вже є у трекері.")); return; }
     setBusy(true); setError("");
-    try { await requestJson("/api/applications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vacancyId: id, applicationDate: new Date().toISOString(), notes: result?.tailored.coverLetter?.slice(0, 4000) || null }) }, language); setContext(previous => previous ? { ...previous, appliedVacancyIds: [...previous.appliedVacancyIds, id] } : previous); setNotice(t("Відгук додано до трекера. Лист надсилається роботодавцю вручну.")); }
+    try { await requestJson("/api/applications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ vacancyId: id, applicationDate: new Date().toISOString(), notes: notes?.slice(0, 4000) || null }) }, language); setContext(previous => previous ? { ...previous, appliedVacancyIds: [...previous.appliedVacancyIds, id] } : previous); setNotice(t("Відгук додано до трекера. Лист надсилається роботодавцю вручну.")); }
     catch (e) { setError(e instanceof Error ? e.message : t("Не вдалося додати відгук.")); }
     finally { setBusy(false); }
   }
 
+  const warnings = [...new Set([...(contextLanguage === language ? context?.warnings ?? [] : []), ...(result?.warnings ?? [])])];
   const metrics = result?.metrics;
   const kpis = [
     [t("Оцінка LinkedIn"), metrics?.linkedinScore, "/ 100", t("Наскільки заповнені отримані розділи профілю.")],
@@ -162,7 +163,6 @@ export function HrAgentWorkspace() {
     </section>
     {loading ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-    {contextLanguage === language && context?.warnings.map((warning, i) => <p key={i} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{warning}</p>)}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
     <div className="grid gap-4 xl:grid-cols-3">
       <Card><CardHeader><CardTitle>01 · LinkedIn</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -215,12 +215,15 @@ export function HrAgentWorkspace() {
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={useAi} disabled={busy} onChange={e => { setUseAi(e.target.checked); setResult(null); }} />{t("AI-адаптація та пояснення (резюме й текст профілю буде передано AI)")}</label><Button disabled={busy || linkedinLoading || loading || !context || contextLanguage !== language} onClick={analyze} className="bg-blue-600 text-white hover:bg-blue-700">{busy && <LoaderCircleIcon className="animate-spin" />}{busy ? t("Аналізуємо ваше резюме й вимоги вакансії…") : t("Показати рекомендації")}</Button></div>
     <p className="text-sm leading-6 text-slate-600">{t("Без AI отримаєте збіг навичок і конкретні наступні кроки. Увімкніть AI, якщо потрібні додаткові пояснення й адаптація текстів.")}</p>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{kpis.map(([label, value, suffix, help]) => <Card key={label}><CardContent className="p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-3 text-2xl font-semibold">{value == null ? "—" : `${value}${suffix}`}</p><p className="mt-1 text-xs text-slate-500">{value == null ? t("Недостатньо даних") : help}</p></CardContent></Card>)}</div>
+    {warnings.length > 0 && <details className="rounded-xl border border-slate-200 bg-white/70 p-3 text-sm text-slate-600" data-testid="hr-analysis-notes">
+      <summary className="flex cursor-pointer items-center gap-2 font-medium"><InfoIcon className="size-4 shrink-0" />{t("Орієнтовна оцінка за наданими даними")} ({warnings.length})</summary>
+      <ul className="mt-3 list-disc space-y-2 pl-5">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+    </details>}
     <div role="tablist" aria-label={t("Інструменти HR агента")} className="flex flex-wrap gap-2">{tabs.map((label, i) => <Button key={label} role="tab" id={`hr-tab-${i}`} aria-controls={`hr-panel-${i}`} aria-selected={tab === i} variant={tab === i ? "default" : "outline"} onClick={() => setTab(i)}>{label}</Button>)}</div>
     <div role="tabpanel" id={`hr-panel-${tab}`} aria-labelledby={`hr-tab-${tab}`} className="space-y-4">
       {!result ? <Card><CardContent className="p-8 text-center text-sm text-slate-500">{t("Додайте джерела та запустіть аналіз. Тут з’являться персональні рекомендації.")}</CardContent></Card> : <>
         <div className="text-xs text-slate-500">{t("Аналіз:")} {new Date(result.generatedAt).toLocaleString(language === "en" ? "en-GB" : "uk-UA")} · {result.ai.available ? t("AI-пояснення доступне") : t("Аналіз без AI")}</div>
         {result.ai.reason && <p className="text-xs text-slate-500">{result.ai.reason}</p>}
-        {result.warnings.map((warning, i) => <p key={i} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{warning}</p>)}
         {tab === 0 && <>
           {result.audit.map((item, i) => <Card key={i}><CardHeader><CardTitle>{item.section}</CardTitle></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 md:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4"><p className="mb-2 text-xs font-semibold text-slate-500">{t("ЗАРАЗ")}</p><p className="whitespace-pre-wrap text-sm">{item.current || t("Не надано")}</p></div><DraftText title={t("Як покращити")} text={item.suggested} /></div><p className="text-sm text-slate-500">{item.reason}</p></CardContent></Card>)}
           <DraftText title={t("Summary для резюме · перевірте перед застосуванням")} text={result.tailored.summary} />
@@ -238,7 +241,7 @@ export function HrAgentWorkspace() {
         {tab === 2 && <>
           <Card><CardHeader><CardTitle>{t("Суміжні ролі")}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-2">{result.pathfinder.roles.map(role => <div key={role.title} className="rounded-xl bg-slate-50 p-4"><h3 className="font-semibold">{role.title}</h3><p className="mt-2 text-sm text-blue-700">{t("Поріг входу:")} {role.entryBarrier}</p><p className="mt-2 text-sm text-slate-600">{role.reason}</p></div>)}</CardContent></Card>
           <Card><CardHeader><CardTitle>{t("План виходу на компанію")}</CardTitle></CardHeader><CardContent><ol className="list-decimal space-y-3 pl-5 text-sm text-slate-600">{result.pathfinder.contacts.map((contact, i) => <li key={i}>{contact}</li>)}</ol></CardContent></Card>
-          <DraftText title={t("Перше повідомлення у LinkedIn")} text={result.pathfinder.outreach} />
+          <DraftText title={t("Перше повідомлення у LinkedIn")} text={result.pathfinder.outreach} actions={vacancyId ? (context?.appliedVacancyIds.includes(vacancyId) ? <Link href="/applications" className="text-sm text-blue-700 underline">{t("Вакансія вже у трекері →")}</Link> : <Button variant="outline" size="sm" disabled={busy} onClick={() => track(vacancyId, result.pathfinder.outreach)}>{t("Додати вакансію в Трекер")}</Button>) : <Link href="/vacancies" className="text-sm text-blue-700 underline">{t("Оберіть вакансію з бази для збереження в Трекер")}</Link>} />
           <Card><CardHeader><CardTitle>{t("Діагностика воронки")}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm">{t("Відгуків:")} {result.funnel.total} {t("· Відповідей:")} {result.funnel.replied} {t("· Оферів:")} {result.funnel.offers} {t("· Частка відповідей:")} {result.funnel.responseRate == null ? "—" : `${result.funnel.responseRate}%`}</p>{result.funnel.recommendations.map((text, i) => <p key={i} className="text-sm text-slate-600">{text}</p>)}<Link href="/applications" className="text-sm text-blue-700">{t("Перейти до трекера →")}</Link></CardContent></Card>
         </>}
         {tab === 3 && <>

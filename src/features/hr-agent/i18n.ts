@@ -227,7 +227,11 @@ const english: Record<string, string> = {
   "Аналізуємо ваше резюме й вимоги вакансії…": "Comparing your resume with the job requirements…",
   "Запит до LinkedIn перевищив час очікування. Повторіть спробу або імпортуйте PDF.": "The LinkedIn request timed out. Try again or import a PDF.",
   "Копіювати чернетку": "Copy Draft",
-  "Аналізувати без LinkedIn теж можна: для підбору вакансій достатньо резюме.": "You can also analyze without LinkedIn: your resume is enough for job matching."
+  "Аналізувати без LinkedIn теж можна: для підбору вакансій достатньо резюме.": "You can also analyze without LinkedIn: your resume is enough for job matching.",
+  "Базова тема для повторення перед QA-співбесідою. Це не виявлена прогалина у вашому досвіді.": "A core topic to review before a QA interview. This is not an identified gap in your experience.",
+  "Тест-дизайн": "Test Design",
+  "Додати вакансію в Трекер": "Add Job to Tracker",
+  "Оберіть вакансію з бази для збереження в Трекер": "Select a Job from the Database to Add It to the Tracker"
 };
 
 export function getHrAgentLanguage(value: unknown): HrAgentLanguage {

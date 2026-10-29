@@ -84,6 +84,27 @@ assert.equal(result.pathfinder.contacts.length, 4);
 const profile = await analyzeHrAgent({ linkedinText: "Headline\nQA Engineer\nAbout\nI test APIs with SQL.\nExperience\nPerformed regression testing.\nSkills\nSQL" });
 assert.equal(profile.audit.find(item => item.section === "About").current, "I test APIs with SQL.");
 assert.equal(profile.audit.find(item => item.section === "Experience").current, "Performed regression testing.");
+const introText = "QA Engineer\nПрацюю з вебзастосунками та перевіряю API за допомогою Postman. Пишу SQL-запити та аналізую результати тестування. Допомагаю команді знаходити помилки. Четверте речення не має входити до вступу.\nДосвід роботи\nТестував REST API у проєкті.";
+const freeProfile = await analyzeHrAgent({ linkedinText: introText });
+const freeAbout = freeProfile.audit.find(item => item.section === "About").current;
+assert(freeAbout.startsWith("Працюю з вебзастосунками"));
+assert(freeAbout.endsWith("Допомагаю команді знаходити помилки."));
+assert(!freeAbout.includes("Четверте речення") && !freeAbout.includes("Тестував REST"));
+const englishIntro = await analyzeHrAgent({ language: "en", linkedinText: "QA Engineer\nI test web applications and APIs using Postman. I write SQL queries to investigate bugs.\nExperience\nTested mobile applications." });
+assert.equal(englishIntro.audit.find(item => item.section === "About").current, "I test web applications and APIs using Postman. I write SQL queries to investigate bugs.");
+const noIntro = await analyzeHrAgent({ linkedinText: "QA Engineer\nExperience\n- Tested APIs and maintained SQL queries for regression testing." });
+assert(noIntro.audit.find(item => item.section === "About").current.includes("не розпізнано"), "Duties must not be presented as an inferred About paragraph");
+for (const externalVacancyText of [undefined, "QA role with SQL and API", "QA role with an unfamiliar specialist requirement"]) {
+  const baseline = await analyzeHrAgent({ externalVacancyText, language: "en" });
+  assert.equal(baseline.preparation.length, 3, "No recognized gaps must still produce a useful baseline roadmap");
+  assert.equal(baseline.preparation[0].href, "/sql-trainer?exercise=average-salary-by-department");
+  assert.equal(baseline.preparation[1].href, "/qa-knowledge-base?category=api_testing");
+  assert.equal(baseline.preparation[2].skill, "Test Design");
+  assert(baseline.preparation.every(item => item.reason.includes("not an identified gap")));
+}
+const ukrainianBaseline = await analyzeHrAgent({ externalVacancyText: "SQL API", language: "uk" });
+assert.equal(ukrainianBaseline.preparation[2].skill, "Тест-дизайн");
+assert(result.preparation.every(item => !item.reason.includes("Базова тема")), "Actual gaps must retain their targeted recommendations");
 const aiResult = await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true });
 assert.equal(aiResult.ai.available, true);
 assert.equal(aiResult.ai.model, "actual-model");

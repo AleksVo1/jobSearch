@@ -32,13 +32,23 @@ function foundSkills(text: string) {
   return SKILLS.filter((skill) => new RegExp(`(?:^|[^a-z0-9])${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^a-z0-9])`, "i").test(text));
 }
 
-function linkedinSection(text: string, section: "headline" | "about" | "experience") {
+function linkedinSection(text: string, section: "headline" | "about" | "experience", allowIntroFallback = false) {
   const lines = text.split("\n").map(line => line.trim()).filter(Boolean);
   const headingText = (line: string) => line.replace(/:$/, "").trim();
   const headings = /^(headline|about|summary|profile|professional summary|experience|work experience|professional experience|skills|education|certifications|languages|про себе|досвід|навички|освіта|заголовок|досвід роботи)$/i;
   const aliases = section === "headline" ? /^(headline|заголовок)$/i : section === "about" ? /^(about|summary|profile|professional summary|про себе)$/i : /^(experience|work experience|professional experience|досвід|досвід роботи)$/i;
   const start = lines.findIndex(line => aliases.test(headingText(line)));
-  if (start < 0) return section === "headline" ? lines.slice(0, 3).join(" · ").slice(0, 240) : "";
+  if (start < 0) {
+    if (section === "headline") return lines.slice(0, 3).join(" · ").slice(0, 240);
+    if (section !== "about" || !allowIntroFallback) return "";
+    const introStart = /^(headline|заголовок):?$/i.test(lines[0] ?? "") ? 2 : 1;
+    const introEnd = lines.findIndex((line, index) => index >= introStart && (
+      headings.test(headingText(line)) || /^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line) || /https?:\/\/|@/.test(line)
+    ));
+    const intro = lines.slice(introStart, introEnd < 0 ? undefined : introEnd).join(" ").slice(0, 4000);
+    const sentences = intro.match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/gu)?.slice(0, 3).join("").trim() ?? "";
+    return sentences.length >= 40 && sentences.split(/\s+/).length >= 6 ? sentences : "";
+  }
   const end = lines.findIndex((line, index) => index > start && headings.test(headingText(line)));
   return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").slice(0, section === "headline" ? 240 : 4000);
 }
@@ -266,7 +276,7 @@ export async function analyzeHrAgent(input: HrAgentInput): Promise<HrAgentResult
     metrics: { linkedinScore: linkedin.trim().length >= 80 ? Math.min(100, (linkedin.length >= 300 ? 25 : 10) + (/about|summary|про себе/i.test(linkedin) ? 25 : 0) + (/experience|досвід/i.test(linkedin) ? 25 : 0) + (linkedinSkills.length >= 3 ? 25 : linkedinSkills.length * 5)) : null, consistency: text && linkedinSkills.length ? coverage(linkedinSkills, resumeSkills) : null, targetMatch: text && targetText ? coverage(targetSkills, resumeSkills) : null, topMatches: matches.filter((match) => match.score !== null && match.score >= 60).length },
     audit: [
       { section: "Headline", current: linkedinSection(linkedin, "headline") || t("Текст профілю не надано"), suggested: headline || t("Вкажіть реальну цільову роль і 3–4 підтверджені навички."), reason: t("Чернетка з назви ролі та навичок резюме; перевірте, що вона відповідає фактичному досвіду.") },
-      { section: "About", current: linkedinSection(linkedin, "about") || t("Секцію About не розпізнано. Додайте заголовок About перед її текстом."), suggested: summary || t("Додайте Summary в конструкторі: спеціалізація, реальні задачі та інструменти без вигаданих досягнень."), reason: summary ? t("Використано Summary вибраного резюме без додавання фактів.") : t("Без структурованого Summary автоматичне переписування недоступне.") },
+      { section: "About", current: linkedinSection(linkedin, "about", true) || t("Секцію About не розпізнано. Додайте заголовок About перед її текстом."), suggested: summary || t("Додайте Summary в конструкторі: спеціалізація, реальні задачі та інструменти без вигаданих досягнень."), reason: summary ? t("Використано Summary вибраного резюме без додавання фактів.") : t("Без структурованого Summary автоматичне переписування недоступне.") },
       { section: "Experience", current: linkedinSection(linkedin, "experience") || t("Секцію Experience не розпізнано. Додайте заголовок Experience перед її текстом."), suggested: selectedBullets.join("\n") || t("Додайте конкретні пункти виконаних задач у конструкторі резюме."), reason: t("Показано наявні пункти з релевантними ключовими словами; це відбір, а не новий досвід.") },
     ],
     matches: matches.slice(0, 20),
@@ -285,6 +295,14 @@ export async function analyzeHrAgent(input: HrAgentInput): Promise<HrAgentResult
     ai: { available: false, model: null, reason: input.useAi ? t("AI-пояснення недоступне.") : t("AI не запитано; використано правила й наявні факти.") },
     warnings: [...context.warnings, t("Відсоток показує збіг знайдених навичок, а не шанс отримати роботу. Якщо навичку не знайдено в тексті, це ще не означає, що ви нею не володієте."), t("Для аналізу LinkedIn використовуються лише отримані розділи профілю. Відсутні дані не означають відсутній досвід.")],
   };
+  if (result.preparation.length === 0) {
+    const reason = t("Базова тема для повторення перед QA-співбесідою. Це не виявлена прогалина у вашому досвіді.");
+    result.preparation = [
+      { skill: "SQL JOIN / GROUP BY", reason, href: "/sql-trainer?exercise=average-salary-by-department" },
+      { skill: "REST API & Postman", reason, href: "/qa-knowledge-base?category=api_testing" },
+      { skill: t("Тест-дизайн"), reason, href: "/qa-knowledge-base?category=manual_qa" },
+    ];
+  }
   if (linkedinWarning) result.warnings.push(linkedinWarning);
   const staleCount = context.vacancies.filter((vacancy) => vacancy.publishedAt && Date.now() - new Date(vacancy.publishedAt).getTime() > 30 * 86400_000).length;
   const unknownDateCount = context.vacancies.filter((vacancy) => !vacancy.publishedAt).length;
