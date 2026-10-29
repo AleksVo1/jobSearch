@@ -12,6 +12,11 @@ const builderData = {
   workExperience: [{ position: "QA Engineer", bullets: ["Performed API testing using Postman."], technologies: ["Postman"] }], projects: [],
 };
 const vacancy = { id: "11111111-1111-4111-8111-111111111111", title: "QA Engineer", companyName: "Example", description: "SQL, API, Playwright, JavaScript", source: "dou", vacancyUrl: "https://example.org/job", publishedAt: null };
+let uploadedResume = null;
+let currentUploadedAts = null;
+let latestUploadedAts = null;
+let failUploadedAts = false;
+const builderAts = { score: 88, status: "good", createdAt: null, updatedAt: null, detectedSkills: ["SQL", "API"], issues: [], improvements: [] };
 let aiPayload;
 let shouldFailAi = false;
 const modelOutput = {
@@ -25,13 +30,27 @@ const modelOutput = {
 };
 const mocks = {
   "@/env": { getAiEnv: () => ({ OPENAI_MODEL: "configured-model", OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }) },
-  "@/server/services/resume-service": { getActiveResume: async () => null },
-  "@/server/services/ats-check-service": { getLatestAtsCheckForResume: async () => null },
+  "@/server/services/resume-service": { getActiveResume: async () => uploadedResume, ensureResumeExtractedText: async () => "Uploaded resume SQL API text" },
+  "@/server/services/ats-check-service": {
+    getCurrentAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); if (failUploadedAts) throw new Error("ATS database unavailable"); return currentUploadedAts; },
+    getLatestAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); return latestUploadedAts; },
+  },
+  "@/server/services/resume-builder-ats-service": { runAtsCheckForResumeBuilder: () => builderAts },
   "@/server/services/resume-builder-service": { listResumeBuilderDocuments: async () => [{ id: "builder", status: "active" }], getResumeBuilderDocumentById: async () => ({ document: { id: "builder", title: "Active resume", atsScore: 75 }, activeVersion: { data: builderData } }) },
   "@/server/services/vacancy-query-service": { listVacancies: async () => [vacancy], getVacancyById: async () => null },
   "@/server/services/application-service": { listApplications: async () => ["no_response", "rejected", "offer", "withdrawn"].map((responseStatus, index) => ({ vacancyId: String(index), responseStatus, applicationDate: "2026-01-01" })) },
   openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { if (shouldFailAi) throw new Error("offline"); aiPayload = payload; return { model: "actual-model", choices: [{ message: { parsed: modelOutput } }] }; } } }; } },
 };
+const i18nModule = { exports: {} };
+const i18nSource = readFileSync(new URL("../src/features/hr-agent/i18n.ts", import.meta.url), "utf8");
+vm.runInNewContext(ts.transpileModule(i18nSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: i18nModule, exports: i18nModule.exports });
+mocks["@/features/hr-agent/i18n"] = i18nModule.exports;
+const linkedinModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/features/hr-agent/linkedin.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: linkedinModule, exports: linkedinModule.exports, URL });
+mocks["@/features/hr-agent/linkedin"] = linkedinModule.exports;
+let linkedinFetches = 0;
+let linkedinBlocked = false;
+mocks["@/server/connectors/linkedin/public-profile"] = { importLinkedInPublicProfile: async () => { linkedinFetches++; return { status: linkedinBlocked ? "blocked" : "partial", text: linkedinBlocked ? "" : "Headline\nQA Engineer\nAbout\nSQL and API testing experience.\nExperience\nTested APIs.", fields: ["headline", "about"], reason: linkedinBlocked ? "login_required" : "limited_profile" }; } };
 const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
@@ -48,6 +67,10 @@ assert.throws(() => validateHrAgentDraft({ text: "SQL", evidence: ["invented sou
 
 const context = await getHrAgentContext();
 assert.equal(context.resume.builderDocumentId, "builder");
+assert.equal(context.resume.source, "builder");
+assert.equal(context.resume.atsScore, 88, "Builder score must be computed from the selected version, not the stale document column");
+assert.equal(context.resume.ats.mode, "live");
+assert.equal(context.resume.atsState, "ready");
 assert.equal(context.applications.replied, 2);
 assert.equal(context.applications.responseRate, 67);
 assert.equal(context.appliedVacancyIds.length, 4);
@@ -67,9 +90,55 @@ assert.equal(aiResult.ai.model, "actual-model");
 assert.equal(aiPayload.model, "configured-model");
 assert.equal(aiResult.metrics.targetMatch, result.metrics.targetMatch, "AI must not replace backend scores");
 assert.equal(aiResult.tailored.coverLetter, modelOutput.tailored.coverLetter.text);
+const englishResult = await analyzeHrAgent({ selectedVacancyId: vacancy.id, language: "en" });
+assert.equal(englishResult.metrics.targetMatch, result.metrics.targetMatch);
+assert(englishResult.matches[0].reason.startsWith("Found 2 of 4"));
+assert(englishResult.pathfinder.outreach.startsWith("Hello!"));
+assert(englishResult.funnel.recommendations[0].startsWith("Too few applications"));
+assert(!/[А-Яа-яІіЇїЄєҐґ]/.test(JSON.stringify([englishResult.audit, englishResult.warnings, englishResult.pathfinder, englishResult.preparation, englishResult.ai])));
+const englishContext = await getHrAgentContext("en");
+assert(englishContext.applications.recommendations[0].startsWith("Too few applications"));
+modelOutput.recommendations[0].recommendation = "Highlight API testing.";
+await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true, language: "en" });
+assert(aiPayload.messages[0].content.includes("career data in English"), "Language must change the AI prompt and cache key");
+assert(!aiPayload.messages[0].content.includes("Recommendations remain Ukrainian"));
 shouldFailAi = true;
 const failure = await analyzeHrAgent({ externalVacancyText: "SQL API", useAi: true });
 assert.equal(failure.ai.available, false);
 assert.equal(failure.metrics.targetMatch, 100);
 await assert.rejects(() => analyzeHrAgent({ selectedVacancyId: "22222222-2222-4222-8222-222222222222" }), /HR_VACANCY_NOT_FOUND/);
-console.log("HR Agent checks passed: validation, provenance, score boundaries, funnel, links, AI routing and fallback.");
+assert.equal(linkedinFetches, 0, "No LinkedIn URL means no public fetch");
+const importedProfile = await analyzeHrAgent({ linkedinUrl: "https://www.linkedin.com/in/test/", language: "en" });
+assert.equal(linkedinFetches, 1);
+assert.equal(importedProfile.audit.find(item => item.section === "About").current, "SQL and API testing experience.");
+assert(importedProfile.warnings.some(item => item.includes("only part of the profile")));
+linkedinBlocked = true;
+const blockedProfile = await analyzeHrAgent({ linkedinUrl: "https://www.linkedin.com/in/blocked/", language: "en" });
+assert.equal(blockedProfile.metrics.linkedinScore, null);
+assert(blockedProfile.warnings.some(item => item.includes("did not allow")));
+uploadedResume = { id: "uploaded-resume", fileName: "Active uploaded CV.pdf", extractedText: "My uploaded SQL resume. https://linkedin.com/in/uploaded", updatedAt: new Date("2026-10-29T08:00:00Z") };
+currentUploadedAts = { ...builderAts, score: 63, resumeId: "uploaded-resume", createdAt: "2026-10-29T08:10:00Z", updatedAt: "2026-10-29T08:10:00Z", detectedSkills: ["SQL"], issues: [{ code: "missing_summary", severity: "medium", title: "Missing summary", description: "No summary", impact: "Harder to scan" }], improvements: [{ issueCode: "missing_summary", title: "Add summary", howToFix: "Describe actual experience", example: null }] };
+const uploadedContext = await getHrAgentContext("en");
+assert.equal(uploadedContext.resume.id, "uploaded-resume", "Active uploaded resume must take precedence over an unrelated builder document");
+assert.equal(uploadedContext.resume.source, "uploaded");
+assert.equal(uploadedContext.resume.atsScore, 63);
+assert.equal(uploadedContext.resume.builderDocumentId, null, "Never apply an uploaded-resume edit to an unrelated builder");
+assert.equal(uploadedContext.resume.ats.checkedAt, "2026-10-29T08:10:00Z");
+assert.equal(uploadedContext.resume.ats.mode, "saved");
+assert.deepEqual(uploadedContext.resume.ats.detectedSkills, ["SQL"]);
+assert.equal(uploadedContext.resume.ats.issues[0].code, "missing_summary");
+assert.equal(uploadedContext.resume.linkedinUrl, "https://linkedin.com/in/uploaded");
+latestUploadedAts = currentUploadedAts;
+currentUploadedAts = null;
+const staleContext = await getHrAgentContext("en");
+assert.equal(staleContext.resume.atsState, "stale");
+assert.equal(staleContext.resume.atsScore, null, "A hash-mismatched ATS score must never be shown as current");
+latestUploadedAts = null;
+const uncheckedContext = await getHrAgentContext("en");
+assert.equal(uncheckedContext.resume.atsState, "missing");
+failUploadedAts = true;
+const failedContext = await getHrAgentContext("en");
+assert.equal(failedContext.resume.atsState, "failed");
+assert.equal(failedContext.resume.atsScore, null);
+assert.equal(failedContext.resume.id, "uploaded-resume", "An ATS provider failure must not switch the selected resume source");
+console.log("HR Agent checks passed: validation, provenance, score boundaries, funnel, links, AI routing and fallback, active uploaded ATS provenance and stale/missing/failed states.");

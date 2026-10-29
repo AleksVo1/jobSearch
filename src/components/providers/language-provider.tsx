@@ -730,7 +730,7 @@ function translateStaticUi(language: AppLanguage) {
   let current: Node | null;
   while ((current = walker.nextNode())) {
     const parent = current.parentElement;
-    if (parent && !["SCRIPT", "STYLE", "PRE", "TEXTAREA", "SELECT"].includes(parent.tagName)) nodes.push(current as Text);
+    if (parent && !parent.closest("[data-native-i18n]") && !["SCRIPT", "STYLE", "PRE", "TEXTAREA", "SELECT"].includes(parent.tagName)) nodes.push(current as Text);
   }
   nodes.forEach((node) => {
     const value = node.nodeValue ?? "";
@@ -744,6 +744,7 @@ function translateStaticUi(language: AppLanguage) {
   });
 
   document.querySelectorAll<HTMLElement>("[placeholder], [title], [aria-label], option").forEach((element) => {
+    if (element.closest("[data-native-i18n]")) return;
     for (const attribute of ["placeholder", "title", "aria-label"]) {
       const value = element.getAttribute(attribute);
       const translated = value ? dictionary[value.trim()] : undefined;

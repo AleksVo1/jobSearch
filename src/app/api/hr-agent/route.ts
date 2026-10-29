@@ -1,28 +1,34 @@
+import { getHrAgentLanguage, hrAgentTranslator } from "@/features/hr-agent/i18n";
 import { NextResponse } from "next/server";
 import { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema } from "@/server/services/hr-agent-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const language = getHrAgentLanguage(new URL(request.url).searchParams.get("language"));
+  const t = hrAgentTranslator(language);
   try {
-    return NextResponse.json(await getHrAgentContext());
+    return NextResponse.json(await getHrAgentContext(language));
   } catch {
-    return NextResponse.json({ error: "Не вдалося завантажити джерела HR Агента." }, { status: 500 });
+    return NextResponse.json({ error: t("Не вдалося завантажити джерела HR Агента.") }, { status: 500 });
   }
 }
 
 export async function POST(request: Request) {
-  const parsed = hrAgentInputSchema.safeParse(await request.json().catch(() => null));
+  const body: unknown = await request.json().catch(() => null);
+  const language = getHrAgentLanguage(body && typeof body === "object" && "language" in body ? body.language : new URL(request.url).searchParams.get("language"));
+  const t = hrAgentTranslator(language);
+  const parsed = hrAgentInputSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Некоректні дані." }, { status: 400 });
+    return NextResponse.json({ error: t(parsed.error.issues[0]?.message ?? "Некоректні дані.") }, { status: 400 });
   }
   try {
-    return NextResponse.json(await analyzeHrAgent(parsed.data));
+    return NextResponse.json(await analyzeHrAgent({ ...parsed.data, language }));
   } catch (error) {
     if (error instanceof Error && error.message === "HR_VACANCY_NOT_FOUND") {
-      return NextResponse.json({ error: "Обрану вакансію не знайдено." }, { status: 404 });
+      return NextResponse.json({ error: t("Обрану вакансію не знайдено.") }, { status: 404 });
     }
-    return NextResponse.json({ error: "Не вдалося виконати аналіз. Спробуйте ще раз." }, { status: 500 });
+    return NextResponse.json({ error: t("Не вдалося виконати аналіз. Спробуйте ще раз.") }, { status: 500 });
   }
 }

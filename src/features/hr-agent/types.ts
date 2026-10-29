@@ -1,3 +1,5 @@
+import type { AtsImprovement, AtsIssue, AtsStatus } from "@/features/ats/types";
+
 export interface HrAgentVacancy {
   id: string;
   title: string;
@@ -23,6 +25,18 @@ export interface HrAgentContext {
     id: string;
     title: string;
     text: string;
+    source: "uploaded" | "builder";
+    updatedAt: string | null;
+    atsState: "ready" | "missing" | "stale" | "failed";
+    ats: {
+      score: number;
+      status: AtsStatus;
+      checkedAt: string | null;
+      mode: "saved" | "live";
+      detectedSkills: string[];
+      issues: AtsIssue[];
+      improvements: AtsImprovement[];
+    } | null;
     atsScore: number | null;
     builderDocumentId: string | null;
     linkedinUrl: string;
@@ -34,6 +48,7 @@ export interface HrAgentContext {
 }
 
 export interface HrAgentInput {
+  language?: "en" | "uk";
   linkedinUrl?: string;
   linkedinText?: string;
   selectedVacancyId?: string;
