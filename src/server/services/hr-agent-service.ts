@@ -20,6 +20,7 @@ import { hrAgentTranslator, type HrAgentLanguage } from "@/features/hr-agent/i18
 const SKILLS = ["SQL", "Postman", "REST", "API", "HTTP", "Jira", "TestRail", "Git", "JavaScript", "TypeScript", "Python", "Java", "Selenium", "Playwright", "Cypress", "Appium", "Docker", "Jenkins", "CI/CD", "HTML", "CSS", "Linux", "JMeter", "GraphQL", "Scrum", "Agile", "regression testing", "functional testing", "mobile testing", "test cases", "bug reports"];
 
 export const hrAgentInputSchema = z.object({
+  resumeBuilderDocumentId: z.string().uuid().optional(),
   linkedinUrl: z.string().trim().max(500).refine(value => !value || normalizeLinkedInUrl(value) !== null, "Вкажіть HTTPS-посилання linkedin.com/in/…").transform(value => value ? normalizeLinkedInUrl(value)! : "").optional(),
   linkedinText: z.string().trim().max(30_000).optional(),
   selectedVacancyId: z.string().uuid().optional(),
@@ -75,10 +76,11 @@ function funnel(items: Awaited<ReturnType<typeof listApplications>>, language: H
   return { total: items.length, noResponse, replied, rejected, offers, responseRate: items.some((item) => item.responseStatus !== "withdrawn") ? Math.round(replied / items.filter((item) => item.responseStatus !== "withdrawn").length * 100) : null, recommendations };
 }
 
-async function loadBuilder() {
-  const documents = await listResumeBuilderDocuments();
-  const document = documents.find((item) => item.status === "active") ?? documents.find((item) => item.status === "draft");
-  return document ? getResumeBuilderDocumentById(document.id) : null;
+async function loadBuilder(selectedId?: string) {
+  const documents = (await listResumeBuilderDocuments()).filter(item => item.status === "active" || item.status === "draft");
+  const document = selectedId ? documents.find(item => item.id === selectedId) : documents.find(item => item.status === "active") ?? documents.find(item => item.status === "draft");
+  const record = document ? await getResumeBuilderDocumentById(document.id) : null;
+  return { record, documents };
 }
 
 async function withSourceTimeout<T>(operation: Promise<T>): Promise<T> {
@@ -90,13 +92,15 @@ async function withSourceTimeout<T>(operation: Promise<T>): Promise<T> {
   }
 }
 
-async function loadContext(language: HrAgentLanguage) {
+async function loadContext(language: HrAgentLanguage, selectedBuilderId?: string) {
   const t = hrAgentTranslator(language);
-  const results = await Promise.allSettled([withSourceTimeout(getActiveResume()), withSourceTimeout(loadBuilder()), withSourceTimeout(listVacancies({ limit: 100 })), withSourceTimeout(listApplications())]);
+  const results = await Promise.allSettled([withSourceTimeout(selectedBuilderId ? Promise.resolve(null) : getActiveResume()), withSourceTimeout(loadBuilder(selectedBuilderId)), withSourceTimeout(listVacancies({ limit: 100 })), withSourceTimeout(listApplications())]);
   const [uploadedResult, builderResult, vacancyResult, applicationResult] = results;
   const warnings = results.flatMap((result, index) => result.status === "rejected" ? [t("Не вдалося завантажити {p0}.", { p0: [t("завантажене резюме"), t("конструктор резюме"), t("вакансії"), t("трекер відгуків")][index] })] : []);
+  if (selectedBuilderId && builderResult.status === "rejected") throw new Error("HR_RESUME_UNAVAILABLE");
+  if (selectedBuilderId && builderResult.status === "fulfilled" && !builderResult.value.record?.activeVersion) throw new Error("HR_RESUME_NOT_FOUND");
   const uploaded = uploadedResult.status === "fulfilled" ? uploadedResult.value : null;
-  const builder = builderResult.status === "fulfilled" ? builderResult.value : null;
+  const builder = builderResult.status === "fulfilled" ? builderResult.value.record : null;
   const data = builder?.activeVersion?.data;
   const hasBuilder = data && builderText(data).trim().length > 20;
   let resume: HrAgentContext["resume"] = null;
@@ -135,7 +139,7 @@ async function loadContext(language: HrAgentLanguage) {
       ats, atsState, atsScore: ats?.score ?? null, builderDocumentId: null,
       linkedinUrl: resumeLinkedin ? (/^https?:/i.test(resumeLinkedin) ? resumeLinkedin : `https://${resumeLinkedin}`) : data?.personalInfo.linkedin ?? "",
     };
-  } else if (hasBuilder && builder) {
+  } else if ((hasBuilder || selectedBuilderId) && data && builder) {
     let ats: ReturnType<typeof atsDetails> | null = null;
     try {
       ats = atsDetails(runAtsCheckForResumeBuilder({
@@ -156,6 +160,7 @@ async function loadContext(language: HrAgentLanguage) {
   }
   if (vacancyResult.status === "fulfilled" && vacancyResult.value.length === 100) warnings.push(t("Рейтинг охоплює 100 останніх видимих вакансій, а не всю базу."));
   const context: HrAgentContext = {
+    builderResumes: builderResult.status === "fulfilled" ? builderResult.value.documents.map(item => ({ id: item.id, title: item.title })) : [],
     resume,
     vacancies: vacancyResult.status === "fulfilled" ? vacancyResult.value.map((vacancy) => ({ id: vacancy.id, title: vacancy.title, companyName: vacancy.companyName, description: vacancy.description, source: vacancy.source, url: vacancy.vacancyUrl, publishedAt: vacancy.publishedAt?.toISOString() ?? null })) : [],
     applications: funnel(applicationResult.status === "fulfilled" ? applicationResult.value : [], language),
@@ -165,8 +170,8 @@ async function loadContext(language: HrAgentLanguage) {
   return { context, builderData: selectedBuilderData };
 }
 
-export async function getHrAgentContext(language: HrAgentLanguage = "uk") {
-  return (await loadContext(language)).context;
+export async function getHrAgentContext(language: HrAgentLanguage = "uk", selectedBuilderId?: string) {
+  return (await loadContext(language, selectedBuilderId)).context;
 }
 
 const groundedDraftSchema = z.object({ text: z.string(), evidence: z.array(z.string()) });
@@ -235,7 +240,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
 export async function analyzeHrAgent(input: HrAgentInput): Promise<HrAgentResult> {
   const language = input.language ?? "uk";
   const t = hrAgentTranslator(language);
-  const { context, builderData } = await loadContext(language);
+  const { context, builderData } = await loadContext(language, input.resumeBuilderDocumentId);
   if (input.selectedVacancyId && !context.vacancies.some((item) => item.id === input.selectedVacancyId)) {
     const selected = await withSourceTimeout(getVacancyById(input.selectedVacancyId));
     if (!selected) throw new Error("HR_VACANCY_NOT_FOUND");

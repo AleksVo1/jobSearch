@@ -12,6 +12,9 @@ const builderData = {
   workExperience: [{ position: "QA Engineer", bullets: ["Performed API testing using Postman."], technologies: ["Postman"] }], projects: [],
 };
 const vacancy = { id: "11111111-1111-4111-8111-111111111111", title: "QA Engineer", companyName: "Example", description: "SQL, API, Playwright, JavaScript", source: "dou", vacancyUrl: "https://example.org/job", publishedAt: null };
+const alternateBuilderId = "33333333-3333-4333-8333-333333333333";
+const alternateBuilderData = { ...builderData, summary: "Automation QA with Cypress and JavaScript experience.", personalInfo: { ...builderData.personalInfo, jobTitle: "Automation QA" }, skills: { automation: ["Cypress", "JavaScript"] }, workExperience: [], projects: [] };
+let activeResumeReads = 0;
 let uploadedResume = null;
 let currentUploadedAts = null;
 let latestUploadedAts = null;
@@ -30,13 +33,13 @@ const modelOutput = {
 };
 const mocks = {
   "@/env": { getAiEnv: () => ({ OPENAI_MODEL: "configured-model", OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }) },
-  "@/server/services/resume-service": { getActiveResume: async () => uploadedResume, ensureResumeExtractedText: async () => "Uploaded resume SQL API text" },
+  "@/server/services/resume-service": { getActiveResume: async () => { activeResumeReads++; return uploadedResume; }, ensureResumeExtractedText: async () => "Uploaded resume SQL API text" },
   "@/server/services/ats-check-service": {
     getCurrentAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); if (failUploadedAts) throw new Error("ATS database unavailable"); return currentUploadedAts; },
     getLatestAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); return latestUploadedAts; },
   },
-  "@/server/services/resume-builder-ats-service": { runAtsCheckForResumeBuilder: () => builderAts },
-  "@/server/services/resume-builder-service": { listResumeBuilderDocuments: async () => [{ id: "builder", status: "active" }], getResumeBuilderDocumentById: async () => ({ document: { id: "builder", title: "Active resume", atsScore: 75 }, activeVersion: { data: builderData } }) },
+  "@/server/services/resume-builder-ats-service": { runAtsCheckForResumeBuilder: input => input.documentId === alternateBuilderId ? { ...builderAts, score: 92, detectedSkills: ["Cypress", "JavaScript"] } : builderAts },
+  "@/server/services/resume-builder-service": { listResumeBuilderDocuments: async () => [{ id: "builder", status: "active", title: "Default builder" }, { id: alternateBuilderId, status: "draft", title: "Automation draft" }], getResumeBuilderDocumentById: async id => ({ document: { id, title: id === alternateBuilderId ? "Automation draft" : "Active resume", atsScore: 75 }, activeVersion: { data: id === alternateBuilderId ? alternateBuilderData : builderData } }) },
   "@/server/services/vacancy-query-service": { listVacancies: async () => [vacancy], getVacancyById: async () => null },
   "@/server/services/application-service": { listApplications: async () => ["no_response", "rejected", "offer", "withdrawn"].map((responseStatus, index) => ({ vacancyId: String(index), responseStatus, applicationDate: "2026-01-01" })) },
   openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { if (shouldFailAi) throw new Error("offline"); aiPayload = payload; return { model: "actual-model", choices: [{ message: { parsed: modelOutput } }] }; } } }; } },
@@ -67,6 +70,8 @@ assert.throws(() => validateHrAgentDraft({ text: "SQL", evidence: ["invented sou
 
 const context = await getHrAgentContext();
 assert.equal(context.resume.builderDocumentId, "builder");
+assert.equal(context.builderResumes.length, 2);
+assert.equal(context.builderResumes[1].title, "Automation draft");
 assert.equal(context.resume.source, "builder");
 assert.equal(context.resume.atsScore, 88, "Builder score must be computed from the selected version, not the stale document column");
 assert.equal(context.resume.ats.mode, "live");
@@ -149,6 +154,19 @@ assert.equal(uploadedContext.resume.ats.mode, "saved");
 assert.deepEqual(uploadedContext.resume.ats.detectedSkills, ["SQL"]);
 assert.equal(uploadedContext.resume.ats.issues[0].code, "missing_summary");
 assert.equal(uploadedContext.resume.linkedinUrl, "https://linkedin.com/in/uploaded");
+const readsBeforeSelection = activeResumeReads;
+const selectedBuilder = await getHrAgentContext("en", alternateBuilderId);
+assert.equal(selectedBuilder.resume.id, alternateBuilderId);
+assert.equal(selectedBuilder.resume.source, "builder");
+assert.equal(selectedBuilder.resume.atsScore, 92);
+assert.equal(selectedBuilder.resume.builderDocumentId, alternateBuilderId);
+assert.equal(activeResumeReads, readsBeforeSelection, "An explicit builder selection should not load or mutate the active uploaded resume");
+const selectedAnalysis = await analyzeHrAgent({ resumeBuilderDocumentId: alternateBuilderId, selectedVacancyId: vacancy.id, language: "en" });
+assert.equal(selectedAnalysis.metrics.targetMatch, 25, "Matching must use the selected draft, not the uploaded/default resume");
+assert.equal(selectedAnalysis.tailored.summary, alternateBuilderData.summary);
+assert.equal((await getHrAgentContext("en")).resume.id, "uploaded-resume", "An HR Agent selection must not change the active resume");
+await assert.rejects(() => getHrAgentContext("en", "44444444-4444-4444-8444-444444444444"), /HR_RESUME_NOT_FOUND/);
+assert.equal(hrAgentInputSchema.safeParse({ resumeBuilderDocumentId: "invalid" }).success, false);
 latestUploadedAts = currentUploadedAts;
 currentUploadedAts = null;
 const staleContext = await getHrAgentContext("en");

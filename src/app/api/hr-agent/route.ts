@@ -8,9 +8,13 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const language = getHrAgentLanguage(new URL(request.url).searchParams.get("language"));
   const t = hrAgentTranslator(language);
+  const selectedId = new URL(request.url).searchParams.get("resumeBuilderDocumentId") || undefined;
+  const parsed = hrAgentInputSchema.safeParse({ resumeBuilderDocumentId: selectedId });
+  if (!parsed.success) return NextResponse.json({ error: t("Некоректні дані.") }, { status: 400 });
   try {
-    return NextResponse.json(await getHrAgentContext(language));
-  } catch {
+    return NextResponse.json(await getHrAgentContext(language, parsed.data.resumeBuilderDocumentId));
+  } catch (error) {
+    if (error instanceof Error && error.message === "HR_RESUME_NOT_FOUND") return NextResponse.json({ error: t("Вибрану чернетку резюме не знайдено. Оновіть список резюме.") }, { status: 404 });
     return NextResponse.json({ error: t("Не вдалося завантажити джерела HR Агента.") }, { status: 500 });
   }
 }
@@ -26,6 +30,7 @@ export async function POST(request: Request) {
   try {
     return NextResponse.json(await analyzeHrAgent({ ...parsed.data, language }));
   } catch (error) {
+    if (error instanceof Error && error.message === "HR_RESUME_NOT_FOUND") return NextResponse.json({ error: t("Вибрану чернетку резюме не знайдено. Оновіть список резюме.") }, { status: 404 });
     if (error instanceof Error && error.message === "HR_VACANCY_NOT_FOUND") {
       return NextResponse.json({ error: t("Обрану вакансію не знайдено.") }, { status: 404 });
     }

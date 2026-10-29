@@ -39,10 +39,14 @@ export function HrAgentWorkspace() {
   const tabs = [t("Аудит LinkedIn та резюме"), t("Підбір вакансій"), t("Шляхи отримання роботи"), t("Підготовка до інтерв’ю")];
   const initialized = useRef(false);
   const [contextLanguage, setContextLanguage] = useState<HrAgentLanguage | null>(null);
-  const [context, setContext] = useState<HrAgentContext | null>(null);
-  const [analysis, setAnalysis] = useState<{ language: HrAgentLanguage; value: HrAgentResult } | null>(null);
-  const result = analysis?.language === language ? analysis.value : null;
-  const setResult = (value: HrAgentResult | null) => setAnalysis(value ? { language, value } : null);
+  const [resumeBuilderDocumentId, setResumeBuilderDocumentId] = useState("");
+  const [contextSelection, setContextSelection] = useState("");
+  const [loadedContext, setContext] = useState<HrAgentContext | null>(null);
+  const context = contextSelection === resumeBuilderDocumentId ? loadedContext : null;
+  const contextUrl = resumeBuilderDocumentId ? `/api/hr-agent?resumeBuilderDocumentId=${encodeURIComponent(resumeBuilderDocumentId)}` : "/api/hr-agent";
+  const [analysis, setAnalysis] = useState<{ language: HrAgentLanguage; resumeBuilderDocumentId: string; value: HrAgentResult } | null>(null);
+  const result = analysis?.language === language && analysis.resumeBuilderDocumentId === resumeBuilderDocumentId ? analysis.value : null;
+  const setResult = (value: HrAgentResult | null) => setAnalysis(value ? { language, resumeBuilderDocumentId, value } : null);
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [linkedinText, setLinkedinText] = useState("");
   const [linkedinImport, setLinkedinImport] = useState<LinkedInProfileImport | null>(null);
@@ -63,18 +67,18 @@ export function HrAgentWorkspace() {
 
   async function load() {
     setLoading(true); setError("");
-    try { const data = await requestJson("/api/hr-agent", undefined, language); setContext(data); setContextLanguage(language); if (!initialized.current) { setLinkedinUrl(data.resume?.linkedinUrl || ""); initialized.current = true; } setError(""); setNotice(""); }
+    try { const data = await requestJson(contextUrl, undefined, language); setContext(data); setContextSelection(resumeBuilderDocumentId); setContextLanguage(language); if (!initialized.current) { setLinkedinUrl(data.resume?.linkedinUrl || ""); initialized.current = true; } setError(""); setNotice(""); }
     catch (e) { setError(e instanceof Error ? e.message : t("Не вдалося завантажити дані.")); }
     finally { setLoading(false); }
   }
   useEffect(() => {
     let cancelled = false;
-    requestJson("/api/hr-agent", undefined, language).then(data => {
-      if (!cancelled) { setContext(data); setContextLanguage(language); if (!initialized.current) { setLinkedinUrl(data.resume?.linkedinUrl || ""); initialized.current = true; } setError(""); setNotice(""); }
+    requestJson(contextUrl, undefined, language).then(data => {
+      if (!cancelled) { setContext(data); setContextSelection(resumeBuilderDocumentId); setContextLanguage(language); if (!initialized.current) { setLinkedinUrl(data.resume?.linkedinUrl || ""); initialized.current = true; } setError(""); setNotice(""); }
     }).catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : t("Не вдалося завантажити дані.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [language, t, setError, setNotice]);
+  }, [language, t, setError, setNotice, contextUrl, resumeBuilderDocumentId]);
 
   useEffect(() => {
     if (!normalizedLinkedinUrl) return;
@@ -113,7 +117,7 @@ export function HrAgentWorkspace() {
     if (!vacancyId && externalText.trim() && (/^https?:\/\/\S+$/i.test(externalText.trim()) || externalText.trim().length < 40)) { setError(t("Виберіть вакансію зі списку або вставте її повний опис нижче. Самого посилання недостатньо.")); return; }
     setBusy(true); setError(""); setNotice(""); setResult(null);
     try {
-      const data = await requestJson("/api/hr-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkedinUrl: normalizedLinkedinUrl || linkedinUrl, linkedinText, selectedVacancyId: vacancyId || undefined, externalVacancyText: vacancyId ? undefined : externalText, useAi, language }) }, language);
+      const data = await requestJson("/api/hr-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkedinUrl: normalizedLinkedinUrl || linkedinUrl, linkedinText, selectedVacancyId: vacancyId || undefined, externalVacancyText: vacancyId ? undefined : externalText, resumeBuilderDocumentId: resumeBuilderDocumentId || undefined, useAi, language }) }, language);
       setResult(data);
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка аналізу.")); }
     finally { setBusy(false); }
@@ -161,7 +165,7 @@ export function HrAgentWorkspace() {
       <h2 className="mb-2 font-semibold">{t("Почніть із цих трьох кроків")}</h2>
       <ol className="space-y-2"><li>{t("1. Вставте посилання на LinkedIn — спробуємо завантажити профіль автоматично.")}</li><li>{t("2. Перевірте, чи вибране ваше активне резюме та чи є актуальний ATS-звіт.")}</li><li>{t("3. Оберіть вакансію та натисніть «Показати рекомендації».")}</li></ol>
     </section>
-    {loading ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
+    {loading || (contextSelection !== resumeBuilderDocumentId && !error) ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
     <div className="grid gap-4 xl:grid-cols-3">
@@ -181,6 +185,8 @@ export function HrAgentWorkspace() {
         <details><summary className="cursor-pointer text-sm text-blue-700">{t("Якщо автоматичне завантаження недоступне")}</summary><div className="mt-3 space-y-3">
           <p className="text-sm leading-6 text-slate-600">{t("У LinkedIn відкрийте свій профіль → «Більше» → «Зберегти у PDF». Завантажте цей файл тут — переписувати профіль не потрібно.")}</p>
           <label className={fieldClass}>{t("Імпортувати PDF")}<input type="file" accept="application/pdf,.pdf" disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); void importPdf(e.target.files?.[0]); e.target.value = ""; }} className="w-full text-xs" /></label>
+          <Button variant="outline" size="sm" disabled={busy || linkedinLoading || !!linkedinText.trim()} onClick={() => { setLinkedinText(t("Headline\n[Ваша поточна або цільова посада]\n\nAbout\n[2–3 речення про ваш реальний досвід і спеціалізацію]\n\nExperience\n[Посада, компанія, період роботи]\n- [Завдання, яке ви виконували]\n\nSkills\n[Навички та інструменти, якими ви володієте]")); setLinkedinImport(null); setAnalysis(null); }}>{t("Вставити шаблон")}</Button>
+          <p className="text-xs leading-5 text-slate-500">{t("Замініть підказки у квадратних дужках власними даними. Шаблон доступний для порожнього поля й не перезаписує ваш текст.")}</p>
           <label className={fieldClass}>{t("Або вставте текст профілю")}<textarea className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm font-normal" rows={5} maxLength={30000} placeholder="Headline, About, Experience, Skills…" value={linkedinText} disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); setLinkedinText(e.target.value); setResult(null); }} /></label>
           <p className="text-xs leading-5 text-slate-500">{t("Вставте заголовок, About і Experience, якщо не можете завантажити PDF. Це резервний спосіб, а не обов’язковий крок.")}</p>
         </div></details>
@@ -189,7 +195,15 @@ export function HrAgentWorkspace() {
         <p className="text-xs leading-5 text-slate-500">{t("Аналізувати без LinkedIn теж можна: для підбору вакансій достатньо резюме.")}</p>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>{t("02 · Ваше резюме")}</CardTitle></CardHeader><CardContent className="space-y-4">
-        <div className="rounded-xl bg-blue-50 p-4"><p className="font-medium text-slate-900">{context?.resume?.title || t("Резюме ще не підключене")}</p>
+        {(loadedContext?.builderResumes?.length ?? 0) > 0 && <>
+          <label className={fieldClass}>{t("Резюме для цього аналізу")}<select aria-label={t("Резюме для цього аналізу")} value={resumeBuilderDocumentId} disabled={busy || loading} onChange={event => { setResumeBuilderDocumentId(event.target.value); setAnalysis(null); setError(""); setNotice(""); }} className="h-10 w-full min-w-0 rounded-lg border bg-white px-2 text-sm">
+            <option value="">{t("Активне резюме — автоматичний вибір")}</option>
+            {loadedContext?.builderResumes.map(draft => <option key={draft.id} value={draft.id}>{t("Конструктор: {p0}", { p0: draft.title })}</option>)}
+          </select></label>
+          <p className="text-xs leading-5 text-slate-500">{t("Вибір діє лише в HR Agent. Активний файл у «Моє резюме» та активна чернетка конструктора не змінюються.")}</p>
+        </>}
+
+        <div className="rounded-xl bg-blue-50 p-4"><p className="font-medium text-slate-900">{context?.resume?.title || (contextSelection !== resumeBuilderDocumentId && !error ? t("Завантаження джерел…") : t("Резюме ще не підключене"))}</p>
           {context?.resume && <p className="mt-2 text-xs text-slate-600">{t("Джерело резюме:")} {context.resume.source === "uploaded" ? t("Активний файл із розділу «Моє резюме»") : t("Поточна версія конструктора")}</p>}
           <p className="mt-3 text-sm text-slate-600">{t("ATS-бал:")} <span className="text-2xl font-semibold text-blue-800">{context?.resume?.atsScore == null ? "—" : `${context.resume.atsScore}/100`}</span></p>
           {context?.resume?.ats?.checkedAt && <p className="mt-2 text-xs text-slate-500">{t("Перевірено:")} {new Date(context.resume.ats.checkedAt).toLocaleString(language === "en" ? "en-GB" : "uk-UA")}{context.resume.ats.mode === "live" ? ` · ${t("Оцінка поточної версії")}` : ""}</p>}
@@ -219,7 +233,7 @@ export function HrAgentWorkspace() {
       <summary className="flex cursor-pointer items-center gap-2 font-medium"><InfoIcon className="size-4 shrink-0" />{t("Орієнтовна оцінка за наданими даними")} ({warnings.length})</summary>
       <ul className="mt-3 list-disc space-y-2 pl-5">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
     </details>}
-    <div role="tablist" aria-label={t("Інструменти HR агента")} className="flex flex-wrap gap-2">{tabs.map((label, i) => <Button key={label} role="tab" id={`hr-tab-${i}`} aria-controls={`hr-panel-${i}`} aria-selected={tab === i} variant={tab === i ? "default" : "outline"} onClick={() => setTab(i)}>{label}</Button>)}</div>
+    <div role="tablist" aria-label={t("Інструменти HR агента")} className="flex flex-wrap gap-2">{tabs.map((label, i) => <Button key={label} role="tab" id={`hr-tab-${i}`} aria-controls={`hr-panel-${i}`} aria-selected={tab === i} variant={tab === i ? "default" : "outline"} onClick={() => setTab(i)}>{label}{i === 1 && result && <span className="rounded-md bg-slate-100 px-1.5 text-xs text-slate-700">({result.metrics.topMatches})</span>}</Button>)}</div>
     <div role="tabpanel" id={`hr-panel-${tab}`} aria-labelledby={`hr-tab-${tab}`} className="space-y-4">
       {!result ? <Card><CardContent className="p-8 text-center text-sm text-slate-500">{t("Додайте джерела та запустіть аналіз. Тут з’являться персональні рекомендації.")}</CardContent></Card> : <>
         <div className="text-xs text-slate-500">{t("Аналіз:")} {new Date(result.generatedAt).toLocaleString(language === "en" ? "en-GB" : "uk-UA")} · {result.ai.available ? t("AI-пояснення доступне") : t("Аналіз без AI")}</div>

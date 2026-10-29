@@ -231,7 +231,15 @@ const english: Record<string, string> = {
   "Базова тема для повторення перед QA-співбесідою. Це не виявлена прогалина у вашому досвіді.": "A core topic to review before a QA interview. This is not an identified gap in your experience.",
   "Тест-дизайн": "Test Design",
   "Додати вакансію в Трекер": "Add Job to Tracker",
-  "Оберіть вакансію з бази для збереження в Трекер": "Select a Job from the Database to Add It to the Tracker"
+  "Оберіть вакансію з бази для збереження в Трекер": "Select a Job from the Database to Add It to the Tracker",
+  "Вставити шаблон": "Insert Template",
+  "Замініть підказки у квадратних дужках власними даними. Шаблон доступний для порожнього поля й не перезаписує ваш текст.": "Replace the bracketed prompts with your own details. The template is available for an empty field and does not overwrite your text.",
+  "Headline\n[Ваша поточна або цільова посада]\n\nAbout\n[2–3 речення про ваш реальний досвід і спеціалізацію]\n\nExperience\n[Посада, компанія, період роботи]\n- [Завдання, яке ви виконували]\n\nSkills\n[Навички та інструменти, якими ви володієте]": "Headline\n[Your current or target role]\n\nAbout\n[2–3 sentences about your actual experience and specialization]\n\nExperience\n[Role, company, employment dates]\n- [A task you performed]\n\nSkills\n[Skills and tools you use]",
+  "Резюме для цього аналізу": "Resume for This Analysis",
+  "Активне резюме — автоматичний вибір": "Active Resume — Automatic Selection",
+  "Конструктор: {p0}": "Resume Builder: {p0}",
+  "Вибір діє лише в HR Agent. Активний файл у «Моє резюме» та активна чернетка конструктора не змінюються.": "This selection only applies in HR Agent. It does not change the active file in My Resume or the active Resume Builder draft.",
+  "Вибрану чернетку резюме не знайдено. Оновіть список резюме.": "The selected resume draft was not found. Refresh the resume list."
 };
 
 export function getHrAgentLanguage(value: unknown): HrAgentLanguage {

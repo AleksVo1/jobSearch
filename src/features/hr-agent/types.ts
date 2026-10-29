@@ -21,6 +21,7 @@ export interface HrAgentFunnel {
 }
 
 export interface HrAgentContext {
+  builderResumes: { id: string; title: string }[];
   resume: {
     id: string;
     title: string;
@@ -48,6 +49,7 @@ export interface HrAgentContext {
 }
 
 export interface HrAgentInput {
+  resumeBuilderDocumentId?: string;
   language?: "en" | "uk";
   linkedinUrl?: string;
   linkedinText?: string;
