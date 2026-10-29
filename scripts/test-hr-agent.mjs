@@ -47,7 +47,11 @@ const mocks = {
   "@/server/services/resume-builder-service": { listResumeBuilderDocuments: async () => [{ id: "builder", status: "active", title: "Default builder" }, { id: alternateBuilderId, status: "draft", title: "Automation draft" }], getResumeBuilderDocumentById: async id => ({ document: { id, title: id === alternateBuilderId ? "Automation draft" : "Active resume", atsScore: 75 }, activeVersion: { data: id === alternateBuilderId ? alternateBuilderData : builderData } }) },
   "@/server/services/vacancy-query-service": { listVacancies: async () => [vacancy], getVacancyById: async () => null },
   "@/server/services/application-service": { listApplications: async () => applicationRecords },
-  openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { aiCalls++; if (providerFailure) throw providerFailure; if (shouldFailAi) throw new Error("offline"); aiPayload = payload; return { model: "actual-model", choices: [{ message: { parsed: modelOutput } }] }; } } }; } },
+  openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { aiCalls++; if (providerFailure) throw providerFailure; if (shouldFailAi) throw new Error("offline"); aiPayload = payload; const emitted = structuredClone(modelOutput); const context = JSON.parse(payload.messages[1].content); if (context.resumeSources) {
+    const idFor = quote => context.resumeSources.find(item => item.text.replace(/\s+/g, " ").includes(quote.replace(/\s+/g, " ")))?.id ?? "unknown_source";
+    for (const draft of [emitted.tailored.summary, emitted.tailored.coverLetter, emitted.tailored.elevatorPitch, ...emitted.tailored.experienceBullets]) draft.evidence = draft.evidence.map(idFor);
+    emitted.recommendations.forEach(item => { item.evidence = idFor(item.evidence); });
+  } return { model: "actual-model", choices: [{ message: { parsed: emitted } }] }; } } }; } },
 };
 const i18nModule = { exports: {} };
 const i18nSource = readFileSync(new URL("../src/features/hr-agent/i18n.ts", import.meta.url), "utf8");
@@ -64,6 +68,14 @@ vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/features/hr-a
 mocks["@/features/hr-agent/text"] = textModule.exports;
 assert.equal(textModule.exports.formatExperienceBullets(["- - Tested APIs.", "-- Wrote SQL queries.", "• • Reported bugs."]), "- Tested APIs.\n- Wrote SQL queries.\n- Reported bugs.");
 assert.equal(textModule.exports.normalizeExperienceBullet("-10% error rate"), "-10% error rate", "A negative numeric value is not a duplicate bullet marker");
+const sourcesModule = { exports: {} };
+const groundingFile = "../src/features/ai/cover-letter-grounding.ts";
+const groundingSource = readFileSync(new URL(groundingFile, import.meta.url), "utf8");
+const functionStart = groundingSource.indexOf("function buildSourceEntries");
+const functionEnd = groundingSource.indexOf("export const coverLetterInstructions");
+const sourceFunctions = groundingSource.slice(functionStart, functionEnd);
+vm.runInNewContext(ts.transpileModule(sourceFunctions, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: sourcesModule, exports: sourcesModule.exports });
+mocks["@/features/ai/cover-letter-grounding"] = sourcesModule.exports;
 const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
@@ -84,6 +96,10 @@ function checkStrict(value) {
 checkStrict(strictSchema);
 assert.equal(strictObjects, 7);
 assert.doesNotThrow(() => validateHrAgentDraft({ text: "I have experience with SQL.", evidence: ["Worked with SQL and Postman."] }, "Worked with SQL and Postman."));
+assert.doesNotThrow(() => validateHrAgentDraft({ text: "I have experience with SQL.", evidence: ["Worked with SQL and Postman."] }, "Worked with SQL\nand Postman."));
+assert.doesNotThrow(() => validateHrAgentDraft({ text: "I have experience with SQL.", evidence: ["SQL"] }, "SQL\nAPI\nPostman", "resolved_sources"));
+assert.throws(() => validateHrAgentDraft({ text: "I have experience with API.", evidence: ["SQL"] }, "SQL\nAPI", "resolved_sources"));
+assert.throws(() => validateHrAgentDraft({ text: "I have experience with SQL.", evidence: ["Worked with SQL and Selenium."] }, "Worked with SQL and Postman."));
 assert.throws(() => validateHrAgentDraft({ text: "I have experience with Kubernetes.", evidence: ["Worked with SQL and Postman."] }, "Worked with SQL and Postman."));
 assert.equal(hrAgentInputSchema.safeParse({ resumeId: "bad" }).success, false);
 assert.equal(hrAgentInputSchema.safeParse({ resumeId: "66666666-6666-4666-8666-666666666666", resumeBuilderDocumentId: alternateBuilderId }).success, false);
