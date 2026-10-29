@@ -12,7 +12,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   const t = hrAgentTranslator(getHrAgentLanguage(new URL(request.url).searchParams.get("language")));
   const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: t("Перевірте посилання LinkedIn або Summary.") }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: t("Перевірте посилання LinkedIn або короткий профіль.") }, { status: 400 });
   try {
     if (parsed.data.summary && !parsed.data.documentId) return NextResponse.json({ error: t("Оберіть резюме для оновлення.") }, { status: 400 });
     const draft = parsed.data.documentId ? await getResumeBuilderDocumentById(parsed.data.documentId) : await getOrCreateLatestResumeBuilderDraft();

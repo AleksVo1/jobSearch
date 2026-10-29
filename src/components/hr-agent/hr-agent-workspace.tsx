@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/providers/language-provider";
 import { hrAgentTranslator, type HrAgentLanguage } from "@/features/hr-agent/i18n";
+import { formatExperienceBullets } from "@/features/hr-agent/text";
 import { normalizeLinkedInUrl, type LinkedInProfileImport } from "@/features/hr-agent/linkedin";
 import type { HrAgentContext, HrAgentResult } from "@/features/hr-agent/types";
 
@@ -26,9 +27,9 @@ function DraftText({ title, text, actions }: { title: string; text: string; acti
   const t = hrAgentTranslator(language);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
-  return <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+  return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
     <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">{title}</h3><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setError(false); } catch { setError(true); } }}><CopyIcon />{copied ? t("Скопійовано") : t("Копіювати")}</Button>{actions}</div></div>
-    <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{text || t("Недостатньо даних для підготовки тексту.")}</p>
+    <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">{text || t("Недостатньо даних для підготовки тексту.")}</p>
     {error && <p role="alert" className="text-sm text-red-700">{t("Копіювання недоступне. Виділіть текст вручну.")}</p>}
   </div>;
 }
@@ -185,10 +186,10 @@ export function HrAgentWorkspace() {
         <details><summary className="cursor-pointer text-sm text-blue-700">{t("Якщо автоматичне завантаження недоступне")}</summary><div className="mt-3 space-y-3">
           <p className="text-sm leading-6 text-slate-600">{t("У LinkedIn відкрийте свій профіль → «Більше» → «Зберегти у PDF». Завантажте цей файл тут — переписувати профіль не потрібно.")}</p>
           <label className={fieldClass}>{t("Імпортувати PDF")}<input type="file" accept="application/pdf,.pdf" disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); void importPdf(e.target.files?.[0]); e.target.value = ""; }} className="w-full text-xs" /></label>
-          <Button variant="outline" size="sm" disabled={busy || linkedinLoading || !!linkedinText.trim()} onClick={() => { setLinkedinText(t("Headline\n[Ваша поточна або цільова посада]\n\nAbout\n[2–3 речення про ваш реальний досвід і спеціалізацію]\n\nExperience\n[Посада, компанія, період роботи]\n- [Завдання, яке ви виконували]\n\nSkills\n[Навички та інструменти, якими ви володієте]")); setLinkedinImport(null); setAnalysis(null); }}>{t("Вставити шаблон")}</Button>
+          <Button variant="outline" size="sm" disabled={busy || linkedinLoading || !!linkedinText.trim()} onClick={() => { setLinkedinText(t("Заголовок профілю\n[Ваша поточна або цільова посада]\n\nПро себе\n[2–3 речення про ваш реальний досвід і спеціалізацію]\n\nДосвід роботи\n[Посада, компанія, період роботи]\n- [Завдання, яке ви виконували]\n\nНавички\n[Навички та інструменти, якими ви володієте]")); setLinkedinImport(null); setAnalysis(null); }}>{t("Вставити шаблон")}</Button>
           <p className="text-xs leading-5 text-slate-500">{t("Замініть підказки у квадратних дужках власними даними. Шаблон доступний для порожнього поля й не перезаписує ваш текст.")}</p>
-          <label className={fieldClass}>{t("Або вставте текст профілю")}<textarea className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm font-normal" rows={5} maxLength={30000} placeholder="Headline, About, Experience, Skills…" value={linkedinText} disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); setLinkedinText(e.target.value); setResult(null); }} /></label>
-          <p className="text-xs leading-5 text-slate-500">{t("Вставте заголовок, About і Experience, якщо не можете завантажити PDF. Це резервний спосіб, а не обов’язковий крок.")}</p>
+          <label className={fieldClass}>{t("Або вставте текст профілю")}<textarea className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm font-normal" rows={5} maxLength={30000} placeholder={t("Заголовок профілю, Про себе, Досвід роботи, Навички…")} value={linkedinText} disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); setLinkedinText(e.target.value); setResult(null); }} /></label>
+          <p className="text-xs leading-5 text-slate-500">{t("Вставте заголовок, розділи «Про себе» та «Досвід роботи», якщо не можете завантажити PDF. Це резервний спосіб, а не обов’язковий крок.")}</p>
         </div></details>
         <Button variant="outline" disabled={busy || loading || !normalizedLinkedinUrl} onClick={() => save({ linkedinUrl: normalizedLinkedinUrl! })}>{t("Зберегти посилання для конструктора")}</Button>
         <p className="text-xs leading-5 text-slate-500">{t("Посилання буде збережено в контактах конструктора. Сам профіль у LinkedIn не зміниться.")}</p>
@@ -239,11 +240,11 @@ export function HrAgentWorkspace() {
         <div className="text-xs text-slate-500">{t("Аналіз:")} {new Date(result.generatedAt).toLocaleString(language === "en" ? "en-GB" : "uk-UA")} · {result.ai.available ? t("AI-пояснення доступне") : t("Аналіз без AI")}</div>
         {result.ai.reason && <p className="text-xs text-slate-500">{result.ai.reason}</p>}
         {tab === 0 && <>
-          {result.audit.map((item, i) => <Card key={i}><CardHeader><CardTitle>{item.section}</CardTitle></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 md:grid-cols-2"><div className="rounded-xl bg-slate-50 p-4"><p className="mb-2 text-xs font-semibold text-slate-500">{t("ЗАРАЗ")}</p><p className="whitespace-pre-wrap text-sm">{item.current || t("Не надано")}</p></div><DraftText title={t("Як покращити")} text={item.suggested} /></div><p className="text-sm text-slate-500">{item.reason}</p></CardContent></Card>)}
-          <DraftText title={t("Summary для резюме · перевірте перед застосуванням")} text={result.tailored.summary} />
-          <Button disabled={busy || !result.tailored.summary || !context?.resume?.builderDocumentId} onClick={() => save({ summary: result.tailored.summary })}>{t("Застосувати Summary в конструкторі")}</Button>
+          {result.audit.map((item, i) => <Card key={i}><CardHeader><CardTitle>{t(({ Headline: "Заголовок профілю", About: "Про себе", Experience: "Досвід роботи" } as Record<string, string>)[item.section] || item.section)}</CardTitle></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 md:grid-cols-2"><div className="min-w-0 rounded-xl bg-slate-50 p-4"><p className="mb-2 text-xs font-semibold text-slate-500">{t("ЗАРАЗ")}</p><p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{item.current || t("Не надано")}</p></div><DraftText title={t("Як покращити")} text={item.suggested} /></div><p className="text-sm text-slate-500">{item.reason}</p></CardContent></Card>)}
+          <DraftText title={t("Короткий профіль для резюме · перевірте перед застосуванням")} text={result.tailored.summary} />
+          <Button disabled={busy || !result.tailored.summary || !context?.resume?.builderDocumentId} onClick={() => save({ summary: result.tailored.summary })}>{t("Застосувати короткий профіль у конструкторі")}</Button>
           {!context?.resume?.builderDocumentId && <p className="text-sm leading-6 text-slate-600">{t("Це резюме завантажено файлом. Скопіюйте запропонований текст у свій документ або імпортуйте файл у конструктор, щоб редагувати його на сайті.")} <Link href="/resume-builder" className="text-blue-700 underline">{t("Конструктор")}</Link></p>}
-          {result.tailored.experienceBullets.length > 0 && <DraftText title={t("Пункти досвіду · перенесіть до відповідної посади")} text={result.tailored.experienceBullets.join("\n")} />}
+          {result.tailored.experienceBullets.length > 0 && <DraftText title={t("Пункти досвіду · перенесіть до відповідної посади")} text={formatExperienceBullets(result.tailored.experienceBullets)} />}
         </>}
         {tab === 1 && <>
           <p className="text-sm text-slate-500">{t("Збіг навичок не є ймовірністю оферу. Ранжування охоплює завантажену вибірку вакансій.")}</p>
