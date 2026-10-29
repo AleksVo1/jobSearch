@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRightIcon, CompassIcon, CopyIcon, InfoIcon, LoaderCircleIcon } from "lucide-react";
+import { ArrowRightIcon, CompassIcon, CopyIcon, InfoIcon, LoaderCircleIcon, UploadIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,6 +39,7 @@ export function HrAgentWorkspace() {
   const t = useMemo(() => hrAgentTranslator(language), [language]);
   const tabs = [t("Аудит LinkedIn та резюме"), t("Підбір вакансій"), t("Шляхи отримання роботи"), t("Підготовка до інтерв’ю")];
   const initialized = useRef(false);
+  const pdfInput = useRef<HTMLInputElement>(null);
   const [contextLanguage, setContextLanguage] = useState<HrAgentLanguage | null>(null);
   const [resumeBuilderDocumentId, setResumeBuilderDocumentId] = useState("");
   const [contextSelection, setContextSelection] = useState("");
@@ -183,9 +184,13 @@ export function HrAgentWorkspace() {
         </div>}
         <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || linkedinLoading || !normalizedLinkedinUrl} onClick={() => setLinkedinAttempt(value => value + 1)}>{t("Оновити дані LinkedIn")}</Button>{normalizedLinkedinUrl && <a href={normalizedLinkedinUrl} target="_blank" rel="noreferrer" className="self-center text-sm text-blue-700 underline">{t("Відкрити мій LinkedIn")}</a>}</div>
         {linkedinImport?.text && <details><summary className="cursor-pointer text-sm text-blue-700">{t("Завантажені дані профілю")}</summary><p className="mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{linkedinText}</p></details>}
+        <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
+          <input ref={pdfInput} type="file" accept="application/pdf,.pdf" aria-label={t("Завантажити PDF профілю")} disabled={busy || linkedinLoading} onChange={e => { const file = e.target.files?.[0]; if (file) { setLinkedinImport(null); void importPdf(file); } e.target.value = ""; }} className="hidden" />
+          <Button type="button" disabled={busy || linkedinLoading} onClick={() => pdfInput.current?.click()} className="h-auto min-h-11 w-full gap-2 whitespace-normal bg-blue-600 px-3 py-3 text-white hover:bg-blue-700"><UploadIcon aria-hidden="true" />{t("Завантажити PDF профілю")}</Button>
+          <p className="text-xs leading-5 text-slate-600">{t("Оберіть PDF, збережений із LinkedIn. До 2,5 МБ. Текст профілю заповниться автоматично.")}</p>
+        </div>
         <details><summary className="cursor-pointer text-sm text-blue-700">{t("Якщо автоматичне завантаження недоступне")}</summary><div className="mt-3 space-y-3">
           <p className="text-sm leading-6 text-slate-600">{t("У LinkedIn відкрийте свій профіль → «Більше» → «Зберегти у PDF». Завантажте цей файл тут — переписувати профіль не потрібно.")}</p>
-          <label className={fieldClass}>{t("Імпортувати PDF")}<input type="file" accept="application/pdf,.pdf" disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); void importPdf(e.target.files?.[0]); e.target.value = ""; }} className="w-full text-xs" /></label>
           <Button variant="outline" size="sm" disabled={busy || linkedinLoading || !!linkedinText.trim()} onClick={() => { setLinkedinText(t("Заголовок профілю\n[Ваша поточна або цільова посада]\n\nПро себе\n[2–3 речення про ваш реальний досвід і спеціалізацію]\n\nДосвід роботи\n[Посада, компанія, період роботи]\n- [Завдання, яке ви виконували]\n\nНавички\n[Навички та інструменти, якими ви володієте]")); setLinkedinImport(null); setAnalysis(null); }}>{t("Вставити шаблон")}</Button>
           <p className="text-xs leading-5 text-slate-500">{t("Замініть підказки у квадратних дужках власними даними. Шаблон доступний для порожнього поля й не перезаписує ваш текст.")}</p>
           <label className={fieldClass}>{t("Або вставте текст профілю")}<textarea className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm font-normal" rows={5} maxLength={30000} placeholder={t("Заголовок профілю, Про себе, Досвід роботи, Навички…")} value={linkedinText} disabled={busy || linkedinLoading} onChange={e => { setLinkedinImport(null); setLinkedinText(e.target.value); setResult(null); }} /></label>

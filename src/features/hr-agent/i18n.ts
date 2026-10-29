@@ -1,6 +1,8 @@
 export type HrAgentLanguage = "en" | "uk";
 
 const english: Record<string, string> = {
+  "Завантажити PDF профілю": "Upload Profile PDF",
+  "Оберіть PDF, збережений із LinkedIn. До 2,5 МБ. Текст профілю заповниться автоматично.": "Choose a PDF saved from LinkedIn. Up to 2.5 MB. Your profile text will be filled in automatically.",
   "Аудит LinkedIn та резюме": "LinkedIn & Resume Audit",
   "Підбір вакансій": "Job Matches",
   "Шляхи отримання роботи": "Paths to Employment",
