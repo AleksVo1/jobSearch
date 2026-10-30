@@ -80,7 +80,7 @@ const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts"
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
 vm.runInNewContext(compiled, { module: sandboxModule, exports: sandboxModule.exports, require: (id) => mocks[id] ?? require(id), console: { info() {} }, setTimeout, clearTimeout, Date, URL });
-const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, validateHrAgentDraftLanguage, validateHrAgentPitch, getHrAgentAiResponseFormat } = sandboxModule.exports;
+const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, validateHrAgentDraftLanguage, normalizeHrAgentDraftTechnology, validateHrAgentPitch, getHrAgentAiResponseFormat } = sandboxModule.exports;
 
 const strictSchema = getHrAgentAiResponseFormat().json_schema.schema;
 let strictObjects = 0;
@@ -360,3 +360,8 @@ assert.equal(hrAgentInputSchema.safeParse({ draftLanguage: "de" }).success, fals
 await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API separate draft language", language: "uk", draftLanguage: "en" });
 assert(aiPayload.messages[0].content.includes("career data in Ukrainian"));
 assert(aiPayload.messages[0].content.includes("entirely in English"));
+
+assert.equal(normalizeHrAgentDraftTechnology("Маю досвід тестування REST API.", "QA Engineer with API testing experience."), "Маю досвід тестування API.");
+assert.equal(normalizeHrAgentDraftTechnology("I tested REST API.", "I tested REST API."), "I tested REST API.");
+assert.equal(normalizeHrAgentDraftTechnology("I tested REST API.", "Postman"), "I tested REST API.", "Postman alone does not prove any API experience");
+assert.throws(() => validateHrAgentDraft({ text: "I have REST experience.", evidence: [builderData.summary] }, builderData.summary), "A standalone unsupported REST claim must still be rejected");
