@@ -304,11 +304,11 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     const resumeEvidence = new Map(resumeSources.map(item => [item.id, item.text]));
     const profileEvidence = new Map([...resumeSources, ...linkedinSources].map(item => [item.id, item.text]));
     const payload = JSON.stringify({ resumeSources, linkedinSources, selectedVacancy: redact(input.target).slice(0, 7000), matchedSkills: input.matchedSkills, missingSkills: input.missingSkills, funnel: { total: input.funnel.total, considered: input.funnel.considered ?? input.funnel.total, noResponse: input.funnel.noResponse, replied: input.funnel.replied, responseRate: input.funnel.responseRate, priorities: input.funnel.recommendations } });
-    inputHash = createHash("sha256").update(`${env.OPENAI_MODEL}:hr-agent-v6:${language}:${payload}`).digest("hex");
+    inputHash = createHash("sha256").update(`${env.OPENAI_MODEL}:hr-agent-v7:${language}:${payload}`).digest("hex");
     stage = "cache";
     const cached = explanationCache.get(inputHash);
     if (cached && cached.expiresAt > Date.now()) {
-      console.info("hr-agent-ai", { requestedModel, actualModel: cached.value.model, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v6", assetCount: 1, cacheHit: true, fallback: false });
+      console.info("hr-agent-ai", { requestedModel, actualModel: cached.value.model, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v7", assetCount: 1, cacheHit: true, fallback: false });
       return cached.value;
     }
     const failed = explanationFailures.get(inputHash);
@@ -339,14 +339,18 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
       if (!valid) { rejectedParts++; validation!.badEvidence++; } else validation!.acceptedRecommendations++;
       return valid;
     }).slice(0, 3);
-    const validate = (draft: z.infer<typeof groundedDraftSchema>, screening = false) => {
+    const validate = (draft: z.infer<typeof groundedDraftSchema>, kind: "composite" | "experience" | "pitch" = "composite") => {
       try {
         const cited = draft.evidence.map(id => resumeEvidence.get(id));
         if (draft.text.trim() && (cited.length === 0 || cited.some(text => !text))) throw new Error("Missing resume evidence");
-        const grounded = { text: draft.text, evidence: cited.filter((text): text is string => !!text) };
+        // Composite introductions summarize multiple jobs and the skills section of this same CV.
+        // Retain valid model citations and add the selected resume's original sources as support;
+        // individual work bullets remain restricted to their cited job fragments.
+        const evidence = cited.filter((text): text is string => !!text);
+        const grounded = { text: draft.text, evidence: kind === "experience" ? evidence : [...new Set([...evidence, ...resumeSources.map(source => source.text)])] };
         validateHrAgentDraft(grounded, sources.resume, "resolved_sources");
         validateHrAgentDraftLanguage(grounded.text, language);
-        if (screening) validateHrAgentPitch(grounded.text, cited.filter((text): text is string => !!text));
+        if (kind === "pitch") validateHrAgentPitch(grounded.text, cited.filter((text): text is string => !!text));
         if (draft.text.trim()) validation!.acceptedDrafts++;
         return grounded;
       }
@@ -363,15 +367,15 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     };
     result.tailored.summary = validate(result.tailored.summary);
     result.tailored.coverLetter = validate(result.tailored.coverLetter);
-    result.tailored.elevatorPitch = validate(result.tailored.elevatorPitch, true);
-    result.tailored.experienceBullets = result.tailored.experienceBullets.slice(0, 5).map(item => validate(item)).filter(item => item.text.trim());
+    result.tailored.elevatorPitch = validate(result.tailored.elevatorPitch, "pitch");
+    result.tailored.experienceBullets = result.tailored.experienceBullets.slice(0, 5).map(item => validate(item, "experience")).filter(item => item.text.trim());
     const validDrafts = [result.tailored.summary, result.tailored.coverLetter, result.tailored.elevatorPitch, ...result.tailored.experienceBullets];
     if (!result.recommendations.length && !validDrafts.some(draft => draft.text.trim())) throw new HrAiError("output_validation");
     const value: AiExplanation = { result, model: completion.model, rejectedParts };
     if (explanationCache.size >= 40) explanationCache.delete(explanationCache.keys().next().value!);
     explanationCache.set(inputHash, { value, expiresAt: Date.now() + 30 * 60_000 });
     explanationFailures.delete(inputHash);
-    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v6", assetCount: 1, stage, finishReason, usage, validation, rejectedParts, cacheHit: false, fallback: false });
+    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v7", assetCount: 1, stage, finishReason, usage, validation, rejectedParts, cacheHit: false, fallback: false });
     return value;
   } catch (error) {
     const code = aiErrorCode(error, stage);
@@ -379,7 +383,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
       if (explanationFailures.size >= 40) explanationFailures.delete(explanationFailures.keys().next().value!);
       explanationFailures.set(inputHash, { code, expiresAt: Date.now() + 30_000 });
     }
-    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: false, inputHash, promptVersion: "hr-agent-v6", assetCount: 1, stage, finishReason: code === "output_truncated" ? "length" : finishReason, usage, validation, errorCode: code, cacheHit, fallback: true });
+    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: false, inputHash, promptVersion: "hr-agent-v7", assetCount: 1, stage, finishReason: code === "output_truncated" ? "length" : finishReason, usage, validation, errorCode: code, cacheHit, fallback: true });
     throw new HrAiError(code);
   }
 }

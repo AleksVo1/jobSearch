@@ -346,3 +346,12 @@ assert.doesNotThrow(() => validateHrAgentDraft({ text: "My background connects p
 assert.throws(() => validateHrAgentDraft({ text: "I use kubernetes.", evidence: [builderData.summary] }, builderData.summary));
 assert.throws(() => validateHrAgentDraft({ text: "I am a senior QA engineer.", evidence: [builderData.summary] }, builderData.summary));
 assert.throws(() => validateHrAgentDraft({ text: "I worked at Acme.", evidence: [builderData.summary] }, builderData.summary));
+
+const savedComposite = modelOutput.tailored.coverLetter;
+modelOutput.tailored.coverLetter = { text: "I have experience with SQL and Postman.", evidence: [builderData.summary] };
+const composite = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API composite provenance", language: "en" });
+assert.equal(composite.tailored.coverLetter, modelOutput.tailored.coverLetter.text, "A summary can use verified facts across the SAME selected resume, beyond the first cited fragment");
+modelOutput.tailored.coverLetter = { text: "I use Kubernetes.", evidence: [builderData.summary] };
+const unverifiedComposite = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API unsupported composite", language: "en" });
+assert.equal(unverifiedComposite.tailored.coverLetter, "");
+modelOutput.tailored.coverLetter = savedComposite;
