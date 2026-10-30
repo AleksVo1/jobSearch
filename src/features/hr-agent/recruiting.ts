@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const HR_RECRUITING_REQUEST_MAX_BYTES = 128 * 1024;
-export const HR_RECRUITING_VERSION = "hr-recruiting-v1";
+export const HR_RECRUITING_VERSION = "hr-recruiting-v2";
 export const HR_PRIORITY_WEIGHTS = { must: 60, secondary: 30, nice: 10 } as const;
 const jobSelection = {
   selectedVacancyId: z.string().uuid().optional(),
@@ -31,6 +31,63 @@ export const hrPrescreenModelSchema = z.object({
   longAnswer: z.string(),
   evidenceSourceIds: z.array(z.string()),
 }).strict();
+
+const HR_MAX_MODEL_SOURCES = 80;
+function hrSourceEnum(sources: HrSource[], emptyId: string) {
+  const ids = sources.map(source => source.id);
+  if (ids.length > HR_MAX_MODEL_SOURCES || ids.some(id => !id) || new Set(ids).size !== ids.length) throw new Error("HR_RECRUITING_INVALID_SOURCES");
+  return z.enum((ids.length ? ids : [emptyId]) as [string, ...string[]]);
+}
+
+export function buildHrXrayModelSchema(vacancySources: HrSource[], resumeSources: HrSource[]) {
+  if (!vacancySources.length) throw new Error("HR_RECRUITING_INVALID_SOURCES");
+  const vacancyId = hrSourceEnum(vacancySources, "vacancy_unavailable");
+  const resumeIds = z.array(hrSourceEnum(resumeSources, "resume_unavailable")).max(resumeSources.length ? 5 : 0);
+  return hrXrayModelSchema.extend({
+    knockoutFactors: z.array(hrXrayModelSchema.shape.knockoutFactors.element.extend({ sourceId: vacancyId, resumeSourceIds: resumeIds }).strict()).max(5),
+    hiddenPains: z.array(hrXrayModelSchema.shape.hiddenPains.element.extend({ sourceId: vacancyId }).strict()).max(3),
+    criteria: z.array(hrXrayModelSchema.shape.criteria.element.extend({ sourceId: vacancyId, resumeSourceIds: resumeIds }).strict()).max(8),
+    positioning: z.array(hrXrayModelSchema.shape.positioning.element.extend({ vacancySourceId: vacancyId, resumeSourceIds: resumeIds }).strict()).max(resumeSources.length ? 3 : 0),
+  }).strict();
+}
+
+export function buildHrPrescreenModelSchema(caseSources: HrSource[]) {
+  return hrPrescreenModelSchema.extend({ evidenceSourceIds: z.array(hrSourceEnum(caseSources, "case_unavailable")).max(caseSources.length ? 9 : 0) }).strict();
+}
+
+const hrOptionalCue = /nice[ -]to[ -]have|preferred|optional|not required|would be a plus|не вимага|не є обов|буде (?:плюсом|перевагою)|бажано|необов['’]язков/iu;
+const hrMandatoryCue = /\b(?:must|required|mandatory|minimum|at least)\b|обов['’]язков|необхідн|вимага|\d+\s*\+?\s*(?:years|рок[іиів])/iu;
+function hrSectionHeadingCue(text: string): "required" | "nice" | "other" | null {
+  const line = text.trim().replace(/^[^\p{L}\p{N}]+/u, "").replace(/[*_`]+(?=\s*(?::|$))/g, "").replace(/\s+#+\s*$/, "");
+  if (/^(?:nice[ -]to[ -]have|preferred(?: skills| qualifications)?|optional(?: skills)?|буде плюсом|бажано|буде перевагою)(?:\s*:|\s*$)/iu.test(line)) return "nice";
+  if (/^(?:requirements|required(?: skills| qualifications)?|qualifications|must[ -]have(?: skills)?|вимоги(?: до кандидата)?|необхідні навички|що (?:ми )?очікуємо)(?:\s*:|\s*$)/iu.test(line)) return "required";
+  if (/^(?:responsibilities|duties|about(?: us| the role)?|benefits|обов['’]язки|задачі|пропонуємо|про нас)(?:\s*:|\s*$)/iu.test(line)) return "other";
+  return null;
+}
+
+export function compactHrRecruitingSources(sources: HrSource[]) {
+  if (sources.length <= HR_MAX_MODEL_SOURCES && sources.every(source => source.text.length <= 800)) return sources;
+  const grouped: string[] = [];
+  let pending = "";
+  const flush = () => { if (pending) grouped.push(pending); pending = ""; };
+  for (const source of sources) {
+    let remaining = source.text.trim();
+    while (remaining) {
+      let end = Math.min(remaining.length, 800);
+      if (end < remaining.length) { const space = remaining.lastIndexOf(" ", end); if (space > 0) end = space; }
+      const part = remaining.slice(0, end);
+      remaining = remaining.slice(end).trim();
+      // Headings and explicit required/preferred bullets retain separate evidence IDs.
+      if (hrSectionHeadingCue(part) || hrOptionalCue.test(part) || hrMandatoryCue.test(part)) { flush(); grouped.push(part); }
+      else if (!pending || pending.length + 1 + part.length <= 800) pending = pending ? `${pending}\n${part}` : part;
+      else { flush(); pending = part; }
+    }
+  }
+  flush();
+  if (grouped.length > HR_MAX_MODEL_SOURCES) throw new Error("HR_RECRUITING_TOO_MANY_SOURCES");
+  const prefix = sources[0]?.id.match(/^([a-zA-Z][a-zA-Z0-9]*)_/)?.[1] ?? "source";
+  return grouped.map((text, index) => ({ id: `${prefix}_${index + 1}`, text }));
+}
 
 export interface HrJobXray {
   id: string;
@@ -93,18 +150,11 @@ export function validateHrPrescreenProse(text: string, variant: "short" | "long"
 export function hrRequirementPriority(sourceId: string, sources: HrSource[], proposed: "must" | "secondary" | "nice") {
   const index = sources.findIndex(source => source.id === sourceId);
   if (index < 0) throw new Error("HR_RECRUITING_INVALID_EVIDENCE");
+  let section: "required" | "nice" | "other" | null = null;
+  for (let cursor = 0; cursor <= index; cursor++) section = hrSectionHeadingCue(sources[cursor].text) ?? section;
   const text = sources[index].text;
-  let section = "";
-  for (let cursor = 0; cursor <= index; cursor++) {
-    const line = sources[cursor].text.trim();
-    if (line.length < 100 && /^(?:requirements|required(?: skills| qualifications)?|qualifications|must.have|вимоги|необхідні навички|що (?:ми )?очікуємо)\s*:?$/i.test(line)) section = "required";
-    if (line.length < 100 && /^(?:responsibilities|duties|about|benefits|обов['’]язки|задачі|пропонуємо|про нас)\s*:?$/i.test(line)) section = "other";
-    if (line.length < 100 && /^(?:nice.to.have|preferred(?: qualifications)?|буде плюсом|бажано|буде перевагою)\s*:?$/i.test(line)) section = "nice";
-  }
-  const optional = section === "nice" || /nice.to.have|preferred|optional|would be a plus|буде (?:плюсом|перевагою)|бажано|необов['’]язков/i.test(text);
-  if (optional) return proposed === "nice" ? "nice" : "secondary";
-  const mandatory = section === "required" || /\b(?:must|required|mandatory|minimum|at least)\b|обов['’]язков|необхідн|вимага|\d+\s*\+?\s*(?:years|рок[іиів])/i.test(text);
-  return proposed === "must" && mandatory ? "must" : "secondary";
+  if (section === "nice" || hrOptionalCue.test(text)) return "nice";
+  return proposed === "must" && (section === "required" || hrMandatoryCue.test(text)) ? "must" : "secondary";
 }
 
 export async function readBoundedHrRequestBody(request: Request, maxBytes: number) {

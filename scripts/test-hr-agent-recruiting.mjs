@@ -27,7 +27,7 @@ assert.equal(distributeHrCriterionWeights(["must", "secondary", "secondary"]).re
 const lines = [{ id: "a", text: "Requirements" }, { id: "b", text: "SQL and API testing" }, { id: "c", text: "Responsibilities" }, { id: "d", text: "Collaborate with developers" }, { id: "e", text: "Nice to have: mobile testing" }];
 assert.equal(hrRequirementPriority("b", lines, "must"), "must");
 assert.equal(hrRequirementPriority("d", lines, "must"), "secondary");
-assert.equal(hrRequirementPriority("e", lines, "must"), "secondary");
+assert.equal(hrRequirementPriority("e", lines, "must"), "nice");
 assert.equal(hrRequirementPriority("e", lines, "nice"), "nice");
 assert.throws(() => hrRequirementPriority("invented", lines, "must"));
 assert.throws(() => validateHrPrescreenProse("I am thrilled to apply.", "short"));
@@ -140,3 +140,62 @@ for (const route of [xrayRoute, prescreenRoute]) {
   const response=await route.POST(new Request("http://localhost/api/hr-agent?language=en",{method:"POST",body:brokenBody,duplex:"half"}));
   assert.equal(response.status,400);assert(!JSON.stringify(await response.json()).includes("PRIVATE_REQUEST_FAILURE"));
 }
+
+// The prefilter may bridge languages/categories, but a job-only match must not override the question.
+const ownershipStory = {id:"33333333-3333-4333-8333-333333333333",title:"Доведення виправлення до релізу",category:"process_leadership",situation:"Після реєстрації дефекту перевірка виправлення залишалася без відповідального.",action:"Самостійно уточнив статус у розробника, відтворив проблему та довів виправлення до перевірки перед релізом.",result:"Виправлення перевірено до публікації релізу.",keywords:["самостійність","доведення до результату"],createdAt:"2026-10-30",updatedAt:"2026-10-30"};
+const apiOnlyStory = {id:"44444444-4444-4444-8444-444444444444",title:"Перевірка розрахунків",category:"api_backend",situation:"Потрібно було звірити дані сервера.",action:"Порівняв відповіді сервера із запитами SQL через Postman.",result:"Знайдені розбіжності записано у звіт.",keywords:["SQL","Postman","API"],createdAt:"2026-10-30",updatedAt:"2026-10-30"};
+const englishJob = "Manual QA with SQL, Postman, API testing, JSON response verification and API debugging.";
+assert.equal(service.selectHrRelevantCases([apiOnlyStory,ownershipStory],"How do you take ownership and follow up without waiting for the next step?",englishJob)[0].id,ownershipStory.id);
+assert.equal(service.selectHrRelevantCases([apiOnlyStory],"How do you take ownership and follow up without waiting for the next step?",englishJob).length,0,"Unrelated API job overlap is not evidence for an ownership story");
+assert.equal(service.selectHrRelevantCases([ownershipStory],"Tell me about salary expectations and benefits.",englishJob).length,0);
+assert.equal(service.selectHrRelevantCases([apiOnlyStory],"Describe mobile application testing with Flutter.",englishJob).length,0);
+const ukrainianQuestion="Наведіть приклад самостійної роботи та доведення виправлення до результату.";
+const englishOwnershipStory={...ownershipStory,title:"Independent follow-up",situation:"A reported issue needed follow-up.",action:"I independently checked the correction and followed up before release.",result:"The correction was verified before release.",keywords:["ownership"]};
+assert.equal(service.selectHrRelevantCases([apiOnlyStory,englishOwnershipStory],ukrainianQuestion,englishJob)[0].id,englishOwnershipStory.id);
+console.log("HR case prefilter checks passed: bilingual question/category matching, question priority over job overlap and no relevant story fallback.");
+
+// Structured decoding is constrained to actual server-assigned IDs, including an empty-resume schema.
+const jobSources=[{id:"vacancy_1",text:"Requirements: API testing"},{id:"vacancy_2",text:"Nice to have: SQL"}];
+const cvSources=[{id:"resume_1",text:"I tested APIs using Postman."}];
+const dynamicXray=domain.buildHrXrayModelSchema(jobSources,cvSources);
+const modelShape={summary:"Test APIs.",knockoutFactors:[],hiddenPains:[],criteria:[{criterion:"API testing",priority:"must",sourceId:"vacancy_1",resumeSourceIds:["resume_1"]}],positioning:[]};
+assert.equal(dynamicXray.safeParse(modelShape).success,true);
+assert.equal(dynamicXray.safeParse({...modelShape,criteria:[{...modelShape.criteria[0],sourceId:"vacancy_999"}]}).success,false);
+assert.equal(dynamicXray.safeParse({...modelShape,criteria:[{...modelShape.criteria[0],resumeSourceIds:["resume_999"]}]}).success,false);
+const noResumeSchema=domain.buildHrXrayModelSchema(jobSources,[]);
+assert.equal(noResumeSchema.safeParse({...modelShape,criteria:[{...modelShape.criteria[0],resumeSourceIds:[]}]}).success,true);
+assert.equal(noResumeSchema.safeParse({...modelShape,criteria:[{...modelShape.criteria[0],resumeSourceIds:["resume_unavailable"]}]}).success,false);
+const dynamicAnswer=domain.buildHrPrescreenModelSchema([{id:"case_1_action",text:"I checked the API."},{id:"case_1_result",text:"The mismatch was corrected."}]);
+assert.equal(dynamicAnswer.safeParse({status:"ready",shortAnswer:"I checked the API.",longAnswer:"The mismatch was corrected.",evidenceSourceIds:["case_1_action","case_1_result"]}).success,true);
+assert.equal(dynamicAnswer.safeParse({status:"ready",shortAnswer:"I checked the API.",longAnswer:"The mismatch was corrected.",evidenceSourceIds:["case_invented"]}).success,false);
+for(const schema of [dynamicXray,noResumeSchema,dynamicAnswer]){
+ const json=zodResponseFormat(schema,"bounded_test").json_schema.schema;
+ let enumCount=0;
+ function strict(node){if(!node||typeof node!=="object")return;if(node.type==="object"){assert.equal(node.additionalProperties,false);assert.deepEqual([...node.required].sort(),Object.keys(node.properties).sort());}if(node.enum)enumCount+=node.enum.length;Object.values(node).forEach(child=>Array.isArray(child)?child.forEach(strict):strict(child));}
+ strict(json);assert(enumCount<1000);
+}
+const shortSources=Array.from({length:10},(_,index)=>({id:`vacancy_${index+1}`,text:`Line ${index+1}`}));
+assert.deepEqual(domain.compactHrRecruitingSources(shortSources),shortSources,"Realistic short source arrays keep their IDs and quotes");
+const manySources=[{id:"vacancy_1",text:"### Вимоги"},...Array.from({length:90},(_,index)=>({id:`vacancy_${index+2}`,text:`Перевірка сценарію ${index+1}`})),{id:"vacancy_92",text:"Nice to have: SQL"},{id:"vacancy_93",text:"Обов’язки: вести дефекти"},...Array.from({length:30},(_,index)=>({id:`vacancy_${index+94}`,text:`Уточнення задачі ${index+1}`}))];
+const compacted=domain.compactHrRecruitingSources(manySources);
+assert(compacted.length<=80);assert(compacted.every(source=>source.text.length<=800));
+assert.equal(compacted.map(source=>source.text).join("\n"),manySources.map(source=>source.text).join("\n"),"Compaction preserves text and source order without truncating");
+for(const heading of ["### Вимоги","Nice to have: SQL","Обов’язки: вести дефекти"])assert(compacted.some(source=>source.text===heading),"Semantic headings remain separate sources");
+assert.throws(()=>domain.compactHrRecruitingSources(Array.from({length:81},(_,index)=>({id:`vacancy_${index+1}`,text:"### Requirements"}))));
+const inlineSources=[{id:"vacancy_1",text:"Requirements: API testing"},{id:"vacancy_2",text:"### Вимоги"},{id:"vacancy_3",text:"Перевірка API"},{id:"vacancy_4",text:"Nice to have: SQL"},{id:"vacancy_5",text:"Обов’язки: підтримувати документацію"},{id:"vacancy_6",text:"Писати звіти"}];
+assert.equal(hrRequirementPriority("vacancy_1",inlineSources,"must"),"must");
+assert.equal(hrRequirementPriority("vacancy_3",inlineSources,"must"),"must");
+assert.equal(hrRequirementPriority("vacancy_4",inlineSources,"must"),"nice");
+assert.equal(hrRequirementPriority("vacancy_5",inlineSources,"must"),"secondary");
+assert.equal(hrRequirementPriority("vacancy_6",inlineSources,"must"),"secondary");
+console.log("HR runtime-source schema checks passed: bounded enums, strict/no-resume shape, original-order compaction, preserved Markdown/inline headings and optional priority safety.");
+
+const maxJobSources=Array.from({length:80},(_,index)=>({id:`vacancy_${index+1}`,text:`Requirement ${index+1}`}));
+const maxResumeSources=Array.from({length:80},(_,index)=>({id:`resume_${index+1}`,text:`Resume fact ${index+1}`}));
+const maxSchemaJson=zodResponseFormat(domain.buildHrXrayModelSchema(maxJobSources,maxResumeSources),"max_enum_test").json_schema.schema;
+let maxEnumCount=0;function countEnums(node){if(!node||typeof node!=="object")return;if(node.enum)maxEnumCount+=node.enum.length;Object.values(node).forEach(child=>Array.isArray(child)?child.forEach(countEnums):countEnums(child));}countEnums(maxSchemaJson);assert(maxEnumCount<1000);
+assert.throws(()=>domain.buildHrXrayModelSchema([...maxJobSources,{id:"vacancy_81",text:"Extra"}],maxResumeSources));
+const markdownSources=[{id:"vacancy_1",text:"**Requirements**"},{id:"vacancy_2",text:"API testing"},{id:"vacancy_3",text:"### Responsibilities"},{id:"vacancy_4",text:"Analyze requirements"},{id:"vacancy_5",text:"SQL is not required"}];
+assert.equal(hrRequirementPriority("vacancy_2",markdownSources,"must"),"must");
+assert.equal(hrRequirementPriority("vacancy_4",markdownSources,"must"),"secondary","The word requirements inside a responsibility is not a mandatory-qualification heading");
+assert.equal(hrRequirementPriority("vacancy_5",markdownSources,"must"),"nice");
