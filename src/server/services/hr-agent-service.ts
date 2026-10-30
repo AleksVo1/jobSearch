@@ -240,8 +240,8 @@ export function validateHrAgentDraftLanguage(text: string, language: HrAgentLang
 export function validateHrAgentPitch(text: string, sourceTexts: string[]) {
   if (!text.trim()) return;
   const words = text.trim().split(/\s+/).length;
-  const paragraphs = text.trim().split(/\n\s*\n/);
-  if (words < 80 || words > 190 || paragraphs.length < 3 || paragraphs.length > 4 || /^\s*[-•]\s/m.test(text)) throw new Error("Invalid screening pitch structure");
+  const paragraphs = text.trim().split(/\n+/).map(paragraph => paragraph.trim()).filter(Boolean);
+  if (words < 50 || words > 220 || paragraphs.length < 2 || paragraphs.length > 4 || /^\s*[-•]\s/m.test(text)) throw new Error("Invalid screening pitch structure");
   const normalized = normalizeQuote(text).toLowerCase();
   if (sourceTexts.some(source => normalizeQuote(source).length > 120 && normalized === normalizeQuote(source).toLowerCase())) throw new Error("Copied screening pitch");
 }
@@ -312,11 +312,11 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     const resumeEvidence = new Map(resumeSources.map(item => [item.id, item.text]));
     const profileEvidence = new Map([...resumeSources, ...linkedinSources].map(item => [item.id, item.text]));
     const payload = JSON.stringify({ resumeSources, linkedinSources, selectedVacancy: redact(input.target).slice(0, 7000), matchedSkills: input.matchedSkills, missingSkills: input.missingSkills, funnel: { total: input.funnel.total, considered: input.funnel.considered ?? input.funnel.total, noResponse: input.funnel.noResponse, replied: input.funnel.replied, responseRate: input.funnel.responseRate, priorities: input.funnel.recommendations } });
-    inputHash = createHash("sha256").update(`${env.OPENAI_MODEL}:hr-agent-v10:${language}:${input.draftLanguage}:${payload}`).digest("hex");
+    inputHash = createHash("sha256").update(`${env.OPENAI_MODEL}:hr-agent-v11:${language}:${input.draftLanguage}:${payload}`).digest("hex");
     stage = "cache";
     const cached = explanationCache.get(inputHash);
     if (cached && cached.expiresAt > Date.now()) {
-      console.info("hr-agent-ai", { requestedModel, actualModel: cached.value.model, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v10", assetCount: 1, cacheHit: true, fallback: false });
+      console.info("hr-agent-ai", { requestedModel, actualModel: cached.value.model, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v11", assetCount: 1, cacheHit: true, fallback: false });
       return cached.value;
     }
     const failed = explanationFailures.get(inputHash);
@@ -383,7 +383,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     if (explanationCache.size >= 40) explanationCache.delete(explanationCache.keys().next().value!);
     explanationCache.set(inputHash, { value, expiresAt: Date.now() + 30 * 60_000 });
     explanationFailures.delete(inputHash);
-    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v10", assetCount: 1, stage, finishReason, usage, validation, rejectedParts, cacheHit: false, fallback: false });
+    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v11", assetCount: 1, stage, finishReason, usage, validation, rejectedParts, cacheHit: false, fallback: false });
     return value;
   } catch (error) {
     const code = aiErrorCode(error, stage);
@@ -391,7 +391,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
       if (explanationFailures.size >= 40) explanationFailures.delete(explanationFailures.keys().next().value!);
       explanationFailures.set(inputHash, { code, expiresAt: Date.now() + 30_000 });
     }
-    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: false, inputHash, promptVersion: "hr-agent-v10", assetCount: 1, stage, finishReason: code === "output_truncated" ? "length" : finishReason, usage, validation, errorCode: code, cacheHit, fallback: true });
+    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: false, inputHash, promptVersion: "hr-agent-v11", assetCount: 1, stage, finishReason: code === "output_truncated" ? "length" : finishReason, usage, validation, errorCode: code, cacheHit, fallback: true });
     throw new HrAiError(code);
   }
 }

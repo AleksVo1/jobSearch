@@ -365,3 +365,7 @@ assert.equal(normalizeHrAgentDraftTechnology("Маю досвід тестува
 assert.equal(normalizeHrAgentDraftTechnology("I tested REST API.", "I tested REST API."), "I tested REST API.");
 assert.equal(normalizeHrAgentDraftTechnology("I tested REST API.", "Postman"), "I tested REST API.", "Postman alone does not prove any API experience");
 assert.throws(() => validateHrAgentDraft({ text: "I have REST experience.", evidence: [builderData.summary] }, builderData.summary), "A standalone unsupported REST claim must still be rejected");
+
+assert.doesNotThrow(() => validateHrAgentPitch(screening.replace(/\n\n/g, "\n"), [builderData.summary]), "Single line breaks must not invalidate a coherent screening pitch");
+const concisePitch = screening.split(/\n\n/).slice(1).join("\n\n");
+assert.doesNotThrow(() => validateHrAgentPitch(concisePitch, [builderData.summary]), "A concise supported screening answer must not be rejected only for having fewer than 80 words");
