@@ -341,3 +341,8 @@ assert(aiPayload.messages[0].content.includes("entirely in Ukrainian"));
 assert(!aiPayload.messages[0].content.includes("These drafts must be in English"));
 modelOutput.tailored.elevatorPitch = savedPitch;
 console.log("Screening regressions passed: language isolation, narrative structure, source grounding and honest unavailable states.");
+
+assert.doesNotThrow(() => validateHrAgentDraft({ text: "My background connects practical SQL experience with checking application behaviour and investigating unexpected results.", evidence: [builderData.summary] }, builderData.summary));
+assert.throws(() => validateHrAgentDraft({ text: "I use kubernetes.", evidence: [builderData.summary] }, builderData.summary));
+assert.throws(() => validateHrAgentDraft({ text: "I am a senior QA engineer.", evidence: [builderData.summary] }, builderData.summary));
+assert.throws(() => validateHrAgentDraft({ text: "I worked at Acme.", evidence: [builderData.summary] }, builderData.summary));
