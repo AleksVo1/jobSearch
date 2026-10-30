@@ -71,7 +71,7 @@ export interface HrAgentResult {
   matches: { vacancyId: string; title: string; companyName: string; score: number | null; matchedSkills: string[]; missingSkills: string[]; reason: string }[];
   pathfinder: { roles: { title: string; entryBarrier: string; reason: string }[]; contacts: string[]; outreach: string; recommendation?: string };
   preparation: { skill: string; reason: string; href: string }[];
-  tailored: { summary: string; experienceBullets: string[]; coverLetter: string; elevatorPitch: string };
+  tailored: { summary: string; experienceBullets: string[]; coverLetter: string; elevatorPitch: string; draftIssues?: Partial<Record<"summary" | "coverLetter" | "elevatorPitch", string>> };
   funnel: HrAgentFunnel;
   ai: { available: boolean; model: string | null; reason: string | null; errorCode?: HrAgentAiError };
   warnings: string[];

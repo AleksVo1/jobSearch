@@ -80,7 +80,7 @@ const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts"
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
 vm.runInNewContext(compiled, { module: sandboxModule, exports: sandboxModule.exports, require: (id) => mocks[id] ?? require(id), console: { info() {} }, setTimeout, clearTimeout, Date, URL });
-const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, getHrAgentAiResponseFormat } = sandboxModule.exports;
+const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, validateHrAgentDraftLanguage, validateHrAgentPitch, getHrAgentAiResponseFormat } = sandboxModule.exports;
 
 const strictSchema = getHrAgentAiResponseFormat().json_schema.schema;
 let strictObjects = 0;
@@ -154,14 +154,14 @@ for (const externalVacancyText of [undefined, "QA role with SQL and API", "QA ro
 const ukrainianBaseline = await analyzeHrAgent({ externalVacancyText: "SQL API", language: "uk" });
 assert.equal(ukrainianBaseline.preparation[2].skill, "Тест-дизайн");
 assert(result.preparation.every(item => !item.reason.includes("Базова тема")), "Actual gaps must retain their targeted recommendations");
-const aiResult = await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true });
+const aiResult = await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true, language: "en" });
 assert.equal(aiResult.ai.available, true);
 assert.equal(aiResult.ai.model, "actual-model");
 assert.equal(aiPayload.model, "configured-model");
 assert.equal(aiResult.metrics.targetMatch, result.metrics.targetMatch, "AI must not replace backend scores");
 assert.equal(aiResult.tailored.coverLetter, modelOutput.tailored.coverLetter.text);
 const callsBeforeSuccessCache = aiCalls;
-await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true });
+await analyzeHrAgent({ selectedVacancyId: vacancy.id, useAi: true, language: "en" });
 assert.equal(aiCalls, callsBeforeSuccessCache);
 const englishResult = await analyzeHrAgent({ selectedVacancyId: vacancy.id, language: "en" });
 assert.equal(englishResult.metrics.targetMatch, result.metrics.targetMatch);
@@ -210,7 +210,8 @@ assert.equal(selectedBuilder.resume.builderDocumentId, alternateBuilderId);
 assert.equal(activeResumeReads, readsBeforeSelection, "An explicit builder selection should not load or mutate the active uploaded resume");
 const selectedAnalysis = await analyzeHrAgent({ resumeBuilderDocumentId: alternateBuilderId, selectedVacancyId: vacancy.id, language: "en" });
 assert.equal(selectedAnalysis.metrics.targetMatch, 25, "Matching must use the selected draft, not the uploaded/default resume");
-assert.equal(selectedAnalysis.tailored.summary, alternateBuilderData.summary);
+assert.equal(selectedAnalysis.tailored.summary, "", "Raw CV summary is not a generated tailored draft");
+assert(selectedAnalysis.audit.find(item => item.section === "About").suggested.includes(alternateBuilderData.summary));
 assert.equal((await getHrAgentContext("en")).resume.id, "uploaded-resume", "An HR Agent selection must not change the active resume");
 await assert.rejects(() => getHrAgentContext("en", "44444444-4444-4444-8444-444444444444"), /HR_RESUME_NOT_FOUND/);
 assert.equal(hrAgentInputSchema.safeParse({ resumeBuilderDocumentId: "invalid" }).success, false);
@@ -262,7 +263,8 @@ assert.equal(inline.audit.find(item => item.section === "About").current, "Ма�
 const aliases = await analyzeHrAgent({ externalVacancyText: "Manual QA with REST API and Postman.", language: "en" });
 assert.equal(aliases.metrics.targetMatch, 100);
 assert(!aliases.preparation.some(item => item.skill === "REST"));
-assert(aliases.tailored.coverLetter.includes("API"));
+assert.equal(aliases.tailored.coverLetter, "");
+assert(aliases.tailored.draftIssues.coverLetter.includes("Enable AI"));
 applicationRecords = Array.from({ length: 35 }, (_, index) => ({ vacancyId: String(index), responseStatus: index ? "no_response" : "recruiter_replied", applicationDate: "2026-01-01" }));
 const lowFunnel = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API low funnel target", language: "en" });
 assert.equal(lowFunnel.funnel.responseRate, 3);
@@ -273,7 +275,8 @@ uploadedResume = { id: "66666666-6666-4666-8666-666666666666", fileName: "Exact 
 const exactSource = await analyzeHrAgent({ resumeId: uploadedResume.id, language: "en" });
 assert.equal(exactSource.resume.id, uploadedResume.id);
 assert.equal(exactSource.resume.source, "uploaded");
-assert.equal(exactSource.tailored.summary, "Middle QA with API testing experience.");
+assert.equal(exactSource.tailored.summary, "");
+assert.equal(exactSource.audit.find(item => item.section === "About").suggested, "Middle QA with API testing experience.");
 await assert.rejects(() => analyzeHrAgent({ resumeId: "77777777-7777-4777-8777-777777777777" }), /HR_RESUME_NOT_FOUND/);
 uploadedResume = null;
 const savedCover = modelOutput.tailored.coverLetter;
@@ -307,3 +310,34 @@ assert.equal(aiPayload.model, "gpt-5.4-mini-2026-03-17");
 assert.equal(aiPayload.reasoning_effort, "none");
 assert.equal(aiPayload.max_completion_tokens, 5000);
 console.log("HR Agent checks passed: validation, provenance, score boundaries, funnel, links, AI routing and fallback, active uploaded ATS provenance and stale/missing/failed states.");
+
+// Regression: no mixed-language CV concatenation when AI is off, unavailable, or rejects a draft.
+const noAiPitch = await analyzeHrAgent({ selectedVacancyId: vacancy.id, language: "uk" });
+assert.equal(noAiPitch.tailored.elevatorPitch, "");
+assert(noAiPitch.tailored.draftIssues.elevatorPitch.includes("Увімкніть AI"));
+assert.equal(failure.tailored.elevatorPitch, "");
+assert(failure.tailored.draftIssues.elevatorPitch);
+assert.equal(aiResult.tailored.elevatorPitch, "", "A one-line CV excerpt is not a screening introduction");
+assert(aiResult.tailored.draftIssues.elevatorPitch);
+assert.throws(() => validateHrAgentDraftLanguage("Вітаю! I have worked with applications and testing for years. Хочу розповісти про свій досвід тестування вебзастосунків.", "uk"));
+assert.throws(() => validateHrAgentDraftLanguage("I have QA experience. Хочу розповісти про свій досвід тестування.", "en"));
+assert.doesNotThrow(() => validateHrAgentDraftLanguage("Маю досвід тестування API за допомогою Postman та перевірки даних у SQL.", "uk"));
+assert.doesNotThrow(() => validateHrAgentDraftLanguage("I have experience with SQL and API testing.", "en"));
+assert.throws(() => validateHrAgentPitch(builderData.summary, [builderData.summary]));
+const screening = `Я інженер із тестування програмного забезпечення. Мій досвід пов’язаний із перевіркою роботи програм та пошуком помилок. Для цієї вакансії хочу насамперед розповісти про практику тестування API та роботу з даними, оскільки ці задачі відповідають описаним вимогам до ролі.
+
+У своїй роботі я перевіряв API за допомогою Postman. Також маю досвід роботи із SQL. На співбесіді можу докладніше пояснити виконані задачі та як використовував ці інструменти під час перевірок.
+
+Цей досвід дає основу для обговорення технічних задач вашої команди. Хотів би уточнити, які перевірки API будуть пріоритетними для нового інженера та на яких задачах зосередитися на початку роботи.`;
+assert.doesNotThrow(() => validateHrAgentPitch(screening, [builderData.summary]));
+assert.doesNotThrow(() => validateHrAgentDraftLanguage(screening, "uk"));
+assert.throws(() => validateHrAgentPitch(screening, [screening]), "Do not pass through an entire past-job description as a pitch");
+const savedPitch = modelOutput.tailored.elevatorPitch;
+modelOutput.tailored.elevatorPitch = { text: screening, evidence: [builderData.summary, builderData.workExperience[0].bullets[0]] };
+const properPitch = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API screening narrative", language: "uk" });
+assert.equal(properPitch.tailored.elevatorPitch, screening);
+assert.equal(properPitch.tailored.draftIssues.elevatorPitch, undefined);
+assert(aiPayload.messages[0].content.includes("entirely in Ukrainian"));
+assert(!aiPayload.messages[0].content.includes("These drafts must be in English"));
+modelOutput.tailored.elevatorPitch = savedPitch;
+console.log("Screening regressions passed: language isolation, narrative structure, source grounding and honest unavailable states.");

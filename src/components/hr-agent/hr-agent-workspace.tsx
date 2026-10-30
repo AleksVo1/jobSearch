@@ -22,14 +22,14 @@ async function requestJson(url: string, options?: RequestInit, language: HrAgent
   return data;
 }
 
-function DraftText({ title, text, actions }: { title: string; text: string; actions?: ReactNode }) {
+function DraftText({ title, text, actions, emptyMessage }: { title: string; text: string; actions?: ReactNode; emptyMessage?: string }) {
   const { language } = useLanguage();
   const t = hrAgentTranslator(language);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState(false);
   return <div className="min-w-0 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">{title}</h3><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setError(false); } catch { setError(true); } }}><CopyIcon />{copied ? t("Скопійовано") : t("Копіювати")}</Button>{actions}</div></div>
-    <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">{text || t("Недостатньо даних для підготовки тексту.")}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold">{title}</h3><div className="flex flex-wrap items-center gap-2"><Button variant="outline" size="sm" disabled={!text.trim()} onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setError(false); } catch { setError(true); } }}><CopyIcon />{copied ? t("Скопійовано") : t("Копіювати")}</Button>{actions}</div></div>
+    <p className="whitespace-pre-wrap text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">{text || emptyMessage || t("Недостатньо даних для підготовки тексту.")}</p>
     {error && <p role="alert" className="text-sm text-red-700">{t("Копіювання недоступне. Виділіть текст вручну.")}</p>}
   </div>;
 }
@@ -233,6 +233,7 @@ export function HrAgentWorkspace() {
         <Link href="/vacancies" className="text-sm text-blue-700 hover:underline">{t("Переглянути всі вакансії →")}</Link>
       </CardContent></Card>
     </div>
+    <p className="text-sm text-slate-600">{t("Мова чернеток відповідає мові інтерфейсу. Назви інструментів зберігаються в оригіналі.")}</p>
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={useAi && context?.ai?.configured !== false} disabled={busy || context?.ai?.configured === false} onChange={e => { setUseAi(e.target.checked); setResult(null); }} />{t("AI-адаптація та пояснення (резюме й текст профілю буде передано AI)")}</label><Button disabled={busy || linkedinLoading || loading || !context || contextLanguage !== language} onClick={analyze} className="bg-blue-600 text-white hover:bg-blue-700">{busy && <LoaderCircleIcon className="animate-spin" />}{busy ? t("Аналізуємо ваше резюме й вимоги вакансії…") : useAi && context?.ai?.configured ? t("Запустити AI-аналіз") : t("Показати рекомендації")}</Button></div>
     {context?.ai && <p role="status" className={`rounded-xl p-3 text-sm ${context.ai.configured ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{context.ai.configured ? t("AI налаштовано. Модель: {p0}. Запуск — кнопкою вище.", { p0: context.ai.model || "OpenAI" }) : t("На цьому сервері AI ще не налаштовано. Додайте ключ OpenAI в налаштуваннях проєкту; базовий аналіз доступний без AI.")}</p>}
     <p className="text-sm leading-6 text-slate-600">{t("Без AI отримаєте збіг навичок і конкретні наступні кроки. Увімкніть AI, якщо потрібні додаткові пояснення й адаптація текстів.")}</p>
@@ -253,7 +254,7 @@ export function HrAgentWorkspace() {
         {result.ai.reason && <p role={result.ai.errorCode ? "alert" : "status"} className={`rounded-xl p-3 text-sm ${result.ai.errorCode ? "bg-amber-50 text-amber-950" : "bg-slate-50 text-slate-600"}`}>{result.ai.reason}</p>}
         {tab === 0 && <>
           {result.audit.map((item, i) => <Card key={i}><CardHeader><CardTitle>{t(({ Headline: "Заголовок профілю", About: "Про себе", Experience: "Досвід роботи" } as Record<string, string>)[item.section] || item.section)}</CardTitle></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 md:grid-cols-2"><div className="min-w-0 rounded-xl bg-slate-50 p-4"><p className="mb-2 text-xs font-semibold text-slate-500">{t("ЗАРАЗ")}</p><p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{item.current || t("Не надано")}</p></div><DraftText title={t("Як покращити")} text={item.suggested} /></div><p className="text-sm text-slate-500">{item.reason}</p></CardContent></Card>)}
-          <DraftText title={t("Короткий профіль для резюме · перевірте перед застосуванням")} text={result.tailored.summary} />
+          <DraftText title={t("Короткий профіль для резюме · перевірте перед застосуванням")} text={result.tailored.summary} emptyMessage={result.tailored.draftIssues?.summary} />
           <Button disabled={busy || !result.tailored.summary || !context?.resume?.builderDocumentId} onClick={() => save({ summary: result.tailored.summary })}>{t("Застосувати короткий профіль у конструкторі")}</Button>
           {!context?.resume?.builderDocumentId && <p className="text-sm leading-6 text-slate-600">{t("Це резюме завантажено файлом. Скопіюйте запропонований текст у свій документ або імпортуйте файл у конструктор, щоб редагувати його на сайті.")} <Link href="/resume-builder" className="text-blue-700 underline">{t("Конструктор")}</Link></p>}
           {result.tailored.experienceBullets.length > 0 && <DraftText title={t("Пункти досвіду · перенесіть до відповідної посади")} text={formatExperienceBullets(result.tailored.experienceBullets)} />}
@@ -262,7 +263,7 @@ export function HrAgentWorkspace() {
           <p className="text-sm text-slate-500">{t("Збіг навичок не є ймовірністю оферу. Ранжування охоплює завантажену вибірку вакансій.")}</p>
           {result.matches.length === 0 && <p className="text-sm text-slate-500">{t("Вакансій для порівняння немає.")}</p>}
           {result.matches.map(item => <Card key={item.vacancyId}><CardHeader><CardTitle>{item.title} · {item.companyName}</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-xl font-semibold text-blue-700">{item.score == null ? t("Збіг не визначено") : t("{p0}% збіг", { p0: item.score })}</p><p className="text-sm">{item.reason}</p><p className="text-sm text-emerald-700">{t("Збігається:")} {item.matchedSkills.join(", ") || t("Не визначено")}</p><p className="text-sm text-amber-800">{t("Потребує перевірки:")} {item.missingSkills.join(", ") || t("Не визначено")}</p><div className="flex flex-wrap gap-2"><Link href={`/vacancies/${item.vacancyId}`} className={buttonVariants({ variant: "outline" })}>{t("Відкрити вакансію")}</Link><Button variant="outline" onClick={() => { setVacancyId(item.vacancyId); setResult(null); setNotice(t("Ціль змінено. Запустіть аналіз для адаптації листа.")); }}>{t("Обрати ціллю")}</Button></div></CardContent></Card>)}
-          <DraftText title={t("Супровідний лист до цільової вакансії")} text={result.tailored.coverLetter} />
+          <DraftText title={t("Супровідний лист до цільової вакансії")} text={result.tailored.coverLetter} emptyMessage={result.tailored.draftIssues?.coverLetter} />
           {vacancyId && (context?.appliedVacancyIds.includes(vacancyId) ? <Link href="/applications" className="text-sm text-blue-700">{t("Вакансія вже у трекері →")}</Link> : <Button disabled={busy} onClick={() => track(vacancyId)}>{t("Я відгукнувся/відгукнулася · додати в трекер із листом")}</Button>)}
         </>}
         {tab === 2 && <>
@@ -274,7 +275,7 @@ export function HrAgentWorkspace() {
         </>}
         {tab === 3 && <>
           <Card><CardHeader><CardTitle>{t("Маршрут підготовки")}</CardTitle></CardHeader><CardContent className="space-y-3">{result.preparation.length ? result.preparation.map((item, i) => <div key={i} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4"><div><h3 className="font-semibold">{item.skill}</h3><p className="mt-1 text-sm text-slate-500">{item.reason}</p></div><Link href={item.href} className={buttonVariants({ variant: "outline" })}>{t("Тренувати тему")}<ArrowRightIcon /></Link></div>) : <p className="text-sm text-slate-500">{t("Недостатньо вимог вакансії для визначення прогалин.")}</p>}</CardContent></Card>
-          <DraftText title={t("Самопрезентація для скринінгу")} text={result.tailored.elevatorPitch} />
+          <DraftText title={t("Самопрезентація для скринінгу")} text={result.tailored.elevatorPitch} emptyMessage={result.tailored.draftIssues?.elevatorPitch} />
         </>}
       </>}
     </div>

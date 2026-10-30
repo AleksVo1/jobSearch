@@ -1,6 +1,12 @@
 export type HrAgentLanguage = "en" | "uk";
 
 const english: Record<string, string> = {
+  "Мова чернеток відповідає мові інтерфейсу. Назви інструментів зберігаються в оригіналі.": "Drafts use the interface language. Tool names remain in their original form.",
+  "Додайте резюме для підготовки персональних текстів.": "Add a resume to generate personalized drafts.",
+  "Оберіть вакансію: без її вимог персональні тексти не генеруються.": "Select a job: personalized drafts need its requirements.",
+  "Увімкніть AI та запустіть аналіз, щоб підготувати текст під цю вакансію.": "Enable AI and run the analysis to generate a draft for this job.",
+  "AI не підготував перевірений текст для цього розділу. Уривки резюме замість нього не підставляються.": "AI did not produce a verified draft for this section. Resume excerpts are not substituted for it.",
+  "Частину текстів AI не підтверджено джерелами. Для цих розділів новий текст не показано.": "Some AI drafts could not be verified against the sources. No new draft is shown for those sections.",
   "Завантажити PDF профілю": "Upload Profile PDF",
   "Оберіть PDF, збережений із LinkedIn. До 2,5 МБ. Текст профілю заповниться автоматично.": "Choose a PDF saved from LinkedIn. Up to 2.5 MB. Your profile text will be filled in automatically.",
   "Аудит LinkedIn та резюме": "LinkedIn & Resume Audit",
