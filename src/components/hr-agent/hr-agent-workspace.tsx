@@ -66,6 +66,7 @@ export function HrAgentWorkspace() {
   const setError = useCallback((message: string) => setMessages(previous => ({ language, error: message, notice: previous?.language === language ? previous.notice : "" })), [language]);
   const setNotice = useCallback((message: string) => setMessages(previous => ({ language, notice: message, error: previous?.language === language ? previous.error : "" })), [language]);
   const [useAi, setUseAi] = useState(true);
+  const [draftLanguage, setDraftLanguage] = useState<HrAgentLanguage>("en");
 
   async function load() {
     setLoading(true); setError("");
@@ -119,7 +120,7 @@ export function HrAgentWorkspace() {
     if (!vacancyId && externalText.trim() && (/^https?:\/\/\S+$/i.test(externalText.trim()) || externalText.trim().length < 40)) { setError(t("Виберіть вакансію зі списку або вставте її повний опис нижче. Самого посилання недостатньо.")); return; }
     setBusy(true); setError(""); setNotice(""); setResult(null);
     try {
-      const data = await requestJson("/api/hr-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkedinUrl: normalizedLinkedinUrl || linkedinUrl, linkedinText, selectedVacancyId: vacancyId || undefined, externalVacancyText: vacancyId ? undefined : externalText, resumeId: context.resume.source === "uploaded" ? context.resume.id : undefined, resumeBuilderDocumentId: context.resume.source === "builder" ? context.resume.builderDocumentId || undefined : undefined, useAi: useAi && context.ai?.configured !== false, language }) }, language);
+      const data = await requestJson("/api/hr-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkedinUrl: normalizedLinkedinUrl || linkedinUrl, linkedinText, selectedVacancyId: vacancyId || undefined, externalVacancyText: vacancyId ? undefined : externalText, resumeId: context.resume.source === "uploaded" ? context.resume.id : undefined, resumeBuilderDocumentId: context.resume.source === "builder" ? context.resume.builderDocumentId || undefined : undefined, useAi: useAi && context.ai?.configured !== false, language, draftLanguage }) }, language);
       if (!data.resume || data.resume.id !== context.resume.id || data.resume.source !== context.resume.source) throw new Error(t("Результат належить іншому резюме. Оновіть дані та повторіть аналіз."));
       setResult(data);
     } catch (e) { setError(e instanceof Error ? e.message : t("Помилка аналізу.")); }
@@ -233,7 +234,11 @@ export function HrAgentWorkspace() {
         <Link href="/vacancies" className="text-sm text-blue-700 hover:underline">{t("Переглянути всі вакансії →")}</Link>
       </CardContent></Card>
     </div>
-    <p className="text-sm text-slate-600">{t("Мова чернеток відповідає мові інтерфейсу. Назви інструментів зберігаються в оригіналі.")}</p>
+    <label className={fieldClass}>{t("Мова самопрезентації, листа та чернеток")}
+      <select value={draftLanguage} disabled={busy} onChange={event => { setDraftLanguage(event.target.value as HrAgentLanguage); setResult(null); }} className="h-10 w-full min-w-0 rounded-lg border bg-white px-2 text-sm">
+        <option value="en">English</option><option value="uk">Українська</option>
+      </select><span className="font-normal text-slate-500">{t("Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.")}</span>
+    </label>
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={useAi && context?.ai?.configured !== false} disabled={busy || context?.ai?.configured === false} onChange={e => { setUseAi(e.target.checked); setResult(null); }} />{t("AI-адаптація та пояснення (резюме й текст профілю буде передано AI)")}</label><Button disabled={busy || linkedinLoading || loading || !context || contextLanguage !== language} onClick={analyze} className="bg-blue-600 text-white hover:bg-blue-700">{busy && <LoaderCircleIcon className="animate-spin" />}{busy ? t("Аналізуємо ваше резюме й вимоги вакансії…") : useAi && context?.ai?.configured ? t("Запустити AI-аналіз") : t("Показати рекомендації")}</Button></div>
     {context?.ai && <p role="status" className={`rounded-xl p-3 text-sm ${context.ai.configured ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{context.ai.configured ? t("AI налаштовано. Модель: {p0}. Запуск — кнопкою вище.", { p0: context.ai.model || "OpenAI" }) : t("На цьому сервері AI ще не налаштовано. Додайте ключ OpenAI в налаштуваннях проєкту; базовий аналіз доступний без AI.")}</p>}
     <p className="text-sm leading-6 text-slate-600">{t("Без AI отримаєте збіг навичок і конкретні наступні кроки. Увімкніть AI, якщо потрібні додаткові пояснення й адаптація текстів.")}</p>

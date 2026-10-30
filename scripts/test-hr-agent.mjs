@@ -355,3 +355,8 @@ modelOutput.tailored.coverLetter = { text: "I use Kubernetes.", evidence: [build
 const unverifiedComposite = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API unsupported composite", language: "en" });
 assert.equal(unverifiedComposite.tailored.coverLetter, "");
 modelOutput.tailored.coverLetter = savedComposite;
+
+assert.equal(hrAgentInputSchema.safeParse({ draftLanguage: "de" }).success, false);
+await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API separate draft language", language: "uk", draftLanguage: "en" });
+assert(aiPayload.messages[0].content.includes("career data in Ukrainian"));
+assert(aiPayload.messages[0].content.includes("entirely in English"));

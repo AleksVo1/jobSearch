@@ -56,6 +56,7 @@ export interface HrAgentInput {
   resumeId?: string;
   resumeBuilderDocumentId?: string;
   language?: "en" | "uk";
+  draftLanguage?: "en" | "uk";
   linkedinUrl?: string;
   linkedinText?: string;
   selectedVacancyId?: string;

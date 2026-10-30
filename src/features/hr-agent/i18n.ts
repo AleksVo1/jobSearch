@@ -1,7 +1,8 @@
 export type HrAgentLanguage = "en" | "uk";
 
 const english: Record<string, string> = {
-  "Мова чернеток відповідає мові інтерфейсу. Назви інструментів зберігаються в оригіналі.": "Drafts use the interface language. Tool names remain in their original form.",
+  "Мова самопрезентації, листа та чернеток": "Language for the screening pitch, letter and drafts",
+  "Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.": "Advice and buttons keep the interface language. Tool names remain in their original form.",
   "Додайте резюме для підготовки персональних текстів.": "Add a resume to generate personalized drafts.",
   "Оберіть вакансію: без її вимог персональні тексти не генеруються.": "Select a job: personalized drafts need its requirements.",
   "Увімкніть AI та запустіть аналіз, щоб підготувати текст під цю вакансію.": "Enable AI and run the analysis to generate a draft for this job.",
