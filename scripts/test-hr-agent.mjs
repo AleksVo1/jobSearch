@@ -369,3 +369,9 @@ assert.throws(() => validateHrAgentDraft({ text: "I have REST experience.", evid
 assert.doesNotThrow(() => validateHrAgentPitch(screening.replace(/\n\n/g, "\n"), [builderData.summary]), "Single line breaks must not invalidate a coherent screening pitch");
 const concisePitch = screening.split(/\n\n/).slice(1).join("\n\n");
 assert.doesNotThrow(() => validateHrAgentPitch(concisePitch, [builderData.summary]), "A concise supported screening answer must not be rejected only for having fewer than 80 words");
+
+assert.throws(() => validateHrAgentDraftLanguage("Я фахівець із тестування програм. Маю досвід regression і exploratory testing та аналізу вимог.", "uk"));
+assert.doesNotThrow(() => validateHrAgentDraftLanguage("Я інженер із ручного тестування. Працюю з регресійними та дослідницькими перевірками, аналізую вимоги й перевіряю API за допомогою Postman.", "uk"));
+
+assert.throws(() => validateHrAgentDraft({ text: "Я старший інженер із тестування.", evidence: [builderData.summary] }, builderData.summary));
+assert.doesNotThrow(() => validateHrAgentDraft({ text: "Я старший інженер із тестування.", evidence: ["Senior QA Engineer with API testing experience."] }, "Senior QA Engineer with API testing experience."));
