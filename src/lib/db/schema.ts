@@ -737,3 +737,34 @@ export const qaAiRuns = pgTable(
     index("qa_ai_runs_owner_started_idx").on(table.ownerKey, table.startedAt),
   ]
 );
+
+export const hrUserCases = pgTable(
+  "hr_user_cases",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    title: text("title").notNull(),
+    category: text("category").notNull(),
+    situation: text("situation").notNull(),
+    action: text("action").notNull(),
+    result: text("result").notNull(),
+    keywords: text("keywords").array().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  table => [
+    uniqueIndex("hr_user_cases_owner_id_uq").on(table.ownerKey, table.id),
+    index("hr_user_cases_owner_updated_idx").on(table.ownerKey, table.updatedAt),
+  ]
+);
+
+// Versioned, source-hashed HR interpretations for saved vacancies. Not an ATS score.
+export const hrJobAnalyses = pgTable("hr_job_analyses", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  vacancyId: uuid("vacancy_id").notNull().references(() => vacancies.id, { onDelete: "cascade" }),
+  inputHash: text("input_hash").notNull(),
+  promptVersion: text("prompt_version").notNull(),
+  analysis: jsonb("analysis").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [uniqueIndex("hr_job_analyses_owner_hash_uq").on(table.ownerKey, table.inputHash)]);

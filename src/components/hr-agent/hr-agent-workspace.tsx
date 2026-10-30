@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { HrRecruitingWorkspace } from "@/components/hr-agent/hr-recruiting-workspace";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRightIcon, CompassIcon, CopyIcon, InfoIcon, LoaderCircleIcon, UploadIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -163,11 +164,11 @@ export function HrAgentWorkspace() {
     <section className="rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-700 p-6 text-white sm:p-8">
       <div className="mb-4 flex items-center gap-2 text-sm text-blue-200"><CompassIcon className="size-5" />{t("КАР’ЄРНИЙ РОБОЧИЙ ПРОСТІР")}</div>
       <h1 className="text-3xl font-semibold">{t("HR Агент")}</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">{t("Поєднайте резюме, LinkedIn і вакансії, щоб обрати наступний крок: покращити профіль, підготувати відгук або закрити прогалини в навичках.")}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">{t("Оберіть вакансію, відділіть обов’язкові вимоги від припущень і підготуйте конкретну відповідь на основі реальних робочих кейсів.")}</p>
     </section>
     <section aria-label={t("Почніть із цих трьох кроків")} className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700">
       <h2 className="mb-2 font-semibold">{t("Почніть із цих трьох кроків")}</h2>
-      <ol className="space-y-2"><li>{t("1. Вставте посилання на LinkedIn — спробуємо завантажити профіль автоматично.")}</li><li>{t("2. Перевірте, чи вибране ваше активне резюме та чи є актуальний ATS-звіт.")}</li><li>{t("3. Оберіть вакансію та натисніть «Показати рекомендації».")}</li></ol>
+      <ol className="space-y-2"><li>{t("1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.")}</li><li>{t("2. Оберіть вакансію або вставте її повний опис у блоці 03.")}</li><li>{t("3. Відкрийте Рентген вакансії, додайте реальний кейс і підготуйте відповідь на запитання роботодавця.")}</li></ol>
     </section>
     {loading || (contextSelection !== resumeBuilderDocumentId && !error) ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
@@ -239,6 +240,10 @@ export function HrAgentWorkspace() {
         <option value="en">English</option><option value="uk">Українська</option>
       </select><span className="font-normal text-slate-500">{t("Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.")}</span>
     </label>
+    <HrRecruitingWorkspace resume={context?.resume || null} selectedVacancyId={vacancyId || undefined} externalVacancyText={vacancyId ? undefined : externalText} draftLanguage={draftLanguage} aiConfigured={context?.ai?.configured === true} loading={loading || contextLanguage !== language || contextSelection !== resumeBuilderDocumentId} />
+    <details className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4">
+      <summary className="cursor-pointer font-semibold text-slate-700">{t("Додаткові інструменти: LinkedIn, огляд навичок і самопрезентація")}</summary>
+      <div className="mt-5 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4"><label className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={useAi && context?.ai?.configured !== false} disabled={busy || context?.ai?.configured === false} onChange={e => { setUseAi(e.target.checked); setResult(null); }} />{t("AI-адаптація та пояснення (резюме й текст профілю буде передано AI)")}</label><Button disabled={busy || linkedinLoading || loading || !context || contextLanguage !== language} onClick={analyze} className="bg-blue-600 text-white hover:bg-blue-700">{busy && <LoaderCircleIcon className="animate-spin" />}{busy ? t("Аналізуємо ваше резюме й вимоги вакансії…") : useAi && context?.ai?.configured ? t("Запустити AI-аналіз") : t("Показати рекомендації")}</Button></div>
     {context?.ai && <p role="status" className={`rounded-xl p-3 text-sm ${context.ai.configured ? "bg-emerald-50 text-emerald-900" : "bg-amber-50 text-amber-900"}`}>{context.ai.configured ? t("AI налаштовано. Модель: {p0}. Запуск — кнопкою вище.", { p0: context.ai.model || "OpenAI" }) : t("На цьому сервері AI ще не налаштовано. Додайте ключ OpenAI в налаштуваннях проєкту; базовий аналіз доступний без AI.")}</p>}
     <p className="text-sm leading-6 text-slate-600">{t("Без AI отримаєте збіг навичок і конкретні наступні кроки. Увімкніть AI, якщо потрібні додаткові пояснення й адаптація текстів.")}</p>
@@ -284,5 +289,7 @@ export function HrAgentWorkspace() {
         </>}
       </>}
     </div>
+      </div>
+    </details>
   </div>;
 }

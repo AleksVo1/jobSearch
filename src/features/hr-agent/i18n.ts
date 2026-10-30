@@ -1,6 +1,11 @@
 export type HrAgentLanguage = "en" | "uk";
 
 const english: Record<string, string> = {
+  "Оберіть вакансію, відділіть обов’язкові вимоги від припущень і підготуйте конкретну відповідь на основі реальних робочих кейсів.": "Choose a job, separate mandatory requirements from assumptions, and prepare a concrete answer based on real work cases.",
+  "1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.": "1. Check your selected resume in section 02. LinkedIn can be added separately.",
+  "2. Оберіть вакансію або вставте її повний опис у блоці 03.": "2. Select a saved job or paste its full description in section 03.",
+  "3. Відкрийте Рентген вакансії, додайте реальний кейс і підготуйте відповідь на запитання роботодавця.": "3. Open Job X-Ray, add a real case, and prepare an answer to the employer’s question.",
+  "Додаткові інструменти: LinkedIn, огляд навичок і самопрезентація": "Additional tools: LinkedIn, skills overview and screening pitch",
   "Мова самопрезентації, листа та чернеток": "Language for the screening pitch, letter and drafts",
   "Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.": "Advice and buttons keep the interface language. Tool names remain in their original form.",
   "Додайте резюме для підготовки персональних текстів.": "Add a resume to generate personalized drafts.",

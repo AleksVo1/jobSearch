@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import ts from "typescript";
+const require = createRequire(import.meta.url);
+const mocks = {};
+function load(relative, custom = {}) {
+  const sandboxModule = { exports: {} };
+  const code = ts.transpileModule(readFileSync(new URL(relative, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  vm.runInNewContext(code, { module: sandboxModule, exports: sandboxModule.exports, require: id => Object.hasOwn(custom, id) ? custom[id] : Object.hasOwn(mocks, id) ? mocks[id] : require(id), console: { info: (...args) => logs.push(args) }, Date, Map, Set, Error, URL, Request, TextDecoder, structuredClone });
+  return sandboxModule.exports;
+}
+const logs = [];
+const domain = load("../src/features/hr-agent/recruiting.ts");
+mocks["@/features/hr-agent/recruiting"] = domain;
+const { hrXrayInputSchema, hrPrescreenInputSchema, hrXrayModelSchema, hrPrescreenModelSchema, distributeHrCriterionWeights, hrRequirementPriority, validateHrPrescreenProse, readBoundedHrRequestBody } = domain;
+const id = "11111111-1111-4111-8111-111111111111";
+const caseId = "22222222-2222-4222-8222-222222222222";
+assert.equal(hrXrayInputSchema.safeParse({ selectedVacancyId: id }).success, true);
+assert.equal(hrXrayInputSchema.safeParse({}).success, false);
+assert.equal(hrXrayInputSchema.safeParse({ selectedVacancyId: id, externalVacancyText: "x".repeat(60) }).success, false);
+assert.equal(hrXrayInputSchema.safeParse({ selectedVacancyId: id, resumeId: id, resumeBuilderDocumentId: caseId }).success, false);
+assert.equal(hrPrescreenInputSchema.safeParse({ selectedVacancyId: id, question: "Why?", caseIds: [caseId, caseId] }).success, false);
+assert.deepEqual([...distributeHrCriterionWeights(["must", "must", "secondary", "nice"])], [30, 30, 30, 10]);
+assert.equal(distributeHrCriterionWeights(["must", "secondary", "secondary"]).reduce((a,b)=>a+b,0), 100);
+const lines = [{ id: "a", text: "Requirements" }, { id: "b", text: "SQL and API testing" }, { id: "c", text: "Responsibilities" }, { id: "d", text: "Collaborate with developers" }, { id: "e", text: "Nice to have: mobile testing" }];
+assert.equal(hrRequirementPriority("b", lines, "must"), "must");
+assert.equal(hrRequirementPriority("d", lines, "must"), "secondary");
+assert.equal(hrRequirementPriority("e", lines, "must"), "secondary");
+assert.equal(hrRequirementPriority("e", lines, "nice"), "nice");
+assert.throws(() => hrRequirementPriority("invented", lines, "must"));
+assert.throws(() => validateHrPrescreenProse("I am thrilled to apply.", "short"));
+assert.throws(() => validateHrPrescreenProse(Array.from({ length: 21 }, () => "word").join(" ") + ".", "short"));
+assert.doesNotThrow(() => validateHrPrescreenProse(Array.from({ length: 20 }, () => "word").join(" ") + ".", "short"));
+assert.doesNotThrow(() => validateHrPrescreenProse("I checked Node.js version 3.1. I tested the API.", "short"));
+assert.equal(await readBoundedHrRequestBody(new Request("http://localhost", { method: "POST", body: "123456" }), 5), null);
+assert.equal(await readBoundedHrRequestBody(new Request("http://localhost", { method: "POST", body: "12345" }), 5), "12345");
+const multibyteBody = JSON.stringify({externalVacancyText:"я".repeat(20_000),question:"я".repeat(3000),language:"uk"});
+assert.equal(await readBoundedHrRequestBody(new Request("http://localhost",{method:"POST",body:multibyteBody}),domain.HR_RECRUITING_REQUEST_MAX_BYTES),multibyteBody);
+assert.equal(await readBoundedHrRequestBody(new Request("http://localhost",{method:"POST",body:"я".repeat(domain.HR_RECRUITING_REQUEST_MAX_BYTES)}),domain.HR_RECRUITING_REQUEST_MAX_BYTES),null);
+
+const { zodResponseFormat } = require("openai/helpers/zod");
+for (const schema of [hrXrayModelSchema, hrPrescreenModelSchema]) {
+  const json = zodResponseFormat(schema, "test").json_schema.schema;
+  function check(node) { if (!node || typeof node !== "object") return; if(node.type === "object") { assert.equal(node.additionalProperties, false); assert.deepEqual([...node.required].sort(), Object.keys(node.properties).sort()); } Object.values(node).forEach(child=>Array.isArray(child)?child.forEach(check):check(child)); }
+  check(json);
+}
+let configFailure = false, providerFailure = null, wrongEvidence = false, badMetrics = false, badSentence = false;
+let calls = 0, xrayCalls = 0, answerCalls = 0, capturedAnswerPayload;
+let cases = [];
+let resumeText = "QA Engineer\nAPI testing using Postman.\nSQL queries for data validation.";
+const context = () => ({ resume: { id, text: resumeText, source: "uploaded", updatedAt: "2026-10-30T00:00:00Z" }, vacancies: [{ id, title: "Manual QA Engineer", description: "Requirements\nAPI testing using Postman.\nSQL for data validation.\nResponsibilities\nTrack defects and follow up on reported issues.", companyName: "Example" }] });
+mocks["@/env"] = { getAiEnv: () => { if(configFailure) throw new Error("SECRET_KEY_CONFIGURATION"); return { OPENAI_MODEL: "gpt-5.4-mini", OPENAI_API_KEY: "SECRET_KEY", OPENAI_TIMEOUT_MS: 1000 }; } };
+mocks["@/server/services/hr-agent-service"] = { getHrAgentContext: async () => context(), validateHrAgentDraftLanguage: (text, language) => { if(language === "en" && /[ІіЇїЄєҐґ]/.test(text)) throw new Error("Wrong language"); } };
+mocks["@/server/services/hr-agent-case-service"] = { listHrUserCases: async () => cases, getHrUserCase: async id => cases.find(item=>item.id===id)??null };
+mocks["@/server/services/vacancy-query-service"] = { getVacancyById: async () => null };
+const stored = new Map();
+mocks["@/server/services/hr-agent-analysis-repository"] = { getStoredHrJobAnalysis: async hash => stored.get(hash)??null, storeHrJobAnalysis: async analysis=>stored.set(analysis.inputHash,analysis) };
+const groundingText = readFileSync(new URL("../src/features/ai/cover-letter-grounding.ts", import.meta.url),"utf8");
+const sourceFunctions = groundingText.slice(groundingText.indexOf("function buildSourceEntries"), groundingText.indexOf("export const coverLetterInstructions"));
+const sourceModule = {exports:{}};
+vm.runInNewContext(ts.transpileModule(sourceFunctions,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:sourceModule,exports:sourceModule.exports});
+mocks["@/features/ai/cover-letter-grounding"] = sourceModule.exports;
+mocks.openai = { __esModule:true, default:class { chat={completions:{parse:async payload=>{
+ calls++; if(providerFailure)throw providerFailure; const input=JSON.parse(payload.messages[1].content);
+ if(payload.response_format.json_schema.name==="hr_job_xray") { xrayCalls++; return {model:"actual-model",choices:[{message:{parsed:{summary:"API testing and following up on defects.",knockoutFactors:[{requirement:"API testing",sourceId:"vacancy_3",note:"Explicit job requirement; automated rejection policy unknown.",resumeSourceIds:["resume_2"]}],hiddenPains:[{hypothesis:"The team may need consistent defect follow-up.",sourceId:wrongEvidence?"invented":"vacancy_6",verifyQuestion:"Who follows a defect after it is reported?"}],criteria:[{criterion:"API testing",priority:"must",sourceId:"vacancy_3",resumeSourceIds:["resume_2"]},{criterion:"SQL validation",priority:"must",sourceId:"vacancy_4",resumeSourceIds:[]},{criterion:"Defect follow-up",priority:"must",sourceId:"vacancy_6",resumeSourceIds:[]}],positioning:[{advice:"Discuss the API checks you actually performed.",vacancySourceId:"vacancy_3",resumeSourceIds:["resume_2"]}]}}}]}; }
+ answerCalls++;capturedAnswerPayload=input; const sourceIds=input.caseSources.map(item=>item.id);
+ return {model:"actual-model",choices:[{message:{parsed:{status:"ready",shortAnswer:badSentence?Array.from({length:21},()=>"word").join(" ")+".":`I use SQL to check calculation results. I compared the API response with stored data. I found ${badMetrics?"99":"2"} defects.`,longAnswer:"I start by checking the expected calculation with SQL. I compare it with the API response using Postman. In this case, I found 2 defects. I reported the calculation difference and checked the corrected response with the developer. The team corrected both defects before release.",evidenceSourceIds:wrongEvidence?["invented"]:sourceIds}}}]};
+}}};} };
+const service = load("../src/server/services/hr-agent-recruiting-service.ts");
+const input = hrXrayInputSchema.parse({ selectedVacancyId:id,language:"en" });
+const prescreen = hrPrescreenInputSchema.parse({ selectedVacancyId:id,question:"How do you investigate API calculation defects?",draftLanguage:"en",language:"en" });
+configFailure=true;
+const noCase=await service.generateHrPrescreenAnswer(prescreen);
+assert.equal(noCase.status,"needs_case");assert.equal(noCase.shortAnswer,"");assert.equal(calls,0);
+configFailure=false;
+const analysis=await service.analyzeHrJob(input);
+assert.equal(analysis.resume.id,id);assert.equal(analysis.verdict,"review_required");
+assert.equal(analysis.criteria[2].priority,"secondary","Responsibility must not be promoted to a hard knockout");
+assert.equal(analysis.criteria[1].candidateStatus,"not_demonstrated","Missing evidence is not a verified failure");
+assert.equal(analysis.criteria.reduce((sum,item)=>sum+item.weight,0),100);
+assert.equal(analysis.hiddenPains[0].evidence,"Track defects and follow up on reported issues.");
+const countBefore=calls;await service.analyzeHrJob(input);assert.equal(calls,countBefore);
+assert.equal(stored.size,1,"Saved-job xray must be persisted by input hash");
+wrongEvidence=true;
+await assert.rejects(()=>service.analyzeHrJob({...input,externalVacancyText:"Other API and SQL vacancy with different requirements.",selectedVacancyId:undefined}),e=>e.code==="validation");
+wrongEvidence=false;
+cases=[{id:caseId,title:"API calculation check",category:"api_backend",situation:"The API calculation differed from stored data.",action:"I used SQL and Postman to compare calculation results. I reported the difference and checked the corrected response with the developer.",result:"I found 2 defects. The team corrected both defects before release.",keywords:["SQL","API","Postman"],createdAt:"2026-10-30",updatedAt:"2026-10-30"}];
+const answer=await service.generateHrPrescreenAnswer(prescreen);
+assert.equal(answer.status,"ready");assert.equal(answer.selectedCaseIds[0],caseId);
+assert.equal(answer.evidence.find(item=>item.field==="result").quote,cases[0].result);
+assert(capturedAnswerPayload.scorecard.criteria.length>0,"Prescreen must consume the Xray scorecard");
+assert(capturedAnswerPayload.scorecard.possibleTeamNeeds.length>0,"Prescreen must consume hypotheses as hypotheses");
+assert.equal(xrayCalls,2,"The valid answer should reuse the already analyzed job");
+const answerCount=answerCalls;await service.generateHrPrescreenAnswer(prescreen);assert.equal(answerCalls,answerCount);
+const oldHash=answer.inputHash;cases[0].updatedAt="2026-10-31";const updated=await service.generateHrPrescreenAnswer(prescreen);assert.notEqual(updated.inputHash,oldHash);
+wrongEvidence=true;
+await assert.rejects(()=>service.generateHrPrescreenAnswer({...prescreen,question:"Describe API debugging with SQL in this case."}),e=>e.code==="validation");
+wrongEvidence=false;badMetrics=true;
+await assert.rejects(()=>service.generateHrPrescreenAnswer({...prescreen,question:"How did you verify the API calculation result?"}),e=>e.code==="validation");
+badMetrics=false;badSentence=true;
+await assert.rejects(()=>service.generateHrPrescreenAnswer({...prescreen,question:"How did you check API bugs before release?"}),e=>e.code==="validation");
+badSentence=false;
+assert.throws(()=>service.validateHrCaseAnswer("I used Kubernetes.",cases[0].action));
+assert.throws(()=>service.validateHrCaseAnswer("I found 99 defects.",cases[0].result));
+assert.throws(()=>service.validateHrCaseAnswer("I am a senior engineer.",cases[0].action));
+assert.equal(service.selectHrRelevantCases(cases,"SQL API calculation",context().vacancies[0].description)[0].id,caseId);
+const serializedLogs=JSON.stringify(logs);
+assert(!serializedLogs.includes("SECRET_KEY"));assert(!serializedLogs.includes(cases[0].action));
+assert(logs.some(row=>row[0]==="hr-recruiting-pipeline"&&row[1].stage==="validation"&&row[1].success===false));
+assert(logs.some(row=>row[0]==="hr-recruiting-pipeline"&&row[1].validationReason==="source_ids"));
+assert(logs.some(row=>row[0]==="hr-recruiting-pipeline"&&row[1].validationReason==="facts"));
+assert(logs.some(row=>row[0]==="hr-recruiting-pipeline"&&row[1].validationReason==="sentence_length"));
+assert(logs.some(row=>row[0]==="hr-recruiting-pipeline"&&row[1].stage==="validation"&&row[1].success===true));
+assert(logs.some(row=>row[0]==="hr-recruiting-pipeline"&&row[1].cacheHit===true));
+console.log("HR recruiting checks passed: strict schema, citations, explicit vs inferred requirements, heuristic weights, selected-resume provenance, case-only grounding, Xray reuse, no-case/no-key flow, cache invalidation, metrics, clichés, 20-word sentences, request caps and safe validation telemetry.");
+
+// Real route parsing against mocked storage/provider, including query-only language.
+mocks["@/features/hr-agent/i18n"] = load("../src/features/hr-agent/i18n.ts");
+mocks["@/server/services/hr-agent-recruiting-service"] = service;
+const prescreenRoute = load("../src/app/api/hr-agent/prescreen/route.ts");
+const xrayRoute = load("../src/app/api/hr-agent/xray/route.ts");
+cases=[];configFailure=true;
+const callsBeforeNoCaseRoute=calls;
+const noCaseResponse=await prescreenRoute.POST(new Request("http://localhost/api/hr-agent/prescreen?language=en",{method:"POST",body:JSON.stringify({selectedVacancyId:id,question:"Why?"})}));
+assert.equal(noCaseResponse.status,200);assert((await noCaseResponse.json()).answer.reason.startsWith("Add a real"));assert.equal(calls,callsBeforeNoCaseRoute);
+assert.equal((await prescreenRoute.POST(new Request("http://localhost/api/hr-agent/prescreen",{method:"POST",body:"{"}))).status,400);
+assert.equal((await xrayRoute.POST(new Request("http://localhost/api/hr-agent/xray",{method:"POST",body:"x".repeat(domain.HR_RECRUITING_REQUEST_MAX_BYTES+1)}))).status,413);
+const configResponse=await xrayRoute.POST(new Request("http://localhost/api/hr-agent/xray?language=en",{method:"POST",body:JSON.stringify({selectedVacancyId:id})}));
+assert.equal(configResponse.status,503);const configBody=await configResponse.json();assert.equal(configBody.code,"configuration");assert(configBody.error.startsWith("AI is not configured"));assert(!JSON.stringify(configBody).includes("SECRET"));
+const staleCaseResponse=await prescreenRoute.POST(new Request("http://localhost/api/hr-agent/prescreen?language=en",{method:"POST",body:JSON.stringify({...prescreen,caseIds:[caseId]})}));
+assert.equal(staleCaseResponse.status,404);
+console.log("HR recruiting route checks passed: malformed/oversized inputs, query-only language, no-case success without key, safe config errors and stale selected-case 404.");
+
+for (const route of [xrayRoute, prescreenRoute]) {
+  const payload = route === xrayRoute ? {selectedVacancyId:id,language:"de"} : {...prescreen,language:"de"};
+  assert.equal((await route.POST(new Request("http://localhost/api/hr-agent?language=en",{method:"POST",body:JSON.stringify(payload)}))).status,400,"Invalid explicit language must be rejected, not silently converted");
+  const brokenBody = new ReadableStream({start(controller){controller.error(new Error("PRIVATE_REQUEST_FAILURE"));}});
+  const response=await route.POST(new Request("http://localhost/api/hr-agent?language=en",{method:"POST",body:brokenBody,duplex:"half"}));
+  assert.equal(response.status,400);assert(!JSON.stringify(await response.json()).includes("PRIVATE_REQUEST_FAILURE"));
+}
