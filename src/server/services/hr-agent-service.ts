@@ -215,11 +215,12 @@ export function validateHrAgentDraft(draft: z.infer<typeof groundedDraftSchema>,
   // Protect named entities and qualification claims, while allowing natural paraphrasing and translation.
   const allowedProse = new Set("i a an the and or to of in for with on at as my me am is have has work worked working experience skills testing test quality assurance engineer role position team company hello dear thank you your consider application interested apply interview screening would like discuss can could available regards best seeking want this that it was by from using perform performed create created support supported software projects project tasks task practical practice development process processes requirements candidate background relevant opportunity professional technical manual automation qa about summary years year months month present currently responsibilities responsible focus focused include includes including use used do did we our develop developed maintain maintained report reported defects bugs documentation functional regression api web mobile database tools knowledge familiar hands hands-on learning learn improve improved collaborate collaborated verify verified design designed execute executed cases results data also further more help details examples provide contribute look forward speaking looking considering sincerely vacancy during over most when what how why which where these those based through across along throughout recent recently previously before after together next daily day main key relevant related specific important first second third one two some several both each another any into between within without understanding background bring connect connects connected connection check checking checks discuss discussion approach priorities priority interested relevant given involves involved tasks currently start started begin beginning especially particularly directly able ready comfortable means part example directly".split(" "));
   const tokens = (text: string) => (text.match(/[a-z][a-z0-9+#.-]*/gi) ?? []).map(word => word.replace(/[.-]+$/, "").toLowerCase());
-  const sourceTokens = new Set(tokens(evidence));
+  const sourceTokens = new Set([...tokens(evidence), ...foundSkills(evidence).flatMap(tokens)]);
   const protectedTerms = draft.text.match(/\b(?:senior|junior|middle|lead|expert|advanced|principal|manager|architect|Kubernetes|AWS|Azure|GCP|Kafka|Redis|MongoDB|MySQL|React|Angular|Vue|Node\.js|C#|C\+\+|Jest|Mocha|Cucumber|BrowserStack|Charles|Fiddler|Swagger|Jira|TestRail|Confluence|Scrum|Agile)\b/gi) ?? [];
   const namedTerms = draft.text.match(/\b(?:[A-Z]{2,}[A-Z0-9+#.-]*|[A-Z][a-z]+[A-Z][a-zA-Z0-9]*|[A-Z][a-z]{2,})\b/g) ?? [];
   const outputTokens = tokens([...protectedTerms, ...namedTerms].join(" "));
-  if (outputTokens.some(token => !sourceTokens.has(token) && !allowedProse.has(token))) throw new Error("Unsupported draft term");
+  const unsupportedTerms = outputTokens.filter(token => !sourceTokens.has(token) && !allowedProse.has(token));
+  if (unsupportedTerms.length) throw Object.assign(new Error("Unsupported draft term"), { termHashes: [...new Set(unsupportedTerms)].map(token => createHash("sha256").update(token).digest("hex").slice(0, 16)) });
 }
 
 // A screening pitch is spoken prose, never a pasted CV fragment or a bilingual fallback.
@@ -293,7 +294,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
   let inputHash: string | null = null;
   let cacheHit = false;
   let finishReason: string | null = null;
-  let validation: { recommendations: number; acceptedRecommendations: number; drafts: number; acceptedDrafts: number; badEvidence: number; unsupportedFacts: number; unsupportedVocabulary: number; wrongLanguage: number; invalidPitch: number } | null = null;
+  let validation: { recommendations: number; acceptedRecommendations: number; drafts: number; acceptedDrafts: number; badEvidence: number; unsupportedFacts: number; unsupportedVocabulary: number; wrongLanguage: number; invalidPitch: number; termHashes: string[] } | null = null;
   let usage: { inputTokens: number; outputTokens: number; totalTokens: number } | null = null;
   try {
     const env = getAiEnv();
@@ -305,11 +306,11 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     const resumeEvidence = new Map(resumeSources.map(item => [item.id, item.text]));
     const profileEvidence = new Map([...resumeSources, ...linkedinSources].map(item => [item.id, item.text]));
     const payload = JSON.stringify({ resumeSources, linkedinSources, selectedVacancy: redact(input.target).slice(0, 7000), matchedSkills: input.matchedSkills, missingSkills: input.missingSkills, funnel: { total: input.funnel.total, considered: input.funnel.considered ?? input.funnel.total, noResponse: input.funnel.noResponse, replied: input.funnel.replied, responseRate: input.funnel.responseRate, priorities: input.funnel.recommendations } });
-    inputHash = createHash("sha256").update(`${env.OPENAI_MODEL}:hr-agent-v8:${language}:${input.draftLanguage}:${payload}`).digest("hex");
+    inputHash = createHash("sha256").update(`${env.OPENAI_MODEL}:hr-agent-v9:${language}:${input.draftLanguage}:${payload}`).digest("hex");
     stage = "cache";
     const cached = explanationCache.get(inputHash);
     if (cached && cached.expiresAt > Date.now()) {
-      console.info("hr-agent-ai", { requestedModel, actualModel: cached.value.model, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v8", assetCount: 1, cacheHit: true, fallback: false });
+      console.info("hr-agent-ai", { requestedModel, actualModel: cached.value.model, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v9", assetCount: 1, cacheHit: true, fallback: false });
       return cached.value;
     }
     const failed = explanationFailures.get(inputHash);
@@ -332,7 +333,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     stage = "validation";
     const result = aiSchema.parse(completion.choices[0]?.message.parsed);
     let rejectedParts = 0;
-    validation = { recommendations: result.recommendations.length, acceptedRecommendations: 0, drafts: result.tailored.experienceBullets.length + 3, acceptedDrafts: 0, badEvidence: 0, unsupportedFacts: 0, unsupportedVocabulary: 0, wrongLanguage: 0, invalidPitch: 0 };
+    validation = { recommendations: result.recommendations.length, acceptedRecommendations: 0, drafts: result.tailored.experienceBullets.length + 3, acceptedDrafts: 0, badEvidence: 0, unsupportedFacts: 0, unsupportedVocabulary: 0, wrongLanguage: 0, invalidPitch: 0, termHashes: [] };
     result.recommendations = result.recommendations.filter(item => {
       const evidence = profileEvidence.get(item.evidence);
       const valid = !!evidence && normalizeQuote(evidence).length > 0;
@@ -362,7 +363,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
         else if (message === "Unsupported draft facts") validation!.unsupportedFacts++;
         else if (message === "Wrong draft language") validation!.wrongLanguage++;
         else if (message.includes("pitch")) validation!.invalidPitch++;
-        else validation!.unsupportedVocabulary++;
+        else { validation!.unsupportedVocabulary++; if (error && typeof error === "object" && "termHashes" in error && Array.isArray(error.termHashes)) validation!.termHashes.push(...error.termHashes.filter((value): value is string => typeof value === "string" && /^[a-f0-9]{16}$/.test(value))); }
         return { text: "", evidence: [] };
       }
     };
@@ -376,7 +377,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
     if (explanationCache.size >= 40) explanationCache.delete(explanationCache.keys().next().value!);
     explanationCache.set(inputHash, { value, expiresAt: Date.now() + 30 * 60_000 });
     explanationFailures.delete(inputHash);
-    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v8", assetCount: 1, stage, finishReason, usage, validation, rejectedParts, cacheHit: false, fallback: false });
+    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: true, inputHash, promptVersion: "hr-agent-v9", assetCount: 1, stage, finishReason, usage, validation, rejectedParts, cacheHit: false, fallback: false });
     return value;
   } catch (error) {
     const code = aiErrorCode(error, stage);
@@ -384,7 +385,7 @@ async function explain(language: HrAgentLanguage, input: { resume: string; linke
       if (explanationFailures.size >= 40) explanationFailures.delete(explanationFailures.keys().next().value!);
       explanationFailures.set(inputHash, { code, expiresAt: Date.now() + 30_000 });
     }
-    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: false, inputHash, promptVersion: "hr-agent-v8", assetCount: 1, stage, finishReason: code === "output_truncated" ? "length" : finishReason, usage, validation, errorCode: code, cacheHit, fallback: true });
+    console.info("hr-agent-ai", { requestedModel, actualModel, duration: Date.now() - start, success: false, inputHash, promptVersion: "hr-agent-v9", assetCount: 1, stage, finishReason: code === "output_truncated" ? "length" : finishReason, usage, validation, errorCode: code, cacheHit, fallback: true });
     throw new HrAiError(code);
   }
 }
