@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ResumeBuilderData } from "../resume-builder/types";
 
-export const HR_TAILOR_VERSION = "hr-tailor-v1";
+export const HR_TAILOR_VERSION = "hr-tailor-v2";
 const selection = {
   selectedVacancyId: z.string().uuid().optional(), externalVacancyText: z.string().trim().min(40).max(20_000).optional(),
   resumeId: z.string().uuid().optional(), resumeBuilderDocumentId: z.string().uuid().optional(), language: z.enum(["uk", "en"]).default("uk"),
