@@ -768,3 +768,16 @@ export const hrJobAnalyses = pgTable("hr_job_analyses", {
   analysis: jsonb("analysis").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => [uniqueIndex("hr_job_analyses_owner_hash_uq").on(table.ownerKey, table.inputHash)]);
+
+export const hrResumeTailorPreviews = pgTable("hr_resume_tailor_previews", {
+  id: uuid("id").primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  inputHash: text("input_hash").notNull(),
+  sourceDocumentId: uuid("source_document_id").references(() => resumeBuilderDocuments.id, { onDelete: "set null" }),
+  preview: jsonb("preview").notNull(),
+  savedDocumentId: uuid("saved_document_id").references(() => resumeBuilderDocuments.id, { onDelete: "set null" }),
+  savedVersionId: uuid("saved_version_id").references(() => resumeBuilderVersions.id, { onDelete: "set null" }),
+  appliedItemIds: jsonb("applied_item_ids"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("hr_resume_tailor_previews_owner_hash_idx").on(table.ownerKey, table.inputHash, table.expiresAt)]);

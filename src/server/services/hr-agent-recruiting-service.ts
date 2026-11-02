@@ -69,7 +69,7 @@ function rememberFailure(key: string, error: HrRecruitingError) {
   if (failureCache.size >= 50) failureCache.delete(failureCache.keys().next().value!);
   failureCache.set(key, { code: error.code, expiresAt: Date.now() + 30_000 });
 }
-async function callModel<T extends z.ZodType>(schema: T, name: string, instructions: string, payload: unknown, inputHash: string) {
+export async function callModel<T extends z.ZodType>(schema: T, name: string, instructions: string, payload: unknown, inputHash: string, promptVersion = HR_RECRUITING_VERSION) {
   const env = getConfig();
   const start = Date.now();
   const client = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: Math.min(env.OPENAI_TIMEOUT_MS, 20_000), maxRetries: 0 });
@@ -81,11 +81,11 @@ async function callModel<T extends z.ZodType>(schema: T, name: string, instructi
     if (completion.choices[0]?.finish_reason === "length") throw new HrRecruitingError("validation");
     const result = schema.safeParse(completion.choices[0]?.message.parsed);
     if (!result.success) throw new HrRecruitingError("validation", result.error.issues.some(issue => issue.path.some(part => /source/i.test(String(part)))) ? "source_ids" : "schema");
-    console.info("hr-recruiting-ai", { pipeline: name, requestedModel: env.OPENAI_MODEL, actualModel: completion.model, durationMs: Date.now() - start, success: true, stage: "provider", inputHash, promptVersion: HR_RECRUITING_VERSION, inputTokens: completion.usage?.prompt_tokens, outputTokens: completion.usage?.completion_tokens });
+    console.info("hr-recruiting-ai", { pipeline: name, requestedModel: env.OPENAI_MODEL, actualModel: completion.model, durationMs: Date.now() - start, success: true, stage: "provider", inputHash, promptVersion, inputTokens: completion.usage?.prompt_tokens, outputTokens: completion.usage?.completion_tokens });
     return { result: result.data as z.infer<T>, model: completion.model };
   } catch (error) {
     const safe = providerError(error);
-    console.info("hr-recruiting-ai", { pipeline: name, requestedModel: env.OPENAI_MODEL, actualModel: null, durationMs: Date.now() - start, success: false, errorCode: safe.code, validationReason: safe.validationReason ?? null, inputHash, promptVersion: HR_RECRUITING_VERSION });
+    console.info("hr-recruiting-ai", { pipeline: name, requestedModel: env.OPENAI_MODEL, actualModel: null, durationMs: Date.now() - start, success: false, errorCode: safe.code, validationReason: safe.validationReason ?? null, inputHash, promptVersion });
     throw safe;
   }
 }

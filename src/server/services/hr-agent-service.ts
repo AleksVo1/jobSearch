@@ -186,7 +186,7 @@ async function loadContext(language: HrAgentLanguage, selectedBuilderId?: string
     appliedVacancyIds: applicationResult.status === "fulfilled" ? applicationResult.value.map((item) => item.vacancyId) : [], warnings,
   };
   if (applicationResult.status === "rejected") context.applications.recommendations = [t("Трекер відгуків недоступний: показники воронки не розраховано. Повторіть завантаження після відновлення джерела.")];
-  return { context, builderData: selectedBuilderData };
+  return { context, builderData: selectedBuilderData, builderRecord: context.resume?.source === "builder" ? builder : null };
 }
 
 export async function getHrAgentContext(language: HrAgentLanguage = "uk", selectedBuilderId?: string, selectedResumeId?: string) {
