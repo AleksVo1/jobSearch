@@ -112,6 +112,7 @@ assert.throws(() => validateHrAgentDraft({ text: "Selenium expert", evidence: [b
 assert.throws(() => validateHrAgentDraft({ text: "SQL", evidence: ["invented source"] }, builderData.summary));
 
 const context = await getHrAgentContext();
+const originalPayload = vacancy.sourcePayload;vacancy.sourcePayload={kind:"manual_application"};assert.equal((await getHrAgentContext()).vacancies[0].source,"manual","A manually entered job must not be presented as a Jooble import");vacancy.sourcePayload=originalPayload;
 assert.equal(context.resume.builderDocumentId, "builder");
 assert.equal(context.builderResumes.length, 2);
 assert.equal(context.builderResumes[1].title, "Automation draft");

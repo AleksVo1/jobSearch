@@ -1,6 +1,7 @@
 export type HrAgentLanguage = "en" | "uk";
 
 const english: Record<string, string> = {
+  "Додано вручну": "Manually added",
   "Оберіть вакансію, відділіть обов’язкові вимоги від припущень і підготуйте конкретну відповідь на основі реальних робочих кейсів.": "Choose a job, separate mandatory requirements from assumptions, and prepare a concrete answer based on real work cases.",
   "1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.": "1. Check your selected resume in section 02. LinkedIn can be added separately.",
   "2. Оберіть вакансію або вставте її повний опис у блоці 03.": "2. Select a saved job or paste its full description in section 03.",

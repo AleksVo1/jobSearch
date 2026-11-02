@@ -181,7 +181,7 @@ async function loadContext(language: HrAgentLanguage, selectedBuilderId?: string
     ai: getHrAgentAiConfiguration(),
     builderResumes: builderResult.status === "fulfilled" ? builderResult.value.documents.map(item => ({ id: item.id, title: item.title })) : [],
     resume,
-    vacancies: vacancyResult.status === "fulfilled" ? vacancyResult.value.map((vacancy) => ({ id: vacancy.id, title: vacancy.title, companyName: vacancy.companyName, description: vacancy.description, source: vacancy.source, url: vacancy.vacancyUrl, publishedAt: vacancy.publishedAt?.toISOString() ?? null })) : [],
+    vacancies: vacancyResult.status === "fulfilled" ? vacancyResult.value.map((vacancy) => ({ id: vacancy.id, title: vacancy.title, companyName: vacancy.companyName, description: vacancy.description, source: vacancy.sourcePayload && typeof vacancy.sourcePayload === "object" && "kind" in vacancy.sourcePayload && vacancy.sourcePayload.kind === "manual_application" ? "manual" : vacancy.source, url: vacancy.vacancyUrl, publishedAt: vacancy.publishedAt?.toISOString() ?? null })) : [],
     applications: funnel(applicationResult.status === "fulfilled" ? applicationResult.value : [], language),
     appliedVacancyIds: applicationResult.status === "fulfilled" ? applicationResult.value.map((item) => item.vacancyId) : [], warnings,
   };
