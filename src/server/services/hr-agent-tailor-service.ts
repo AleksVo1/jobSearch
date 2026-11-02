@@ -88,16 +88,19 @@ export async function generateHrTailorPreview(input: HrTailorInput) {
 
     const validate = (result: { items: { id: string; text: string; sourceIds: string[] }[] }): HrTailorItem[] => {
       if (result.items.length !== groups.length || new Set(result.items.map(item => item.id)).size !== groups.length) throw new HrTailorError("validation");
-      return groups.map(group => {
+      const validated = groups.map(group => {
         const generated = result.items.find(item => item.id === group.id);
         if (!generated || !generated.sourceIds.length) throw new HrTailorError("validation");
         const evidence = [...new Set(generated.sourceIds)].map(id => { const source = group.sources.find(source => source.id === id); if (!source) throw new HrTailorError("validation"); return { id, quote: source.text, caseId: source.caseId }; });
         const after = group.kind === "bullet" ? normalizeExperienceBullet(generated.text) : generated.text.trim();
         if (!after || after.length > (group.kind === "bullet" ? 500 : 1800)) throw new HrTailorError("validation");
         const facts = evidence.map(item => item.quote).join("\n");
-        validateHrPrescreenProse(after, "short"); validateHrCaseAnswer(after, facts); validateHrTailorClaims(after, facts); validateHrTailorLanguage(after, input.draftLanguage);
+        validateHrPrescreenProse(after, "short"); validateHrCaseAnswer(after, facts); validateHrTailorClaims(after, facts);
         return { id: group.id, kind: group.kind, experienceId: group.kind === "bullet" ? job.id : null, bulletIndex: group.bulletIndex, before: group.before, after, evidence };
       });
+      // Validate every item’s facts before a language issue can trigger a repair.
+      validated.forEach(item => validateHrTailorLanguage(item.after, input.draftLanguage));
+      return validated;
     };
     model = response.model;
     let items: HrTailorItem[];
