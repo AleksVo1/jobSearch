@@ -87,7 +87,7 @@ assert.equal((await itemRoute.PATCH(new Request(base, { method: "PATCH", body: J
 assert.equal((await itemRoute.PATCH(new Request(base, { method: "PATCH", body: JSON.stringify({ title: "A revised actual case title" }) }), context(ownId))).status, 200);
 assert.equal((await itemRoute.PATCH(new Request(base, { method: "PATCH", body: JSON.stringify({ title: "Unknown case title" }) }), context(foreignId))).status, 404);
 assert.equal((await itemRoute.DELETE(new Request(base, { method: "DELETE" }), context("bad-id"))).status, 400);
-assert.equal((await itemRoute.DELETE(new Request(base, { method: "DELETE" }), context(generatedId))).status, 200);
+assert.equal((await itemRoute.DELETE(new Request(base, { method: "DELETE", body: "" }), context(generatedId))).status, 200, "Vercel can expose an empty DELETE body as a stream");
 assert.equal((await itemRoute.DELETE(new Request(base, { method: "DELETE" }), context(generatedId))).status, 404);
 const failureRoutes = load("../src/app/api/hr-agent/cases/route.ts", { ...routeMocks, "@/server/services/hr-agent-case-service": { ...service, listHrUserCases: async () => { throw Error("PRIVATE_DATABASE_FAILURE"); } } });
 const safeFailure = await failureRoutes.GET(new Request(base + "?language=en"));

@@ -17,7 +17,7 @@ function isEnglish(request: Request, body?: unknown) {
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
-async function readBody(request: Request) {
+async function readBody(request: Request, allowEmpty = false) {
   if (Number(request.headers.get("content-length")) > CASE_REQUEST_MAX_BYTES) throw new Error("BODY_TOO_LARGE");
   if (!request.body) return null;
   const reader = request.body.getReader();
@@ -35,7 +35,9 @@ async function readBody(request: Request) {
   const bytes = new Uint8Array(size);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return JSON.parse(new TextDecoder().decode(bytes));
+  const text = new TextDecoder().decode(bytes);
+  if (allowEmpty && text.trim() === "") return {};
+  return JSON.parse(text);
 }
 function badBody(request: Request, error: unknown) {
   const oversized = error instanceof Error && error.message === "BODY_TOO_LARGE";
@@ -63,7 +65,7 @@ export async function DELETE(request: Request, context: RouteContext) {
   if (!id.success) return json({ error: isEnglish(request) ? "Invalid case ID." : "Некоректний ID кейсу." }, 400);
   let body: unknown = {};
   if (request.body) {
-    try { body = await readBody(request); } catch (error) { return badBody(request, error); }
+    try { body = await readBody(request, true); } catch (error) { return badBody(request, error); }
     if (!deleteSchema.safeParse(body).success) return json({ error: isEnglish(request, body) ? "Invalid request." : "Некоректний запит." }, 400);
   }
   try {
