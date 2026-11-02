@@ -23,18 +23,25 @@ const vocabulary: [string, string[]][] = [
   ["Bug reports", ["bug reports", "bug report", "bug reporting", "звітів про помилки", "звіти про помилки", "баг-репорти"]],
 ];
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export function auditSkillMention(text: string, skill: string) {
+function negatedBefore(text: string, offset: number) {
+  const before = text.slice(Math.max(0, offset - 70), offset).split(/[.!?;\n]/).at(-1) ?? "";
+  return /(?:\b(?:without|no|not|never)\b|(?:^|\s)(?:не|без))\s+(?!(?:only|лише)\b)(?:[\p{L}-]+\s+){0,5}$/iu.test(before);
+}
+function auditSkillPosition(text: string, skill: string) {
   const aliases = vocabulary.find(([label]) => label === skill)?.[1] ?? [skill];
-  return aliases.some(alias => {
+  let first = Infinity;
+  for (const alias of aliases) {
     const expression = new RegExp(`(?:^|[^\\p{L}\\p{N}])(${escape(alias).replace(/\s+/g, "\\s+")})(?=$|[^\\p{L}\\p{N}])`, "giu");
-    return [...text.matchAll(expression)].some(match => {
+    for (const match of text.matchAll(expression)) {
       const offset = match.index! + match[0].length - match[1].length;
-      const before = text.slice(Math.max(0, offset - 70), offset).split(/[.!?;\n]/).at(-1) ?? "";
       const after = text.slice(offset + match[1].length, offset + match[1].length + 50);
-      return !/(?:\b(?:without|no|not|never)\b|(?:^|\s)(?:не|без))\s+(?!(?:only|лише)\b)(?:[\p{L}-]+\s+){0,5}$/iu.test(before)
-        && !/^\s+(?:(?:was|is|were)\s+)?(?:not (?:used|required)|не (?:використов|застосов|потріб))\p{L}*/iu.test(after);
-    });
-  });
+      if (!negatedBefore(text, offset) && !/^\s+(?:(?:was|is|were)\s+)?(?:not (?:used|required)|не (?:використов|застосов|потріб))\p{L}*/iu.test(after)) { first = Math.min(first, offset); break; }
+    }
+  }
+  return first;
+}
+export function auditSkillMention(text: string, skill: string) {
+  return Number.isFinite(auditSkillPosition(text, skill));
 }
 export const auditSkills = (text: string) => vocabulary.filter(([label]) => auditSkillMention(text, label)).map(([label]) => label);
 export type AuditSection = "intro" | "summary" | "skills" | "experience" | "education" | "other";
@@ -60,7 +67,7 @@ const actionPattern = /^(?:(?:I|я)\s+)?(?:used|use|using|delivered|deliver|exec
 const resultPattern = /\b(?:reduc\w*|improv\w*|prevent\w*|sav\w*|enabled|resolved|matched|caught|before release|before deployment)\b|зменш\p{L}*|скорот\p{L}*|покращ\p{L}*|запобіг\p{L}*|заощад\p{L}*|до релізу|перед релізом|збіг\p{L}*|усун\p{L}*/iu;
 const quantifiedPattern = /\d+(?:[.,]\d+)?\s*(?:%|percent\b|відсот\p{L}*|hours?\b|minutes?\b|days?\b|seconds?\b|годин\p{L}*|хвилин\p{L}*|секунд\p{L}*|дн(?:і|ів)|test cases?\b|tests?\b|bugs?\b|defects?\b|тест\p{L}*|дефект\p{L}*)/iu;
 export function inspectAuditBullet(text: string, line: number): AuditBullet {
-  return { text, line, action: actionPattern.test(text), tool: auditSkills(text).some(skill => !["Regression testing", "Functional testing", "Mobile testing", "Test cases", "Bug reports", "Scrum", "Agile"].includes(skill)), result: resultPattern.test(text), quantified: quantifiedPattern.test(text) };
+  return { text, line, action: actionPattern.test(text), tool: auditSkills(text).some(skill => !["Regression testing", "Functional testing", "Mobile testing", "Test cases", "Bug reports", "Scrum", "Agile"].includes(skill)), result: [...text.matchAll(new RegExp(resultPattern.source, "giu"))].some(match => !negatedBefore(text, match.index!)), quantified: quantifiedPattern.test(text) };
 }
 export function parseAuditResume(text: string) {
   const lines: AuditLine[] = [];
@@ -108,7 +115,7 @@ export interface HrResumeAudit {
 export function buildHrResumeAudit(input: { text: string; builderData?: ResumeBuilderData | null; language: "uk" | "en"; resume: HrResumeAudit["resume"]; vacancy: HrResumeAudit["vacancy"]; description: string; cases: HrUserCase[]; inputHash: string }): HrResumeAudit {
   const parsed = parseAuditResume(input.text);
   const jobSources: HrSource[] = input.description.split(/\r?\n/).map((text, i) => ({ id: `job_${i}`, text: text.trim() })).filter(item => item.text);
-  const jobSkills = [...new Set(jobSources.flatMap(source => auditSkills(source.text).sort((a, b) => source.text.toLowerCase().indexOf(a.toLowerCase()) - source.text.toLowerCase().indexOf(b.toLowerCase()))))];
+  const jobSkills = [...new Set(jobSources.flatMap(source => auditSkills(source.text).sort((a, b) => auditSkillPosition(source.text, a) - auditSkillPosition(source.text, b))))];
   const summaryLines = parsed.lines.filter(line => line.section === "summary" && !line.heading);
   const summary = summaryLines.map(line => line.text).join("\n");
   const content = parsed.lines.filter(line => !line.heading);

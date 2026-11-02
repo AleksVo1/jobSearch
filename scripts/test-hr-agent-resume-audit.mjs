@@ -48,6 +48,9 @@ assert.equal(audit.impact.complete, 2); assert.equal(audit.impact.quantified, 1)
 assert.equal(audit.top.titleFound, true); assert.equal(audit.top.yearsEvidence, "3 years of experience");
 assert.equal(audit.top.prioritySkills[0].skill, "SQL");
 assert.equal(audit.top.prioritySkills[1].skill, "API");
+const translatedOrder = buildHrResumeAudit({ ...input, description: "Вимоги\nSQL, регресійне тестування, Jira" });
+assert.deepEqual([...translatedOrder.top.prioritySkills.map(x => x.skill)], ["SQL", "Regression testing", "Jira"]);
+assert(!inspectAuditBullet("Tested API with Postman without reducing defect rates by 25%.", 1).result);
 const unknown = buildHrResumeAudit({ ...input, text: "QA Engineer\nSQL, API, Postman\nI work with product teams." });
 assert.equal(unknown.impact.ratio, null);
 assert.equal(unknown.skills.find(x => x.skill === "Jira").status, "unresolved");
