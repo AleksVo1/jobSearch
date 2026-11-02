@@ -240,7 +240,7 @@ export function HrAgentWorkspace() {
         <option value="en">English</option><option value="uk">Українська</option>
       </select><span className="font-normal text-slate-500">{t("Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.")}</span>
     </label>
-    <HrRecruitingWorkspace resume={context?.resume || null} selectedVacancyId={vacancyId || undefined} externalVacancyText={vacancyId ? undefined : externalText} draftLanguage={draftLanguage} aiConfigured={context?.ai?.configured === true} loading={loading || contextLanguage !== language || contextSelection !== resumeBuilderDocumentId} />
+    <HrRecruitingWorkspace resume={context?.resume || null} selectedVacancyId={vacancyId || undefined} externalVacancyText={vacancyId ? undefined : externalText} draftLanguage={draftLanguage} aiConfigured={context?.ai?.configured === true} loading={loading || contextLanguage !== language || contextSelection !== resumeBuilderDocumentId} onRecorded={() => { void load(); }} />
     <details className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4">
       <summary className="cursor-pointer font-semibold text-slate-700">{t("Додаткові інструменти: LinkedIn, огляд навичок і самопрезентація")}</summary>
       <div className="mt-5 space-y-5">

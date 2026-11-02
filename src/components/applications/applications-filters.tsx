@@ -25,6 +25,7 @@ const statusOptions: CustomSelectOption[] = [
 
 const sourceOptions: CustomSelectOption[] = [
   { value: "all", label: "All sources" },
+  { value: "manual", label: "Manually added" },
   { value: "djinni", label: "Djinni" },
   { value: "dou", label: "DOU" },
   { value: "jooble", label: "Jooble" },

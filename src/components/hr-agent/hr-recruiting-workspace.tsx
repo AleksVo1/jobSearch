@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { HrSubmissionPanel, type SavedTailoredCopy } from "./hr-submission-panel";
 import { HrTailorPanel } from "./hr-tailor-panel";
 import { HrResumeAuditPanel } from "./hr-resume-audit";
 import { CopyIcon, LoaderCircleIcon, PlusIcon } from "lucide-react";
@@ -38,11 +39,13 @@ function AnswerText({ title, text, language }: { title: string; text: string; la
   return <div className="min-w-0 space-y-3 rounded-xl border bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{title}</h4><Button variant="outline" size="sm" disabled={!text.trim()} onClick={async () => { try { await navigator.clipboard.writeText(text); setNotice(language === "uk" ? "Скопійовано" : "Copied"); } catch { setNotice(language === "uk" ? "Виділіть і скопіюйте текст вручну." : "Select and copy the text manually."); } }}><CopyIcon />{language === "uk" ? "Копіювати" : "Copy"}</Button></div><p className="whitespace-pre-wrap text-sm leading-7 text-slate-700 [overflow-wrap:anywhere]">{text}</p>{notice && <p role="status" className="text-xs text-slate-500">{notice}</p>}</div>;
 }
 
-export function HrRecruitingWorkspace({ resume, selectedVacancyId, externalVacancyText, draftLanguage, aiConfigured, loading }: {
-  resume: HrAgentContext["resume"]; selectedVacancyId?: string; externalVacancyText?: string; draftLanguage: HrAgentLanguage; aiConfigured: boolean; loading: boolean;
+export function HrRecruitingWorkspace({ resume, selectedVacancyId, externalVacancyText, draftLanguage, aiConfigured, loading, onRecorded }: {
+  resume: HrAgentContext["resume"]; selectedVacancyId?: string; externalVacancyText?: string; draftLanguage: HrAgentLanguage; aiConfigured: boolean; loading: boolean; onRecorded?: () => void;
 }) {
   const { language } = useLanguage();
   const t = (uk: string, en: string) => language === "en" ? en : uk;
+  const [savedCopy, setSavedCopy] = useState<{ key: string; value: SavedTailoredCopy } | null>(null);
+  const copyKey = JSON.stringify([selectedVacancyId, selectedVacancyId ? "" : externalVacancyText?.trim(), resume?.id, resume?.source, resume?.updatedAt]);
   const [step, setStep] = useState(0);
   const [cases, setCases] = useState<HrUserCase[]>([]);
   const caseRevision = useRef(0);
@@ -130,12 +133,12 @@ export function HrRecruitingWorkspace({ resume, selectedVacancyId, externalVacan
   return <section aria-label={t("Робота з вакансією", "Job workspace")} className="space-y-5 rounded-2xl border border-blue-200 bg-blue-50/40 p-4 sm:p-6">
     <header className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wider text-blue-700">{t("Від вимог до конкретної відповіді", "From requirements to a concrete answer")}</p><h2 className="text-xl font-semibold text-slate-900">{t("Робота з вакансією", "Job workspace")}</h2><p className="max-w-3xl text-sm leading-6 text-slate-600">{t("Використовуємо вакансію з блоку 03 і вибране резюме. Спочатку відділяємо вимоги від припущень, потім будуємо відповідь на вашому реальному кейсі.", "Uses the job in section 03 and your selected resume. Separate requirements from assumptions, then build an answer from your real experience.")}</p></header>
     <p className="text-xs leading-5 text-slate-500">{t("Рентген передає AI вакансію й вибране резюме. Для відповіді також передаються потрібні збережені кейси. Збереження історій працює без AI.", "Job X-Ray sends the job and selected resume to AI. Answer generation also sends the relevant saved cases. Saving stories works without AI.")}</p>
-    <div role="tablist" aria-label={t("Кроки роботи з вакансією", "Job workspace steps")} className="flex flex-wrap gap-2">{[{ index: 0, label: t("1 · Рентген вакансії", "1 · Job X-Ray") }, { index: 3, label: t("2 · Аудит резюме", "2 · Resume audit") }, { index: 4, label: t("3 · Адаптація резюме", "3 · Resume tailoring") }, { index: 1, label: t("4 · Банк кейсів", "4 · Case bank") }, { index: 2, label: t("5 · Пре-скринінг", "5 · Pre-screening") }].map(({ label, index }) => <Button key={index} role="tab" id={`recruiting-tab-${index}`} aria-controls={`recruiting-panel-${index}`} aria-selected={step === index} variant={step === index ? "default" : "outline"} onClick={() => { setStep(index); setError(""); setNotice(""); }}>{label}{index === 1 && casesLoaded ? ` (${cases.length})` : ""}</Button>)}</div>
+    <div role="tablist" aria-label={t("Кроки роботи з вакансією", "Job workspace steps")} className="flex flex-wrap gap-2">{[{ index: 0, label: t("1 · Рентген вакансії", "1 · Job X-Ray") }, { index: 3, label: t("2 · Аудит резюме", "2 · Resume audit") }, { index: 4, label: t("3 · Адаптація резюме", "3 · Resume tailoring") }, { index: 1, label: t("4 · Банк кейсів", "4 · Case bank") }, { index: 2, label: t("5 · Пре-скринінг", "5 · Pre-screening") }, { index: 5, label: t("6 · Відгук у трекер", "6 · Record submission") }].map(({ label, index }) => <Button key={index} role="tab" id={`recruiting-tab-${index}`} aria-controls={`recruiting-panel-${index}`} aria-selected={step === index} variant={step === index ? "default" : "outline"} onClick={() => { setStep(index); setError(""); setNotice(""); }}>{label}{index === 1 && casesLoaded ? ` (${cases.length})` : ""}</Button>)}</div>
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
     {casesError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><p>{casesError}</p><Button variant="outline" size="sm" onClick={loadCases}>{t("Повторити завантаження кейсів", "Reload cases")}</Button></div>}
-    <div role="tabpanel" id={`recruiting-panel-${step}`} aria-labelledby={`recruiting-tab-${step}`} className="space-y-4">
-      {step === 4 && <HrTailorPanel input={jobInput} sourceKey={JSON.stringify([sourceKey, cases.map(item => [item.id, item.updatedAt])])} ready={hasJob && !!resume} loading={loading || !!busy} aiConfigured={aiConfigured} cases={cases} draftLanguage={draftLanguage} />}
+    {step !== 5 && <div role="tabpanel" id={`recruiting-panel-${step}`} aria-labelledby={`recruiting-tab-${step}`} className="space-y-4">
+      {step === 4 && <HrTailorPanel input={jobInput} sourceKey={JSON.stringify([sourceKey, cases.map(item => [item.id, item.updatedAt])])} ready={hasJob && !!resume} loading={loading || !!busy} aiConfigured={aiConfigured} cases={cases} draftLanguage={draftLanguage} onSaved={value => setSavedCopy({ key: copyKey, value })} onTrack={() => setStep(5)} />}
       {step === 3 && <HrResumeAuditPanel input={jobInput} sourceKey={JSON.stringify([sourceKey, cases.map(item => [item.id, item.updatedAt])])} ready={hasJob && !!resume} loading={loading || !!busy} />}
       {step === 0 && <>
         {!aiConfigured && <p className="text-sm text-amber-900">{t("Для Рентгену потрібне налаштоване AI. Банк кейсів працює без AI.", "Job X-Ray requires configured AI. The case bank works without AI.")}</p>}
@@ -179,9 +182,11 @@ export function HrRecruitingWorkspace({ resume, selectedVacancyId, externalVacan
         {answer?.status === "ready" && <>
           <div className="grid min-w-0 gap-4 lg:grid-cols-2"><AnswerText title={t("Коротка відповідь", "Short answer")} text={answer.shortAnswer} language={language} /><AnswerText title={t("Розгорнута відповідь", "Detailed answer")} text={answer.longAnswer} language={language} /></div>
           <details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer text-sm font-semibold">{t("Звідки взято факти", "Where the facts came from")}</summary><div className="mt-3 space-y-3">{answer.evidence.map((item, i) => <div key={i}><p className="text-xs font-medium">{cases.find(value => value.id === item.caseId)?.title || t("Збережений кейс", "Saved case")} · {item.field === "situation" ? t("Ситуація", "Situation") : item.field === "action" ? t("Моя дія", "My action") : t("Результат", "Result")}</p><EvidenceQuote label={t("Оригінал", "Original")} text={item.quote} /></div>)}</div></details>
+          <Button variant="outline" onClick={() => setStep(5)}>{t("Зафіксувати фінальну відповідь у трекері", "Record the final answer in tracker")}</Button>
           <p className="text-xs leading-5 text-slate-500">{t("Перевірте, що відповідь точно описує вашу роль. Збережені кейси та резюме автоматично не змінюються.", "Check that the answer accurately describes your own contribution. Saved cases and your resume are not changed automatically.")}</p>
         </>}
       </>}
-    </div>
+    </div>}
+    <div role="tabpanel" id="recruiting-panel-5" aria-labelledby="recruiting-tab-5" hidden={step !== 5}><HrSubmissionPanel key={copyKey} resume={resume} selectedVacancyId={selectedVacancyId} externalVacancyText={externalVacancyText} language={language} tailored={savedCopy?.key === copyKey ? savedCopy.value : null} answer={answer} onRecorded={onRecorded} /></div>
   </section>;
 }

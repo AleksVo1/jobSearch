@@ -24,16 +24,16 @@ export interface ApplicationButtonState {
 }
 
 function toDateInputValue(value: Date) {
-  return value.toISOString().slice(0, 10);
+  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 function toIsoDate(value: string) {
-  return new Date(`${value}T12:00:00.000Z`).toISOString();
+  return new Date(value.includes("T") ? value : `${value}T12:00:00.000Z`).toISOString();
 }
 
 function buildInitialFormState(application?: ApplicationButtonState | null) {
   return {
-    applicationDate: application?.applicationDate.slice(0, 10) ?? toDateInputValue(new Date()),
+    applicationDate: application?.applicationDate ? toDateInputValue(new Date(application.applicationDate)) : toDateInputValue(new Date()),
     responseStatus: application?.responseStatus ?? "no_response",
     responseDate: application?.responseDate?.slice(0, 10) ?? "",
     notes: application?.notes ?? "",
@@ -45,21 +45,27 @@ const statusOptions = applicationResponseStatuses.map((status) => ({
   label: getApplicationStatusLabel(status),
 }));
 
+function subscribeClient() { return () => {}; }
+
 export function ApplicationActionButton({
   vacancyId,
   application,
   className,
   tone = "default",
   editLabel = "Edit",
+  onChanged,
+  triggerLabel,
 }: {
   vacancyId: string;
   application?: ApplicationButtonState | null;
   className?: string;
   tone?: "default" | "inverted";
   editLabel?: string;
+  onChanged?: (kind: "saved" | "removed") => void;
+  triggerLabel?: string;
 }) {
   const router = useRouter();
-  const [isMounted, setIsMounted] = React.useState(false);
+  const isMounted = React.useSyncExternalStore(subscribeClient, () => true, () => false);
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isRemoving, setIsRemoving] = React.useState(false);
@@ -69,14 +75,12 @@ export function ApplicationActionButton({
   );
   const [formState, setFormState] = React.useState(() => buildInitialFormState(application));
 
-  React.useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  React.useEffect(() => {
+  const [previousApplication, setPreviousApplication] = React.useState(application ?? null);
+  if ((application ?? null) !== previousApplication) {
+    setPreviousApplication(application ?? null);
     setCurrentApplication(application ?? null);
     setFormState(buildInitialFormState(application));
-  }, [application]);
+  }
 
   const handleSave = async () => {
     setError(null);
@@ -90,7 +94,7 @@ export function ApplicationActionButton({
         },
         body: JSON.stringify({
           vacancyId,
-          applicationDate: toIsoDate(formState.applicationDate),
+          applicationDate: currentApplication && formState.applicationDate === toDateInputValue(new Date(currentApplication.applicationDate)) ? currentApplication.applicationDate : toIsoDate(formState.applicationDate),
           responseStatus: formState.responseStatus || undefined,
           responseDate: formState.responseDate ? toIsoDate(formState.responseDate) : null,
           notes: formState.notes || null,
@@ -126,6 +130,7 @@ export function ApplicationActionButton({
         notes: payload.application.notes,
       });
       setOpen(false);
+      onChanged?.("saved");
       router.refresh();
     } catch (requestError) {
       setError(
@@ -157,6 +162,7 @@ export function ApplicationActionButton({
       setCurrentApplication(null);
       setFormState(buildInitialFormState(null));
       setOpen(false);
+      onChanged?.("removed");
       router.refresh();
     } catch (requestError) {
       setError(
@@ -181,9 +187,9 @@ export function ApplicationActionButton({
       )}
     >
       <PencilLineIcon data-icon="inline-start" />
-      {editLabel === "Edit"
+      {triggerLabel ?? (editLabel === "Edit"
         ? "Applied"
-        : `Applied · ${format(new Date(currentApplication.applicationDate), "dd MMM yyyy")}`}
+        : `Applied · ${format(new Date(currentApplication.applicationDate), "dd MMM yyyy")}`)}
     </Button>
   ) : (
     <Button
@@ -225,7 +231,7 @@ export function ApplicationActionButton({
           <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Application Date</span>
             <input
-              type="date"
+              type="datetime-local"
               value={formState.applicationDate}
               onChange={(event) =>
                 setFormState((current) => ({

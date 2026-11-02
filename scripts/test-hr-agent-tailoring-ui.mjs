@@ -53,7 +53,7 @@ try{
  assert.equal(saveInputs.length,2);assert.deepEqual(saveInputs[0].itemIds,["summary"]);assert.equal(saveInputs[0].previewId,previewId);assert(!("after"in saveInputs[0]));
  assert.equal(await page.$eval('[data-testid="hr-tailor-panel"] a[href*="documentId"]',n=>n.getAttribute("href")),`/resume-builder?documentId=${savedId}`);
  await check('[data-testid="hr-tailor-panel"] fieldset input[type=checkbox]',2);
- assert(!(await page.$eval('[data-testid="hr-tailor-panel"]',n=>n.innerText)).includes("A separate draft has been saved."));
+ await page.waitForFunction(()=>!document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("A separate draft has been saved."));
  await page.evaluate(()=>localStorage.setItem("job-search-language","uk"));await page.reload({waitUntil:"networkidle0"});await selectContaining(jobId);await selectContaining(builderId);await click("3 · Адаптація резюме");await click("Завантажити пункти для адаптації");
  await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("Посада й компанія"));await check('[data-testid="hr-tailor-panel"] fieldset input[type=checkbox]');
  // The shared draft language is changed explicitly; interface language alone must not change it.

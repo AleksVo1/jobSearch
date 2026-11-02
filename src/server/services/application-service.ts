@@ -1,81 +1,90 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
-import type { ApplicationResponseStatus } from "@/features/applications/constants";
 import { getDb } from "@/lib/db";
 import { applications, savedVacancies, vacancies } from "@/lib/db/schema";
+import { ensureApplicationHistorySchema, upsertTrackedApplication, type TrackedApplicationInput } from "@/server/services/application-history-service";
 
 const DEFAULT_OWNER_KEY = "default";
 
-async function ensureApplicationsSchema() {
-  const db = getDb();
+let applicationsSchemaReady: Promise<void> | undefined;
+export async function ensureApplicationsSchema() {
+  if (!applicationsSchemaReady) applicationsSchemaReady = (async () => {
+    const db = getDb();
+    const existing = await db.execute(sql`SELECT to_regclass('public.applications') AS "existing"`);
+    const isNew = !(existing[0] as { existing: string | null } | undefined)?.existing;
 
-  await db.execute(sql`
-    DO $$
-    BEGIN
-      CREATE TYPE "public"."application_response_status" AS ENUM(
-        'no_response',
-        'recruiter_replied',
-        'screening',
-        'interview_scheduled',
-        'test_task',
-        'offer',
-        'rejected',
-        'withdrawn'
+    await db.execute(sql`
+      DO $$
+      BEGIN
+        CREATE TYPE "public"."application_response_status" AS ENUM(
+          'no_response',
+          'recruiter_replied',
+          'screening',
+          'interview_scheduled',
+          'test_task',
+          'offer',
+          'rejected',
+          'withdrawn'
+        );
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END
+      $$;
+    `);
+
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS "applications" (
+        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+        "owner_key" text DEFAULT 'default' NOT NULL,
+        "vacancy_id" uuid NOT NULL REFERENCES "vacancies"("id") ON DELETE cascade,
+        "application_date" timestamp with time zone DEFAULT now() NOT NULL,
+        "response_status" "public"."application_response_status" DEFAULT 'no_response' NOT NULL,
+        "response_date" timestamp with time zone,
+        "notes" text,
+        "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+        "updated_at" timestamp with time zone DEFAULT now() NOT NULL
       );
-    EXCEPTION
-      WHEN duplicate_object THEN NULL;
-    END
-    $$;
-  `);
+    `);
 
-  await db.execute(sql`
-    CREATE TABLE IF NOT EXISTS "applications" (
-      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      "owner_key" text DEFAULT 'default' NOT NULL,
-      "vacancy_id" uuid NOT NULL REFERENCES "vacancies"("id") ON DELETE cascade,
-      "application_date" timestamp with time zone DEFAULT now() NOT NULL,
-      "response_status" "public"."application_response_status" DEFAULT 'no_response' NOT NULL,
-      "response_date" timestamp with time zone,
-      "notes" text,
-      "created_at" timestamp with time zone DEFAULT now() NOT NULL,
-      "updated_at" timestamp with time zone DEFAULT now() NOT NULL
-    );
-  `);
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS "applications_owner_vacancy_uq"
+      ON "applications" USING btree ("owner_key","vacancy_id");
+    `);
 
-  await db.execute(sql`
-    CREATE UNIQUE INDEX IF NOT EXISTS "applications_owner_vacancy_uq"
-    ON "applications" USING btree ("owner_key","vacancy_id");
-  `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS "applications_owner_application_date_idx"
+      ON "applications" USING btree ("owner_key","application_date");
+    `);
 
-  await db.execute(sql`
-    CREATE INDEX IF NOT EXISTS "applications_owner_application_date_idx"
-    ON "applications" USING btree ("owner_key","application_date");
-  `);
+    await db.execute(sql`
+      CREATE INDEX IF NOT EXISTS "applications_owner_status_idx"
+      ON "applications" USING btree ("owner_key","response_status");
+    `);
 
-  await db.execute(sql`
-    CREATE INDEX IF NOT EXISTS "applications_owner_status_idx"
-    ON "applications" USING btree ("owner_key","response_status");
-  `);
-
-  await db.execute(sql`
-    INSERT INTO "applications" (
-      "owner_key",
-      "vacancy_id",
-      "application_date",
-      "response_status",
-      "created_at",
-      "updated_at"
-    )
-    SELECT
-      "owner_key",
-      "vacancy_id",
-      "created_at",
-      'no_response'::"public"."application_response_status",
-      "created_at",
-      "created_at"
-    FROM "saved_vacancies"
-    ON CONFLICT ("owner_key", "vacancy_id") DO NOTHING;
-  `);
+    const legacy = isNew ? await db.execute(sql`SELECT to_regclass('public.saved_vacancies') AS "existing"`) : [];
+    if ((legacy[0] as { existing: string | null } | undefined)?.existing) {
+    await db.execute(sql`
+      INSERT INTO "applications" (
+        "owner_key",
+        "vacancy_id",
+        "application_date",
+        "response_status",
+        "created_at",
+        "updated_at"
+      )
+      SELECT
+        "owner_key",
+        "vacancy_id",
+        "created_at",
+        'no_response'::"public"."application_response_status",
+        "created_at",
+        "created_at"
+      FROM "saved_vacancies"
+      ON CONFLICT ("owner_key", "vacancy_id") DO NOTHING;
+    `);
+    }
+  })().catch(error => { applicationsSchemaReady = undefined; throw error; });
+  await applicationsSchemaReady;
 }
 
 function getErrorChain(error: unknown) {
@@ -161,183 +170,20 @@ function buildFallbackApplication(
   };
 }
 
-async function upsertSavedVacancyFallback(
-  input: {
-    vacancyId: string;
-    applicationDate: Date;
-  },
-  ownerKey: string
-) {
-  const db = getDb();
-
-  try {
-    const [record] = await db
-      .insert(savedVacancies)
-      .values({
-        ownerKey,
-        vacancyId: input.vacancyId,
-        createdAt: input.applicationDate,
-      })
-      .onConflictDoNothing()
-      .returning();
-
-    if (record) {
-      return buildFallbackApplication(record);
-    }
-
-    const [existing] = await db
-      .select()
-      .from(savedVacancies)
-      .where(
-        and(
-          eq(savedVacancies.ownerKey, ownerKey),
-          eq(savedVacancies.vacancyId, input.vacancyId)
-        )
-      )
-      .limit(1);
-
-    return existing ? buildFallbackApplication(existing) : null;
-  } catch (error) {
-    if (isMissingSavedVacanciesTableError(error)) {
-      return null;
-    }
-
-    throw error;
-  }
-}
-
-export async function upsertApplication(
-  input: {
-    vacancyId: string;
-    applicationDate: Date;
-    responseStatus: ApplicationResponseStatus;
-    responseDate?: Date | null;
-    notes?: string | null;
-  },
-  ownerKey = DEFAULT_OWNER_KEY
-) {
-  const db = getDb();
-
-  try {
-    const [record] = await db
-      .insert(applications)
-      .values({
-        ownerKey,
-        vacancyId: input.vacancyId,
-        applicationDate: input.applicationDate,
-        responseStatus: input.responseStatus,
-        responseDate: input.responseDate ?? null,
-        notes: input.notes?.trim() ? input.notes.trim() : null,
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [applications.ownerKey, applications.vacancyId],
-        set: {
-          applicationDate: input.applicationDate,
-          responseStatus: input.responseStatus,
-          responseDate: input.responseDate ?? null,
-          notes: input.notes?.trim() ? input.notes.trim() : null,
-          updatedAt: new Date(),
-        },
-      })
-      .returning();
-
-    return record ?? null;
-  } catch (error) {
-    if (isMissingApplicationsTableError(error)) {
-      await ensureApplicationsSchema();
-
-      try {
-        const [record] = await db
-          .insert(applications)
-          .values({
-            ownerKey,
-            vacancyId: input.vacancyId,
-            applicationDate: input.applicationDate,
-            responseStatus: input.responseStatus,
-            responseDate: input.responseDate ?? null,
-            notes: input.notes?.trim() ? input.notes.trim() : null,
-            updatedAt: new Date(),
-          })
-          .onConflictDoUpdate({
-            target: [applications.ownerKey, applications.vacancyId],
-            set: {
-              applicationDate: input.applicationDate,
-              responseStatus: input.responseStatus,
-              responseDate: input.responseDate ?? null,
-              notes: input.notes?.trim() ? input.notes.trim() : null,
-              updatedAt: new Date(),
-            },
-          })
-          .returning();
-
-        return record ?? null;
-      } catch (schemaError) {
-        if (isMissingApplicationsTableError(schemaError)) {
-          return upsertSavedVacancyFallback(input, ownerKey);
-        }
-
-        throw schemaError;
-      }
-    }
-
-    throw error;
-  }
+export async function upsertApplication(input: TrackedApplicationInput, ownerKey = DEFAULT_OWNER_KEY) {
+  await ensureApplicationsSchema();
+  await ensureApplicationHistorySchema();
+  return getDb().transaction(tx => upsertTrackedApplication(tx, input, ownerKey));
 }
 
 export async function removeApplication(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
-  const db = getDb();
-
-  try {
-    await db
-      .delete(applications)
-      .where(
-        and(
-          eq(applications.ownerKey, ownerKey),
-          eq(applications.vacancyId, vacancyId)
-        )
-      );
-  } catch (error) {
-    if (isMissingApplicationsTableError(error)) {
-      await ensureApplicationsSchema();
-
-      try {
-        await db
-          .delete(applications)
-          .where(
-            and(
-              eq(applications.ownerKey, ownerKey),
-              eq(applications.vacancyId, vacancyId)
-            )
-          );
-        return;
-      } catch (schemaError) {
-        if (isMissingApplicationsTableError(schemaError)) {
-          try {
-            await db
-              .delete(savedVacancies)
-              .where(
-                and(
-                  eq(savedVacancies.ownerKey, ownerKey),
-                  eq(savedVacancies.vacancyId, vacancyId)
-                )
-              );
-            return;
-          } catch (savedError) {
-            if (isMissingSavedVacanciesTableError(savedError)) {
-              return;
-            }
-
-            throw savedError;
-          }
-        }
-
-        throw schemaError;
-      }
-    }
-
-    throw error;
-  }
+  await ensureApplicationsSchema();
+  await getDb().transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerKey + ":" + vacancyId}, 0))`);
+    await tx.delete(applications).where(and(eq(applications.ownerKey, ownerKey), eq(applications.vacancyId, vacancyId)));
+    const legacy = await tx.execute(sql`SELECT to_regclass('public.saved_vacancies') AS "existing"`);
+    if ((legacy[0] as { existing: string | null } | undefined)?.existing) await tx.delete(savedVacancies).where(and(eq(savedVacancies.ownerKey, ownerKey), eq(savedVacancies.vacancyId, vacancyId)));
+  });
 }
 
 export async function getApplicationForVacancy(

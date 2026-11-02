@@ -781,3 +781,26 @@ export const hrResumeTailorPreviews = pgTable("hr_resume_tailor_previews", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => [index("hr_resume_tailor_previews_owner_hash_idx").on(table.ownerKey, table.inputHash, table.expiresAt)]);
+
+export const applicationPipelineEvents = pgTable("application_pipeline_events", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  applicationId: uuid("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  stage: text("stage"),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status"),
+  requestId: uuid("request_id"),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+  recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("application_pipeline_events_owner_app_idx").on(table.ownerKey, table.applicationId, table.occurredAt), uniqueIndex("application_pipeline_events_owner_request_uq").on(table.ownerKey, table.requestId)]);
+
+export const applicationSubmissionSnapshots = pgTable("application_submission_snapshots", {
+  id: uuid("id").primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  applicationId: uuid("application_id").notNull().references(() => applications.id, { onDelete: "cascade" }),
+  requestId: uuid("request_id").notNull(),
+  requestHash: text("request_hash").notNull(),
+  snapshot: jsonb("snapshot").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [uniqueIndex("application_submission_snapshots_owner_request_uq").on(table.ownerKey, table.requestId), uniqueIndex("application_submission_snapshots_owner_hash_uq").on(table.ownerKey, table.requestHash), index("application_submission_snapshots_app_idx").on(table.ownerKey, table.applicationId, table.createdAt)]);

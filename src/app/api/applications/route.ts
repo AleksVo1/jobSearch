@@ -47,7 +47,7 @@ function revalidateApplicationPaths(vacancyId: string) {
   revalidatePath(`/vacancies/${vacancyId}`);
 }
 
-export async function POST(request: NextRequest) {
+async function saveApplicationRequest(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const parsed = applicationSchema.safeParse(body);
 
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json({ application: result });
 }
 
-export async function DELETE(request: NextRequest) {
+async function removeApplicationRequest(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const parsed = deleteSchema.safeParse(body);
 
@@ -105,4 +105,16 @@ export async function DELETE(request: NextRequest) {
   await removeApplication(parsed.data.vacancyId);
   revalidateApplicationPaths(parsed.data.vacancyId);
   return NextResponse.json({ success: true });
+}
+
+function failedApplicationWrite(request: NextRequest, error: unknown) {
+  const uk = new URL(request.url).searchParams.get("language") === "uk";
+  if (error instanceof Error && error.message === "APPLICATION_HISTORY_INVALID_DATE") return NextResponse.json({ code: "invalid_date", error: uk ? "Дата подачі не може бути пізнішою за вже зафіксований етап." : "The application date cannot be later than a recorded milestone." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ code: "source_unavailable", error: uk ? "Не вдалося зберегти зміни відгуку. Успіх не підтверджено; повторіть запит." : "Could not save the application changes. A successful write has not been confirmed; please retry." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+}
+export async function POST(request: NextRequest) {
+  try { return await saveApplicationRequest(request); } catch (error) { return failedApplicationWrite(request, error); }
+}
+export async function DELETE(request: NextRequest) {
+  try { return await removeApplicationRequest(request); } catch (error) { return failedApplicationWrite(request, error); }
 }

@@ -14,6 +14,8 @@ const pageTranslations: Record<string, string> = {
   Filters: "Фільтри",
   "Not specified": "Не вказано",
   "Salary not specified": "Зарплату не вказано",
+  "Workspace": "Картка відгуку",
+  "Manually added": "Додано вручну",
   "Manual + Automation": "Мануальне + автоматизація",
   "No description provided.": "Опис не надано.",
   "Open Job Feed": "Відкрити стрічку вакансій",

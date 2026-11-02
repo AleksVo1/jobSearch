@@ -10,6 +10,7 @@ import {
 } from "date-fns";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
+import { ApplicationPipelineDiagnostics } from "@/components/applications/application-pipeline-diagnostics";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
@@ -26,7 +27,8 @@ import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-ma
 
 export const dynamic = "force-dynamic";
 
-function formatSource(source: string) {
+function formatSource(source: string, manual = false) {
+  if (manual) return "Manually added";
   switch (source) {
     case "djinni":
       return "Djinni";
@@ -41,10 +43,11 @@ function formatSource(source: string) {
 
 function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {
   const applicationsSent = items.length;
-  const repliesReceived = items.filter((item) => item.responseStatus !== "no_response").length;
-  const interviews = items.filter((item) => ["interview_scheduled", "test_task", "offer"].includes(item.responseStatus)).length;
+  const eligible = items.filter(item => item.responseStatus !== "withdrawn");
+  const repliesReceived = eligible.filter((item) => item.responseStatus !== "no_response").length;
+  const interviews = items.filter((item) => item.responseStatus === "interview_scheduled").length;
   const offers = items.filter((item) => item.responseStatus === "offer").length;
-  const responseRate = applicationsSent > 0 ? Math.round((repliesReceived / applicationsSent) * 100) : 0;
+  const responseRate = eligible.length > 0 ? Math.round((repliesReceived / eligible.length) * 100) : null;
 
   const responseTimes = items
     .filter((item) => item.responseDate)
@@ -87,32 +90,6 @@ function buildSelectedWeekActivity(
     weekEnd: visibleWeekEnd,
     days,
   };
-}
-
-function buildFunnel(items: Awaited<ReturnType<typeof listApplications>>) {
-  return [
-    { label: "Applications Sent", count: items.length },
-    {
-      label: "Replies Received",
-      count: items.filter((item) => item.responseStatus !== "no_response").length,
-    },
-    {
-      label: "Screenings",
-      count: items.filter((item) => ["screening", "interview_scheduled", "test_task", "offer"].includes(item.responseStatus)).length,
-    },
-    {
-      label: "Interviews",
-      count: items.filter((item) => ["interview_scheduled", "test_task", "offer"].includes(item.responseStatus)).length,
-    },
-    {
-      label: "Test Tasks",
-      count: items.filter((item) => ["test_task", "offer"].includes(item.responseStatus)).length,
-    },
-    {
-      label: "Offers",
-      count: items.filter((item) => item.responseStatus === "offer").length,
-    },
-  ];
 }
 
 export default async function ApplicationsPage({
@@ -178,9 +155,8 @@ export default async function ApplicationsPage({
       return false;
     }
 
-    if (source !== "all" && item.vacancy.source !== source) {
-      return false;
-    }
+    const manual = !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application";
+    if (source !== "all" && (source === "manual" ? !manual : manual || item.vacancy.source !== source)) return false;
 
     if (workFormat !== "all" && item.vacancy.workFormat !== workFormat) {
       return false;
@@ -194,7 +170,6 @@ export default async function ApplicationsPage({
   const hasMore = filtered.length > visibleLimit;
   const kpis = buildKpis(filtered);
   const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
-  const funnel = buildFunnel(filtered);
   const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
   const outcomeEntries = Object.entries(applicationStatusMeta).map(([key, meta]) => ({
     key: key as ApplicationResponseStatus,
@@ -220,6 +195,7 @@ export default async function ApplicationsPage({
           </Card>
         </section>
 
+        <ApplicationPipelineDiagnostics />
         <EmptyState
           title="No applications tracked yet"
           description="After applying on the employer’s site, mark the vacancy as applied here to track responses, statuses, and search progress."
@@ -247,8 +223,8 @@ export default async function ApplicationsPage({
       <section className="grid grid-cols-3 gap-2 xl:grid-cols-6">
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.applicationsSent}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Response rate</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.responseRate}%</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Interviews</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.interviews}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Response rate</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.responseRate === null ? "—" : `${kpis.responseRate}%`}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Interview scheduled</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.interviews}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.offers}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Avg. response time</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
@@ -334,27 +310,7 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Hiring Funnel</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {funnel.map((item, index) => (
-              <div key={item.label} className="space-y-1">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-600">{item.label}</span>
-                  <span className="font-medium text-slate-900">{item.count}</span>
-                </div>
-                <div className="h-3 rounded-full bg-slate-100">
-                  <div
-                    className={`h-3 rounded-full ${index === 0 ? "bg-slate-900" : index === funnel.length - 1 ? "bg-emerald-500" : "bg-sky-500"}`}
-                    style={{ width: `${funnel[0].count > 0 ? (item.count / funnel[0].count) * 100 : 0}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <ApplicationPipelineDiagnostics />
       </section>
 
       <ApplicationsFilters
@@ -400,7 +356,7 @@ export default async function ApplicationsPage({
                           <tr key={item.id} className="align-top">
                             <td className="border-b border-r border-slate-200 px-3 py-3 font-medium text-slate-900">
                               <a
-                                href={item.vacancy.vacancyUrl}
+                                href={item.vacancy.vacancyUrl.startsWith("https://manual.local/") ? `/applications/${item.id}` : item.vacancy.vacancyUrl}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="transition hover:text-slate-700 hover:underline"
@@ -409,7 +365,7 @@ export default async function ApplicationsPage({
                               </a>
                             </td>
                             <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.vacancy.companyName}</td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{formatSource(item.vacancy.source)}</td>
+                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</td>
                             <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
                             <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
                             <td className="border-b border-r border-slate-200 px-3 py-3"><ApplicationStatusBadge status={item.responseStatus} /></td>
@@ -417,6 +373,7 @@ export default async function ApplicationsPage({
                             <td className="max-w-[240px] border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.notes?.trim() || "—"}</td>
                             <td className="border-b border-slate-200 px-3 py-3">
                               <div className="flex flex-wrap gap-2">
+                                <Link href={`/applications/${item.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Workspace</Link>
                                 <ApplicationActionButton
                                   vacancyId={item.vacancyId}
                                   editLabel="Edit"

@@ -15,14 +15,14 @@ import {
 import { vacancySources, workFormats, type VacancySource, type WorkFormat } from "@/features/vacancies/types";
 
 function toDateInputValue(value: Date) {
-  return value.toISOString().slice(0, 10);
+  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 function toIsoDate(value: string) {
-  return new Date(`${value}T12:00:00.000Z`).toISOString();
+  return new Date(value.includes("T") ? value : `${value}T12:00:00.000Z`).toISOString();
 }
 
-const initialState = {
+const initialState = () => ({
   title: "",
   companyName: "",
   vacancyUrl: "",
@@ -33,7 +33,7 @@ const initialState = {
   responseStatus: "no_response" as ApplicationResponseStatus,
   responseDate: "",
   notes: "",
-};
+});
 
 function formatSourceLabel(source: VacancySource) {
   switch (source) {
@@ -74,17 +74,16 @@ const responseStatusOptions = applicationResponseStatuses.map((status) => ({
   label: getApplicationStatusLabel(status),
 }));
 
+function subscribeClient() { return () => {}; }
+
 export function ManualApplicationButton() {
   const router = useRouter();
-  const [isMounted, setIsMounted] = React.useState(false);
+  const isMounted = React.useSyncExternalStore(subscribeClient, () => true, () => false);
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [formState, setFormState] = React.useState(initialState);
 
-  React.useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   const resetForm = React.useCallback(() => {
     setFormState(initialState);
@@ -175,7 +174,7 @@ export function ManualApplicationButton() {
           <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Application Date</span>
             <input
-              type="date"
+              type="datetime-local"
               value={formState.applicationDate}
               onChange={(event) => setFormState((current) => ({ ...current, applicationDate: event.target.value }))}
               className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
