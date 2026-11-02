@@ -193,6 +193,10 @@ export async function getHrAgentContext(language: HrAgentLanguage = "uk", select
   return (await loadContext(language, selectedBuilderId, selectedResumeId)).context;
 }
 
+export async function getHrAgentSources(language: HrAgentLanguage = "uk", selectedBuilderId?: string, selectedResumeId?: string) {
+  return loadContext(language, selectedBuilderId, selectedResumeId);
+}
+
 const groundedDraftSchema = z.object({ text: z.string(), evidence: z.array(z.string()) }).strict();
 const aiSchema = z.object({
   tailored: z.object({

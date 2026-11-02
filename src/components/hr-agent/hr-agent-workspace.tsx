@@ -168,7 +168,7 @@ export function HrAgentWorkspace() {
     </section>
     <section aria-label={t("Почніть із цих трьох кроків")} className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700">
       <h2 className="mb-2 font-semibold">{t("Почніть із цих трьох кроків")}</h2>
-      <ol className="space-y-2"><li>{t("1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.")}</li><li>{t("2. Оберіть вакансію або вставте її повний опис у блоці 03.")}</li><li>{t("3. Відкрийте Рентген вакансії, додайте реальний кейс і підготуйте відповідь на запитання роботодавця.")}</li></ol>
+      <ol className="space-y-2"><li>{t("1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.")}</li><li>{t("2. Оберіть вакансію або вставте її повний опис у блоці 03.")}</li><li>{t("3. Відкрийте Рентген, перевірте резюме в аудиті, додайте кейс і підготуйте відповідь роботодавцю.")}</li></ol>
     </section>
     {loading || (contextSelection !== resumeBuilderDocumentId && !error) ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
