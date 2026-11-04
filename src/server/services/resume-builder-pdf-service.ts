@@ -71,8 +71,9 @@ export async function getResumeBuilderLayoutAnalysis(input: {
   return {
     pageCount,
     exceedsTwoPages: pageCount > 2,
+    // The PDF tree renders the complete main column before the sidebar, preserving reading order.
     atsWarning: isModern
-      ? "Modern Two Column looks better for recruiters, but ATS Classic is safer for automated ATS systems."
+      ? "Двоколонковий шаблон має послідовний текстовий потік, але ATS Classic надійніший для автоматичних форм подачі."
       : null,
     warning:
       pageCount <= 2

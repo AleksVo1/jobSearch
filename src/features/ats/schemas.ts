@@ -66,6 +66,30 @@ export const atsParsedDataPreviewSchema = z.object({
   skillsFound: z.boolean(),
   experienceFound: z.boolean(),
   educationFound: z.boolean(),
+  profile: z.object({
+    name: z.string().nullable(),
+    email: z.string().nullable(),
+    phone: z.string().nullable(),
+    location: z.string().nullable(),
+    links: z.array(z.string()),
+    timeline: z.array(z.object({
+      title: z.string().nullable(),
+      company: z.string().nullable(),
+      period: z.string(),
+      durationMonths: z.number().int().positive().nullable(),
+      bulletCount: z.number().int().nonnegative(),
+    })),
+  }).optional(),
+  bulletInspection: z.array(z.object({
+    index: z.number().int().positive(),
+    text: z.string(),
+    wordCount: z.number().int().nonnegative(),
+    hasActionVerb: z.boolean(),
+    hasMetric: z.boolean(),
+    contextKeywords: z.array(z.string()),
+    weakPhrases: z.array(z.string()),
+    isDuplicate: z.boolean(),
+  })).optional(),
   analysis: atsAnalysisSchema.optional(),
 });
 

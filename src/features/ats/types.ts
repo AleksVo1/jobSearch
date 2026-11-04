@@ -31,7 +31,35 @@ export interface AtsParsedDataPreview {
   skillsFound: boolean;
   experienceFound: boolean;
   educationFound: boolean;
+  profile?: AtsParsedProfile;
+  bulletInspection?: AtsBulletInspection[];
   analysis?: AtsAnalysis;
+}
+
+export interface AtsParsedProfile {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  location: string | null;
+  links: string[];
+  timeline: Array<{
+    title: string | null;
+    company: string | null;
+    period: string;
+    durationMonths: number | null;
+    bulletCount: number;
+  }>;
+}
+
+export interface AtsBulletInspection {
+  index: number;
+  text: string;
+  wordCount: number;
+  hasActionVerb: boolean;
+  hasMetric: boolean;
+  contextKeywords: string[];
+  weakPhrases: string[];
+  isDuplicate: boolean;
 }
 
 export interface AtsCheckItem {

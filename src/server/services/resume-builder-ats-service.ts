@@ -521,7 +521,7 @@ export function runAtsCheckForResumeBuilder(input: {
       .createHash("sha256")
       .update(
         JSON.stringify({
-          atsCheckVersion: "builder_v4",
+          atsCheckVersion: "builder_v5",
           documentId: input.documentId,
           templateId: input.templateId ?? "ats-classic",
           data,

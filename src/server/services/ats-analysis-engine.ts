@@ -5,7 +5,7 @@ import type {
   AtsCheckStatus,
 } from "@/features/ats/types";
 
-export const ATS_ANALYSIS_VERSION = "ats_analysis_v5";
+export const ATS_ANALYSIS_VERSION = "ats_analysis_v6";
 
 interface AtsAnalysisSignals {
   source: "uploaded" | "builder";
@@ -107,6 +107,19 @@ function statusScore(status: AtsCheckStatus) {
   }
 
   return status === "warning" ? 55 : 0;
+}
+
+function smoothCheckScore(check: AtsCheckItem, signals: AtsAnalysisSignals) {
+  if (signals.bulletCount > 0 && check.id === "action_verbs") {
+    return (signals.actionVerbBulletCount / signals.bulletCount) * 100;
+  }
+
+  if (signals.bulletCount > 0 && check.id === "quantified_impact") {
+    // Half of all experience bullets with verifiable scope/results is the target.
+    return Math.min(100, Math.floor((signals.quantifiedBulletCount / signals.bulletCount) / 0.5 * 100));
+  }
+
+  return statusScore(check.status);
 }
 
 export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
@@ -412,7 +425,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       id: "quantified_impact",
       category: "impact",
       label: "Вимірювані результати",
-      status: ratioStatus(quantifiedRatio, 0.3, 0.1),
+      status: ratioStatus(quantifiedRatio, 0.5, 0.2),
       message:
         signals.bulletCount === 0
           ? "Немає пунктів досвіду для перевірки."
@@ -491,7 +504,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
     const categoryChecks = checks.filter((check) => check.category === id);
     const score = clamp(
       categoryChecks.reduce(
-        (total, check) => total + statusScore(check.status),
+        (total, check) => total + smoothCheckScore(check, signals),
         0
       ) / categoryChecks.length
     );
@@ -529,14 +542,17 @@ export function calculateAnalysisScore(analysis: AtsAnalysis) {
       0
     );
 
-  if (analysis.metrics.bulletCount < 10) {
-    return clamp(weightedScore);
-  }
+  const missingRequiredContact = analysis.checks.some(
+    (check) => (check.id === "email" || check.id === "phone") && check.status !== "pass"
+  );
+  const hardCap = missingRequiredContact || analysis.metrics.estimatedPages > 2 ? 75 : 100;
+
+  if (analysis.metrics.bulletCount < 10) return clamp(Math.min(weightedScore, hardCap));
 
   // A near-perfect ATS score needs evidence, not only well-formatted sections.
   // At 9/37 quantified bullets, this ceiling is 85; a fully quantified resume can reach 100.
   const quantifiedRatio = analysis.metrics.quantifiedBulletCount / analysis.metrics.bulletCount;
   const evidenceCeiling = 80 + quantifiedRatio * 20;
 
-  return clamp(Math.min(weightedScore, evidenceCeiling));
+  return clamp(Math.min(weightedScore, evidenceCeiling, hardCap));
 }

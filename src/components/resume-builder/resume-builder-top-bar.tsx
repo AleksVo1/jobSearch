@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/components/providers/language-provider";
 
@@ -96,6 +97,9 @@ export function ResumeBuilderTopBar({
             >
               {t("ATS Classic")}
             </Button>
+            <Badge className="bg-emerald-100 text-emerald-900 hover:bg-emerald-100">
+              100% ATS-Safe · рекомендовано для ATS
+            </Badge>
             <Button
               type="button"
               size="sm"
@@ -129,6 +133,11 @@ export function ResumeBuilderTopBar({
             </Button>
           </div>
         </div>
+        {templateId === "modern-two-column" ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Двоколонковий шаблон краще надсилати рекрутеру напряму в Email або Telegram. Для Djinni, DOU, Workday і Greenhouse надійніший одноколонковий ATS Classic.
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

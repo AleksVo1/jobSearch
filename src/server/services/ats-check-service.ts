@@ -27,7 +27,7 @@ import {
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const ATS_CHECK_VERSION = "v7";
+const ATS_CHECK_VERSION = "v9";
 
 const MAJOR_SECTION_LINE_EXPRESSION =
   /^(summary|profile|about|skills|tech stack|tools|work experience|professional experience|experience|employment|education|projects|certifications|languages|contact)\s*:?\s*$/i;
@@ -43,6 +43,13 @@ const MONTH_NUMERIC_RANGE_EXPRESSION =
 
 const YEAR_RANGE_EXPRESSION =
   /(?<![\d./-])(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:present|current|(?:19|20)\d{2})\b/i;
+
+const BULLET_EXPRESSION = /^(?:[-•●▪◦*]|\d+[.)])\s+/;
+const METRIC_EXPRESSION = /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i;
+const WEAK_PHRASES = [
+  "was responsible for", "helped to", "assisted with", "worked on", "participated in", "duties included",
+  "відповідав за", "брав участь у", "займався тестуванням", "допомагав у",
+] as const;
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
@@ -270,6 +277,51 @@ function buildInputHash(input: {
     .digest("hex");
 }
 
+function extractTimeline(lines: string[]) {
+  const dateRange = new RegExp(
+    `(?:${MONTH_YEAR_RANGE_EXPRESSION.source}|${MONTH_NUMERIC_RANGE_EXPRESSION.source}|${YEAR_RANGE_EXPRESSION.source})`,
+    "i"
+  );
+
+  return lines.flatMap((line, index) => {
+    const period = line.match(dateRange)?.[0];
+    if (!period) return [];
+
+    const context = lines.slice(Math.max(0, index - 3), index).filter((item) => !BULLET_EXPRESSION.test(item));
+    const following = lines.slice(index + 1, index + 8);
+    return [{
+      title: context.at(-1) ?? null,
+      company: context.at(-2) ?? null,
+      period,
+      durationMonths: null,
+      bulletCount: following.filter((item) => BULLET_EXPRESSION.test(item)).length,
+    }];
+  });
+}
+
+function buildBulletInspection(bulletLines: string[]) {
+  const normalizedCounts = new Map<string, number>();
+  const cleaned = bulletLines.map((line) => line.replace(BULLET_EXPRESSION, "").trim());
+  for (const line of cleaned) {
+    const key = normalizeText(line);
+    normalizedCounts.set(key, (normalizedCounts.get(key) ?? 0) + 1);
+  }
+
+  return cleaned.map((text, index) => {
+    const normalized = normalizeText(text);
+    return {
+      index: index + 1,
+      text,
+      wordCount: text.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0,
+      hasActionVerb: startsWithActionVerb(text),
+      hasMetric: METRIC_EXPRESSION.test(text),
+      contextKeywords: QA_KEYWORDS.filter((keyword) => normalized.includes(keyword)),
+      weakPhrases: WEAK_PHRASES.filter((phrase) => normalized.includes(phrase)),
+      isDuplicate: (normalizedCounts.get(normalized) ?? 0) > 1,
+    };
+  });
+}
+
 function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: string) {
   const text = extractedText.trim();
   const normalized = normalizeText(text);
@@ -359,6 +411,15 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     skillsFound,
     experienceFound,
     educationFound,
+    profile: {
+      name: lines.slice(0, 5).find((line) => /^[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){1,3}$/.test(line)) ?? null,
+      email: text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] ?? null,
+      phone: text.match(/(?:\+?\d[\d\s().-]{7,}\d)/)?.[0] ?? null,
+      location: lines.find((line) => /\b(?:remote|hybrid|onsite|on-site)\b/i.test(line) || /\b[A-Z][A-Za-z.' -]+,\s*[A-Z][A-Za-z.' -]+\b/.test(line)) ?? null,
+      links: Array.from(text.matchAll(/(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/[^\s]+|github\.com\/[^\s]+)/gi)).map((match) => match[0]),
+      timeline: extractTimeline(experienceLines),
+    },
+    bulletInspection: buildBulletInspection(bulletLines),
   };
 
   const analysis = buildAtsAnalysis({

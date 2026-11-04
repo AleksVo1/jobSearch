@@ -84,6 +84,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
   const [atsCheck, setAtsCheck] = React.useState(initialAtsCheck);
   const [aiImprovements, setAiImprovements] = React.useState<AtsAiImprovementResult | null>(null);
   const [matchResult, setMatchResult] = React.useState<ResumeMatchResult | null>(null);
+  const [showExtractedText, setShowExtractedText] = React.useState(false);
   const [selectedVacancyId, setSelectedVacancyId] = React.useState("");
   const [selectedFileName, setSelectedFileName] = React.useState(initialResume?.fileName ?? "No file selected");
   const [error, setError] = React.useState<string | null>(null);
@@ -257,6 +258,46 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
             </div>
 
             <AtsAnalysisReport analysis={atsCheck.analysis} />
+
+            <details className="group rounded-2xl border border-slate-200 bg-white/85">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-slate-900">
+                Попередній перегляд розпарсеного профілю
+                <span className="text-xs font-normal text-slate-500">Як ATS бачить контакти та хронологію</span>
+              </summary>
+              <div className="grid gap-4 border-t border-slate-200 p-5 text-sm text-slate-700 lg:grid-cols-2">
+                <div className="grid gap-2">
+                  {[
+                    ["Ім'я", atsCheck.parsedDataPreview.profile?.name],
+                    ["Email", atsCheck.parsedDataPreview.profile?.email],
+                    ["Телефон", atsCheck.parsedDataPreview.profile?.phone],
+                    ["Локація", atsCheck.parsedDataPreview.profile?.location],
+                  ].map(([label, value]) => <p key={label as string} className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"><span>{label}</span><span className={value ? "text-right font-medium text-slate-900" : "text-right text-rose-700"}>{value || "Не розпізнано"}</span></p>)}
+                  <p className="rounded-lg bg-slate-50 px-3 py-2">Посилання: {atsCheck.parsedDataPreview.profile?.links.length ? atsCheck.parsedDataPreview.profile.links.join(", ") : "Не розпізнано"}</p>
+                </div>
+                <div className="space-y-2">
+                  <p className="font-medium text-slate-900">Хронологія досвіду</p>
+                  {atsCheck.parsedDataPreview.profile?.timeline.length ? atsCheck.parsedDataPreview.profile.timeline.map((item, index) => <div key={`${item.period}-${index}`} className="rounded-lg border border-slate-200 px-3 py-2"><p className="font-medium text-slate-900">{item.title || "Посаду не розпізнано"}</p><p>{item.company || "Компанію не розпізнано"} · {item.period}</p><p className="text-slate-500">Розпізнано пунктів: {item.bulletCount}</p></div>) : <p className="text-slate-500">Періоди досвіду не розпізнано.</p>}
+                </div>
+              </div>
+              {atsCheck.extractedTextPreview ? <div className="border-t border-slate-200 px-5 py-4"><Button type="button" size="sm" variant="outline" onClick={() => setShowExtractedText((current) => !current)}>{showExtractedText ? "Сховати Plain-Text тест" : "Показати Plain-Text тест"}</Button>{showExtractedText ? <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{atsCheck.extractedTextPreview}</pre> : null}</div> : null}
+            </details>
+
+            <details className="group rounded-2xl border border-slate-200 bg-white/85">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-slate-900">
+                Построковий аналіз пунктів досвіду
+                <span className="text-xs font-normal text-slate-500">Дієслово, метрика, контекст і слабкі фрази</span>
+              </summary>
+              <div className="space-y-2 border-t border-slate-200 p-5">
+                {atsCheck.parsedDataPreview.bulletInspection?.length ? atsCheck.parsedDataPreview.bulletInspection.map((bullet) => {
+                  const isStrong = bullet.hasActionVerb && bullet.hasMetric && bullet.contextKeywords.length > 0 && bullet.weakPhrases.length === 0 && !bullet.isDuplicate;
+                  const lengthLabel = bullet.wordCount < 12 ? "Закороткий пункт" : bullet.wordCount > 28 ? "Задовгий пункт" : "Оптимальна довжина";
+                  return <div key={bullet.index} className={isStrong ? "rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm" : "rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-sm"}>
+                    <p className="font-medium text-slate-900">{bullet.index}. {bullet.text}</p>
+                    <div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={bullet.hasActionVerb ? "border-emerald-200 text-emerald-800" : "border-rose-200 text-rose-800"}>{bullet.hasActionVerb ? "Дієслово дії" : "Немає дієслова"}</Badge><Badge variant="outline" className={bullet.hasMetric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{bullet.hasMetric ? "Є метрика" : "Немає метрики"}</Badge><Badge variant="outline" className={lengthLabel === "Оптимальна довжина" ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{lengthLabel}: {bullet.wordCount} слів</Badge>{bullet.contextKeywords.map((keyword) => <Badge key={keyword} variant="outline">{keyword}</Badge>)}{bullet.weakPhrases.map((phrase) => <Badge key={phrase} variant="outline" className="border-rose-200 text-rose-800">Слабка фраза: {phrase}</Badge>)}{bullet.isDuplicate ? <Badge variant="outline" className="border-rose-200 text-rose-800">Дублікат</Badge> : null}</div>
+                  </div>;
+                }) : <p className="text-sm text-slate-500">Пункти досвіду не розпізнано.</p>}
+              </div>
+            </details>
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card size="sm" className="bg-white/85 ring-slate-200">
