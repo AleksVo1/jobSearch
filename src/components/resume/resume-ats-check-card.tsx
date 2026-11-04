@@ -61,6 +61,24 @@ function recommendationLabel(value: ResumeMatchResult["recommendation"]) {
   }
 }
 
+const APPLICATION_MATCH_TARGET = 88;
+
+function MatchReadiness({ percentage }: { percentage: number }) {
+  const isReady = percentage >= APPLICATION_MATCH_TARGET;
+  const missingPoints = APPLICATION_MATCH_TARGET - percentage;
+
+  return (
+    <div className={isReady ? "rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" : "rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"}>
+      <p className="font-medium">{isReady ? "Готово до відгуку" : `До цілі ${missingPoints} в.п.`}</p>
+      <p className="mt-1">
+        {isReady
+          ? `Сумісність ${percentage}% відповідає орієнтиру ${APPLICATION_MATCH_TARGET}% перед подачею.`
+          : `Орієнтир перед подачею: ${APPLICATION_MATCH_TARGET}%. Перевірте «Missing Or Not Found» і додавайте лише навички, які маєте в реальному досвіді.`}
+      </p>
+    </div>
+  );
+}
+
 export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }: { initialResume: ResumeSummary | null; initialAtsCheck: AtsCheckResult | null; vacancies: VacancyOption[]; }) {
   const [resume, setResume] = React.useState(initialResume);
   const [atsCheck, setAtsCheck] = React.useState(initialAtsCheck);
@@ -234,7 +252,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
 
               <Card size="sm" className="bg-white/85 ring-slate-200">
                 <CardHeader><CardTitle>Check Summary</CardTitle></CardHeader>
-                <CardContent className="space-y-3 text-sm text-slate-700"><p>{atsCheck.summary}</p><div className="flex flex-wrap gap-2">{atsCheck.detectedSkills.slice(0, 8).map((skill) => <Badge key={skill} variant="outline">{skill}</Badge>)}</div></CardContent>
+                <CardContent className="space-y-3 text-sm text-slate-700"><p>{atsCheck.summary}</p><div className="flex flex-wrap gap-2">{atsCheck.detectedSkills.slice(0, 16).map((skill) => <Badge key={skill} variant="outline">{skill}</Badge>)}</div></CardContent>
               </Card>
             </div>
 
@@ -283,7 +301,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
 
                 {matchResult ? (
                   <div className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
-                    <div className="space-y-2"><p className="text-sm font-medium text-slate-900">Match</p><p className="text-4xl font-semibold text-slate-950">{matchResult.matchPercentage}%</p><Badge>{recommendationLabel(matchResult.recommendation)}</Badge></div>
+                    <div className="space-y-2"><p className="text-sm font-medium text-slate-900">Match</p><p className="text-4xl font-semibold text-slate-950">{matchResult.matchPercentage}%</p><Badge>{recommendationLabel(matchResult.recommendation)}</Badge><MatchReadiness percentage={matchResult.matchPercentage} /></div>
                     <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Strong Matches</p>{matchResult.strongMatches.length > 0 ? matchResult.strongMatches.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No strong matches identified yet.</p>}</div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Missing Or Not Found</p>{matchResult.possibleGaps.length > 0 ? matchResult.possibleGaps.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No major gaps identified.</p>}</div></div>
                     <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Tailored Summary</p><p>{matchResult.tailoredResume.summary}</p></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Keywords To Add If True</p>{matchResult.tailoredResume.keywordsToAddIfTrue.length > 0 ? matchResult.tailoredResume.keywordsToAddIfTrue.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No extra keywords to verify.</p>}</div></div>
                     <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Skills To Highlight</p><div className="flex flex-wrap gap-2">{matchResult.tailoredResume.skillsToHighlight.length > 0 ? matchResult.tailoredResume.skillsToHighlight.map((item) => <Badge key={item} variant="outline">{item}</Badge>) : <p className="text-slate-500">No priority skills selected.</p>}</div></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Experience To Highlight</p>{matchResult.tailoredResume.experiencePointsToHighlight.length > 0 ? matchResult.tailoredResume.experiencePointsToHighlight.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No experience highlights selected.</p>}</div></div>

@@ -27,7 +27,7 @@ import {
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const ATS_CHECK_VERSION = "v6";
+const ATS_CHECK_VERSION = "v7";
 
 const MAJOR_SECTION_LINE_EXPRESSION =
   /^(summary|profile|about|skills|tech stack|tools|work experience|professional experience|experience|employment|education|projects|certifications|languages|contact)\s*:?\s*$/i;
@@ -580,9 +580,10 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   }
 
   const fileScore = resume.fileSizeBytes <= Math.round(2.5 * 1024 * 1024) ? 100 : 0;
+  const analysisIssuesCount = analysis.checks.filter((check) => check.status !== "pass").length;
   const score = calculateAnalysisScore(analysis);
   const status = getAtsStatus(score);
-  const summary = buildSummary(status, issuesWithFixes.length);
+  const summary = buildSummary(status, analysisIssuesCount);
 
   const goodPoints = unique(
     [

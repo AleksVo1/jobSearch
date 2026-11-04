@@ -463,6 +463,7 @@ export function runAtsCheckForResumeBuilder(input: {
     } => Boolean(item)
   );
 
+  const analysisIssuesCount = analysis.checks.filter((check) => check.status !== "pass").length;
   const score = calculateAnalysisScore(analysis);
   const status = getAtsStatus(score);
 
@@ -498,7 +499,7 @@ export function runAtsCheckForResumeBuilder(input: {
     resumeId: input.documentId,
     score,
     status,
-    summary: buildSummary(status, issuesWithFixes.length),
+    summary: buildSummary(status, analysisIssuesCount),
     goodPoints,
     issues: issuesWithFixes.map((item) => item.issue),
     improvements: issuesWithFixes.map((item) => item.improvement),
@@ -520,7 +521,7 @@ export function runAtsCheckForResumeBuilder(input: {
       .createHash("sha256")
       .update(
         JSON.stringify({
-          atsCheckVersion: "builder_v3",
+          atsCheckVersion: "builder_v4",
           documentId: input.documentId,
           templateId: input.templateId ?? "ats-classic",
           data,
