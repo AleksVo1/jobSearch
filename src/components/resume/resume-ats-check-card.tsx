@@ -1,22 +1,21 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
-  BrainCircuitIcon,
   CheckCircle2Icon,
   FileSearch2Icon,
   LoaderCircleIcon,
-  SparklesIcon,
   TriangleAlertIcon,
   UploadIcon,
 } from "lucide-react";
 
-import type { AtsAiImprovementResult, AtsCheckResult } from "@/features/ats/types";
+import type { AtsCheckResult } from "@/features/ats/types";
 import type { ResumeMatchResult } from "@/features/ai/resume-match";
 import type { ResumeFileType } from "@/features/resume/types";
 import { AtsAnalysisReport } from "@/components/resume/ats-analysis-report";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface ResumeSummary {
@@ -82,7 +81,6 @@ function MatchReadiness({ percentage }: { percentage: number }) {
 export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }: { initialResume: ResumeSummary | null; initialAtsCheck: AtsCheckResult | null; vacancies: VacancyOption[]; }) {
   const [resume, setResume] = React.useState(initialResume);
   const [atsCheck, setAtsCheck] = React.useState(initialAtsCheck);
-  const [aiImprovements, setAiImprovements] = React.useState<AtsAiImprovementResult | null>(null);
   const [matchResult, setMatchResult] = React.useState<ResumeMatchResult | null>(null);
   const [showExtractedText, setShowExtractedText] = React.useState(false);
   const [selectedVacancyId, setSelectedVacancyId] = React.useState("");
@@ -90,7 +88,6 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
   const [error, setError] = React.useState<string | null>(null);
   const [isUploading, startUploadTransition] = React.useTransition();
   const [isChecking, startCheckTransition] = React.useTransition();
-  const [isGeneratingAi, startAiTransition] = React.useTransition();
   const [isMatching, startMatchTransition] = React.useTransition();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -112,7 +109,6 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         setResume(payload.resume);
         setSelectedFileName(payload.resume.fileName);
         setAtsCheck(null);
-        setAiImprovements(null);
         setMatchResult(null);
       } catch (uploadError) {
         setError(uploadError instanceof Error ? uploadError.message : "Resume upload failed.");
@@ -132,27 +128,8 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         const payload = (await response.json().catch(() => null)) as { error?: string; atsCheck?: AtsCheckResult } | null;
         if (!response.ok || !payload?.atsCheck) throw new Error(payload?.error ?? "ATS check failed.");
         setAtsCheck(payload.atsCheck);
-        setAiImprovements(null);
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "ATS check failed.");
-      }
-    });
-  };
-
-  const handleGenerateAi = () => {
-    if (!resume) {
-      setError("Upload a resume first.");
-      return;
-    }
-    startAiTransition(async () => {
-      setError(null);
-      try {
-        const response = await fetch(`/api/resume/${resume.id}/ai-improvements`, { method: "POST" });
-        const payload = (await response.json().catch(() => null)) as { error?: string; improvements?: AtsAiImprovementResult } | null;
-        if (!response.ok || !payload?.improvements) throw new Error(payload?.error ?? "AI improvements request failed.");
-        setAiImprovements(payload.improvements);
-      } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : "AI improvements request failed.");
       }
     });
   };
@@ -235,12 +212,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
             {isChecking ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}
             {atsCheck ? "Run Check Again" : "Run ATS Check"}
           </Button>
-          {atsCheck ? (
-            <Button variant="outline" onClick={handleGenerateAi} disabled={!resume || isGeneratingAi}>
-              {isGeneratingAi ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <SparklesIcon data-icon="inline-start" />}
-              Generate Improvements
-            </Button>
-          ) : null}
+          {atsCheck ? <Link href="/resume-builder" className={buttonVariants({ variant: "outline" })}>Відкрити покращення в Resume Builder</Link> : null}
         </div>
 
         {atsCheck ? (
@@ -306,31 +278,10 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
               </Card>
 
               <Card size="sm" className="bg-white/85 ring-slate-200">
-                <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlertIcon className="size-4 text-amber-600" />What Needs Improvement</CardTitle></CardHeader>
-                <CardContent className="space-y-4">{atsCheck.issues.length > 0 ? atsCheck.issues.map((issue) => {
-                  const improvement = atsCheck.improvements.find((item) => item.issueCode === issue.code);
-                  return (
-                    <div key={issue.code} className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-700">
-                      <div className="mb-2 flex flex-wrap items-center gap-2"><p className="font-medium text-slate-900">{issue.title}</p><Badge variant="outline">{issue.severity}</Badge></div>
-                      <p className="mb-2">{issue.description}</p>
-                      <p className="mb-3 text-slate-600"><span className="font-medium text-slate-900">Why this hurts ATS:</span> {issue.impact}</p>
-                      {improvement ? <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3"><p className="font-medium text-emerald-900">{improvement.title}</p><p>{improvement.howToFix}</p>{improvement.example ? <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-white px-3 py-2 text-xs text-slate-700">{improvement.example}</pre> : null}</div> : null}
-                    </div>
-                  );
-                }) : <p className="text-sm text-slate-500">No critical issues found.</p>}</CardContent>
+                <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlertIcon className="size-4 text-amber-600" />Покращення резюме</CardTitle></CardHeader>
+                <CardContent className="space-y-3 text-sm text-slate-700"><p>Відкрийте Resume Builder, щоб побачити підказки біля кожного пункту досвіду та внести зміни в текст.</p><Link href="/resume-builder" className={buttonVariants({ variant: "outline", size: "sm" })}>Перейти в Resume Builder</Link></CardContent>
               </Card>
             </div>
-
-            {aiImprovements ? (
-              <Card size="sm" className="bg-white/90 ring-slate-200">
-                <CardHeader><CardTitle className="flex items-center gap-2"><BrainCircuitIcon className="size-4 text-sky-700" />AI-generated improvements</CardTitle></CardHeader>
-                <CardContent className="grid gap-4 text-sm text-slate-700 lg:grid-cols-2">
-                  <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-3 text-sm text-sky-900 lg:col-span-2">AI suggestions are based only on the information already present in your resume. Review every change before using it.</div>
-                  <div className="space-y-3"><div><p className="mb-1 font-medium text-slate-900">Improved Summary</p><p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">{aiImprovements.improvedSummary}</p></div><div><p className="mb-1 font-medium text-slate-900">Improved Skills Block</p><pre className="overflow-x-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">{aiImprovements.improvedSkillsBlock}</pre></div><div><p className="mb-1 font-medium text-slate-900">Improved Experience</p>{aiImprovements.improvedExperienceBullets.map((item) => <p key={item}>• {item}</p>)}</div></div>
-                  <div className="space-y-3"><div><p className="mb-1 font-medium text-slate-900">Keywords You Can Add If True</p>{aiImprovements.keywordsToAddIfTrue.length > 0 ? aiImprovements.keywordsToAddIfTrue.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No new keywords suggested.</p>}</div><div><p className="mb-1 font-medium text-slate-900">What Should Not Be Added</p>{aiImprovements.shouldNotAdd.length > 0 ? aiImprovements.shouldNotAdd.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No blocked additions detected.</p>}</div><div><p className="mb-1 font-medium text-slate-900">Short Action Plan</p>{aiImprovements.finalActionPlan.map((item) => <p key={item}>• {item}</p>)}</div></div>
-                </CardContent>
-              </Card>
-            ) : null}
 
             <Card size="sm" className="bg-white/90 ring-slate-200">
               <CardHeader><CardTitle>Compare with a Vacancy</CardTitle><CardDescription>Compare your active resume against a specific vacancy without leaving this page.</CardDescription></CardHeader>

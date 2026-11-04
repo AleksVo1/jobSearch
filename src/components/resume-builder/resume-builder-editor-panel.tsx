@@ -27,6 +27,14 @@ import { Input } from "@/components/ui/input";
 const textareaClassName =
   "flex min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
+function bulletHints(bullet: string) {
+  const words = bullet.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0;
+  const actionVerb = /^(?:achieved|analyzed|automated|built|collaborated|conducted|created|designed|developed|documented|executed|implemented|improved|maintained|reduced|reported|tested|validated|verified|протестував|розробив|створив|перевірив|впровадив|проаналізував|автоматизував|задокументував)\b/i.test(bullet.trim());
+  const metric = /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(bullet);
+  const weakPhrase = /was responsible for|helped to|assisted with|worked on|participated in|відповідав за|брав участь у|займався тестуванням|допомагав у/i.test(bullet);
+  return { words, actionVerb, metric, weakPhrase };
+}
+
 function CardSection({
   title,
   description,
@@ -757,6 +765,15 @@ export function ResumeBuilderEditorPanel({
                     })
                   }
                 />
+                {item.bullets.length > 0 ? (
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">ATS-підказки для пунктів</p>
+                    {item.bullets.map((bullet, index) => {
+                      const hints = bulletHints(bullet);
+                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && hints.metric ? "готовий" : "потребує доопрацювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Почніть з дієслова дії"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Додайте правдиву метрику"}</Badge><Badge variant="outline" className={hints.words >= 12 && hints.words <= 28 ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.words} слів · ціль 12–28</Badge>{hints.weakPhrase ? <Badge variant="outline" className="border-rose-200 text-rose-800">Замініть пасивну фразу на конкретну дію</Badge> : null}</div></details>;
+                    })}
+                  </div>
+                ) : null}
                 <textarea
                   className={textareaClassName}
                   value={
