@@ -143,6 +143,19 @@ export function ResumeBuilderEditorPanel({
   });
   const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
   const [draggedExperienceId, setDraggedExperienceId] = React.useState<string | null>(null);
+  const [bulletAi, setBulletAi] = React.useState<Record<string, string[]>>({});
+  const [bulletPending, setBulletPending] = React.useState<string | null>(null);
+
+  const improveBullet = async (experienceId: string, bulletIndex: number) => {
+    const key = `${experienceId}:${bulletIndex}`;
+    setBulletPending(key);
+    try {
+      const response = await fetch("/api/resume-builder/inline/ai/bullet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: resume, experienceId, bulletIndex }) });
+      const payload = (await response.json()) as { variants?: Array<{ text: string }>; error?: string };
+      if (!response.ok || !payload.variants) throw new Error(payload.error ?? "AI rewrite failed.");
+      setBulletAi((current) => ({ ...current, [key]: payload.variants!.map((item) => item.text) }));
+    } finally { setBulletPending(null); }
+  };
   const [dragOverExperienceId, setDragOverExperienceId] = React.useState<string | null>(null);
   const [skillDrafts, setSkillDrafts] = React.useState(() => buildSkillDrafts(resume.skills));
   const [experienceBulletDrafts, setExperienceBulletDrafts] = React.useState(() =>
@@ -770,7 +783,8 @@ export function ResumeBuilderEditorPanel({
                     <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">ATS-підказки для пунктів</p>
                     {item.bullets.map((bullet, index) => {
                       const hints = bulletHints(bullet);
-                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && hints.metric ? "готовий" : "потребує доопрацювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Почніть з дієслова дії"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Додайте правдиву метрику"}</Badge><Badge variant="outline" className={hints.words >= 12 && hints.words <= 28 ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.words} слів · ціль 12–28</Badge>{hints.weakPhrase ? <Badge variant="outline" className="border-rose-200 text-rose-800">Замініть пасивну фразу на конкретну дію</Badge> : null}</div></details>;
+                      const key = `${item.id}:${index}`;
+                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && hints.metric ? "готовий" : "потребує доопрацювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Почніть з дієслова дії"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Додайте правдиву метрику"}</Badge></div><Button type="button" size="sm" variant="outline" className="mt-3" disabled={bulletPending === key} onClick={() => void improveBullet(item.id, index)}>✨ {bulletPending === key ? "Генеруємо..." : "Покращити через AI"}</Button>{bulletAi[key]?.map((text, variantIndex) => <button key={text} type="button" className="mt-2 block w-full rounded border border-sky-200 bg-sky-50 p-2 text-left text-xs text-slate-800" onClick={() => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })}>Варіант {variantIndex + 1}: {text}</button>)}</details>;
                     })}
                   </div>
                 ) : null}

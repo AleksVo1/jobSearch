@@ -27,6 +27,7 @@ import {
   resumeBuilderImportParseDataSchema,
 } from "@/features/resume-builder/schemas";
 import {
+  resumeBuilderBulletRewriteSchema,
   resumeBuilderAiSuggestionsSchema,
 } from "@/features/resume-builder/ai";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
@@ -367,6 +368,23 @@ export async function generateResumeBuilderImportParse(input: {
     rawText: message.content ?? JSON.stringify(normalized),
     model: completion.model,
   };
+}
+
+export async function generateResumeBuilderBulletRewrite(input: {
+  bullet: string;
+  position: string;
+  company: string;
+  technologies: string[];
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [{ role: "developer", content: "Rewrite one QA resume bullet. Use only the supplied bullet, position, company and technologies as facts. Never invent metrics, tools, achievements, scope, dates or responsibilities. Return exactly three concise English variants: clearer action-led, compact, and metric-ready with a neutral placeholder only when the source has no verified metric. Do not add bullet prefixes." }, { role: "user", content: JSON.stringify(input) }],
+    responseFormat: zodResponseFormat(resumeBuilderBulletRewriteSchema, "resume_builder_bullet_rewrite"),
+  });
+  const result = completion.choices[0]?.message?.parsed;
+  if (!result) throw new Error("OpenAI did not return bullet rewrites.");
+  return result;
 }
 
 export async function generateResumeBuilderAiSuggestions(input: {

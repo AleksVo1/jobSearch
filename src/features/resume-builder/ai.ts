@@ -47,3 +47,12 @@ export const resumeBuilderAiSuggestionsSchema = z.object({
 export type ResumeBuilderAiSuggestions = z.infer<
   typeof resumeBuilderAiSuggestionsSchema
 >;
+
+export const resumeBuilderBulletRewriteSchema = z.object({
+  variants: z.array(z.object({
+    label: z.string().trim().min(1),
+    text: z.string().trim().min(1).max(500),
+  })).length(3),
+});
+
+export type ResumeBuilderBulletRewrite = z.infer<typeof resumeBuilderBulletRewriteSchema>;
