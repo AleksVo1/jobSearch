@@ -5,7 +5,7 @@ import type {
   AtsCheckStatus,
 } from "@/features/ats/types";
 
-export const ATS_ANALYSIS_VERSION = "ats_analysis_v3";
+export const ATS_ANALYSIS_VERSION = "ats_analysis_v4";
 
 interface AtsAnalysisSignals {
   source: "uploaded" | "builder";
@@ -47,12 +47,12 @@ const CATEGORY_META: Record<
   AtsCategoryId,
   { label: string; weight: number }
 > = {
-  parseability: { label: "ATS Parseability", weight: 20 },
-  contact: { label: "Contact Information", weight: 10 },
-  structure: { label: "Resume Structure", weight: 20 },
-  content: { label: "Content Quality", weight: 20 },
-  impact: { label: "Impact & Achievements", weight: 15 },
-  optimization: { label: "Keyword Optimization", weight: 15 },
+  parseability: { label: "Читабельність ATS", weight: 10 },
+  contact: { label: "Контактна інформація", weight: 5 },
+  structure: { label: "Структура резюме", weight: 15 },
+  content: { label: "Якість змісту", weight: 20 },
+  impact: { label: "Вплив і досягнення", weight: 25 },
+  optimization: { label: "Ключові слова", weight: 25 },
 };
 
 function clamp(value: number) {
@@ -389,38 +389,38 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       category: "content",
       label: "Unique content",
       passed: signals.duplicateBulletCount === 0,
-      passMessage: "No repeated experience bullets were detected.",
-      failMessage: "Repeated experience bullets reduce specificity.",
-      recommendation: "Replace repeated bullets with role-specific evidence.",
+      passMessage: "Повторюваних пунктів у досвіді не знайдено.",
+      failMessage: "Повторювані пункти в описі різних місць роботи знижують конкретику резюме.",
+      recommendation: "Замініть дубльовані фрази на унікальні задачі та результати для кожного проєкту.",
       warning: true,
     }),
     createCheck({
       id: "action_verbs",
       category: "impact",
-      label: "Action-led bullets",
+      label: "Пункти з дієсловами дії",
       status: ratioStatus(actionVerbRatio, 0.7, 0.35),
       message:
         signals.bulletCount === 0
-          ? "No bullets are available to evaluate."
-          : `${signals.actionVerbBulletCount} of ${signals.bulletCount} bullets start with a strong action verb.`,
+          ? "Немає пунктів досвіду для перевірки."
+          : `${signals.actionVerbBulletCount} із ${signals.bulletCount} пунктів досвіду починаються з активного дієслова дії.`,
       recommendation:
         actionVerbRatio >= 0.7
           ? undefined
-          : "Start bullets with verbs such as Tested, Validated, Automated, Created, or Improved.",
+          : "Починайте пункти з дієслів, наприклад Tested, Validated, Automated, Created або Improved.",
     }),
     createCheck({
       id: "quantified_impact",
       category: "impact",
-      label: "Measurable results",
+      label: "Вимірювані результати",
       status: ratioStatus(quantifiedRatio, 0.3, 0.1),
       message:
         signals.bulletCount === 0
-          ? "No bullets are available to evaluate."
-          : `${signals.quantifiedBulletCount} of ${signals.bulletCount} bullets contain measurable scope or results.`,
+          ? "Немає пунктів досвіду для перевірки."
+          : `${signals.quantifiedBulletCount} із ${signals.bulletCount} пунктів містять вимірюваний масштаб або результат у цифрах.`,
       recommendation:
         quantifiedRatio >= 0.3
           ? undefined
-          : "Where true, add counts, percentages, release cadence, test coverage, or time saved.",
+          : "Додавайте лише правдиві кількості, відсотки, частоту релізів, тестове покриття або заощаджений час.",
     }),
     booleanCheck({
       id: "specific_evidence",

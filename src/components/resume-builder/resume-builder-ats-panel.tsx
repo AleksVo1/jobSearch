@@ -8,13 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 function statusLabel(status: AtsCheckResult["status"]) {
   switch (status) {
     case "excellent":
-      return "Excellent";
+      return "Відмінно";
     case "good":
-      return "Good";
+      return "Добре";
     case "medium":
-      return "Medium";
+      return "Середньо";
     case "high_risk":
-      return "High Risk";
+      return "Високий ризик";
   }
 }
 
@@ -41,17 +41,17 @@ export function ResumeBuilderAtsPanel({
   return (
     <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
       <CardHeader>
-        <CardTitle>ATS Check</CardTitle>
+        <CardTitle>ATS-перевірка</CardTitle>
         <CardDescription>
-          Structured ATS evaluation based on builder data, not raw uploaded PDF text.
+          Структурована ATS-оцінка за даними конструктора, а не лише текстом завантаженого PDF.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {!result ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
             {isChecking
-              ? "Running ATS check..."
-              : "Run ATS Check to see score, issues, and fixes for the current builder draft."}
+              ? "Виконуємо ATS-перевірку..."
+              : "Запустіть ATS-перевірку, щоб побачити оцінку, проблеми та способи їх виправлення."}
           </div>
         ) : (
           <>
@@ -70,7 +70,7 @@ export function ResumeBuilderAtsPanel({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
                   <CheckCircle2Icon className="size-4 text-emerald-600" />
-                  <span>Good Points</span>
+                  <span>Що добре</span>
                 </div>
                 <ul className="space-y-2 text-sm text-slate-700">
                   {result.goodPoints.map((item) => (
@@ -84,7 +84,7 @@ export function ResumeBuilderAtsPanel({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
                   <CircleAlertIcon className="size-4 text-sky-600" />
-                  <span>Detected Skills</span>
+                  <span>Виявлені навички</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {result.detectedSkills.length > 0 ? (
@@ -94,7 +94,7 @@ export function ResumeBuilderAtsPanel({
                       </Badge>
                     ))
                   ) : (
-                    <span className="text-sm text-slate-600">No QA keywords detected yet.</span>
+                    <span className="text-sm text-slate-600">QA-ключові слова ще не знайдено.</span>
                   )}
                 </div>
               </div>
@@ -103,7 +103,7 @@ export function ResumeBuilderAtsPanel({
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
                 <TriangleAlertIcon className="size-4 text-amber-600" />
-                <span>Issues and fixes</span>
+                <span>Що варто покращити</span>
               </div>
               <div className="space-y-3">
                 {result.improvements.map((item) => {
@@ -123,7 +123,7 @@ export function ResumeBuilderAtsPanel({
                       <p className="mt-2 text-slate-800">{item.howToFix}</p>
                       {item.example ? (
                         <p className="mt-2 rounded-lg bg-white/80 px-3 py-2 text-slate-700">
-                          Example: {item.example}
+                          Приклад: {item.example}
                         </p>
                       ) : null}
                     </div>

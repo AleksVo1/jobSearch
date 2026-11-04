@@ -9,6 +9,11 @@ import type {
   AtsIssue,
   AtsParsedDataPreview,
 } from "@/features/ats/types";
+import {
+  formatQaKeyword,
+  QA_KEYWORDS,
+  startsWithActionVerb,
+} from "@/features/ats/qa-keywords";
 import { getDb } from "@/lib/db";
 import { atsChecks, resumes } from "@/lib/db/schema";
 import {
@@ -22,29 +27,7 @@ import {
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const ATS_CHECK_VERSION = "v5";
-const QA_KEYWORDS = [
-  "manual testing",
-  "functional testing",
-  "regression testing",
-  "api testing",
-  "postman",
-  "sql",
-  "jira",
-  "testrail",
-  "bug reports",
-  "test cases",
-  "checklists",
-  "web testing",
-  "mobile testing",
-  "cross-browser testing",
-  "selenium",
-  "playwright",
-  "cypress",
-  "appium",
-  "git",
-  "ci/cd",
-] as const;
+const ATS_CHECK_VERSION = "v6";
 
 const MAJOR_SECTION_LINE_EXPRESSION =
   /^(summary|profile|about|skills|tech stack|tools|work experience|professional experience|experience|employment|education|projects|certifications|languages|contact)\s*:?\s*$/i;
@@ -343,14 +326,10 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   const bulletLines = lines.filter((line) =>
     /^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line)
   );
-  const actionVerbExpression =
-    /^(?:[-•●▪◦*]|\d+[.)])?\s*(?:achieved|analyzed|automated|built|collaborated|created|designed|developed|executed|implemented|improved|increased|led|managed|optimized|reduced|reported|resolved|tested|validated|verified)\b/i;
   const quantifiedBulletCount = bulletLines.filter((line) =>
     /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(line)
   ).length;
-  const actionVerbBulletCount = bulletLines.filter((line) =>
-    actionVerbExpression.test(line)
-  ).length;
+  const actionVerbBulletCount = bulletLines.filter(startsWithActionVerb).length;
   const normalizedBullets = bulletLines.map((line) =>
     line.toLowerCase().replace(/\s+/g, " ").trim()
   );
@@ -621,31 +600,11 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   );
 
   const detectedSkills = keywordHits
-    .map((item) => {
-      if (item === "ci/cd") {
-        return "CI/CD";
-      }
-
-      if (item === "sql") {
-        return "SQL";
-      }
-
-      if (item === "jira") {
-        return "Jira";
-      }
-
-      if (item === "testrail") {
-        return "TestRail";
-      }
-
-      return item.replace(/\b\w/g, (letter) => letter.toUpperCase());
-    })
+    .map(formatQaKeyword)
     .sort((left, right) => left.localeCompare(right));
   const missingRecommendedSkills = QA_KEYWORDS.filter(
     (keyword) => !keywordHits.includes(keyword)
-  ).map((keyword) =>
-    keyword === "ci/cd" ? "CI/CD" : keyword.replace(/\b\w/g, (letter) => letter.toUpperCase())
-  );
+  ).map(formatQaKeyword);
 
   return {
     score,

@@ -12,34 +12,15 @@ import type {
   ResumeBuilderTemplateId,
 } from "@/features/resume-builder/types";
 import {
+  formatQaKeyword,
+  QA_KEYWORDS,
+  startsWithActionVerb,
+} from "@/features/ats/qa-keywords";
+import {
   buildAtsAnalysis,
   calculateAnalysisScore,
 } from "@/server/services/ats-analysis-engine";
 import { getAtsStatus } from "@/server/services/ats-score-service";
-
-const QA_KEYWORDS = [
-  "manual testing",
-  "functional testing",
-  "regression testing",
-  "smoke testing",
-  "api testing",
-  "postman",
-  "sql",
-  "jira",
-  "testrail",
-  "bug reports",
-  "test cases",
-  "checklists",
-  "web testing",
-  "mobile testing",
-  "cross-browser testing",
-  "selenium",
-  "playwright",
-  "cypress",
-  "appium",
-  "git",
-  "ci/cd",
-] as const;
 
 function unique(values: string[]) {
   return Array.from(new Set(values));
@@ -61,36 +42,16 @@ function createIssue(
 function buildSummary(status: AtsCheckResult["status"], issuesCount: number) {
   switch (status) {
     case "excellent":
-      return "Builder resume already has a strong ATS-safe structure and covers the key QA signals well.";
+      return "Резюме має сильну ATS-сумісну структуру та добре покриває ключові QA-сигнали.";
     case "good":
       return issuesCount > 0
-        ? "Builder resume is generally ATS-friendly, but a few targeted fixes should improve match quality."
-        : "Builder resume is ATS-friendly and has no critical structural issues.";
+        ? `Резюме загалом сумісне з ATS, але ${issuesCount} пунктів потребують доопрацювання.`
+        : "Резюме сумісне з ATS: критичних структурних проблем не знайдено.";
     case "medium":
-      return "Builder resume is readable, but missing structure or keyword coverage is still reducing ATS strength.";
+      return "Резюме читається ATS, але структура або ключові слова ще знижують його оцінку.";
     case "high_risk":
-      return "Builder resume has high ATS risk and should be fixed before export or application.";
+      return "Резюме має високий ATS-ризик: виправте основні проблеми перед експортом або відгуком.";
   }
-}
-
-function toTitleCase(value: string) {
-  if (value === "ci/cd") {
-    return "CI/CD";
-  }
-
-  if (value === "sql") {
-    return "SQL";
-  }
-
-  if (value === "jira") {
-    return "Jira";
-  }
-
-  if (value === "testrail") {
-    return "TestRail";
-  }
-
-  return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function flattenResumeText(data: ResumeBuilderData) {
@@ -123,9 +84,6 @@ function flattenResumeText(data: ResumeBuilderData) {
     .filter(Boolean)
     .join("\n");
 }
-
-const ACTION_VERB_EXPRESSION =
-  /^(?:achieved|analyzed|automated|built|collaborated|created|designed|developed|executed|implemented|improved|increased|led|managed|optimized|reduced|reported|resolved|tested|validated|verified)\b/i;
 
 export function runAtsCheckForResumeBuilder(input: {
   documentId: string;
@@ -176,9 +134,7 @@ export function runAtsCheckForResumeBuilder(input: {
   const quantifiedBulletCount = bullets.filter((bullet) =>
     /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(bullet)
   ).length;
-  const actionVerbBulletCount = bullets.filter((bullet) =>
-    ACTION_VERB_EXPRESSION.test(bullet.trim())
-  ).length;
+  const actionVerbBulletCount = bullets.filter(startsWithActionVerb).length;
   const firstPersonCount = (
     text.match(/\b(?:I|me|my|mine|myself)\b/gi) ?? []
   ).length;
@@ -530,12 +486,12 @@ export function runAtsCheckForResumeBuilder(input: {
     ].filter((item): item is string => Boolean(item))
   );
 
-  const detectedSkills = unique(keywordHits.map((item) => toTitleCase(item))).sort(
+  const detectedSkills = unique(keywordHits.map(formatQaKeyword)).sort(
     (left, right) => left.localeCompare(right)
   );
   const missingRecommendedSkills = QA_KEYWORDS.filter(
     (keyword) => !keywordHits.includes(keyword)
-  ).map((keyword) => toTitleCase(keyword));
+  ).map(formatQaKeyword);
 
   const result = atsCheckResultSchema.parse({
     id: null,
@@ -564,7 +520,7 @@ export function runAtsCheckForResumeBuilder(input: {
       .createHash("sha256")
       .update(
         JSON.stringify({
-          atsCheckVersion: "builder_v2",
+          atsCheckVersion: "builder_v3",
           documentId: input.documentId,
           templateId: input.templateId ?? "ats-classic",
           data,

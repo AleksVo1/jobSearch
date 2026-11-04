@@ -8,6 +8,7 @@ import {
   removeApplication,
   upsertApplication,
 } from "@/server/services/application-service";
+import { getResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import { createManualVacancy } from "@/server/services/vacancy-query-service";
 
 const manualVacancySchema = z.object({
@@ -90,8 +91,15 @@ async function saveApplicationRequest(request: NextRequest) {
     );
   }
 
+  // A new manually entered job description is the only reliable source for a fresh match.
+  // Matching is advisory: an unavailable resume or AI service must not block saving an application.
+  const description = parsed.data.manualVacancy?.description?.trim();
+  const match = description
+    ? await getResumeMatchForVacancy(vacancyId).catch(() => null)
+    : null;
+
   revalidateApplicationPaths(vacancyId);
-  return NextResponse.json({ application: result });
+  return NextResponse.json({ application: result, match: match?.result ?? null });
 }
 
 async function removeApplicationRequest(request: NextRequest) {

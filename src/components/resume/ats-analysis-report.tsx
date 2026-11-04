@@ -10,17 +10,17 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const CATEGORY_DESCRIPTIONS: Record<AtsCategoryId, string> = {
-  parseability: "File readability, extraction quality, and reading order.",
-  contact: "Candidate identity and recruiter contact details.",
-  structure: "Standard sections, headings, dates, and chronology.",
-  content: "Length, clarity, writing style, and experience detail.",
-  impact: "Action verbs, evidence, and measurable achievements.",
-  optimization: "Role focus and relevant keywords used in context.",
+  parseability: "Читабельність файлу, якість витягування та порядок читання.",
+  contact: "Ідентифікація кандидата та контактні дані.",
+  structure: "Стандартні секції, заголовки, дати та хронологія.",
+  content: "Обсяг, ясність, стиль і деталізація досвіду.",
+  impact: "Дієслова дії, докази та вимірювані досягнення.",
+  optimization: "Фокус на ролі та релевантні ключові слова в контексті.",
 };
 
 function statusLabel(status: AtsCheckStatus) {
-  if (status === "pass") return "Passed";
-  return status === "warning" ? "Review" : "Fix";
+  if (status === "pass") return "Пройдено";
+  return status === "warning" ? "Перевірити" : "Виправити";
 }
 
 function statusTone(status: AtsCheckStatus) {
@@ -37,17 +37,18 @@ function StatusIcon({ status }: { status: AtsCheckStatus }) {
 
 export function AtsAnalysisReport({ analysis }: { analysis: AtsAnalysis }) {
   const passedChecks = analysis.checks.filter((check) => check.status === "pass").length;
-  const needsAttention = analysis.checks.length - passedChecks;
+  const issues = analysis.checks.filter((check) => check.status !== "pass");
+  const needsAttention = issues.length;
 
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {[
-          ["Checks passed", `${passedChecks}/${analysis.checks.length}`],
-          ["Needs attention", needsAttention],
-          ["Words", analysis.metrics.wordCount],
-          ["Estimated pages", analysis.metrics.estimatedPages],
-          ["Measured bullets", `${analysis.metrics.quantifiedBulletCount}/${analysis.metrics.bulletCount}`],
+          ["Пройдено перевірок", `${passedChecks}/${analysis.checks.length}`],
+          ["Потребують уваги", needsAttention],
+          ["Слів", analysis.metrics.wordCount],
+          ["Орієнтовно сторінок", analysis.metrics.estimatedPages],
+          ["Пункти з метриками", `${analysis.metrics.quantifiedBulletCount}/${analysis.metrics.bulletCount}`],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-slate-200 bg-white/85 px-4 py-3">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-slate-500">{label}</p>
@@ -76,8 +77,21 @@ export function AtsAnalysisReport({ analysis }: { analysis: AtsAnalysis }) {
         ))}
       </div>
 
+      {issues.length > 0 ? (
+        <Card size="sm" className="border-amber-200 bg-amber-50/70 ring-amber-100">
+          <CardHeader className="gap-1">
+            <CardTitle className="text-base">Потребують уваги {issues.length} пунктів</CardTitle>
+            <p className="text-sm text-slate-700">{issues.map((check) => check.label).join(", ")}</p>
+          </CardHeader>
+        </Card>
+      ) : (
+        <Card size="sm" className="border-emerald-200 bg-emerald-50/70 ring-emerald-100">
+          <CardHeader><CardTitle className="text-base">Усі ATS-перевірки пройдено</CardTitle></CardHeader>
+        </Card>
+      )}
+
       <Card size="sm" className="bg-white/90 ring-slate-200">
-        <CardHeader><CardTitle>Detailed ATS checks</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Детальні ATS-перевірки</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {analysis.categories.map((category) => {
             const checks = analysis.checks.filter((check) => check.category === category.id);
@@ -86,7 +100,7 @@ export function AtsAnalysisReport({ analysis }: { analysis: AtsAnalysis }) {
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
                   <span>
                     <span className="block font-medium text-slate-950">{category.label}</span>
-                    <span className="text-xs text-slate-500">{category.passedChecks}/{category.totalChecks} passed</span>
+                    <span className="text-xs text-slate-500">{category.passedChecks}/{category.totalChecks} пройдено</span>
                   </span>
                   <ChevronDownIcon className="size-4 text-slate-500 transition-transform group-open:rotate-180" />
                 </summary>
