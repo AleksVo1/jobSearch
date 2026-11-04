@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { startsWithActionVerb } from "@/features/ats/qa-keywords";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,7 +30,7 @@ const textareaClassName =
 
 function bulletHints(bullet: string) {
   const words = bullet.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0;
-  const actionVerb = /^(?:achieved|analyzed|automated|built|collaborated|conducted|created|designed|developed|documented|executed|implemented|improved|maintained|reduced|reported|tested|validated|verified|протестував|розробив|створив|перевірив|впровадив|проаналізував|автоматизував|задокументував)\b/i.test(bullet.trim());
+  const actionVerb = startsWithActionVerb(bullet);
   const metric = /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(bullet);
   const weakPhrase = /was responsible for|helped to|assisted with|worked on|participated in|відповідав за|брав участь у|займався тестуванням|допомагав у/i.test(bullet);
   return { words, actionVerb, metric, weakPhrase };
