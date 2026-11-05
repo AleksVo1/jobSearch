@@ -13,6 +13,7 @@ import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-s
 import { uploadResumeBuilderPdf } from "@/server/storage/blob-resume-builder-storage";
 
 const DEFAULT_OWNER_KEY = "default";
+const PDF_RENDER_VERSION = "2";
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
@@ -89,6 +90,7 @@ export async function exportResumeBuilderPdf(input: {
     .createHash("sha256")
     .update(
       JSON.stringify({
+        renderVersion: PDF_RENDER_VERSION,
         documentId: document.document.id,
         versionId: document.activeVersion.id,
         title: document.document.title,
