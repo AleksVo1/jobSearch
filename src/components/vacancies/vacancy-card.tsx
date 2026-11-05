@@ -90,6 +90,7 @@ export function VacancyCardWithActions({
   isHidden = false,
   hideAction,
   unhideAction,
+  relatedStatus,
 }: {
   vacancy: VacancyRecord;
   score?: number;
@@ -98,6 +99,7 @@ export function VacancyCardWithActions({
   isHidden?: boolean;
   hideAction?: (formData: FormData) => Promise<void>;
   unhideAction?: (formData: FormData) => Promise<void>;
+  relatedStatus?: { applied: boolean; hidden: boolean };
 }) {
   const actions = (
     <>
@@ -131,6 +133,7 @@ export function VacancyCardWithActions({
       score={score}
       actions={actions}
       application={application}
+      relatedStatus={relatedStatus}
     />
   );
 }
@@ -140,11 +143,13 @@ function VacancyCardBase({
   score,
   actions,
   application,
+  relatedStatus,
 }: {
   vacancy: VacancyRecord;
   score?: number;
   actions?: ReactNode;
   application?: ApplicationButtonState | null;
+  relatedStatus?: { applied: boolean; hidden: boolean };
 }) {
   const hasResumeMatch = typeof score === "number";
   const matchQuality = hasResumeMatch ? getMatchQuality(score) : null;
@@ -170,6 +175,8 @@ function VacancyCardBase({
                   {`Applied · ${format(new Date(application.applicationDate), "dd MMM yyyy")}`}
                 </Badge>
               ) : null}
+              {relatedStatus?.applied ? <Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Можливий дублікат: вже відгукнулися</Badge> : null}
+              {relatedStatus?.hidden ? <Badge className="rounded-full bg-amber-100 text-amber-900 hover:bg-amber-100">Можливий дублікат: приховано</Badge> : null}
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.qaType)}</Badge>
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
               <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.workFormat)}</Badge>

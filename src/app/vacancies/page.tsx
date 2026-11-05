@@ -9,6 +9,7 @@ import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { getVacancyFacetCounts, getVacancyStats, listVacancies } from "@/server/services/vacancy-query-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
+import { findRelatedVacancyStatuses } from "@/server/services/vacancy-duplicate-status";
 import {
   listAppliedVacancyIds,
   listApplicationsByVacancyIds,
@@ -63,9 +64,10 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   ]);
   const hasMore = vacancyItems.length > visibleLimit;
   const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
-  const [cachedResumeMatches, applicationsMap] = await Promise.all([
+  const [cachedResumeMatches, applicationsMap, relatedStatuses] = await Promise.all([
     listCachedResumeMatchesForVacancies(visibleVacancies),
     listApplicationsByVacancyIds(visibleVacancies.map((item) => item.id)),
+    findRelatedVacancyStatuses(visibleVacancies, appliedIds, hiddenIds),
   ]);
 
   const buildVacanciesUrl = (nextPage: number) => {
@@ -137,6 +139,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
               <VacancyCardWithActions
                 key={vacancy.id}
                 vacancy={vacancy}
+                relatedStatus={relatedStatuses.get(vacancy.id)}
                 score={cachedResumeMatches.get(vacancy.id)?.matchPercentage}
                 application={application ? {
                   vacancyId: application.vacancyId,
