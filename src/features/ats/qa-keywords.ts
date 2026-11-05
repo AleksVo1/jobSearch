@@ -23,7 +23,7 @@ const ACTION_VERBS = [
   "впровадив", "проаналізував", "автоматизував", "налагодив", "скоротив", "задокументував",
 ] as const;
 
-const ACTION_VERB_EXPRESSION = new RegExp(`^(?:${ACTION_VERBS.join("|")})\\b`, "i");
+const ACTION_VERB_EXPRESSION = new RegExp(`^(?:${ACTION_VERBS.join("|")})(?![\\p{L}\\p{N}_])`, "iu");
 
 /** Removes list glyphs and PDF artefacts before looking at the first word. */
 export function startsWithActionVerb(value: string) {
