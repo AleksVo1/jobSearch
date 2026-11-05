@@ -147,15 +147,20 @@ export function ResumeBuilderEditorPanel({
   const [bulletAi, setBulletAi] = React.useState<Record<string, string[]>>({});
   const [bulletEvidence, setBulletEvidence] = React.useState<Record<string, string>>({});
   const [bulletPending, setBulletPending] = React.useState<string | null>(null);
+  const [bulletErrors, setBulletErrors] = React.useState<Record<string, string>>({});
 
   const improveBullet = async (experienceId: string, bulletIndex: number) => {
     const key = `${experienceId}:${bulletIndex}`;
     setBulletPending(key);
+    setBulletErrors((current) => ({ ...current, [key]: "" }));
+    setBulletAi((current) => ({ ...current, [key]: [] }));
     try {
       const response = await fetch("/api/resume-builder/inline/ai/bullet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: resume, experienceId, bulletIndex, evidence: bulletEvidence[key] ?? "" }) });
       const payload = (await response.json()) as { variants?: Array<{ text: string }>; error?: string };
       if (!response.ok || !payload.variants) throw new Error(payload.error ?? "AI rewrite failed.");
       setBulletAi((current) => ({ ...current, [key]: payload.variants!.map((item) => item.text) }));
+    } catch (error) {
+      setBulletErrors((current) => ({ ...current, [key]: error instanceof Error ? error.message : "Не вдалося згенерувати варіанти." }));
     } finally { setBulletPending(null); }
   };
   const [dragOverExperienceId, setDragOverExperienceId] = React.useState<string | null>(null);
@@ -786,7 +791,7 @@ export function ResumeBuilderEditorPanel({
                     {item.bullets.map((bullet, index) => {
                       const hints = bulletHints(bullet);
                       const key = `${item.id}:${index}`;
-                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Почніть з дієслова дії"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><label className="mt-3 block text-xs text-slate-700">Підтверджені деталі для цього пункту (необов’язково): кількість тестів, дефектів, пристроїв або фактичний результат<textarea className="mt-1 block w-full rounded border border-slate-200 p-2" maxLength={1000} value={bulletEvidence[key] ?? ""} onChange={(event) => setBulletEvidence((current) => ({ ...current, [key]: event.target.value }))} /></label><Button type="button" size="sm" variant="outline" className="mt-3" disabled={bulletPending === key} onClick={() => void improveBullet(item.id, index)}>✨ {bulletPending === key ? "Генеруємо..." : "Покращити через AI"}</Button>{bulletAi[key]?.map((text, variantIndex) => <button key={text} type="button" className="mt-2 block w-full rounded border border-sky-200 bg-sky-50 p-2 text-left text-xs text-slate-800" onClick={() => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })}>Варіант {variantIndex + 1}: {text}</button>)}</details>;
+                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Почніть з дієслова дії"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><label className="mt-3 block text-xs text-slate-700">Підтверджені деталі для цього пункту (необов’язково): кількість тестів, дефектів, пристроїв або фактичний результат. Після введення натисніть «Покращити через AI».<textarea className="mt-1 block w-full rounded border border-slate-200 p-2" maxLength={1000} value={bulletEvidence[key] ?? ""} onChange={(event) => { const value = event.target.value; setBulletEvidence((current) => ({ ...current, [key]: value })); setBulletAi((current) => ({ ...current, [key]: [] })); }} /></label><Button type="button" size="sm" variant="outline" className="mt-3" disabled={bulletPending === key} onClick={() => void improveBullet(item.id, index)}>✨ {bulletPending === key ? "Генеруємо..." : "Покращити через AI"}</Button>{bulletErrors[key] ? <p role="alert" className="mt-2 text-xs text-rose-700">{bulletErrors[key]}</p> : null}{bulletAi[key]?.map((text, variantIndex) => <button key={text} type="button" className="mt-2 block w-full rounded border border-sky-200 bg-sky-50 p-2 text-left text-xs text-slate-800" onClick={() => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })}>Варіант {variantIndex + 1}: {text}</button>)}</details>;
                     })}
                   </div>
                 ) : null}
