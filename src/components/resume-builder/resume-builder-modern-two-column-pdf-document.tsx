@@ -512,11 +512,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                   <View style={styles.sectionBadge} />
                   <Text style={styles.sectionTitle}>Certifications</Text>
                 </View>
-                {[certifications.slice(0, Math.ceil(certifications.length / 2)), certifications.slice(Math.ceil(certifications.length / 2))].filter((row) => row.length > 0).map((row, index) => (
-                  <Text key={index} style={styles.sidebarBody}>
-                    {row.map((item, itemIndex) => <Text key={item.id}>{itemIndex ? "  |  " : ""}{webLink(item.credentialUrl) ? <Link src={webLink(item.credentialUrl)!} style={styles.link}>{joinParts([item.name, item.issuer, item.date])}</Link> : joinParts([item.name, item.issuer, item.date])}</Text>)}
-                  </Text>
-                ))}
+                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                  {certifications.map((item) => <View key={item.id} style={{ width: "50%", paddingRight: 4, marginBottom: 3 }}><Text style={styles.sidebarBody}>{webLink(item.credentialUrl) ? <Link src={webLink(item.credentialUrl)!} style={styles.link}>{joinParts([item.name, item.issuer, item.date])}</Link> : joinParts([item.name, item.issuer, item.date])}</Text></View>)}
+                </View>
               </View>
             ) : null}
           </View>
