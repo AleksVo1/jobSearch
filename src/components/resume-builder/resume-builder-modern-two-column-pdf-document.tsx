@@ -476,11 +476,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                   <View style={styles.sectionBadge} />
                   <Text style={styles.sectionTitle}>Languages</Text>
                 </View>
-                {resume.languages.map((item) => (
-                  <Text key={item.id} style={[styles.sidebarBody, styles.iconLine]}>
-                    {joinParts([item.language, item.level])}
-                  </Text>
-                ))}
+                <Text style={[styles.sidebarBody, styles.iconLine]}>
+                  {resume.languages.map((item) => [item.language.trim(), item.level.trim()].filter(Boolean).join(" - ")).filter(Boolean).join("  |  ")}
+                </Text>
               </View>
             ) : null}
 

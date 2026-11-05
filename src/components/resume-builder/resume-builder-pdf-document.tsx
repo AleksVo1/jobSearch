@@ -246,11 +246,9 @@ export function ResumeBuilderPdfDocument({
         {resume.languages.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Languages</Text>
-            {resume.languages.map((item) => (
-              <Text key={item.id} style={styles.listLine}>
-                {joinParts([item.language, item.level])}
-              </Text>
-            ))}
+            <Text style={styles.listLine}>
+              {resume.languages.map((item) => [item.language.trim(), item.level.trim()].filter(Boolean).join(" - ")).filter(Boolean).join("  |  ")}
+            </Text>
           </View>
         ) : null}
 
