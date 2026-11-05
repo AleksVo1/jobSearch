@@ -255,17 +255,10 @@ export function ResumeBuilderPdfDocument({
         {certifications.length > 0 ? (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Certifications</Text>
-            {certifications.map((item) => (
-              <View key={item.id} style={styles.groupedBlock}>
-                <Text style={styles.listLine}>
-                  {joinParts([item.name, item.issuer, item.date])}
-                </Text>
-                {item.credentialUrl.trim() ? (
-                  <Link src={item.credentialUrl.trim()} style={styles.link}>
-                    {item.credentialUrl.trim()}
-                  </Link>
-                ) : null}
-              </View>
+            {[certifications.slice(0, Math.ceil(certifications.length / 2)), certifications.slice(Math.ceil(certifications.length / 2))].filter((row) => row.length > 0).map((row, index) => (
+              <Text key={index} style={styles.listLine}>
+                {row.map((item, itemIndex) => <Text key={item.id}>{itemIndex ? "  |  " : ""}{item.credentialUrl.trim() ? <Link src={item.credentialUrl.trim()} style={styles.link}>{joinParts([item.name, item.issuer, item.date])}</Link> : joinParts([item.name, item.issuer, item.date])}</Text>)}
+              </Text>
             ))}
           </View>
         ) : null}

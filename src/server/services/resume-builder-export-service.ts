@@ -13,7 +13,7 @@ import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-s
 import { uploadResumeBuilderPdf } from "@/server/storage/blob-resume-builder-storage";
 
 const DEFAULT_OWNER_KEY = "default";
-const PDF_RENDER_VERSION = "3";
+const PDF_RENDER_VERSION = "4";
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
