@@ -31,14 +31,15 @@ export async function GET(
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
 
   try {
-    const atsCheck = await runAtsCheckForResume(id);
-    return NextResponse.json({ atsCheck });
+    const force = new URL(request.url).searchParams.get("force") === "1";
+    const atsCheck = await runAtsCheckForResume(id, undefined, force);
+    return NextResponse.json({ atsCheck, checkedAt: new Date().toISOString() });
   } catch (error) {
     return NextResponse.json(
       {

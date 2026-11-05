@@ -819,7 +819,8 @@ export async function getCurrentAtsCheckForResume(
 
 export async function runAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey = DEFAULT_OWNER_KEY,
+  force = false
 ) {
   const resume = await getResumeById(resumeId, ownerKey);
 
@@ -839,7 +840,7 @@ export async function runAtsCheckForResume(
 
   const cached = await getLatestAtsCheckForResume(resume.id, ownerKey);
 
-  if (cached?.inputHash === inputHash) {
+  if (!force && cached?.inputHash === inputHash) {
     return cached;
   }
 
