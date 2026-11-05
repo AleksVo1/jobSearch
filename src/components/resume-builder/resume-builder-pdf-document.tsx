@@ -13,16 +13,6 @@ function joinParts(values: Array<string | null | undefined>) {
   return values.map((value) => value?.trim()).filter(Boolean).join(" | ");
 }
 
-function truncateText(text: string, limit: number) {
-  const normalized = text.trim();
-
-  if (normalized.length <= limit) {
-    return normalized;
-  }
-
-  return `${normalized.slice(0, limit).trimEnd()}...`;
-}
-
 function createStyles(isCompact: boolean) {
   return StyleSheet.create({
     page: {
@@ -129,11 +119,7 @@ export function ResumeBuilderPdfDocument({
 }) {
   const isCompact = resume.layout.density === "compact";
   const styles = createStyles(isCompact);
-  const summaryText = resume.summary.trim()
-    ? isCompact
-      ? truncateText(resume.summary, 360)
-      : resume.summary.trim()
-    : "";
+  const summaryText = resume.summary.trim();
   const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
     .map((value) => value.trim())
     .filter(Boolean)

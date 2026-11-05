@@ -30,14 +30,6 @@ function webLink(value: string) {
   }
 }
 
-function truncateText(text: string, limit: number) {
-  const normalized = text.trim();
-  if (normalized.length <= limit) {
-    return normalized;
-  }
-  return `${normalized.slice(0, limit).trimEnd()}...`;
-}
-
 function formatDateRange(item: {
   startDate: string;
   endDate: string;
@@ -320,11 +312,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
   const isCompact = resume.layout.density === "compact";
   const styles = createStyles(isCompact);
   const showPhoto = resume.layout.showPhotoInPdf && resume.personalInfo.photoUrl.trim();
-  const summary = resume.summary.trim()
-    ? isCompact
-      ? truncateText(resume.summary, 300)
-      : resume.summary.trim()
-    : "";
+  const summary = resume.summary.trim();
   const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
     .map((value) => value.trim())
     .filter(Boolean)
