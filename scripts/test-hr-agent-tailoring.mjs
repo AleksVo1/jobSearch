@@ -20,6 +20,7 @@ const context=()=>({ context:{ resume:{ id:resumeId, source:mode, title:"QA sour
 mocks["@/server/services/hr-agent-service"]={ getHrAgentSources:async(...args)=>{contextArgs=args;if(mode==="missing")throw Error("HR_RESUME_NOT_FOUND");return context();} };
 mocks["@/env"]={ getAiEnv:()=>{if(configFail)throw Error("SECRET_CONFIG");return {OPENAI_MODEL:"test-model"};} };
 mocks["@/features/ai/cover-letter-grounding"]={};
+mocks["@/features/ai/prompt-policy"]=load("../src/features/ai/prompt-policy.ts");
 mocks["@/server/services/hr-agent-case-service"]={getHrUserCase:async()=>linked};
 mocks["@/server/services/vacancy-query-service"]={getVacancyById:async()=>null};
 mocks["@/server/services/hr-agent-analysis-repository"]={};

@@ -19,7 +19,9 @@ import {
 } from "lucide-react";
 
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
-import { startsWithActionVerb } from "@/features/ats/qa-keywords";
+import { ListEditor } from "./list-editor";
+import { BulletAiEditor } from "./bullet-ai-editor";
+import { hasQuantifiedEvidence, startsWithActionVerb } from "@/features/ats/qa-keywords";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +33,7 @@ const textareaClassName =
 function bulletHints(bullet: string) {
   const words = bullet.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0;
   const actionVerb = startsWithActionVerb(bullet);
-  const metric = /\b\d+(?:[.,]\d+)?\s*%?\b/.test(bullet);
+  const metric = hasQuantifiedEvidence(bullet);
   const weakPhrase = /was responsible for|helped to|assisted with|worked on|participated in|відповідав за|брав участь у|займався тестуванням|допомагав у/i.test(bullet);
   return { words, actionVerb, metric, weakPhrase };
 }
@@ -78,53 +80,13 @@ function CardSection({
   );
 }
 
-function splitCommaSeparated(value: string) {
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
-function joinCommaSeparated(values: string[]) {
-  return values.join(", ");
-}
-
-function buildSkillDrafts(skills: ResumeBuilderData["skills"]) {
-  return {
-    testing: joinCommaSeparated(skills.testing),
-    tools: joinCommaSeparated(skills.tools),
-    web: joinCommaSeparated(skills.web),
-    databases: joinCommaSeparated(skills.databases),
-    automation: joinCommaSeparated(skills.automation),
-    mobile: joinCommaSeparated(skills.mobile),
-    processes: joinCommaSeparated(skills.processes),
-    other: joinCommaSeparated(skills.other),
-  };
-}
-
-function buildExperienceBulletDrafts(workExperience: ResumeBuilderData["workExperience"]) {
-  return Object.fromEntries(
-    workExperience.map((item) => [item.id, item.bullets.join("\n")])
-  ) as Record<string, string>;
-}
-
-function buildExperienceTechnologyDrafts(workExperience: ResumeBuilderData["workExperience"]) {
-  return Object.fromEntries(
-    workExperience.map((item) => [item.id, joinCommaSeparated(item.technologies)])
-  ) as Record<string, string>;
-}
-
-function buildProjectTechnologyDrafts(projects: ResumeBuilderData["projects"]) {
-  return Object.fromEntries(
-    projects.map((item) => [item.id, joinCommaSeparated(item.technologies)])
-  ) as Record<string, string>;
-}
-
 export function ResumeBuilderEditorPanel({
   resume,
+  documentId,
   validationMessages,
   onChange,
 }: {
+  documentId: string;
   resume: ResumeBuilderData;
   validationMessages: string[];
   onChange: (next: ResumeBuilderData) => void;
@@ -144,49 +106,7 @@ export function ResumeBuilderEditorPanel({
   });
   const [experienceOpen, setExperienceOpen] = React.useState<Record<string, boolean>>({});
   const [draggedExperienceId, setDraggedExperienceId] = React.useState<string | null>(null);
-  const [bulletAi, setBulletAi] = React.useState<Record<string, string[]>>({});
-  const [bulletEvidence, setBulletEvidence] = React.useState<Record<string, string>>({});
-  const [bulletPending, setBulletPending] = React.useState<string | null>(null);
-  const [bulletErrors, setBulletErrors] = React.useState<Record<string, string>>({});
-
-  const improveBullet = async (experienceId: string, bulletIndex: number) => {
-    const key = `${experienceId}:${bulletIndex}`;
-    setBulletPending(key);
-    setBulletErrors((current) => ({ ...current, [key]: "" }));
-    setBulletAi((current) => ({ ...current, [key]: [] }));
-    try {
-      const response = await fetch("/api/resume-builder/inline/ai/bullet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: resume, experienceId, bulletIndex, evidence: bulletEvidence[key] ?? "" }) });
-      const payload = (await response.json()) as { variants?: Array<{ text: string }>; error?: string };
-      if (!response.ok || !payload.variants) throw new Error(payload.error ?? "AI rewrite failed.");
-      setBulletAi((current) => ({ ...current, [key]: payload.variants!.map((item) => item.text) }));
-    } catch (error) {
-      setBulletErrors((current) => ({ ...current, [key]: error instanceof Error ? error.message : "Не вдалося згенерувати варіанти." }));
-    } finally { setBulletPending(null); }
-  };
   const [dragOverExperienceId, setDragOverExperienceId] = React.useState<string | null>(null);
-  const [skillDrafts, setSkillDrafts] = React.useState(() => buildSkillDrafts(resume.skills));
-  const [experienceBulletDrafts, setExperienceBulletDrafts] = React.useState(() =>
-    buildExperienceBulletDrafts(resume.workExperience)
-  );
-  const [experienceTechnologyDrafts, setExperienceTechnologyDrafts] = React.useState(() =>
-    buildExperienceTechnologyDrafts(resume.workExperience)
-  );
-  const [projectTechnologyDrafts, setProjectTechnologyDrafts] = React.useState(() =>
-    buildProjectTechnologyDrafts(resume.projects)
-  );
-
-  React.useEffect(() => {
-    setSkillDrafts(buildSkillDrafts(resume.skills));
-  }, [resume.skills]);
-
-  React.useEffect(() => {
-    setExperienceBulletDrafts(buildExperienceBulletDrafts(resume.workExperience));
-    setExperienceTechnologyDrafts(buildExperienceTechnologyDrafts(resume.workExperience));
-  }, [resume.workExperience]);
-
-  React.useEffect(() => {
-    setProjectTechnologyDrafts(buildProjectTechnologyDrafts(resume.projects));
-  }, [resume.projects]);
 
   const handlePhotoUpload = async () => {
     const file = fileInputRef.current?.files?.[0];
@@ -516,28 +436,8 @@ export function ResumeBuilderEditorPanel({
           ).map(([key, label]) => (
             <label key={key} className="space-y-2">
               <span className="text-sm font-medium text-slate-900">{label}</span>
-              <textarea
-                className={textareaClassName}
-                value={skillDrafts[key]}
-                placeholder="Comma-separated values"
-                onChange={(event) => {
-                  const value = event.target.value;
-
-                  setSkillDrafts((current) => ({
-                    ...current,
-                    [key]: value,
-                  }));
-                }}
-                onBlur={() =>
-                  onChange({
-                    ...resume,
-                    skills: {
-                      ...resume.skills,
-                      [key]: splitCommaSeparated(skillDrafts[key]),
-                    },
-                  })
-                }
-              />
+              <ListEditor className={textareaClassName} value={resume.skills[key]} placeholder="Comma-separated values"
+                onChange={(values) => onChange({ ...resume, skills: { ...resume.skills, [key]: values } })} />
             </label>
           ))}
         </div>
@@ -756,75 +656,19 @@ export function ResumeBuilderEditorPanel({
                 }
               />
                 </div>
-                <textarea
-                  className={textareaClassName}
-                  value={experienceBulletDrafts[item.id] ?? item.bullets.join("\n")}
-                  placeholder={"One bullet per line\nValidated API responses and status codes with Postman\nCreated test cases and bug reports"}
-                  onChange={(event) => {
-                    const value = event.target.value;
-
-                    setExperienceBulletDrafts((current) => ({
-                      ...current,
-                      [item.id]: value,
-                    }));
-                  }}
-                  onBlur={() =>
-                    onChange({
-                      ...resume,
-                      workExperience: resume.workExperience.map((experience) =>
-                        experience.id === item.id
-                          ? {
-                              ...experience,
-                              bullets: (experienceBulletDrafts[item.id] ?? "")
-                                .split("\n")
-                                .map((line) => line.trim())
-                                .filter(Boolean),
-                            }
-                          : experience
-                      ),
-                    })
-                  }
-                />
+                <ListEditor className={textareaClassName} value={item.bullets} separator={"\n"} placeholder="One bullet per line"
+                  onChange={(bullets) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets } : experience) })} />
                 {item.bullets.length > 0 ? (
                   <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
                     <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">ATS-підказки для пунктів</p>
                     {item.bullets.map((bullet, index) => {
                       const hints = bulletHints(bullet);
-                      const key = `${item.id}:${index}`;
-                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Почніть з дієслова дії"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><label className="mt-3 block text-xs text-slate-700">Підтверджені деталі для цього пункту (необов’язково): кількість тестів, дефектів, пристроїв або фактичний результат. Після введення натисніть «Покращити через AI».<textarea className="mt-1 block w-full rounded border border-slate-200 p-2" maxLength={1000} value={bulletEvidence[key] ?? ""} onChange={(event) => { const value = event.target.value; setBulletEvidence((current) => ({ ...current, [key]: value })); setBulletAi((current) => ({ ...current, [key]: [] })); }} /></label><Button type="button" size="sm" variant="outline" className="mt-3" disabled={bulletPending === key} onClick={() => void improveBullet(item.id, index)}>✨ {bulletPending === key ? "Генеруємо..." : "Покращити через AI"}</Button>{bulletErrors[key] ? <p role="alert" className="mt-2 text-xs text-rose-700">{bulletErrors[key]}</p> : null}{bulletAi[key]?.map((text, variantIndex) => <button key={text} type="button" className="mt-2 block w-full rounded border border-sky-200 bg-sky-50 p-2 text-left text-xs text-slate-800" onClick={() => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })}>Варіант {variantIndex + 1}: {text}</button>)}</details>;
+                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Дієслово не розпізнано — перевірте вручну"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><BulletAiEditor key={JSON.stringify([item.id, index, bullet, item.position, item.company, item.technologies])} documentId={documentId} resume={resume} experienceId={item.id} bulletIndex={index} onApply={(text) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })} /></details>;
                     })}
                   </div>
                 ) : null}
-                <textarea
-                  className={textareaClassName}
-                  value={
-                    experienceTechnologyDrafts[item.id] ?? joinCommaSeparated(item.technologies)
-                  }
-                  placeholder="Technologies used, comma-separated"
-                  onChange={(event) => {
-                    const value = event.target.value;
-
-                    setExperienceTechnologyDrafts((current) => ({
-                      ...current,
-                      [item.id]: value,
-                    }));
-                  }}
-                  onBlur={() =>
-                    onChange({
-                      ...resume,
-                      workExperience: resume.workExperience.map((experience) =>
-                        experience.id === item.id
-                          ? {
-                              ...experience,
-                              technologies: splitCommaSeparated(
-                                experienceTechnologyDrafts[item.id] ?? ""
-                              ),
-                            }
-                          : experience
-                      ),
-                    })
-                  }
-                />
+                <ListEditor className={textareaClassName} value={item.technologies} placeholder="Technologies used, comma-separated"
+                  onChange={(technologies) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, technologies } : experience) })} />
               </>
             )}
           </div>
@@ -1278,33 +1122,8 @@ export function ResumeBuilderEditorPanel({
                 })
               }
             />
-            <Input
-              value={projectTechnologyDrafts[item.id] ?? joinCommaSeparated(item.technologies)}
-              placeholder="Technologies, comma-separated"
-              onChange={(event) => {
-                const value = event.target.value;
-
-                setProjectTechnologyDrafts((current) => ({
-                  ...current,
-                  [item.id]: value,
-                }));
-              }}
-              onBlur={() =>
-                onChange({
-                  ...resume,
-                  projects: resume.projects.map((project) =>
-                    project.id === item.id
-                      ? {
-                          ...project,
-                          technologies: splitCommaSeparated(
-                            projectTechnologyDrafts[item.id] ?? ""
-                          ),
-                        }
-                      : project
-                  ),
-                })
-              }
-            />
+            <ListEditor className={textareaClassName} value={item.technologies} placeholder="Technologies, comma-separated"
+              onChange={(technologies) => onChange({ ...resume, projects: resume.projects.map((project) => project.id === item.id ? { ...project, technologies } : project) })} />
             <Input
               value={item.url}
               placeholder="Project URL"

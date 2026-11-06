@@ -76,6 +76,9 @@ const functionEnd = groundingSource.indexOf("export const coverLetterInstruction
 const sourceFunctions = groundingSource.slice(functionStart, functionEnd);
 vm.runInNewContext(ts.transpileModule(sourceFunctions, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: sourcesModule, exports: sourcesModule.exports });
 mocks["@/features/ai/cover-letter-grounding"] = sourcesModule.exports;
+const promptPolicyModule = { exports: {} };
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/features/ai/prompt-policy.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: promptPolicyModule, exports: promptPolicyModule.exports });
+mocks["@/features/ai/prompt-policy"] = promptPolicyModule.exports;
 const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
@@ -349,9 +352,9 @@ assert.throws(() => validateHrAgentDraft({ text: "I am a senior QA engineer.", e
 assert.throws(() => validateHrAgentDraft({ text: "I worked at Acme.", evidence: [builderData.summary] }, builderData.summary));
 
 const savedComposite = modelOutput.tailored.coverLetter;
-modelOutput.tailored.coverLetter = { text: "I have experience with SQL and Postman.", evidence: [builderData.summary] };
+modelOutput.tailored.coverLetter = { text: "I have experience with SQL and Postman.", evidence: [builderData.summary, builderData.workExperience[0].bullets[0]] };
 const composite = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API composite provenance", language: "en" });
-assert.equal(composite.tailored.coverLetter, modelOutput.tailored.coverLetter.text, "A summary can use verified facts across the SAME selected resume, beyond the first cited fragment");
+assert.equal(composite.tailored.coverLetter, modelOutput.tailored.coverLetter.text, "A composite draft may use facts from multiple explicitly cited fragments of the selected resume");
 modelOutput.tailored.coverLetter = { text: "I use Kubernetes.", evidence: [builderData.summary] };
 const unverifiedComposite = await analyzeHrAgent({ useAi: true, externalVacancyText: "SQL API unsupported composite", language: "en" });
 assert.equal(unverifiedComposite.tailored.coverLetter, "");

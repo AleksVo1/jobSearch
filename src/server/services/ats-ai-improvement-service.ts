@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { atsAiImprovementResultSchema } from "@/features/ats/schemas";
 import type { AtsAiImprovementResult, AtsCheckResult } from "@/features/ats/types";
 import { createAiOutput, getAiOutputByHash } from "@/server/services/ai-output-service";
-import { getLatestAtsCheckForResume, runAtsCheckForResume } from "@/server/services/ats-check-service";
+import { getCurrentAtsCheckForResume, runAtsCheckForResume } from "@/server/services/ats-check-service";
 import { generateResumeAtsImprovements } from "@/server/services/openai-service";
 import { ensureResumeExtractedText, getResumeById } from "@/server/services/resume-service";
 
@@ -20,6 +20,7 @@ function buildInputHash(input: {
     .update(
       JSON.stringify({
         type: "resume_ats_improvements",
+        promptVersion: "resume_ats_improvements_v2",
         resumeId: input.resumeId,
         resumeUpdatedAt: input.resumeUpdatedAt.toISOString(),
         resumeText: input.resumeText,
@@ -40,7 +41,7 @@ export async function getResumeAtsImprovements(
   }
 
   const atsCheck =
-    (await getLatestAtsCheckForResume(resumeId, ownerKey)) ??
+    (await getCurrentAtsCheckForResume(resumeId, ownerKey)) ??
     (await runAtsCheckForResume(resumeId, ownerKey));
 
   if (!atsCheck) {
@@ -72,7 +73,7 @@ export async function getResumeAtsImprovements(
     resumeId: resume.id,
     inputHash,
     model: generated.model,
-    promptVersion: "resume_ats_improvements_v1",
+    promptVersion: "resume_ats_improvements_v2",
     rawText: generated.rawText,
     output: generated.result as unknown as Record<string, unknown>,
   });

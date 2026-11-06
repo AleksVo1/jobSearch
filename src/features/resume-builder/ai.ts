@@ -56,3 +56,12 @@ export const resumeBuilderBulletRewriteSchema = z.object({
 });
 
 export type ResumeBuilderBulletRewrite = z.infer<typeof resumeBuilderBulletRewriteSchema>;
+
+export function validateBulletRewriteMetrics(result: ResumeBuilderBulletRewrite, source: { bullet: string; evidence: string }) {
+  const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)?(?:\s*%)?/g) ?? []).map(value => value.replace(/\s/g, "").replace(",", "."));
+  const allowed = new Set(numbers(`${source.bullet}\n${source.evidence}`));
+  if (result.variants.some(variant => numbers(variant.text).some(number => !allowed.has(number)))) {
+    throw new Error("AI додав непідтверджену цифру або відсоток. Уточніть факти й повторіть генерацію.");
+  }
+  return result;
+}

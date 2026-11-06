@@ -11,6 +11,7 @@ import type {
 } from "@/features/ats/types";
 import {
   formatQaKeyword,
+  hasQuantifiedEvidence,
   QA_KEYWORDS,
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
@@ -27,7 +28,7 @@ import {
 } from "@/server/services/resume-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const ATS_CHECK_VERSION = "v9";
+const ATS_CHECK_VERSION = "v11";
 
 const MAJOR_SECTION_LINE_EXPRESSION =
   /^(summary|profile|about|skills|tech stack|tools|work experience|professional experience|experience|employment|education|projects|certifications|languages|contact)\s*:?\s*$/i;
@@ -45,7 +46,6 @@ const YEAR_RANGE_EXPRESSION =
   /(?<![\d./-])(?:19|20)\d{2}\s*(?:-|–|—|to)\s*(?:present|current|(?:19|20)\d{2})\b/i;
 
 const BULLET_EXPRESSION = /^(?:[-•●▪◦*]|\d+[.)])\s+/;
-const METRIC_EXPRESSION = /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i;
 const WEAK_PHRASES = [
   "was responsible for", "helped to", "assisted with", "worked on", "participated in", "duties included",
   "відповідав за", "брав участь у", "займався тестуванням", "допомагав у",
@@ -314,7 +314,7 @@ function buildBulletInspection(bulletLines: string[]) {
       text,
       wordCount: text.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0,
       hasActionVerb: startsWithActionVerb(text),
-      hasMetric: METRIC_EXPRESSION.test(text),
+      hasMetric: hasQuantifiedEvidence(text),
       contextKeywords: QA_KEYWORDS.filter((keyword) => normalized.includes(keyword)),
       weakPhrases: WEAK_PHRASES.filter((phrase) => normalized.includes(phrase)),
       isDuplicate: (normalizedCounts.get(normalized) ?? 0) > 1,
@@ -375,12 +375,10 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     countRegexMatches(text, /\b[A-Z][a-z]+\s{5,}[A-Z][a-z]+/g) >= 3;
   const imageOnlyRisk = extractedLength < 200;
   const keywordHits = QA_KEYWORDS.filter((keyword) => normalized.includes(keyword));
-  const bulletLines = lines.filter((line) =>
+  const bulletLines = experienceLines.filter((line) =>
     /^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line)
   );
-  const quantifiedBulletCount = bulletLines.filter((line) =>
-    /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(line)
-  ).length;
+  const quantifiedBulletCount = bulletLines.filter(hasQuantifiedEvidence).length;
   const actionVerbBulletCount = bulletLines.filter(startsWithActionVerb).length;
   const normalizedBullets = bulletLines.map((line) =>
     line.toLowerCase().replace(/\s+/g, " ").trim()
@@ -395,11 +393,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     normalized,
     /\b(?:hard[- ]working|team player|go[- ]getter|results[- ]driven|detail[- ]oriented|dynamic|passionate|guru|ninja|rockstar)\b/g
   );
-  const experienceStart = normalized.search(
-    /(?:^|\n)\s*(?:work experience|professional experience|experience|employment)\s*:?\s*(?:\n|$)/
-  );
-  const experienceText =
-    experienceStart >= 0 ? normalized.slice(experienceStart) : normalized;
+  const experienceText = experienceLines.join("\n").toLowerCase();
   const evidencedSkillCount = keywordHits.filter((keyword) =>
     experienceText.includes(keyword)
   ).length;
@@ -730,12 +724,12 @@ async function saveAtsCheck(input: {
     }
 
     const [existing] = await db
-      .select()
-      .from(atsChecks)
+      .update(atsChecks)
+      .set({ score: input.score, status: input.status, summary: input.summary, goodPoints: input.goodPoints, issues: input.issues, improvements: input.improvements, detectedSkills: input.detectedSkills, missingRecommendedSkills: input.missingRecommendedSkills, extractedTextPreview: input.extractedTextPreview, parsedDataPreview: { ...input.parsedDataPreview, analysis: input.analysis }, updatedAt: new Date() })
       .where(
-        and(eq(atsChecks.resumeId, input.resumeId), eq(atsChecks.inputHash, input.inputHash))
+        and(eq(atsChecks.ownerKey, input.ownerKey), eq(atsChecks.resumeId, input.resumeId), eq(atsChecks.inputHash, input.inputHash))
       )
-      .limit(1);
+      .returning();
 
     return existing ? mapStoredAtsCheck(existing) : null;
   } catch (error) {

@@ -318,14 +318,9 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
     .filter(Boolean)
     .join(" ");
   const jobTitle = resume.personalInfo.jobTitle.trim();
-  const visibleExperience = resume.workExperience.slice(0, isCompact ? 5 : 6);
-  const earlierExperience = resume.workExperience.slice(isCompact ? 5 : 6);
-  const workExperience = visibleExperience.map((item) => ({
-    ...item,
-    bullets: item.bullets.slice(0, isCompact ? 3 : 4),
-  }));
-  const projects = resume.projects.slice(0, isCompact ? 1 : 2);
-  const certifications = resume.certifications.slice(0, isCompact ? 3 : 5);
+  const workExperience = resume.workExperience;
+  const projects = resume.projects;
+  const certifications = resume.certifications;
   const skillGroups = [
     ["Testing", resume.skills.testing],
     ["Tools", resume.skills.tools],
@@ -402,6 +397,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                 </View>
                 {workExperience.map((item) => (
                   <View key={item.id} style={styles.itemBlock}>
+                    <View wrap={false}>
                     <Text style={styles.itemTitle}>
                       {joinParts([item.position, item.company])}
                     </Text>
@@ -411,23 +407,16 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
                         formatDateRange(item),
                       ])}
                     </Text>
-                    {item.bullets.map((bullet, index) => (
-                      <View key={`${item.id}-${index}`} style={styles.bullet}>
+                    {item.bullets[0] ? <View style={styles.bullet}><Text style={styles.bulletDot}>-</Text><Text style={styles.bulletText}>{item.bullets[0]}</Text></View> : null}
+                    </View>
+                    {item.bullets.slice(1).map((bullet, index) => (
+                      <View key={`${item.id}-${index}`} style={styles.bullet} wrap={false}>
                         <Text style={styles.bulletDot}>-</Text>
                         <Text style={styles.bulletText}>{bullet}</Text>
                       </View>
                     ))}
                   </View>
                 ))}
-                {earlierExperience.length > 0 ? (
-                  <Text style={styles.earlierText}>
-                    Earlier experience:{" "}
-                    {earlierExperience
-                      .map((item) => joinParts([item.position, item.company]))
-                      .filter(Boolean)
-                      .join("; ")}
-                  </Text>
-                ) : null}
               </View>
             ) : null}
 

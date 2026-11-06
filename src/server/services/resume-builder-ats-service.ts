@@ -13,6 +13,7 @@ import type {
 } from "@/features/resume-builder/types";
 import {
   formatQaKeyword,
+  hasQuantifiedEvidence,
   QA_KEYWORDS,
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
@@ -131,9 +132,7 @@ export function runAtsCheckForResumeBuilder(input: {
   );
   const duplicateBulletCount =
     normalizedBullets.length - unique(normalizedBullets).length;
-  const quantifiedBulletCount = bullets.filter((bullet) =>
-    /(?:\b\d+(?:[.,]\d+)?%?\b|\b(?:daily|weekly|monthly)\b)/i.test(bullet)
-  ).length;
+  const quantifiedBulletCount = bullets.filter(hasQuantifiedEvidence).length;
   const actionVerbBulletCount = bullets.filter(startsWithActionVerb).length;
   const firstPersonCount = (
     text.match(/\b(?:I|me|my|mine|myself)\b/gi) ?? []
@@ -521,7 +520,7 @@ export function runAtsCheckForResumeBuilder(input: {
       .createHash("sha256")
       .update(
         JSON.stringify({
-          atsCheckVersion: "builder_v5",
+          atsCheckVersion: "builder_v7",
           documentId: input.documentId,
           templateId: input.templateId ?? "ats-classic",
           data,

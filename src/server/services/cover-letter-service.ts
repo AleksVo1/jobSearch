@@ -18,7 +18,7 @@ import {
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const COVER_LETTER_PROMPT_VERSION = "cover_letter_v9_source_references";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v10_prompt_contract";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;

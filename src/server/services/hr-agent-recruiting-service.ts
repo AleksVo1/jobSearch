@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { getAiEnv } from "@/env";
+import { withPromptPolicy } from "@/features/ai/prompt-policy";
 import { buildCoverLetterSources } from "@/features/ai/cover-letter-grounding";
 import { HR_RECRUITING_VERSION, distributeHrCriterionWeights, hrRequirementPriority, buildHrPrescreenModelSchema, buildHrXrayModelSchema, compactHrRecruitingSources, resolveHrSource, validateHrPrescreenProse, type HrJobXray, type HrPrescreenAnswer, type HrPrescreenInput, type HrSource, type HrXrayInput } from "@/features/hr-agent/recruiting";
 import type { HrUserCase } from "@/features/hr-agent/cases";
@@ -76,7 +77,7 @@ export async function callModel<T extends z.ZodType>(schema: T, name: string, in
   try {
     const completion = await client.chat.completions.parse({ model: env.OPENAI_MODEL, max_completion_tokens: 4000,
       ...(env.OPENAI_MODEL.startsWith("gpt-5.4-mini") ? { reasoning_effort: "none" as const } : {}),
-      messages: [{ role: "developer", content: instructions }, { role: "user", content: JSON.stringify(payload) }], response_format: zodResponseFormat(schema, name),
+      messages: [{ role: "developer", content: withPromptPolicy(instructions) }, { role: "user", content: JSON.stringify(payload) }], response_format: zodResponseFormat(schema, name),
     });
     if (completion.choices[0]?.finish_reason === "length") throw new HrRecruitingError("validation");
     const result = schema.safeParse(completion.choices[0]?.message.parsed);

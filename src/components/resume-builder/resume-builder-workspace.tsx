@@ -8,6 +8,7 @@ import type { AtsCheckResult } from "@/features/ats/types";
 import type { ResumeBuilderAiSuggestions } from "@/features/resume-builder/ai";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { createSaveQueue } from "@/features/resume-builder/save-queue";
 import { cn } from "@/lib/utils";
 import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
 import { ResumeBuilderAiPanel } from "@/components/resume-builder/resume-builder-ai-panel";
@@ -50,6 +51,12 @@ export function ResumeBuilderWorkspace({
   const [selectedTemplateId, setSelectedTemplateId] =
     React.useState<"ats-classic" | "modern-two-column">(templateId);
   const [draft, setDraft] = React.useState(resume);
+  const snapshot = JSON.stringify({ draft, selectedTemplateId });
+  const latestSnapshot = React.useRef(snapshot);
+  React.useEffect(() => { latestSnapshot.current = snapshot; }, [snapshot]);
+  const [saveQueue] = React.useState(createSaveQueue);
+  const pendingSaves = React.useRef(0);
+  const [atsSnapshot, setAtsSnapshot] = React.useState<string | null>(null);
   const [saveLabel, setSaveLabel] = React.useState("Draft loaded");
   const [isSaving, setIsSaving] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
@@ -64,6 +71,7 @@ export function ResumeBuilderWorkspace({
   const [aiSuggestions, setAiSuggestions] =
     React.useState<ResumeBuilderAiSuggestions | null>(null);
   const [aiBaseline, setAiBaseline] = React.useState(resume);
+  const [aiSnapshot, setAiSnapshot] = React.useState<string | null>(null);
   const [previewDraft, setPreviewDraft] = React.useState(resume);
   const [previewTemplateId, setPreviewTemplateId] =
     React.useState<"ats-classic" | "modern-two-column">(templateId);
@@ -86,6 +94,12 @@ export function ResumeBuilderWorkspace({
 
     if (!value.personalInfo.location.trim()) {
       messages.push("Add location.");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.personalInfo.email.trim())) {
+      messages.push("Додайте коректну електронну адресу.");
+    }
+    if (!/^\+?[\d\s().-]+$/.test(value.personalInfo.phone.trim()) || value.personalInfo.phone.replace(/\D/g, "").length < 7 || value.personalInfo.phone.replace(/\D/g, "").length > 15) {
+      messages.push("Перевірте номер телефону та код країни.");
     }
 
     if (!value.summary.trim()) {
@@ -114,10 +128,12 @@ export function ResumeBuilderWorkspace({
   }, [draft, selectedTemplateId]);
 
   const saveDraft = React.useCallback(async () => {
+    pendingSaves.current += 1;
     setIsSaving(true);
     setSaveLabel("Saving draft...");
 
     try {
+      await saveQueue.run(async () => {
       const response = await fetch(`/api/resume-builder/${documentId}`, {
         method: "PUT",
         headers: {
@@ -137,17 +153,21 @@ export function ResumeBuilderWorkspace({
       if (!response.ok) {
         throw new Error(payload?.error ?? "Failed to save resume builder draft.");
       }
+      });
 
-      setIsDirty(false);
-      setSaveLabel("Draft saved");
+      if (latestSnapshot.current === snapshot) {
+        setIsDirty(false);
+        setSaveLabel("Draft saved");
+      }
     } catch (error) {
       setSaveLabel(
         error instanceof Error ? error.message : "Draft save failed"
       );
     } finally {
-      setIsSaving(false);
+      pendingSaves.current -= 1;
+      setIsSaving(pendingSaves.current > 0);
     }
-  }, [documentId, draft, selectedTemplateId, title]);
+  }, [documentId, draft, selectedTemplateId, title, saveQueue, snapshot]);
 
   React.useEffect(() => {
     if (!isDirty) {
@@ -173,12 +193,14 @@ export function ResumeBuilderWorkspace({
   }, [draft, selectedTemplateId]);
 
   React.useEffect(() => {
+    const controller = new AbortController();
     const timeoutId = window.setTimeout(async () => {
       try {
         const response = await fetch(
           `/api/resume-builder/${documentId}/layout-analysis`,
           {
             method: "POST",
+            signal: controller.signal,
             headers: {
               "content-type": "application/json",
             },
@@ -204,23 +226,28 @@ export function ResumeBuilderWorkspace({
           throw new Error(payload?.error ?? "Layout analysis failed.");
         }
 
+        if (controller.signal.aborted) return;
         setLayoutPageCount(payload.analysis.pageCount ?? null);
         setLayoutWarning(payload.analysis.warning ?? null);
         setAtsTemplateWarning(payload.analysis.atsWarning ?? null);
       } catch {
+        if (controller.signal.aborted) return;
         setLayoutPageCount(null);
         setLayoutWarning(null);
         setAtsTemplateWarning(null);
       }
     }, 700);
 
-    return () => window.clearTimeout(timeoutId);
+    return () => { window.clearTimeout(timeoutId); controller.abort(); };
   }, [documentId, previewDraft, previewTemplateId]);
 
   const handleDownloadPdf = React.useCallback(async () => {
     setIsExporting(true);
+    const downloadWindow = window.open("", "_blank");
+    if (downloadWindow) downloadWindow.opener = null;
 
     try {
+      await saveQueue.run(async () => {
       const saveResponse = await fetch(`/api/resume-builder/${documentId}`, {
         method: "PUT",
         headers: {
@@ -252,15 +279,18 @@ export function ResumeBuilderWorkspace({
         throw new Error(payload?.error ?? "PDF export failed");
       }
 
-      window.open(payload.downloadUrl, "_blank", "noopener,noreferrer");
+      if (downloadWindow) downloadWindow.location.href = payload.downloadUrl;
+      else window.location.assign(payload.downloadUrl);
+      });
     } catch (error) {
+      downloadWindow?.close();
       setSaveLabel(
         error instanceof Error ? error.message : "PDF export failed"
       );
     } finally {
       setIsExporting(false);
     }
-  }, [documentId, draft, selectedTemplateId, title]);
+  }, [documentId, draft, selectedTemplateId, title, saveQueue]);
 
   const handleRunAtsCheck = React.useCallback(async () => {
     setIsChecking(true);
@@ -286,12 +316,13 @@ export function ResumeBuilderWorkspace({
       }
 
       setAtsCheck(payload.atsCheck);
+      setAtsSnapshot(snapshot);
     } catch (error) {
       setSaveLabel(error instanceof Error ? error.message : "ATS check failed");
     } finally {
       setIsChecking(false);
     }
-  }, [documentId, draft, selectedTemplateId]);
+  }, [documentId, draft, selectedTemplateId, snapshot]);
 
   const handleGenerateAi = React.useCallback(async () => {
     setIsGeneratingAi(true);
@@ -306,7 +337,7 @@ export function ResumeBuilderWorkspace({
           },
           body: JSON.stringify({
             data: draft,
-            atsCheck,
+            templateId: selectedTemplateId,
           }),
         }
       );
@@ -320,6 +351,7 @@ export function ResumeBuilderWorkspace({
       }
 
       setAiBaseline(draft);
+      setAiSnapshot(snapshot);
       setAiSuggestions(payload.suggestions);
       setAiSuggestionRevision((current) => current + 1);
     } catch (error) {
@@ -329,7 +361,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsGeneratingAi(false);
     }
-  }, [atsCheck, documentId, draft]);
+  }, [documentId, draft, selectedTemplateId, snapshot]);
 
   const applyAiSkills = React.useCallback((
     current: ResumeBuilderData,
@@ -459,8 +491,9 @@ export function ResumeBuilderWorkspace({
       </div>
 
       <div className="flex flex-col gap-6">
-        <section className={cn(activeTab !== "edit" && "hidden")}>
+        <fieldset disabled={isExporting} className={cn(activeTab !== "edit" && "hidden")}>
           <ResumeBuilderEditorPanel
+            documentId={documentId}
             resume={draft}
             validationMessages={validationMessages}
             onChange={(next) => {
@@ -469,7 +502,7 @@ export function ResumeBuilderWorkspace({
               setSaveLabel("Unsaved changes");
             }}
           />
-        </section>
+        </fieldset>
         <section className={cn(activeTab !== "preview" && "hidden")}>
           <ResumeBuilderPreviewPanel
             resume={previewDraft}
@@ -480,12 +513,13 @@ export function ResumeBuilderWorkspace({
           />
         </section>
         <section className={cn(activeTab !== "ats" && "hidden")}>
-          <ResumeBuilderAtsPanel result={atsCheck} isChecking={isChecking} />
+          {atsCheck && atsSnapshot !== snapshot ? <p role="status" className="mb-3 text-sm text-amber-800">Текст або шаблон змінено. Запустіть ATS-перевірку повторно.</p> : null}
+          <ResumeBuilderAtsPanel result={atsSnapshot === snapshot ? atsCheck : null} isChecking={isChecking} />
         </section>
         <section className={cn(activeTab !== "ai" && "hidden")}>
           <ResumeBuilderAiPanel
             key={`ai-suggestions-${aiSuggestionRevision}`}
-            suggestions={aiSuggestions}
+            suggestions={aiSnapshot === snapshot ? aiSuggestions : null}
             baseline={aiBaseline}
             isGenerating={isGeneratingAi}
             canApplyExperience={

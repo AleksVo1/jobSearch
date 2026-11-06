@@ -98,7 +98,7 @@ export function ResumeBuilderTopBar({
               {t("ATS Classic")}
             </Button>
             <Badge className="bg-emerald-100 text-emerald-900 hover:bg-emerald-100">
-              100% ATS-Safe · рекомендовано для ATS
+              Рекомендовано для ATS · простий макет
             </Badge>
             <Button
               type="button"

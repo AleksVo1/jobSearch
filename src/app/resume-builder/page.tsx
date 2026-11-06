@@ -18,6 +18,7 @@ export default async function ResumeBuilderPage({ searchParams }: { searchParams
 
   return (
     <ResumeBuilderWorkspace
+      key={draft.document.id}
       documentId={draft.document.id}
       templateId={draft.document.templateId as "ats-classic" | "modern-two-column"}
       title={draft.document.title}

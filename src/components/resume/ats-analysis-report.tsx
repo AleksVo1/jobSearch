@@ -42,6 +42,7 @@ export function AtsAnalysisReport({ analysis }: { analysis: AtsAnalysis }) {
 
   return (
     <div className="space-y-4">
+      <p className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">Це орієнтовна оцінка за правилами сервісу, а не результат Greenhouse, Lever чи іншої ATS. Наявність цифр не доводить досягнення; додавайте лише підтверджені дані. Кількість сторінок оцінена за кількістю слів.</p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {[
           ["Пройдено перевірок", `${passedChecks}/${analysis.checks.length}`],

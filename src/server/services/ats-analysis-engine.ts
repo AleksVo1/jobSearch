@@ -5,7 +5,7 @@ import type {
   AtsCheckStatus,
 } from "@/features/ats/types";
 
-export const ATS_ANALYSIS_VERSION = "ats_analysis_v6";
+export const ATS_ANALYSIS_VERSION = "ats_analysis_v7";
 
 interface AtsAnalysisSignals {
   source: "uploaded" | "builder";
@@ -431,7 +431,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
           ? "Немає пунктів досвіду для перевірки."
           : `${signals.quantifiedBulletCount} із ${signals.bulletCount} пунктів містять вимірюваний масштаб або результат у цифрах.`,
       recommendation:
-        quantifiedRatio >= 0.3
+        quantifiedRatio >= 0.5
           ? undefined
           : "Додавайте лише правдиві кількості, відсотки, частоту релізів, тестове покриття або заощаджений час.",
     }),
@@ -542,17 +542,5 @@ export function calculateAnalysisScore(analysis: AtsAnalysis) {
       0
     );
 
-  const missingRequiredContact = analysis.checks.some(
-    (check) => (check.id === "email" || check.id === "phone") && check.status !== "pass"
-  );
-  const hardCap = missingRequiredContact || analysis.metrics.estimatedPages > 2 ? 75 : 100;
-
-  if (analysis.metrics.bulletCount < 10) return clamp(Math.min(weightedScore, hardCap));
-
-  // A near-perfect ATS score needs evidence, not only well-formatted sections.
-  // At 9/37 quantified bullets, this ceiling is 85; a fully quantified resume can reach 100.
-  const quantifiedRatio = analysis.metrics.quantifiedBulletCount / analysis.metrics.bulletCount;
-  const evidenceCeiling = 80 + quantifiedRatio * 20;
-
-  return clamp(Math.min(weightedScore, evidenceCeiling, hardCap));
+  return clamp(weightedScore);
 }

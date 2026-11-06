@@ -29,6 +29,7 @@ assert.equal(hrRequirementPriority("b", lines, "must"), "must");
 assert.equal(hrRequirementPriority("d", lines, "must"), "secondary");
 assert.equal(hrRequirementPriority("e", lines, "must"), "nice");
 assert.equal(hrRequirementPriority("e", lines, "nice"), "nice");
+assert.equal(hrRequirementPriority("mixed", [{ id: "mixed", text: "Must have API testing. Docker knowledge is preferred." }], "must"), "secondary");
 assert.throws(() => hrRequirementPriority("invented", lines, "must"));
 assert.throws(() => validateHrPrescreenProse("I am thrilled to apply.", "short"));
 assert.throws(() => validateHrPrescreenProse(Array.from({ length: 21 }, () => "word").join(" ") + ".", "short"));
@@ -62,6 +63,7 @@ const sourceFunctions = groundingText.slice(groundingText.indexOf("function buil
 const sourceModule = {exports:{}};
 vm.runInNewContext(ts.transpileModule(sourceFunctions,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:sourceModule,exports:sourceModule.exports});
 mocks["@/features/ai/cover-letter-grounding"] = sourceModule.exports;
+mocks["@/features/ai/prompt-policy"] = load("../src/features/ai/prompt-policy.ts");
 mocks.openai = { __esModule:true, default:class { chat={completions:{parse:async payload=>{
  calls++; if(providerFailure)throw providerFailure; const input=JSON.parse(payload.messages[1].content);
  if(payload.response_format.json_schema.name==="hr_job_xray") { xrayCalls++; return {model:"actual-model",choices:[{message:{parsed:{summary:"API testing and following up on defects.",knockoutFactors:[{requirement:"API testing",sourceId:"vacancy_3",note:"Explicit job requirement; automated rejection policy unknown.",resumeSourceIds:["resume_2"]}],hiddenPains:[{hypothesis:"The team may need consistent defect follow-up.",sourceId:wrongEvidence?"invented":"vacancy_6",verifyQuestion:"Who follows a defect after it is reported?"}],criteria:[{criterion:"API testing",priority:"must",sourceId:"vacancy_3",resumeSourceIds:["resume_2"]},{criterion:"SQL validation",priority:"must",sourceId:"vacancy_4",resumeSourceIds:[]},{criterion:"Defect follow-up",priority:"must",sourceId:"vacancy_6",resumeSourceIds:[]}],positioning:[{advice:"Discuss the API checks you actually performed.",vacancySourceId:"vacancy_3",resumeSourceIds:["resume_2"]}]}}}]}; }

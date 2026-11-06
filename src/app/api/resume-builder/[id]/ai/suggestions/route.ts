@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { atsCheckResultSchema } from "@/features/ats/schemas";
-import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
+import { resumeBuilderDataSchema, resumeBuilderTemplateIdSchema } from "@/features/resume-builder/schemas";
 import { getResumeBuilderAiSuggestions } from "@/server/services/resume-builder-ai-service";
 
 export async function POST(
@@ -11,13 +10,12 @@ export async function POST(
   const { id } = await params;
 
   try {
-    const body = (await request.json()) as { data?: unknown; atsCheck?: unknown };
+    const body = (await request.json()) as { data?: unknown; templateId?: unknown };
     const data = resumeBuilderDataSchema.parse(body.data);
-    const atsCheckResult = atsCheckResultSchema.safeParse(body.atsCheck);
     const suggestions = await getResumeBuilderAiSuggestions({
       documentId: id,
       builderData: data,
-      atsCheck: atsCheckResult.success ? atsCheckResult.data : null,
+      templateId: resumeBuilderTemplateIdSchema.parse(body.templateId ?? "ats-classic"),
     });
 
     return NextResponse.json({ suggestions });

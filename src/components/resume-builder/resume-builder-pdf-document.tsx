@@ -147,12 +147,9 @@ export function ResumeBuilderPdfDocument({
     ["Other", resume.skills.other],
   ] as const;
 
-  const workExperience = resume.workExperience.map((item) => ({
-    ...item,
-    bullets: item.bullets.slice(0, isCompact ? 4 : 12),
-  }));
-  const certifications = resume.certifications.slice(0, isCompact ? 3 : 8);
-  const projects = resume.projects.slice(0, isCompact ? 2 : 6);
+  const workExperience = resume.workExperience;
+  const certifications = resume.certifications;
+  const projects = resume.projects;
   const hasSkills = skillGroups.some(([, values]) => values.length > 0);
 
   return (
@@ -198,6 +195,7 @@ export function ResumeBuilderPdfDocument({
             <Text style={styles.sectionTitle}>Work Experience</Text>
             {workExperience.map((item) => (
               <View key={item.id} style={styles.itemBlock}>
+                <View wrap={false}>
                 <View style={styles.itemHeader}>
                   <View>
                     <Text style={styles.itemTitle}>
@@ -211,8 +209,10 @@ export function ResumeBuilderPdfDocument({
                     {item.startDate} - {item.isCurrent ? "Present" : item.endDate}
                   </Text>
                 </View>
-                {item.bullets.map((bullet, index) => (
-                  <View key={`${item.id}-${index}`} style={styles.bullet}>
+                {item.bullets[0] ? <View style={styles.bullet}><Text style={styles.bulletDot}>-</Text><Text style={styles.bulletText}>{item.bullets[0]}</Text></View> : null}
+                </View>
+                {item.bullets.slice(1).map((bullet, index) => (
+                  <View key={`${item.id}-${index}`} style={styles.bullet} wrap={false}>
                     <Text style={styles.bulletDot}>-</Text>
                     <Text style={styles.bulletText}>{bullet}</Text>
                   </View>

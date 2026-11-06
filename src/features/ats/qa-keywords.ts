@@ -21,6 +21,13 @@ const ACTION_VERBS = [
   "increased", "led", "maintained", "managed", "optimized", "performed", "reduced", "reported",
   "resolved", "tested", "validated", "verified", "протестував", "розробив", "створив", "перевірив",
   "впровадив", "проаналізував", "автоматизував", "налагодив", "скоротив", "задокументував",
+  "analysed", "assessed", "authored", "classified", "coordinated", "diagnosed", "discovered",
+  "evaluated", "identified", "inspected", "investigated", "monitored", "prioritized", "prioritised",
+  "reproduced", "retested", "reviewed", "tracked", "triaged", "wrote",
+  "тестував", "тестувала", "протестувала", "розробила", "створила", "перевірила",
+  "впровадила", "проаналізувала", "автоматизувала", "налагодила", "скоротила", "задокументувала",
+  "виявив", "виявила", "дослідив", "дослідила", "відтворив", "відтворила", "проаналізовано",
+  "протестовано", "перевірено", "створено", "розроблено", "задокументовано",
 ] as const;
 
 const ACTION_VERB_EXPRESSION = new RegExp(`^(?:${ACTION_VERBS.join("|")})(?![\\p{L}\\p{N}_])`, "iu");
@@ -33,4 +40,8 @@ export function startsWithActionVerb(value: string) {
     .toLowerCase();
 
   return ACTION_VERB_EXPRESSION.test(normalized);
+}
+
+export function hasQuantifiedEvidence(value: string) {
+  return /(?<![\p{L}\p{N}])\d+(?:[.,]\d+)?\s*%?(?![\p{L}\p{N}])/u.test(value);
 }

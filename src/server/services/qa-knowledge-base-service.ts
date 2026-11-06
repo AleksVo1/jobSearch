@@ -15,7 +15,7 @@ import { qaAiRuns, qaAnswers, qaQuestions } from "@/lib/db/schema";
 import { generateQaKnowledgeBaseAnswer } from "@/server/services/openai-service";
 
 const DEFAULT_OWNER_KEY = "default";
-const QA_PROMPT_VERSION = "v3";
+const QA_PROMPT_VERSION = "v4";
 const PROCESS_BATCH_SIZE = 20;
 
 type QaQuestionServiceRecord = {
@@ -596,7 +596,7 @@ export async function processQaQuestion(
     throw new Error("Question is already processing.");
   }
 
-  if (record.answer && !options?.regenerate) {
+  if (record.answer?.promptVersion === QA_PROMPT_VERSION && !options?.regenerate) {
     return { skipped: true, reason: "already_answered" as const };
   }
 

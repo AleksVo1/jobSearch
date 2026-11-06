@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const HR_RECRUITING_REQUEST_MAX_BYTES = 128 * 1024;
-export const HR_RECRUITING_VERSION = "hr-recruiting-v2";
+export const HR_RECRUITING_VERSION = "hr-recruiting-v3";
 export const HR_PRIORITY_WEIGHTS = { must: 60, secondary: 30, nice: 10 } as const;
 const jobSelection = {
   selectedVacancyId: z.string().uuid().optional(),
@@ -153,8 +153,13 @@ export function hrRequirementPriority(sourceId: string, sources: HrSource[], pro
   let section: "required" | "nice" | "other" | null = null;
   for (let cursor = 0; cursor <= index; cursor++) section = hrSectionHeadingCue(sources[cursor].text) ?? section;
   const text = sources[index].text;
-  if (section === "nice" || hrOptionalCue.test(text)) return "nice";
-  return proposed === "must" && (section === "required" || hrMandatoryCue.test(text)) ? "must" : "secondary";
+  // A single source may contain both a mandatory requirement and a separate nice-to-have.
+  // Without criterion-level source spans, keeping it secondary is safer than mislabeling either one.
+  const hasOptionalCue = hrOptionalCue.test(text);
+  const hasMandatoryCue = hrMandatoryCue.test(text);
+  const explicitlyNotRequired = /\bnot required\b|не (?:є )?обов['’]язков|не вимага/iu.test(text);
+  if (section === "nice" || explicitlyNotRequired || (hasOptionalCue && !hasMandatoryCue)) return "nice";
+  return proposed === "must" && !hasOptionalCue && (section === "required" || hasMandatoryCue) ? "must" : "secondary";
 }
 
 export async function readBoundedHrRequestBody(request: Request, maxBytes: number) {
