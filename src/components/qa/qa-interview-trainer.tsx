@@ -55,33 +55,29 @@ function compactOption(value: string) {
   return normalized.length > 300 ? `${normalized.slice(0, 297).trimEnd()}…` : normalized;
 }
 
-function buildOptions(question: TrainerQuestion): TrainerOption[] {
+export function buildTrainerOptions(question: TrainerQuestion): TrainerOption[] {
   if (!question.answer) return [];
   const answer = question.answer;
-  const candidates = [
-    answer.shortAnswer,
-    answer.interviewAnswer,
-    answer.practicalExample,
-    ...answer.detailedAnswer.split(/(?<=[.!?])\s+/u),
-  ].filter((value): value is string => Boolean(value?.trim()));
+  const correct = compactOption(answer.shortAnswer);
   const seen = new Set<string>();
-  const correct = candidates
+  const incorrect = [
+    ...answer.commonMistakes,
+    "Перевірити лише позитивний сценарій і не аналізувати помилки, межі та винятки.",
+    "Зробити висновок без уточнення вимог, вхідних даних і очікуваного результату.",
+    "Обмежитися поверхневим припущенням і не перевіряти фактичну поведінку системи.",
+  ]
     .map(compactOption)
     .filter((value) => {
       const key = value.toLowerCase();
-      if (seen.has(key)) return false;
+      if (key === correct.toLowerCase() || seen.has(key)) return false;
       seen.add(key);
       return true;
     })
     .slice(0, 3);
-  const fallbackPrefixes = ["Ключова думка: ", "У відповіді варто пояснити: "];
-  while (correct.length < 3) {
-    correct.push(compactOption(`${fallbackPrefixes[correct.length - 1] ?? "Важливо: "}${answer.detailedAnswer}`));
-  }
-  const incorrect = compactOption(answer.commonMistakes[0] ?? "Обмежитися поверхневим припущенням і не перевіряти умови, дані та результат.");
+  if (incorrect.length !== 3) return [];
   const options: TrainerOption[] = [
-    ...correct.map((text, index) => ({ id: `correct-${index}`, text, correct: true })),
-    { id: "incorrect", text: incorrect, correct: false },
+    { id: "correct", text: correct, correct: true },
+    ...incorrect.map((text, index) => ({ id: `incorrect-${index}`, text, correct: false })),
   ];
   let seed = [...question.id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   return options.sort(() => {
@@ -153,7 +149,7 @@ export function QaInterviewTrainer() {
     : questions.filter((item) => !progress.known.includes(item.id) && !progress.repeat.includes(item.id));
   const current = sessionQuestions.find((item) => item.id === currentId) ?? sessionQuestions[0];
   const currentPosition = current ? sessionQuestions.findIndex((item) => item.id === current.id) + 1 : 0;
-  const options = current ? buildOptions(current) : [];
+  const options = current ? buildTrainerOptions(current) : [];
 
   useEffect(() => {
     setSelectedOptionIds([]);
@@ -184,14 +180,11 @@ export function QaInterviewTrainer() {
 
   function toggleOption(id: string) {
     if (result) return;
-    setSelectedOptionIds((currentIds) => currentIds.includes(id)
-      ? currentIds.filter((item) => item !== id)
-      : [...currentIds, id]);
+    setSelectedOptionIds((currentIds) => currentIds.includes(id) ? [] : [id]);
   }
 
   function checkAnswer() {
-    const correctIds = options.filter((option) => option.correct).map((option) => option.id);
-    const isCorrect = correctIds.length === selectedOptionIds.length && correctIds.every((id) => selectedOptionIds.includes(id));
+    const isCorrect = options.find((option) => option.id === selectedOptionIds[0])?.correct === true;
     setResult(isCorrect ? "correct" : "incorrect");
   }
 
@@ -206,7 +199,7 @@ export function QaInterviewTrainer() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <CardTitle className="text-2xl text-white">Відповідайте як на співбесіді</CardTitle>
-            <CardDescription className="mt-2 max-w-2xl text-sky-100">Оберіть усі три коректні варіанти відповіді. Один варіант містить типову помилку.</CardDescription>
+            <CardDescription className="mt-2 max-w-2xl text-sky-100">Оберіть один коректний варіант відповіді. Три інші містять типові помилки або неповний підхід.</CardDescription>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <CustomSelect value={level} onValueChange={(value) => setLevel(value as QaKnowledgeBaseLevel)} options={levelOptions} ariaLabel="Рівень тренажера" buttonClassName="h-10 min-w-36 rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20" />
@@ -233,9 +226,9 @@ export function QaInterviewTrainer() {
               const selected = selectedOptionIds.includes(option.id);
               const revealCorrect = result !== null && option.correct;
               const revealIncorrect = result !== null && selected && !option.correct;
-              return <button key={option.id} type="button" onClick={() => toggleOption(option.id)} className={`rounded-2xl border px-4 py-3 text-left text-sm leading-6 transition ${revealCorrect ? "border-emerald-300 bg-emerald-300/20 text-emerald-50" : revealIncorrect ? "border-rose-300 bg-rose-300/20 text-rose-50" : selected ? "border-white bg-white/15 text-white" : "border-white/20 bg-slate-950/20 text-sky-50 hover:bg-white/10"}`}><span className="mr-3 inline-flex size-5 align-middle items-center justify-center rounded border border-current text-xs">{selected ? "✓" : ""}</span>{option.text}</button>;
+              return <button key={option.id} type="button" onClick={() => toggleOption(option.id)} className={`rounded-2xl border px-4 py-3 text-left text-sm leading-6 transition ${revealCorrect ? "border-emerald-300 bg-emerald-300/20 text-emerald-50" : revealIncorrect ? "border-rose-300 bg-rose-300/20 text-rose-50" : selected ? "border-white bg-white/15 text-white" : "border-white/20 bg-slate-950/20 text-sky-50 hover:bg-white/10"}`}><span className="mr-3 inline-flex size-5 align-middle items-center justify-center rounded-full border border-current text-xs">{selected ? "✓" : ""}</span>{option.text}</button>;
             })}</div>
-            {!result ? <div className="flex flex-wrap gap-2"><Button onClick={checkAnswer} disabled={selectedOptionIds.length !== 3} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><CheckCircle2Icon />Перевірити відповідь</Button><Button variant="outline" onClick={() => nextQuestion()} className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Пропустити</Button></div> : null}
+            {!result ? <div className="flex flex-wrap gap-2"><Button onClick={checkAnswer} disabled={selectedOptionIds.length !== 1} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><CheckCircle2Icon />Підтвердити вибір</Button><Button variant="outline" onClick={() => nextQuestion()} className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Пропустити</Button></div> : null}
             {result && current.answer ? <div className={`grid gap-3 rounded-2xl border p-4 ${result === "correct" ? "border-emerald-300/50 bg-emerald-300/15" : "border-amber-200/50 bg-amber-200/15"}`}><p className="font-semibold">{result === "correct" ? "Вірно. Це питання більше не з’являтиметься у новій сесії." : "Є помилка. Питання додано до окремої черги повторення."}</p><div className="rounded-xl bg-slate-950/20 p-4"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-100">Коротке пояснення</p><p className="whitespace-pre-wrap text-sm leading-6">{current.answer.shortAnswer}</p></div><div className="flex flex-wrap gap-2"><Button onClick={() => markProgress(result === "correct" ? "known" : "repeat")} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><ChevronRightIcon />Наступне питання</Button><Button onClick={() => nextQuestion()} variant="outline" className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Залишити без оцінки</Button></div></div> : null}
           </>
         ) : null}
