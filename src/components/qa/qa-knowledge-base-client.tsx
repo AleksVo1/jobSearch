@@ -504,7 +504,6 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
 
   return (
     <div className="flex flex-col gap-6">
-      <QaInterviewTrainer />
       <section className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
           <CardHeader className="gap-4">
@@ -543,6 +542,8 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
           <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Failed</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.failed}</CardContent></Card>
         </section>
       </section>
+
+      <QaInterviewTrainer />
 
       <Card className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
         <CardHeader className="flex-row items-center justify-between gap-4 py-4">
@@ -606,7 +607,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         </CardContent> : null}
       </Card>
 
-      <Card className="overflow-visible">
+      <Card id="qa-questions-list" className="overflow-visible scroll-mt-6">
         <CardHeader className="flex-row items-center justify-between gap-4 overflow-visible py-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
