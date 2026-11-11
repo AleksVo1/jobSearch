@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2Icon, ChevronRightIcon, EyeIcon, ListChecksIcon, RefreshCwIcon, RotateCcwIcon } from "lucide-react";
+import { CheckCircle2Icon, ChevronRightIcon, ListChecksIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { CustomSelect } from "@/components/common/custom-select";
@@ -31,6 +31,7 @@ type TrainerQuestion = {
 };
 
 type TrainerProgress = { known: string[]; repeat: string[] };
+type TrainerOption = { id: string; text: string; correct: boolean };
 
 const progressStorageKey = "qa-interview-trainer-progress-v1";
 
@@ -49,14 +50,54 @@ function readProgress(): TrainerProgress {
   }
 }
 
+function compactOption(value: string) {
+  const normalized = value.replace(/\s+/g, " ").trim();
+  return normalized.length > 300 ? `${normalized.slice(0, 297).trimEnd()}…` : normalized;
+}
+
+function buildOptions(question: TrainerQuestion): TrainerOption[] {
+  if (!question.answer) return [];
+  const answer = question.answer;
+  const candidates = [
+    answer.shortAnswer,
+    answer.interviewAnswer,
+    answer.practicalExample,
+    ...answer.detailedAnswer.split(/(?<=[.!?])\s+/u),
+  ].filter((value): value is string => Boolean(value?.trim()));
+  const seen = new Set<string>();
+  const correct = candidates
+    .map(compactOption)
+    .filter((value) => {
+      const key = value.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 3);
+  const fallbackPrefixes = ["Ключова думка: ", "У відповіді варто пояснити: "];
+  while (correct.length < 3) {
+    correct.push(compactOption(`${fallbackPrefixes[correct.length - 1] ?? "Важливо: "}${answer.detailedAnswer}`));
+  }
+  const incorrect = compactOption(answer.commonMistakes[0] ?? "Обмежитися поверхневим припущенням і не перевіряти умови, дані та результат.");
+  const options: TrainerOption[] = [
+    ...correct.map((text, index) => ({ id: `correct-${index}`, text, correct: true })),
+    { id: "incorrect", text: incorrect, correct: false },
+  ];
+  let seed = [...question.id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  return options.sort(() => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280 - 0.5;
+  });
+}
+
 export function QaInterviewTrainer() {
   const [level, setLevel] = useState<QaKnowledgeBaseLevel>("junior");
   const [category, setCategory] = useState<"all" | QaKnowledgeBaseCategory>("all");
   const [questions, setQuestions] = useState<TrainerQuestion[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [mode, setMode] = useState<"new" | "review">("new");
-  const [answerDraft, setAnswerDraft] = useState("");
-  const [revealed, setRevealed] = useState(false);
+  const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
+  const [result, setResult] = useState<"correct" | "incorrect" | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<TrainerProgress>({ known: [], repeat: [] });
@@ -93,8 +134,8 @@ export function QaInterviewTrainer() {
         if (active) {
           setQuestions((payload.questions ?? []).filter((item) => item.answer));
           setCurrentId(null);
-          setAnswerDraft("");
-          setRevealed(false);
+          setSelectedOptionIds([]);
+          setResult(null);
         }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Не вдалося завантажити питання.");
@@ -112,13 +153,19 @@ export function QaInterviewTrainer() {
     : questions.filter((item) => !progress.known.includes(item.id) && !progress.repeat.includes(item.id));
   const current = sessionQuestions.find((item) => item.id === currentId) ?? sessionQuestions[0];
   const currentPosition = current ? sessionQuestions.findIndex((item) => item.id === current.id) + 1 : 0;
+  const options = current ? buildOptions(current) : [];
+
+  useEffect(() => {
+    setSelectedOptionIds([]);
+    setResult(null);
+  }, [current?.id]);
 
   function nextQuestion(excludeId?: string) {
     const candidates = sessionQuestions.filter((item) => item.id !== (excludeId ?? current?.id));
     const next = candidates[Math.floor(Math.random() * candidates.length)] ?? null;
     setCurrentId(next?.id ?? null);
-    setAnswerDraft("");
-    setRevealed(false);
+    setSelectedOptionIds([]);
+    setResult(null);
   }
 
   function markProgress(kind: keyof TrainerProgress) {
@@ -135,6 +182,19 @@ export function QaInterviewTrainer() {
     nextQuestion(current.id);
   }
 
+  function toggleOption(id: string) {
+    if (result) return;
+    setSelectedOptionIds((currentIds) => currentIds.includes(id)
+      ? currentIds.filter((item) => item !== id)
+      : [...currentIds, id]);
+  }
+
+  function checkAnswer() {
+    const correctIds = options.filter((option) => option.correct).map((option) => option.id);
+    const isCorrect = correctIds.length === selectedOptionIds.length && correctIds.every((id) => selectedOptionIds.includes(id));
+    setResult(isCorrect ? "correct" : "incorrect");
+  }
+
   return (
     <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#172554_0%,#075985_50%,#ecfeff_100%)] text-white shadow-lg">
       <CardHeader className="gap-4">
@@ -146,7 +206,7 @@ export function QaInterviewTrainer() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <CardTitle className="text-2xl text-white">Відповідайте як на співбесіді</CardTitle>
-            <CardDescription className="mt-2 max-w-2xl text-sky-100">Сформулюйте відповідь самостійно, потім відкрийте короткий, співбесідний або детальний варіант для обраного рівня.</CardDescription>
+            <CardDescription className="mt-2 max-w-2xl text-sky-100">Оберіть усі три коректні варіанти відповіді. Один варіант містить типову помилку.</CardDescription>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <CustomSelect value={level} onValueChange={(value) => setLevel(value as QaKnowledgeBaseLevel)} options={levelOptions} ariaLabel="Рівень тренажера" buttonClassName="h-10 min-w-36 rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20" />
@@ -154,8 +214,8 @@ export function QaInterviewTrainer() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => { setMode("new"); setCurrentId(null); setAnswerDraft(""); setRevealed(false); }} className={mode === "new" ? "rounded-xl bg-white text-sky-950 hover:bg-sky-50" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Нові питання</Button>
-          <Button type="button" onClick={() => { setMode("review"); setCurrentId(null); setAnswerDraft(""); setRevealed(false); }} className={mode === "review" ? "rounded-xl bg-amber-200 text-amber-950 hover:bg-amber-100" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Повторити помилки ({progress.repeat.length})</Button>
+          <Button type="button" onClick={() => { setMode("new"); setCurrentId(null); setSelectedOptionIds([]); setResult(null); }} className={mode === "new" ? "rounded-xl bg-white text-sky-950 hover:bg-sky-50" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Нові питання</Button>
+          <Button type="button" onClick={() => { setMode("review"); setCurrentId(null); setSelectedOptionIds([]); setResult(null); }} className={mode === "review" ? "rounded-xl bg-amber-200 text-amber-950 hover:bg-amber-100" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Повторити помилки ({progress.repeat.length})</Button>
           <a href="#qa-questions-list" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/35 bg-transparent px-4 text-sm font-medium text-white transition hover:bg-white/10"><ListChecksIcon className="size-4" />До списку питань</a>
         </div>
       </CardHeader>
@@ -169,14 +229,14 @@ export function QaInterviewTrainer() {
               <div className="mb-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500"><span>Питання {currentPosition} з {sessionQuestions.length}</span><span>•</span><span>{qaCategoryLabels[current.category]}</span><span>•</span><span>{qaLevelLabels[current.level]}</span></div>
               <p className="text-lg font-semibold leading-7">{current.question}</p>
             </div>
-            <textarea value={answerDraft} onChange={(event) => setAnswerDraft(event.target.value)} placeholder="Сформулюйте свою відповідь. Вона не надсилається на сервер." className="min-h-28 w-full rounded-2xl border border-white/20 bg-slate-950/20 px-4 py-3 text-sm text-white placeholder:text-sky-100/65 outline-none transition focus:border-white/60" />
-            {!revealed ? <div className="flex flex-wrap gap-2"><Button onClick={() => setRevealed(true)} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><EyeIcon />Порівняти з відповіддю</Button><Button variant="outline" onClick={() => nextQuestion()} className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Інше питання</Button></div> : null}
-            {revealed && current.answer ? <div className="grid gap-3 rounded-2xl border border-white/20 bg-slate-950/20 p-4">
-              <div className="rounded-xl bg-white/10 p-4"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-200">Коротка відповідь</p><p className="whitespace-pre-wrap text-sm leading-6">{current.answer.shortAnswer}</p></div>
-              {current.answer.interviewAnswer ? <div className="rounded-xl bg-white/10 p-4"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-200">Варіант для співбесіди</p><p className="whitespace-pre-wrap text-sm leading-6">{current.answer.interviewAnswer}</p></div> : null}
-              <details className="rounded-xl bg-white/10 p-4"><summary className="cursor-pointer font-semibold">Детальний розбір і типові помилки</summary><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-sky-50">{current.answer.detailedAnswer}</p>{current.answer.commonMistakes.length ? <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-sky-100">{current.answer.commonMistakes.map((mistake) => <li key={mistake}>{mistake}</li>)}</ul> : null}</details>
-              <div className="flex flex-wrap gap-2"><Button onClick={() => markProgress("known")} className="rounded-xl bg-emerald-400 text-emerald-950 hover:bg-emerald-300"><CheckCircle2Icon />Знаю відповідь</Button><Button onClick={() => markProgress("repeat")} variant="outline" className="rounded-xl border-amber-200/50 bg-transparent text-amber-50 hover:bg-amber-100/15 hover:text-amber-50"><RotateCcwIcon />Повторити пізніше</Button><Button onClick={() => nextQuestion()} variant="outline" className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><ChevronRightIcon />Наступне</Button></div>
-            </div> : null}
+            <div className="grid gap-2">{options.map((option) => {
+              const selected = selectedOptionIds.includes(option.id);
+              const revealCorrect = result !== null && option.correct;
+              const revealIncorrect = result !== null && selected && !option.correct;
+              return <button key={option.id} type="button" onClick={() => toggleOption(option.id)} className={`rounded-2xl border px-4 py-3 text-left text-sm leading-6 transition ${revealCorrect ? "border-emerald-300 bg-emerald-300/20 text-emerald-50" : revealIncorrect ? "border-rose-300 bg-rose-300/20 text-rose-50" : selected ? "border-white bg-white/15 text-white" : "border-white/20 bg-slate-950/20 text-sky-50 hover:bg-white/10"}`}><span className="mr-3 inline-flex size-5 align-middle items-center justify-center rounded border border-current text-xs">{selected ? "✓" : ""}</span>{option.text}</button>;
+            })}</div>
+            {!result ? <div className="flex flex-wrap gap-2"><Button onClick={checkAnswer} disabled={selectedOptionIds.length !== 3} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><CheckCircle2Icon />Перевірити відповідь</Button><Button variant="outline" onClick={() => nextQuestion()} className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Пропустити</Button></div> : null}
+            {result && current.answer ? <div className={`grid gap-3 rounded-2xl border p-4 ${result === "correct" ? "border-emerald-300/50 bg-emerald-300/15" : "border-amber-200/50 bg-amber-200/15"}`}><p className="font-semibold">{result === "correct" ? "Вірно. Це питання більше не з’являтиметься у новій сесії." : "Є помилка. Питання додано до окремої черги повторення."}</p><div className="rounded-xl bg-slate-950/20 p-4"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-100">Коротке пояснення</p><p className="whitespace-pre-wrap text-sm leading-6">{current.answer.shortAnswer}</p></div><div className="flex flex-wrap gap-2"><Button onClick={() => markProgress(result === "correct" ? "known" : "repeat")} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><ChevronRightIcon />Наступне питання</Button><Button onClick={() => nextQuestion()} variant="outline" className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Залишити без оцінки</Button></div></div> : null}
           </>
         ) : null}
       </CardContent>
