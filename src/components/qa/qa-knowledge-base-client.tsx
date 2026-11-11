@@ -190,6 +190,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const PAGE_SIZE = 10;
   const [text, setText] = useState("");
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
+  const [isQuestionsOpen, setIsQuestionsOpen] = useState(true);
   const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("uk");
   const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
   const [level, setLevel] = useState<QaKnowledgeBaseLevel>("middle");
@@ -224,12 +225,21 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
 
   useEffect(() => {
     setIsAddFormOpen(window.localStorage.getItem("qa-add-form-open") === "true");
+    setIsQuestionsOpen(window.localStorage.getItem("qa-questions-open") !== "false");
   }, []);
 
   function toggleAddForm() {
     setIsAddFormOpen((current) => {
       const next = !current;
       window.localStorage.setItem("qa-add-form-open", String(next));
+      return next;
+    });
+  }
+
+  function toggleQuestions() {
+    setIsQuestionsOpen((current) => {
+      const next = !current;
+      window.localStorage.setItem("qa-questions-open", String(next));
       return next;
     });
   }
@@ -597,12 +607,20 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
       </Card>
 
       <Card className="overflow-visible">
-        <CardHeader className="gap-4 overflow-visible">
+        <CardHeader className="flex-row items-center justify-between gap-4 overflow-visible py-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <CardTitle>Questions</CardTitle>
-              <CardDescription>Filter by category, level, and question or answer text.</CardDescription>
+              <CardDescription>Filter by category, level, and question or answer text. {questions.length ? `Знайдено: ${questions.length}.` : ""}</CardDescription>
             </div>
+          </div>
+          <Button type="button" variant="outline" onClick={toggleQuestions} className="shrink-0 rounded-xl">
+            {isQuestionsOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+            {isQuestionsOpen ? "Сховати" : "Показати"}
+          </Button>
+        </CardHeader>
+        {isQuestionsOpen ? <>
+          <CardHeader className="pt-0">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <label className="relative">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
@@ -616,8 +634,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
               <CustomSelect value={categoryFilter} onValueChange={setCategoryFilter} options={questionCategoryFilterOptions} ariaLabel="Category filter" buttonClassName="h-10 rounded-xl" />
               <CustomSelect value={levelFilter} onValueChange={setLevelFilter} options={levelFilterOptions} ariaLabel="Level filter" buttonClassName="h-10 rounded-xl" />
             </div>
-          </div>
-        </CardHeader>
+          </CardHeader>
         <CardContent className="overflow-visible">
           {loading ? (
             <div className="py-10 text-sm text-slate-500">Loading questions...</div>
@@ -799,6 +816,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
             </>
           )}
         </CardContent>
+        </> : null}
       </Card>
 
       <Sheet
