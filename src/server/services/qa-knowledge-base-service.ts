@@ -600,6 +600,9 @@ export async function processQaQuestion(
     return { skipped: true, reason: "already_answered" as const };
   }
 
+  // Validate configuration before changing the persisted state to processing.
+  // A local or deployment misconfiguration must leave the question retryable.
+  const aiEnv = getAiEnv();
   const db = getDb();
 
   await db
@@ -610,7 +613,7 @@ export async function processQaQuestion(
   await markQaRun({
     questionId: record.id,
     ownerKey,
-    model: getAiEnv().OPENAI_MODEL,
+    model: aiEnv.OPENAI_MODEL,
     status: "started",
   });
 
@@ -676,6 +679,7 @@ export async function processNewQaQuestions(ownerKey = DEFAULT_OWNER_KEY) {
     processed: 0,
     failed: 0,
     skipped: 0,
+    processedIds: [] as string[],
   };
 
   for (const candidate of candidates) {
@@ -685,6 +689,7 @@ export async function processNewQaQuestions(ownerKey = DEFAULT_OWNER_KEY) {
         results.skipped += 1;
       } else {
         results.processed += 1;
+        results.processedIds.push(candidate.id);
       }
     } catch {
       results.failed += 1;

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Fragment } from "react";
+import { createPortal } from "react-dom";
 
 import { CustomSelect } from "@/components/common/custom-select";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +41,7 @@ import {
   type QaKnowledgeBaseLevel,
 } from "@/features/qa-knowledge-base/types";
 import { cn } from "@/lib/utils";
+import { QaInterviewTrainer } from "@/components/qa/qa-interview-trainer";
 
 type ImportSummary = {
   added: number;
@@ -52,7 +54,10 @@ type ProcessingSummary = {
   processed: number;
   failed: number;
   skipped: number;
+  processedIds?: string[];
 };
+
+type ActionMenu = { id: string; top: number; left: number };
 
 type QaQuestionItem = {
   id: string;
@@ -198,7 +203,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const [processingSummary, setProcessingSummary] = useState<ProcessingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [actionMenuId, setActionMenuId] = useState<string | null>(null);
+  const [actionMenu, setActionMenu] = useState<ActionMenu | null>(null);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
   const [openQuestionData, setOpenQuestionData] = useState<QaQuestionDetail | null>(null);
   const [openQuestionLoading, setOpenQuestionLoading] = useState(false);
@@ -273,6 +278,16 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
     };
   }, [debouncedSearch, categoryFilter, levelFilter]);
 
+  useEffect(() => {
+    const closeMenu = () => setActionMenu(null);
+    window.addEventListener("resize", closeMenu);
+    window.addEventListener("scroll", closeMenu, true);
+    return () => {
+      window.removeEventListener("resize", closeMenu);
+      window.removeEventListener("scroll", closeMenu, true);
+    };
+  }, []);
+
   async function handleBulkAdd() {
     setSubmitting(true);
     setError(null);
@@ -318,7 +333,12 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
       }
 
       setProcessingSummary(payload);
-      await loadQuestions();
+      if (payload.processedIds?.length) {
+        const processedIds = new Set(payload.processedIds);
+        setQuestions((current) => current.map((item) => processedIds.has(item.id)
+          ? { ...item, status: "answered", latestAiError: null, processedAt: new Date().toISOString() }
+          : item));
+      }
     } catch (processError) {
       setError(
         processError instanceof Error
@@ -368,7 +388,16 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         }
       }
 
-      await loadQuestions();
+      if (action === "delete") {
+        setQuestions((current) => current.filter((item) => item.id !== id));
+      } else if (action === "archive") {
+        setQuestions((current) => current.map((item) => item.id === id ? { ...item, status: "archived" } : item));
+      } else {
+        const detailResponse = await fetch(`/api/qa-knowledge-base/questions/${id}`);
+        const detailPayload = await parseApiPayload<{ question?: QaQuestionItem; error?: string }>(detailResponse);
+        if (!detailResponse.ok || !detailPayload.question) throw new Error(detailPayload.error ?? "Failed to refresh processed question.");
+        setQuestions((current) => current.map((item) => item.id === id ? detailPayload.question! : item));
+      }
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Action failed.");
     } finally {
@@ -448,6 +477,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
 
   return (
     <div className="flex flex-col gap-6">
+      <QaInterviewTrainer />
       <section className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
         <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
           <CardHeader className="gap-4">
@@ -617,27 +647,34 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                 </Badge>
                               </td>
                               <td className="border-b border-slate-200 px-3 py-3">
-                                <div className="relative flex justify-center">
+                                <div className="flex justify-center">
                                   <Button
                                     size="icon-sm"
                                     variant="outline"
                                     className="rounded-xl"
-                                    onClick={() =>
-                                      setActionMenuId((current) =>
-                                        current === item.id ? null : item.id
-                                      )
-                                    }
+                                    onClick={(event) => {
+                                      const rect = event.currentTarget.getBoundingClientRect();
+                                      const menuHeight = 264;
+                                      const top = rect.bottom + menuHeight > window.innerHeight
+                                        ? Math.max(8, rect.top - menuHeight - 8)
+                                        : rect.bottom + 8;
+                                      setActionMenu((current) => current?.id === item.id ? null : {
+                                        id: item.id,
+                                        top,
+                                        left: Math.max(8, Math.min(window.innerWidth - 184, rect.right - 176)),
+                                      });
+                                    }}
                                   >
                                     <MoreHorizontalIcon />
                                   </Button>
-                                  {actionMenuId === item.id ? (
-                                    <div className="absolute right-0 top-10 z-30 flex min-w-44 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                                  {actionMenu?.id === item.id ? createPortal(
+                                    <div className="fixed z-[100] flex min-w-44 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg" style={{ top: actionMenu.top, left: actionMenu.left }}>
                                       <Button
                                         size="sm"
                                         variant="ghost"
                                         className="justify-start rounded-xl"
                                         onClick={() => {
-                                          setActionMenuId(null);
+                                          setActionMenu(null);
                                           void handleAction(item.id, "process");
                                         }}
                                         disabled={isBusy || item.status === "processing"}
@@ -650,7 +687,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                         variant="ghost"
                                         className="justify-start rounded-xl"
                                         onClick={() => {
-                                          setActionMenuId(null);
+                                          setActionMenu(null);
                                           void handleOpenQuestion(item.id);
                                         }}
                                       >
@@ -662,7 +699,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                         variant="ghost"
                                         className="justify-start rounded-xl"
                                         onClick={() => {
-                                          setActionMenuId(null);
+                                          setActionMenu(null);
                                           void handleAction(item.id, "regenerate");
                                         }}
                                         disabled={isBusy || !item.answer}
@@ -675,7 +712,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                         variant="ghost"
                                         className="justify-start rounded-xl"
                                         onClick={() => {
-                                          setActionMenuId(null);
+                                          setActionMenu(null);
                                           setEditQuestionId(item.id);
                                           setEditQuestionText(item.question);
                                           setEditCategory(item.category);
@@ -692,7 +729,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                         variant="ghost"
                                         className="justify-start rounded-xl"
                                         onClick={() => {
-                                          setActionMenuId(null);
+                                          setActionMenu(null);
                                           void handleAction(item.id, "archive");
                                         }}
                                         disabled={isBusy || item.status === "archived"}
@@ -704,7 +741,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                         variant="ghost"
                                         className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
                                         onClick={() => {
-                                          setActionMenuId(null);
+                                          setActionMenu(null);
                                           void handleAction(item.id, "delete");
                                         }}
                                         disabled={isBusy}
@@ -712,7 +749,8 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                         <Trash2Icon />
                                         Delete
                                       </Button>
-                                    </div>
+                                    </div>,
+                                    document.body
                                   ) : null}
                                 </div>
                               </td>
