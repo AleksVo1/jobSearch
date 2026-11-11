@@ -36,6 +36,7 @@ import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import {
   type QaAiAnswerEvaluation,
   qaAiAnswerEvaluationSchema,
+  qaInterviewDistractorsSchema,
 } from "@/features/qa-knowledge-base/schemas";
 
 let client: OpenAI | null = null;
@@ -524,4 +525,35 @@ export async function generateQaKnowledgeBaseAnswer(input: {
     model: completion.model,
     tokensUsed: completion.usage?.total_tokens ?? null,
   };
+}
+
+export async function generateQaInterviewDistractors(input: {
+  question: string;
+  correctAnswer: string;
+  commonMistakes: string[];
+  language: "uk" | "en";
+  level: "junior" | "middle" | "senior";
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "Create exactly three difficult multiple-choice distractors for one QA interview question.",
+          "The distractors must be plausible to the target level but objectively wrong, incomplete, or based on a realistic misconception.",
+          "Do not repeat the correct answer, paraphrase it as correct, use obvious phrases such as 'always wrong', or invent specific experience, standards, tools, statistics, or official claims.",
+          "Use the supplied common mistakes as guidance, but write each distractor as a standalone answer to the question.",
+          "Make the three distractors materially different from each other. Keep each under 360 characters and in the requested language.",
+          "Return JSON only.",
+        ].join("\n"),
+      },
+      { role: "user", content: JSON.stringify(input) },
+    ],
+    responseFormat: zodResponseFormat(qaInterviewDistractorsSchema, "qa_interview_distractors"),
+  });
+  const result = completion.choices[0]?.message.parsed;
+  if (!result) throw new Error("OpenAI did not return interview distractors.");
+  return { result, model: completion.model };
 }

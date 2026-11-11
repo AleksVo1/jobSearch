@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import { AppShell } from "@/components/layout/app-shell";
+import { SiteAccessGate } from "@/components/layout/site-access-gate";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export default function RootLayout({
       <body className="antialiased">
         <QueryProvider>
           <TooltipProvider>
-            <AppShell>{children}</AppShell>
+            <SiteAccessGate><AppShell>{children}</AppShell></SiteAccessGate>
           </TooltipProvider>
         </QueryProvider>
       </body>

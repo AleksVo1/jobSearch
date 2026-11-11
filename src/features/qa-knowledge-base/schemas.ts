@@ -43,3 +43,9 @@ export const qaAiAnswerEvaluationSchema = z.object({
 
 export type QaAiAnswer = z.infer<typeof qaAiAnswerSchema>;
 export type QaAiAnswerEvaluation = z.infer<typeof qaAiAnswerEvaluationSchema>;
+
+export const qaInterviewDistractorsSchema = z.object({
+  distractors: z.array(z.string().trim().min(12).max(360)).length(3),
+});
+
+export type QaInterviewDistractors = z.infer<typeof qaInterviewDistractorsSchema>;
