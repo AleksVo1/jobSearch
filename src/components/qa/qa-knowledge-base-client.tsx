@@ -2,6 +2,8 @@
 
 import { format } from "date-fns";
 import {
+  ChevronDownIcon,
+  ChevronUpIcon,
   EyeIcon,
   LoaderCircleIcon,
   MoreHorizontalIcon,
@@ -187,6 +189,7 @@ async function fetchQaQuestions(paramsInput: {
 export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "all" }: { initialSearch?: string; initialCategory?: string }) {
   const PAGE_SIZE = 10;
   const [text, setText] = useState("");
+  const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [language, setLanguage] = useState<QaKnowledgeBaseLanguage>("uk");
   const [category, setCategory] = useState<QaKnowledgeBaseCategory>("general");
   const [level, setLevel] = useState<QaKnowledgeBaseLevel>("middle");
@@ -218,6 +221,18 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 400);
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    setIsAddFormOpen(window.localStorage.getItem("qa-add-form-open") === "true");
+  }, []);
+
+  function toggleAddForm() {
+    setIsAddFormOpen((current) => {
+      const next = !current;
+      window.localStorage.setItem("qa-add-form-open", String(next));
+      return next;
+    });
+  }
 
   async function loadQuestions() {
     setLoading(true);
@@ -307,6 +322,8 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
 
       setSummary(payload);
       setText("");
+      setIsAddFormOpen(true);
+      window.localStorage.setItem("qa-add-form-open", "true");
       await loadQuestions();
     } catch (submitError) {
       setError(
@@ -518,16 +535,22 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
       </section>
 
       <Card className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
-        <CardHeader>
-          <CardTitle>Add Questions</CardTitle>
-          <CardDescription>Supports numbered lists, bullet lists, and one question per line.</CardDescription>
+        <CardHeader className="flex-row items-center justify-between gap-4 py-4">
+          <div>
+            <CardTitle className="text-base">Додати питання</CardTitle>
+            <CardDescription className="mt-1">Масовий імпорт із перевіркою дублів.</CardDescription>
+          </div>
+          <Button type="button" variant="outline" onClick={toggleAddForm} className="shrink-0 rounded-xl">
+            {isAddFormOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+            {isAddFormOpen ? "Сховати" : "Додати питання"}
+          </Button>
         </CardHeader>
-        <CardContent className="grid gap-4">
+        {isAddFormOpen ? <CardContent className="grid gap-3 pt-0">
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
             placeholder={"1. What is smoke testing?\n2. What is regression testing?\n3. How do you test an API endpoint?"}
-            className="min-h-48 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
+            className="min-h-28 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
           />
           <div className="grid gap-3 md:grid-cols-4">
             <CustomSelect
@@ -570,7 +593,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
             </div>
           ) : null}
           {error ? <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
-        </CardContent>
+        </CardContent> : null}
       </Card>
 
       <Card className="overflow-visible">
