@@ -40,6 +40,16 @@ import {
   b1StructureSentenceCombiningExercises,
   b1StructureTopics,
 } from "@/features/english-learning/topics/b1-structure";
+import {
+  b1PlusStructureProofreaderExercises,
+  b1PlusStructureSentenceCombiningExercises,
+  b1PlusStructureTopics,
+} from "@/features/english-learning/topics/b1plus-structure";
+import {
+  b1PlusConditionalsModalsProofreaderExercises,
+  b1PlusConditionalsModalsSentenceCombiningExercises,
+  b1PlusConditionalsModalsTopics,
+} from "@/features/english-learning/topics/b1plus-conditionals-modals";
 
 export type LocalizedText = Record<AppLanguage, string>;
 
@@ -374,6 +384,8 @@ export const grammarTopics: GrammarTopic[] = [
   ...b1ExtraTopics,
   ...b1TensesNarrativeTopics,
   ...b1StructureTopics,
+  ...b1PlusStructureTopics,
+  ...b1PlusConditionalsModalsTopics,
   ...advancedTopics,
 ];
 
@@ -577,6 +589,69 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     status: "available",
   },
   {
+    id: "b1_plus_mixed_conditionals",
+    level: "B1+",
+    title: { en: "Mixed conditionals", uk: "Змішані умовні речення" },
+    summary: { en: "Connect past causes with present results in professional reflection.", uk: "Поєднуйте минулі причини з теперішніми наслідками в професійній рефлексії." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_plus_wishes_regrets",
+    level: "B1+",
+    title: { en: "Wishes, regrets, and preferences", uk: "Побажання, жаль і переваги" },
+    summary: { en: "Express unreal situations, past regrets, and preferences tactfully.", uk: "Тактовно висловлюйте нереальні ситуації, жаль про минуле та переваги." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_plus_modal_deduction",
+    level: "B1+",
+    title: { en: "Modal deduction and certainty", uk: "Модальні дієслова для висновків і впевненості" },
+    summary: { en: "Make careful conclusions about present and past technical situations.", uk: "Робіть обережні висновки про теперішні та минулі технічні ситуації." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_plus_passive_causative",
+    level: "B1+",
+    title: { en: "Passive and causative structures", uk: "Пасивні та каузативні конструкції" },
+    summary: { en: "Describe work arranged through other people or systems.", uk: "Описуйте роботу, організовану через інших людей або системи." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_plus_participle_clauses",
+    level: "B1+",
+    title: { en: "Participle clauses", uk: "Дієприкметникові звороти" },
+    summary: { en: "Make reports and explanations more concise while keeping the meaning clear.", uk: "Робіть звіти й пояснення лаконічнішими без втрати змісту." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_plus_nondefining_relatives",
+    level: "B1+",
+    title: { en: "Non-defining relative clauses", uk: "Необмежувальні підрядні означальні" },
+    summary: { en: "Add extra, non-essential detail precisely in professional communication.", uk: "Точно додавайте додаткові, необов’язкові деталі в професійному спілкуванні." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_plus_emphasis_clefts",
+    level: "B1+",
+    title: { en: "Emphasis with cleft sentences", uk: "Підсилення через cleft-речення" },
+    summary: { en: "Focus attention on the key person, action, or reason in an explanation.", uk: "Акцентуйте людину, дію або причину в поясненні." },
+    careerFocused: true,
+    contexts: ["interview", "it", "general"],
+    status: "available",
+  },
+  {
     id: "b2_passive_reporting",
     level: "B2",
     title: { en: "Passive voice for reports and incidents", uk: "Пасивний стан для звітів та інцидентів" },
@@ -767,6 +842,8 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   ...b1ExtraSentenceCombiningExercises,
   ...b1TensesNarrativeSentenceCombiningExercises,
   ...b1StructureSentenceCombiningExercises,
+  ...b1PlusStructureSentenceCombiningExercises,
+  ...b1PlusConditionalsModalsSentenceCombiningExercises,
   ...advancedSentenceCombiningExercises,
 ];
 
@@ -924,6 +1001,8 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
   ...b1ExtraProofreaderExercises,
   ...b1TensesNarrativeProofreaderExercises,
   ...b1StructureProofreaderExercises,
+  ...b1PlusStructureProofreaderExercises,
+  ...b1PlusConditionalsModalsProofreaderExercises,
   ...advancedProofreaderExercises,
 ];
 

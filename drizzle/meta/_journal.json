@@ -85,6 +85,13 @@
       "when": 1794614400000,
       "tag": "0011_b1_curriculum",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794618000000,
+      "tag": "0012_b1_plus_curriculum",
+      "breakpoints": true
     }
   ]
 }
