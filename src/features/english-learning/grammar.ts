@@ -27,6 +27,7 @@ export type GrammarGapFillExercise = {
 
 export type GrammarSentenceCombiningExercise = {
   id: string;
+  topicId: string;
   type: "sentence_combining";
   prompt: LocalizedText;
   sourceSentences: string[];
@@ -37,6 +38,7 @@ export type GrammarSentenceCombiningExercise = {
 
 export type GrammarProofreaderExercise = {
   id: string;
+  topicId: string;
   type: "proofreader";
   prompt: LocalizedText;
   segments: string[];
@@ -64,6 +66,93 @@ export type GrammarTopic = {
 };
 
 export const grammarTopics: GrammarTopic[] = [
+  {
+    id: "a2_present_simple_roles",
+    level: "A2",
+    title: {
+      en: "Present Simple for roles and routines",
+      uk: "Present Simple для ролей і робочих рутин",
+    },
+    summary: {
+      en: "Describe responsibilities, tools, and recurring tasks in a clear professional way.",
+      uk: "Чітко описуйте обов’язки, інструменти та регулярні робочі задачі.",
+    },
+    formula: "I / we / you / they + V1 · he / she / it + V-s",
+    markers: ["usually", "often", "every day", "always", "sometimes", "never"],
+    examples: [
+      {
+        correct: "I review test results every morning.",
+        translation: "Я переглядаю результати тестів щоранку.",
+      },
+      {
+        correct: "Our QA engineer checks production logs.",
+        translation: "Наш QA-інженер перевіряє production-логи.",
+      },
+    ],
+    commonMistake: {
+      incorrect: "She check the acceptance criteria.",
+      correct: "She checks the acceptance criteria.",
+    },
+    exercises: [
+      {
+        id: "a2_ps_01",
+        type: "gap_fill",
+        prompt: {
+          en: "Complete the sentence with the correct form of “review”.",
+          uk: "Доповніть речення правильною формою дієслова “review”.",
+        },
+        sentenceBefore: "I",
+        sentenceAfter: "test results every morning.",
+        answers: ["review"],
+        hint: {
+          en: "With I in the Present Simple, use the base form of the verb.",
+          uk: "З I у Present Simple використовуйте базову форму дієслова.",
+        },
+        explanation: {
+          en: "Review describes a recurring work routine, so use the Present Simple base form.",
+          uk: "Review описує регулярну робочу дію, тому потрібна базова форма Present Simple.",
+        },
+      },
+      {
+        id: "a2_ps_02",
+        type: "gap_fill",
+        prompt: {
+          en: "Complete the sentence with the correct form of “check”.",
+          uk: "Доповніть речення правильною формою дієслова “check”.",
+        },
+        sentenceBefore: "Our QA engineer",
+        sentenceAfter: "production logs after every deployment.",
+        answers: ["checks"],
+        hint: {
+          en: "The subject is one person. Add -s to the verb.",
+          uk: "Підмет означає одну людину. Додайте до дієслова -s.",
+        },
+        explanation: {
+          en: "Use checks with the third-person singular subject our QA engineer.",
+          uk: "З підметом у третій особі однини our QA engineer використовуйте checks.",
+        },
+      },
+      {
+        id: "a2_ps_03",
+        type: "gap_fill",
+        prompt: {
+          en: "Complete the sentence with the negative form of “deploy”.",
+          uk: "Доповніть речення заперечною формою дієслова “deploy”.",
+        },
+        sentenceBefore: "We",
+        sentenceAfter: "untested changes on Friday.",
+        answers: ["do not deploy", "don't deploy"],
+        hint: {
+          en: "Build the negative with do not + base verb.",
+          uk: "Побудуйте заперечення через do not + базова форма дієслова.",
+        },
+        explanation: {
+          en: "With we, the Present Simple negative is do not deploy.",
+          uk: "З we заперечення в Present Simple має форму do not deploy.",
+        },
+      },
+    ],
+  },
   {
     id: "b1_present_perfect_experience",
     level: "B1",
@@ -161,7 +250,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Describe responsibilities, tools, and recurring tasks.", uk: "Описуйте обов’язки, інструменти та регулярні задачі." },
     careerFocused: true,
     contexts: ["interview", "it"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "a2_past_simple_projects",
@@ -248,7 +337,65 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
 
 export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   {
+    id: "a2_ps_combine_01",
+    topicId: "a2_present_simple_roles",
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas using “and”.",
+      uk: "Об’єднайте думки за допомогою “and”.",
+    },
+    sourceSentences: ["I review requirements.", "I prepare test cases."],
+    answers: ["I review requirements and prepare test cases."],
+    hint: {
+      en: "Keep one subject and join the two base verbs with and.",
+      uk: "Залиште один підмет і поєднайте два дієслова через and.",
+    },
+    explanation: {
+      en: "One subject can perform two recurring actions joined by and.",
+      uk: "Один підмет може виконувати дві регулярні дії, поєднані через and.",
+    },
+  },
+  {
+    id: "a2_ps_combine_02",
+    topicId: "a2_present_simple_roles",
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas using “before”.",
+      uk: "Об’єднайте думки за допомогою “before”.",
+    },
+    sourceSentences: ["Our team reviews requirements.", "We estimate the tasks."],
+    answers: ["Our team reviews requirements before we estimate the tasks."],
+    hint: {
+      en: "Place the first routine before the second one.",
+      uk: "Поставте першу регулярну дію перед другою.",
+    },
+    explanation: {
+      en: "Present Simple describes both repeated steps in the team workflow.",
+      uk: "Present Simple описує обидва повторювані кроки командного процесу.",
+    },
+  },
+  {
+    id: "a2_ps_combine_03",
+    topicId: "a2_present_simple_roles",
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas and keep the correct third-person verb forms.",
+      uk: "Об’єднайте думки, зберігаючи правильні форми третьої особи.",
+    },
+    sourceSentences: ["She checks the logs.", "She reports anomalies."],
+    answers: ["She checks the logs and reports anomalies."],
+    hint: {
+      en: "Use one subject; both verbs still need -s.",
+      uk: "Використайте один підмет; обидва дієслова зберігають закінчення -s.",
+    },
+    explanation: {
+      en: "Both checks and reports agree with the third-person singular subject she.",
+      uk: "І checks, і reports узгоджуються з підметом she у третій особі однини.",
+    },
+  },
+  {
     id: "b1_pp_combine_01",
+    topicId: "b1_present_perfect_experience",
     type: "sentence_combining",
     prompt: {
       en: "Combine the ideas into one sentence using Present Perfect.",
@@ -270,6 +417,7 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   },
   {
     id: "b1_pp_combine_02",
+    topicId: "b1_present_perfect_experience",
     type: "sentence_combining",
     prompt: {
       en: "Combine the ideas using “so” and Present Perfect.",
@@ -294,6 +442,7 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   },
   {
     id: "b1_pp_combine_03",
+    topicId: "b1_present_perfect_experience",
     type: "sentence_combining",
     prompt: {
       en: "Combine the ideas using “yet”, “so”, and the negative Present Perfect.",
@@ -322,7 +471,68 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
 
 export const proofreaderExercises: GrammarProofreaderExercise[] = [
   {
+    id: "a2_ps_proof_01",
+    topicId: "a2_present_simple_roles",
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments: ["Every morning, ", "I reviews", " the overnight test results before stand-up."],
+    errorSegmentIndex: 1,
+    answers: ["I review", "review"],
+    hint: {
+      en: "Do not add -s after I.",
+      uk: "Після I не додавайте до дієслова -s.",
+    },
+    explanation: {
+      en: "Use the base form review with I.",
+      uk: "З I використовуйте базову форму review.",
+    },
+  },
+  {
+    id: "a2_ps_proof_02",
+    topicId: "a2_present_simple_roles",
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments: ["Our team ", "don't deploy", " untested changes to production."],
+    errorSegmentIndex: 1,
+    answers: ["doesn't deploy", "does not deploy"],
+    hint: {
+      en: "Team is singular here, so use does not.",
+      uk: "Team тут в однині, тому використовуйте does not.",
+    },
+    explanation: {
+      en: "A singular team takes does not; the main verb stays in the base form.",
+      uk: "Підмет team в однині вимагає does not, а основне дієслово лишається в базовій формі.",
+    },
+  },
+  {
+    id: "a2_ps_proof_03",
+    topicId: "a2_present_simple_roles",
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments: ["The developer ", "review", " my bug reports before fixing the issue."],
+    errorSegmentIndex: 1,
+    answers: ["reviews"],
+    hint: {
+      en: "The developer is third-person singular. Add -s.",
+      uk: "The developer — третя особа однини. Додайте -s.",
+    },
+    explanation: {
+      en: "Use reviews with the singular subject the developer.",
+      uk: "З підметом the developer в однині використовуйте reviews.",
+    },
+  },
+  {
     id: "b1_pp_proof_01",
+    topicId: "b1_present_perfect_experience",
     type: "proofreader",
     prompt: {
       en: "Select the incorrect fragment, then rewrite only that fragment.",
@@ -346,6 +556,7 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
   },
   {
     id: "b1_pp_proof_02",
+    topicId: "b1_present_perfect_experience",
     type: "proofreader",
     prompt: {
       en: "Select the incorrect fragment, then rewrite only that fragment.",
@@ -369,6 +580,7 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
   },
   {
     id: "b1_pp_proof_03",
+    topicId: "b1_present_perfect_experience",
     type: "proofreader",
     prompt: {
       en: "Select the incorrect fragment, then rewrite only that fragment.",
@@ -403,8 +615,13 @@ export function findGrammarExercise(exerciseId: string) {
 }
 
 export function getGrammarExercisesForTopic(topicId: string) {
-  if (topicId !== grammarTopics[0]?.id) return [];
-  return allGrammarExercises;
+  const topic = grammarTopics.find((item) => item.id === topicId);
+  if (!topic) return [];
+  return [
+    ...topic.exercises,
+    ...sentenceCombiningExercises.filter((exercise) => exercise.topicId === topicId),
+    ...proofreaderExercises.filter((exercise) => exercise.topicId === topicId),
+  ];
 }
 
 export function evaluateGrammarAnswer(

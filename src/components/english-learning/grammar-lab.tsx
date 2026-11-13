@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   BookOpenCheckIcon,
@@ -32,13 +32,7 @@ import {
 import type { GrammarLevel } from "@/features/english-learning/grammar";
 import { cn } from "@/lib/utils";
 
-const STORAGE_KEY = "english-grammar-completed-v1";
-const topic = grammarTopics[0];
-const validExerciseIds = new Set([
-  ...topic.exercises.map((exercise) => exercise.id),
-  ...sentenceCombiningExercises.map((exercise) => exercise.id),
-  ...proofreaderExercises.map((exercise) => exercise.id),
-]);
+const STORAGE_KEY_PREFIX = "english-grammar-completed-v2";
 
 const uiCopy = {
   uk: {
@@ -83,7 +77,7 @@ const uiCopy = {
     hint: "Підказка",
     answer: "Правильна відповідь",
     completed: "Тему завершено",
-    completedDescription: "Усі три вправи виконано. Результат збережено в цьому браузері.",
+    completedDescription: "Усі вправи цього режиму виконано. Результат збережено.",
   },
   en: {
     title: "Grammar Lab",
@@ -127,7 +121,7 @@ const uiCopy = {
     hint: "Hint",
     answer: "Correct answer",
     completed: "Topic complete",
-    completedDescription: "All three exercises are complete. The result is saved in this browser.",
+    completedDescription: "All exercises in this mode are complete. The result is saved.",
   },
 } as const;
 
@@ -142,6 +136,7 @@ type ProgressPayload = {
 export function GrammarLab() {
   const { language } = useLanguage();
   const text = uiCopy[language];
+  const [activeTopicId, setActiveTopicId] = useState(grammarTopics[0].id);
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("gap_fill");
   const [activeIndex, setActiveIndex] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -154,6 +149,25 @@ export function GrammarLab() {
   const [careerOnly, setCareerOnly] = useState(true);
   const loadGeneration = useRef(0);
 
+  const topic = grammarTopics.find((item) => item.id === activeTopicId) ?? grammarTopics[0];
+  const topicSentenceCombiningExercises = useMemo(
+    () => sentenceCombiningExercises.filter((exercise) => exercise.topicId === topic.id),
+    [topic.id]
+  );
+  const topicProofreaderExercises = useMemo(
+    () => proofreaderExercises.filter((exercise) => exercise.topicId === topic.id),
+    [topic.id]
+  );
+  const validExerciseIds = useMemo(
+    () => new Set([
+      ...topic.exercises.map((exercise) => exercise.id),
+      ...topicSentenceCombiningExercises.map((exercise) => exercise.id),
+      ...topicProofreaderExercises.map((exercise) => exercise.id),
+    ]),
+    [topic.exercises, topicProofreaderExercises, topicSentenceCombiningExercises]
+  );
+  const storageKey = `${STORAGE_KEY_PREFIX}:${topic.id}`;
+
   const catalogTopics = grammarCatalogTopics.filter((catalogTopic) =>
     (levelFilter === "all" || catalogTopic.level === levelFilter) &&
     (!careerOnly || catalogTopic.careerFocused)
@@ -162,8 +176,8 @@ export function GrammarLab() {
   const exercises = practiceMode === "gap_fill"
     ? topic.exercises
     : practiceMode === "sentence_combining"
-      ? sentenceCombiningExercises
-      : proofreaderExercises;
+      ? topicSentenceCombiningExercises
+      : topicProofreaderExercises;
   const exercise = exercises[activeIndex];
   const completedCount = completed.size;
   const practiceComplete = exercises.every((item) => completed.has(item.id));
@@ -180,7 +194,7 @@ export function GrammarLab() {
     const timeoutId = window.setTimeout(() => {
       let localCompleted = new Set<string>();
       try {
-        const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]") as string[];
+        const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]") as string[];
         localCompleted = new Set(saved.filter((id) => validExerciseIds.has(id)));
       } catch {
         localCompleted = new Set();
@@ -222,7 +236,7 @@ export function GrammarLab() {
             finalProgress.completedExerciseIds.filter((id) => validExerciseIds.has(id))
           );
           setCompleted(synced);
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(synced)));
+          window.localStorage.setItem(storageKey, JSON.stringify(Array.from(synced)));
           setSyncState("synced");
         })
         .catch((error: unknown) => {
@@ -236,11 +250,32 @@ export function GrammarLab() {
       controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, []);
+  }, [storageKey, topic.id, validExerciseIds]);
 
   function saveCompleted(next: Set<string>) {
     setCompleted(next);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(next)));
+    window.localStorage.setItem(storageKey, JSON.stringify(Array.from(next)));
+  }
+
+  function openTopic(topicId: string) {
+    const topicChanged = topicId !== topic.id;
+    if (topicChanged) {
+      setActiveTopicId(topicId);
+      setCompleted(new Set());
+      setSyncState("saving");
+    }
+    setPracticeMode("gap_fill");
+    setActiveIndex(0);
+    setAnswer("");
+    setAttempts(0);
+    setResult("idle");
+    setSelectedSegment(null);
+    window.requestAnimationFrame(() => {
+      document.getElementById("active-grammar-lesson")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
   }
 
   async function checkAnswer() {
@@ -395,7 +430,7 @@ export function GrammarLab() {
                     <Button
                       size="sm"
                       className="w-fit"
-                      onClick={() => document.getElementById("active-grammar-lesson")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                      onClick={() => openTopic(catalogTopic.id)}
                     >
                       <PlayCircleIcon />{text.openLesson}
                     </Button>
@@ -419,8 +454,8 @@ export function GrammarLab() {
             <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{topic.level}</Badge>
             <Badge variant="outline" className="rounded-full">{practiceLabels[practiceMode]}</Badge>
           </div>
-          <h3 className="mt-3 text-2xl font-semibold text-slate-950">{text.title}</h3>
-          <p className="mt-1 max-w-3xl text-slate-600">{text.description}</p>
+          <h3 className="mt-3 text-2xl font-semibold text-slate-950">{topic.title[language]}</h3>
+          <p className="mt-1 max-w-3xl text-slate-600">{topic.summary[language]}</p>
         </div>
         <Card size="sm">
           <CardContent className="p-4">
