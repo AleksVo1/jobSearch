@@ -2,6 +2,18 @@ import type { AppLanguage } from "@/components/providers/language-provider";
 
 export type LocalizedText = Record<AppLanguage, string>;
 
+export type GrammarLevel = "A2" | "B1" | "B1+" | "B2" | "C1";
+
+export type GrammarCatalogTopic = {
+  id: string;
+  level: GrammarLevel;
+  title: LocalizedText;
+  summary: LocalizedText;
+  careerFocused: boolean;
+  contexts: Array<"interview" | "it" | "general">;
+  status: "available" | "upcoming";
+};
+
 export type GrammarGapFillExercise = {
   id: string;
   type: "gap_fill";
@@ -41,7 +53,7 @@ export type GrammarExercise =
 
 export type GrammarTopic = {
   id: string;
-  level: "B1";
+  level: GrammarLevel;
   title: LocalizedText;
   summary: LocalizedText;
   formula: string;
@@ -138,6 +150,99 @@ export const grammarTopics: GrammarTopic[] = [
         },
       },
     ],
+  },
+];
+
+export const grammarCatalogTopics: GrammarCatalogTopic[] = [
+  {
+    id: "a2_present_simple_roles",
+    level: "A2",
+    title: { en: "Present Simple for roles and routines", uk: "Present Simple для ролей і робочих рутин" },
+    summary: { en: "Describe responsibilities, tools, and recurring tasks.", uk: "Описуйте обов’язки, інструменти та регулярні задачі." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "upcoming",
+  },
+  {
+    id: "a2_past_simple_projects",
+    level: "A2",
+    title: { en: "Past Simple for completed projects", uk: "Past Simple для завершених проєктів" },
+    summary: { en: "Explain what you did and what happened next.", uk: "Пояснюйте, що ви зробили та що відбулося далі." },
+    careerFocused: true,
+    contexts: ["interview"],
+    status: "upcoming",
+  },
+  {
+    id: "a2_everyday_prepositions",
+    level: "A2",
+    title: { en: "Everyday time and place prepositions", uk: "Прийменники часу й місця на щодень" },
+    summary: { en: "Choose in, on, and at in common situations.", uk: "Правильно обирайте in, on та at у типових ситуаціях." },
+    careerFocused: false,
+    contexts: ["general"],
+    status: "upcoming",
+  },
+  {
+    id: "b1_present_perfect_experience",
+    level: "B1",
+    title: { en: "Present Perfect for professional experience", uk: "Present Perfect для професійного досвіду" },
+    summary: { en: "Connect completed achievements with your current experience.", uk: "Пов’язуйте завершені досягнення з актуальним професійним досвідом." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_modal_requirements",
+    level: "B1",
+    title: { en: "Modal verbs for requirements", uk: "Модальні дієслова для вимог" },
+    summary: { en: "Express obligations, recommendations, and permissions clearly.", uk: "Чітко передавайте обов’язки, рекомендації та дозволи." },
+    careerFocused: true,
+    contexts: ["it"],
+    status: "upcoming",
+  },
+  {
+    id: "b1_plus_conditionals_risks",
+    level: "B1+",
+    title: { en: "Conditionals for risks and decisions", uk: "Умовні речення для ризиків і рішень" },
+    summary: { en: "Discuss likely outcomes and alternative actions.", uk: "Обговорюйте ймовірні наслідки й альтернативні дії." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "upcoming",
+  },
+  {
+    id: "b2_passive_reporting",
+    level: "B2",
+    title: { en: "Passive voice for reports and incidents", uk: "Пасивний стан для звітів та інцидентів" },
+    summary: { en: "Keep reports objective and focus on actions and results.", uk: "Пишіть об’єктивні звіти з фокусом на діях і результатах." },
+    careerFocused: true,
+    contexts: ["it"],
+    status: "upcoming",
+  },
+  {
+    id: "b2_complex_ideas",
+    level: "B2",
+    title: { en: "Linking complex ideas", uk: "Поєднання складних думок" },
+    summary: { en: "Build clear arguments with contrast, cause, and concession.", uk: "Будуйте чіткі аргументи через контраст, причину та поступку." },
+    careerFocused: false,
+    contexts: ["general"],
+    status: "upcoming",
+  },
+  {
+    id: "c1_hedging_diplomacy",
+    level: "C1",
+    title: { en: "Hedging and diplomatic disagreement", uk: "Пом’якшення та дипломатична незгода" },
+    summary: { en: "Challenge ideas precisely without sounding confrontational.", uk: "Точно заперечуйте ідеї без конфронтаційного тону." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "upcoming",
+  },
+  {
+    id: "c1_inversion_emphasis",
+    level: "C1",
+    title: { en: "Inversion for emphasis", uk: "Інверсія для підсилення" },
+    summary: { en: "Use advanced emphasis in formal speech and writing.", uk: "Використовуйте просунуте підсилення у формальному мовленні й письмі." },
+    careerFocused: false,
+    contexts: ["general"],
+    status: "upcoming",
   },
 ];
 

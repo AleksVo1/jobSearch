@@ -4,12 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   BookOpenCheckIcon,
+  BriefcaseBusinessIcon,
   CheckCircle2Icon,
   CircleIcon,
   CloudCheckIcon,
   HardDriveIcon,
   LightbulbIcon,
+  LockKeyholeIcon,
   LoaderCircleIcon,
+  PlayCircleIcon,
   RotateCcwIcon,
   XCircleIcon,
 } from "lucide-react";
@@ -21,10 +24,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import {
   grammarTopics,
+  grammarCatalogTopics,
   evaluateGrammarAnswer,
   proofreaderExercises,
   sentenceCombiningExercises,
 } from "@/features/english-learning/grammar";
+import type { GrammarLevel } from "@/features/english-learning/grammar";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "english-grammar-completed-v1";
@@ -38,7 +43,18 @@ const validExerciseIds = new Set([
 const uiCopy = {
   uk: {
     title: "Grammar Lab",
-    description: "Перша робоча тема: коротка теорія та три формати активної практики.",
+    description: "Коротка теорія та три формати активної практики.",
+    catalogTitle: "Каталог тем A2–C1",
+    catalogDescription: "Оберіть рівень і сфокусуйтеся на граматиці для співбесід та IT-комунікації.",
+    allLevels: "Усі рівні",
+    careerOnly: "Лише співбесіди та IT",
+    available: "Доступно",
+    upcoming: "Наступний крок",
+    openLesson: "Відкрити урок",
+    interviewContext: "Співбесіда",
+    itContext: "IT-комунікація",
+    generalContext: "Загальна англійська",
+    emptyCatalog: "За цими фільтрами тем поки немає.",
     progress: "Загальний прогрес",
     theory: "Шпаргалка",
     formula: "Формула",
@@ -71,7 +87,18 @@ const uiCopy = {
   },
   en: {
     title: "Grammar Lab",
-    description: "The first working topic: concise theory and three active-practice formats.",
+    description: "Concise theory and three active-practice formats.",
+    catalogTitle: "A2–C1 topic catalogue",
+    catalogDescription: "Choose a level and focus on grammar for interviews and IT communication.",
+    allLevels: "All levels",
+    careerOnly: "Interviews and IT only",
+    available: "Available",
+    upcoming: "Next step",
+    openLesson: "Open lesson",
+    interviewContext: "Interview",
+    itContext: "IT communication",
+    generalContext: "General English",
+    emptyCatalog: "No topics match these filters yet.",
     progress: "Overall progress",
     theory: "Reference card",
     formula: "Formula",
@@ -123,7 +150,14 @@ export function GrammarLab() {
   const [completed, setCompleted] = useState<Set<string>>(new Set());
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [syncState, setSyncState] = useState<SyncState>("saving");
+  const [levelFilter, setLevelFilter] = useState<"all" | GrammarLevel>("all");
+  const [careerOnly, setCareerOnly] = useState(true);
   const loadGeneration = useRef(0);
+
+  const catalogTopics = grammarCatalogTopics.filter((catalogTopic) =>
+    (levelFilter === "all" || catalogTopic.level === levelFilter) &&
+    (!careerOnly || catalogTopic.careerFocused)
+  );
 
   const exercises = practiceMode === "gap_fill"
     ? topic.exercises
@@ -297,7 +331,89 @@ export function GrammarLab() {
 
   return (
     <div className="grid gap-6" data-native-i18n>
-      <section className="grid gap-4 lg:grid-cols-[1fr_16rem]">
+      <section className="grid gap-4">
+        <div>
+          <h3 className="text-2xl font-semibold text-slate-950">{text.catalogTitle}</h3>
+          <p className="mt-1 max-w-3xl text-slate-600">{text.catalogDescription}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm">
+          {(["all", "A2", "B1", "B1+", "B2", "C1"] as const).map((level) => (
+            <button
+              key={level}
+              type="button"
+              onClick={() => setLevelFilter(level)}
+              aria-pressed={levelFilter === level}
+              className={cn(
+                "rounded-xl px-3 py-2 text-sm font-semibold transition",
+                levelFilter === level
+                  ? "bg-slate-950 text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+              )}
+            >
+              {level === "all" ? text.allLevels : level}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setCareerOnly((current) => !current)}
+            aria-pressed={careerOnly}
+            className={cn(
+              "ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition",
+              careerOnly
+                ? "bg-indigo-100 text-indigo-800"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+            )}
+          >
+            <BriefcaseBusinessIcon className="size-4" />
+            {text.careerOnly}
+          </button>
+        </div>
+
+        {catalogTopics.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {catalogTopics.map((catalogTopic) => (
+              <Card key={catalogTopic.id} className={cn(catalogTopic.status === "available" && "border-indigo-300 ring-1 ring-indigo-200")}>
+                <CardHeader>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge className="rounded-full bg-slate-100 text-slate-800 hover:bg-slate-100">{catalogTopic.level}</Badge>
+                    <Badge variant={catalogTopic.status === "available" ? "default" : "outline"} className="rounded-full">
+                      {catalogTopic.status === "available" ? text.available : text.upcoming}
+                    </Badge>
+                  </div>
+                  <CardTitle className="mt-2 text-lg">{catalogTopic.title[language]}</CardTitle>
+                  <CardDescription className="leading-6">{catalogTopic.summary[language]}</CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4">
+                  <div className="flex flex-wrap gap-1.5">
+                    {catalogTopic.contexts.map((context) => (
+                      <Badge key={context} variant="outline" className="rounded-full text-xs">
+                        {context === "interview" ? text.interviewContext : context === "it" ? text.itContext : text.generalContext}
+                      </Badge>
+                    ))}
+                  </div>
+                  {catalogTopic.status === "available" ? (
+                    <Button
+                      size="sm"
+                      className="w-fit"
+                      onClick={() => document.getElementById("active-grammar-lesson")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                    >
+                      <PlayCircleIcon />{text.openLesson}
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" className="w-fit" disabled>
+                      <LockKeyholeIcon />{text.upcoming}
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card><CardContent className="p-6 text-sm text-slate-600">{text.emptyCatalog}</CardContent></Card>
+        )}
+      </section>
+
+      <section id="active-grammar-lesson" className="grid scroll-mt-24 gap-4 lg:grid-cols-[1fr_16rem]">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{topic.level}</Badge>
