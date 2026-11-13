@@ -23,6 +23,17 @@ export type GrammarSentenceCombiningExercise = {
   explanation: LocalizedText;
 };
 
+export type GrammarProofreaderExercise = {
+  id: string;
+  type: "proofreader";
+  prompt: LocalizedText;
+  segments: string[];
+  errorSegmentIndex: number;
+  answers: string[];
+  hint: LocalizedText;
+  explanation: LocalizedText;
+};
+
 export type GrammarTopic = {
   id: string;
   level: "B1";
@@ -195,6 +206,78 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
     explanation: {
       en: "Have not received ... yet describes an expected action that remains unfinished now.",
       uk: "Have not received ... yet описує очікувану дію, яка досі не завершена.",
+    },
+  },
+];
+
+export const proofreaderExercises: GrammarProofreaderExercise[] = [
+  {
+    id: "b1_pp_proof_01",
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments: [
+      "During the last sprint, ",
+      "I have found",
+      " a critical regression yesterday. I documented the steps and notified the developer.",
+    ],
+    errorSegmentIndex: 1,
+    answers: ["I found", "found"],
+    hint: {
+      en: "Yesterday is a finished past time, so Present Perfect is not possible here.",
+      uk: "Yesterday — завершений час у минулому, тому Present Perfect тут не підходить.",
+    },
+    explanation: {
+      en: "Use Past Simple with a finished time marker: I found a critical regression yesterday.",
+      uk: "Із маркером завершеного часу використовуйте Past Simple: I found a critical regression yesterday.",
+    },
+  },
+  {
+    id: "b1_pp_proof_02",
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments: [
+      "Our QA team ",
+      "have already automated",
+      " the checkout smoke tests. The new suite now runs before every deployment.",
+    ],
+    errorSegmentIndex: 1,
+    answers: ["has already automated"],
+    hint: {
+      en: "Team is singular in this sentence. Choose the matching auxiliary verb.",
+      uk: "Team у цьому реченні має однину. Виберіть відповідне допоміжне дієслово.",
+    },
+    explanation: {
+      en: "Use has with the singular subject team: Our QA team has already automated.",
+      uk: "З підметом team в однині використовуйте has: Our QA team has already automated.",
+    },
+  },
+  {
+    id: "b1_pp_proof_03",
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments: [
+      "We ",
+      "did not receive",
+      " the production logs yet, so the incident investigation is still blocked.",
+    ],
+    errorSegmentIndex: 1,
+    answers: ["have not received", "haven't received"],
+    hint: {
+      en: "Yet and still show that the situation remains unfinished now.",
+      uk: "Yet і still показують, що ситуація досі не завершена.",
+    },
+    explanation: {
+      en: "Use the negative Present Perfect for an expected action that has not happened yet.",
+      uk: "Для очікуваної дії, яка досі не відбулася, використовуйте заперечний Present Perfect.",
     },
   },
 ];

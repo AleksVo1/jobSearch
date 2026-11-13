@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import {
   grammarTopics,
   normalizeGrammarAnswer,
+  proofreaderExercises,
   sentenceCombiningExercises,
 } from "@/features/english-learning/grammar";
 import { cn } from "@/lib/utils";
@@ -28,12 +29,13 @@ const topic = grammarTopics[0];
 const validExerciseIds = new Set([
   ...topic.exercises.map((exercise) => exercise.id),
   ...sentenceCombiningExercises.map((exercise) => exercise.id),
+  ...proofreaderExercises.map((exercise) => exercise.id),
 ]);
 
 const uiCopy = {
   uk: {
     title: "Grammar Lab",
-    description: "Перша робоча тема: коротка теорія та два формати активної практики.",
+    description: "Перша робоча тема: коротка теорія та три формати активної практики.",
     progress: "Загальний прогрес",
     theory: "Шпаргалка",
     formula: "Формула",
@@ -42,10 +44,13 @@ const uiCopy = {
     mistake: "Типова помилка",
     practice: "Smart Gap-Fill",
     sentenceCombining: "Sentence Combining",
+    proofreader: "Context Proofreader",
     exercise: "Вправа",
     of: "з",
     placeholder: "Введіть пропущену частину",
     combiningPlaceholder: "Напишіть об’єднане речення",
+    proofreaderPlaceholder: "Виправте вибраний фрагмент",
+    selectError: "Натисніть на фрагмент із помилкою",
     check: "Перевірити",
     next: "Наступна вправа",
     retry: "Спробувати ще раз",
@@ -60,7 +65,7 @@ const uiCopy = {
   },
   en: {
     title: "Grammar Lab",
-    description: "The first working topic: concise theory and two active-practice formats.",
+    description: "The first working topic: concise theory and three active-practice formats.",
     progress: "Overall progress",
     theory: "Reference card",
     formula: "Formula",
@@ -69,10 +74,13 @@ const uiCopy = {
     mistake: "Common mistake",
     practice: "Smart Gap-Fill",
     sentenceCombining: "Sentence Combining",
+    proofreader: "Context Proofreader",
     exercise: "Exercise",
     of: "of",
     placeholder: "Enter the missing part",
     combiningPlaceholder: "Write the combined sentence",
+    proofreaderPlaceholder: "Correct the selected fragment",
+    selectError: "Select the fragment containing the error",
     check: "Check answer",
     next: "Next exercise",
     retry: "Try again",
@@ -88,7 +96,7 @@ const uiCopy = {
 } as const;
 
 type ResultState = "idle" | "correct" | "first_error" | "final_error";
-type PracticeMode = "gap_fill" | "sentence_combining";
+type PracticeMode = "gap_fill" | "sentence_combining" | "proofreader";
 
 export function GrammarLab() {
   const { language } = useLanguage();
@@ -99,12 +107,22 @@ export function GrammarLab() {
   const [attempts, setAttempts] = useState(0);
   const [result, setResult] = useState<ResultState>("idle");
   const [completed, setCompleted] = useState<Set<string>>(new Set());
+  const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
 
-  const exercises = practiceMode === "gap_fill" ? topic.exercises : sentenceCombiningExercises;
+  const exercises = practiceMode === "gap_fill"
+    ? topic.exercises
+    : practiceMode === "sentence_combining"
+      ? sentenceCombiningExercises
+      : proofreaderExercises;
   const exercise = exercises[activeIndex];
   const completedCount = completed.size;
   const practiceComplete = exercises.every((item) => completed.has(item.id));
   const progress = Math.round((completedCount / validExerciseIds.size) * 100);
+  const practiceLabels: Record<PracticeMode, string> = {
+    gap_fill: text.practice,
+    sentence_combining: text.sentenceCombining,
+    proofreader: text.proofreader,
+  };
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -130,7 +148,8 @@ export function GrammarLab() {
   }
 
   function checkAnswer() {
-    const isCorrect = acceptedAnswers.includes(normalizeGrammarAnswer(answer));
+    const selectedCorrectFragment = exercise.type !== "proofreader" || selectedSegment === exercise.errorSegmentIndex;
+    const isCorrect = selectedCorrectFragment && acceptedAnswers.includes(normalizeGrammarAnswer(answer));
     const nextAttempts = attempts + 1;
     setAttempts(nextAttempts);
 
@@ -150,6 +169,7 @@ export function GrammarLab() {
     setAnswer("");
     setAttempts(0);
     setResult("idle");
+    setSelectedSegment(null);
   }
 
   function selectPracticeMode(mode: PracticeMode) {
@@ -170,7 +190,7 @@ export function GrammarLab() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{topic.level}</Badge>
-            <Badge variant="outline" className="rounded-full">{practiceMode === "gap_fill" ? text.practice : text.sentenceCombining}</Badge>
+            <Badge variant="outline" className="rounded-full">{practiceLabels[practiceMode]}</Badge>
           </div>
           <h3 className="mt-3 text-2xl font-semibold text-slate-950">{text.title}</h3>
           <p className="mt-1 max-w-3xl text-slate-600">{text.description}</p>
@@ -197,8 +217,8 @@ export function GrammarLab() {
         </div>
 
         <div className="grid min-w-0 gap-4">
-          <div className="grid gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm sm:grid-cols-2">
-            {(["gap_fill", "sentence_combining"] as const).map((mode) => (
+          <div className="grid gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm sm:grid-cols-3">
+            {(["gap_fill", "sentence_combining", "proofreader"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -209,7 +229,7 @@ export function GrammarLab() {
                   practiceMode === mode ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
                 )}
               >
-                {mode === "gap_fill" ? text.practice : text.sentenceCombining}
+                {practiceLabels[mode]}
               </button>
             ))}
           </div>
@@ -217,7 +237,7 @@ export function GrammarLab() {
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><CardTitle>{practiceMode === "gap_fill" ? text.practice : text.sentenceCombining}</CardTitle><CardDescription>{text.exercise} {activeIndex + 1} {text.of} {exercises.length}</CardDescription></div>
+                <div><CardTitle>{practiceLabels[practiceMode]}</CardTitle><CardDescription>{text.exercise} {activeIndex + 1} {text.of} {exercises.length}</CardDescription></div>
                 <div className="flex gap-2">{exercises.map((item, index) => <button key={item.id} type="button" onClick={() => selectExercise(index)} aria-label={`${text.exercise} ${index + 1}`} className={cn("rounded-full", index === activeIndex && "ring-2 ring-indigo-300 ring-offset-2")}>{completed.has(item.id) ? <CheckCircle2Icon className="size-6 text-emerald-600" /> : <CircleIcon className="size-6 text-slate-300" />}</button>)}</div>
               </div>
             </CardHeader>
@@ -230,10 +250,34 @@ export function GrammarLab() {
                     <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && !locked) checkAnswer(); }} disabled={locked} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.placeholder} className="h-11 max-w-md bg-white text-base" autoComplete="off" />
                     <span>{exercise.sentenceAfter}</span>
                   </div>
-                ) : (
+                ) : exercise.type === "sentence_combining" ? (
                   <div className="mt-4 grid gap-3">
                     <div className="grid gap-2 sm:grid-cols-2">{exercise.sourceSentences.map((sentence) => <div key={sentence} className="rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-800">{sentence}</div>)}</div>
                     <textarea value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} disabled={locked} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.combiningPlaceholder} className="min-h-28 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-base outline-none transition focus:border-indigo-500 focus:ring-3 focus:ring-indigo-200 aria-invalid:border-rose-500" />
+                  </div>
+                ) : (
+                  <div className="mt-4 grid gap-4">
+                    <div>
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{text.selectError}</p>
+                      <div className="rounded-2xl border border-slate-200 bg-white p-4 text-base leading-8 text-slate-800">
+                        {exercise.segments.map((segment, index) => (
+                          <button
+                            key={`${segment}-${index}`}
+                            type="button"
+                            onClick={() => { setSelectedSegment(index); if (result === "first_error") setResult("idle"); }}
+                            disabled={locked}
+                            aria-pressed={selectedSegment === index}
+                            className={cn(
+                              "rounded-md px-1 text-left transition hover:bg-amber-100",
+                              selectedSegment === index && "bg-amber-200 text-amber-950 ring-2 ring-amber-300"
+                            )}
+                          >
+                            {segment}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && selectedSegment !== null && !locked) checkAnswer(); }} disabled={locked} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.proofreaderPlaceholder} className="h-11 max-w-xl bg-white text-base" autoComplete="off" />
                   </div>
                 )}
               </div>
@@ -243,7 +287,7 @@ export function GrammarLab() {
               {result === "final_error" ? <Feedback tone="error" icon={XCircleIcon} title={text.finalError}><p><strong>{text.answer}:</strong> {exercise.answers[0]}</p><p className="mt-1">{exercise.explanation[language]}</p></Feedback> : null}
 
               <div className="flex flex-wrap gap-2">
-                {!locked ? <Button onClick={checkAnswer} disabled={!answer.trim()}>{result === "first_error" ? text.retry : text.check}</Button> : null}
+                {!locked ? <Button onClick={checkAnswer} disabled={!answer.trim() || (exercise.type === "proofreader" && selectedSegment === null)}>{result === "first_error" ? text.retry : text.check}</Button> : null}
                 {locked && activeIndex < exercises.length - 1 ? <Button onClick={() => selectExercise(activeIndex + 1)}>{text.next}</Button> : null}
                 <Button variant="outline" onClick={() => { setAnswer(""); setAttempts(0); setResult("idle"); }}><RotateCcwIcon />{text.retry}</Button>
               </div>
