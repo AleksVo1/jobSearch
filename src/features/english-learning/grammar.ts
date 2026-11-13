@@ -30,6 +30,16 @@ import {
   b1ExtraSentenceCombiningExercises,
   b1ExtraTopics,
 } from "@/features/english-learning/topics/b1-extra";
+import {
+  b1TensesNarrativeProofreaderExercises,
+  b1TensesNarrativeSentenceCombiningExercises,
+  b1TensesNarrativeTopics,
+} from "@/features/english-learning/topics/b1-tenses-narrative";
+import {
+  b1StructureProofreaderExercises,
+  b1StructureSentenceCombiningExercises,
+  b1StructureTopics,
+} from "@/features/english-learning/topics/b1-structure";
 
 export type LocalizedText = Record<AppLanguage, string>;
 
@@ -362,6 +372,8 @@ export const grammarTopics: GrammarTopic[] = [
   ...a2FormTopics,
   ...a2ApplicationTopics,
   ...b1ExtraTopics,
+  ...b1TensesNarrativeTopics,
+  ...b1StructureTopics,
   ...advancedTopics,
 ];
 
@@ -481,6 +493,78 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Express obligations, recommendations, and permissions clearly.", uk: "Чітко передавайте обов’язки, рекомендації та дозволи." },
     careerFocused: true,
     contexts: ["it"],
+    status: "available",
+  },
+  {
+    id: "b1_present_perfect_continuous",
+    level: "B1",
+    title: { en: "Present Perfect Continuous", uk: "Present Perfect Continuous для процесів і досвіду" },
+    summary: { en: "Describe ongoing work and its visible current result.", uk: "Описуйте тривалу роботу та її видимий поточний результат." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_past_habits",
+    level: "B1",
+    title: { en: "Past habits and changed routines", uk: "Минулі звички та змінені рутини" },
+    summary: { en: "Compare earlier routines and states with the present.", uk: "Порівнюйте попередні рутини й стани з теперішнім." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_narrative_tenses",
+    level: "B1",
+    title: { en: "Narrative tenses for incidents", uk: "Часи розповіді для інцидентів" },
+    summary: { en: "Sequence events, background actions, and earlier causes precisely.", uk: "Точно передавайте послідовність подій, фонових дій і попередніх причин." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_reported_speech",
+    level: "B1",
+    title: { en: "Reported speech in updates", uk: "Непряма мова в оновленнях" },
+    summary: { en: "Report decisions, requests, and status updates accurately.", uk: "Точно передавайте рішення, прохання та статусні оновлення." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_gerunds_infinitives",
+    level: "B1",
+    title: { en: "Gerunds and infinitives", uk: "Герундій та інфінітив" },
+    summary: { en: "Choose correct verb patterns after common professional verbs and adjectives.", uk: "Обирайте правильні дієслівні конструкції після поширених професійних дієслів і прикметників." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_relative_clauses",
+    level: "B1",
+    title: { en: "Defining relative clauses", uk: "Означальні підрядні речення" },
+    summary: { en: "Add precise information about people, tools, and work items.", uk: "Додавайте точну інформацію про людей, інструменти та робочі об’єкти." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_future_continuous_perfect",
+    level: "B1",
+    title: { en: "Future Continuous and Future Perfect", uk: "Future Continuous та Future Perfect" },
+    summary: { en: "Describe work in progress at a future time and results finished before a deadline.", uk: "Описуйте процес у майбутньому та результати, завершені до дедлайну." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b1_linking_reason_result",
+    level: "B1",
+    title: { en: "Linking reason, result, and contrast", uk: "Зв’язок причини, наслідку та контрасту" },
+    summary: { en: "Build clear professional explanations with accurate connectors.", uk: "Будуйте чіткі професійні пояснення з точними сполучниками." },
+    careerFocused: true,
+    contexts: ["interview", "it", "general"],
     status: "available",
   },
   {
@@ -681,6 +765,8 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   ...a2FormCombiningExercises,
   ...a2ApplicationCombiningExercises,
   ...b1ExtraSentenceCombiningExercises,
+  ...b1TensesNarrativeSentenceCombiningExercises,
+  ...b1StructureSentenceCombiningExercises,
   ...advancedSentenceCombiningExercises,
 ];
 
@@ -836,6 +922,8 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
   ...a2FormProofreaderExercises,
   ...a2ApplicationProofreaderExercises,
   ...b1ExtraProofreaderExercises,
+  ...b1TensesNarrativeProofreaderExercises,
+  ...b1StructureProofreaderExercises,
   ...advancedProofreaderExercises,
 ];
 
