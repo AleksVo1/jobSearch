@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -11,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const vacancySourceEnum = pgEnum("vacancy_source", [
   "jooble",
@@ -149,6 +151,30 @@ export const qaKnowledgeBaseAiRunStatusEnum = pgEnum(
   "qa_knowledge_base_ai_run_status",
   ["started", "success", "failed"]
 );
+
+export const englishCefrLevelEnum = pgEnum("english_cefr_level", [
+  "a2",
+  "b1",
+  "b1_plus",
+  "b2",
+  "c1",
+]);
+
+export const englishProgressStatusEnum = pgEnum("english_progress_status", [
+  "not_started",
+  "in_progress",
+  "completed",
+]);
+
+export const englishMistakeSourceEnum = pgEnum("english_mistake_source", [
+  "grammar_exercise",
+  "speaking_session",
+]);
+
+export const englishMistakeStatusEnum = pgEnum("english_mistake_status", [
+  "active",
+  "mastered",
+]);
 
 export const vacancies = pgTable(
   "vacancies",
@@ -804,3 +830,107 @@ export const applicationSubmissionSnapshots = pgTable("application_submission_sn
   snapshot: jsonb("snapshot").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => [uniqueIndex("application_submission_snapshots_owner_request_uq").on(table.ownerKey, table.requestId), uniqueIndex("application_submission_snapshots_owner_hash_uq").on(table.ownerKey, table.requestHash), index("application_submission_snapshots_app_idx").on(table.ownerKey, table.applicationId, table.createdAt)]);
+
+export const englishGrammarTopics = pgTable(
+  "english_grammar_topics",
+  {
+    id: text("id").primaryKey(),
+    level: englishCefrLevelEnum("level").notNull(),
+    title: jsonb("title").notNull(),
+    summary: jsonb("summary").notNull(),
+    rule: jsonb("rule").notNull(),
+    typicalErrors: jsonb("typical_errors").notNull().default([]),
+    exerciseTypes: text("exercise_types").array().notNull().default([]),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("english_grammar_topics_level_active_idx").on(
+      table.level,
+      table.isActive,
+      table.sortOrder
+    ),
+  ]
+);
+
+export const englishUserProgress = pgTable(
+  "english_user_progress",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    topicId: text("topic_id")
+      .notNull()
+      .references(() => englishGrammarTopics.id, { onDelete: "cascade" }),
+    status: englishProgressStatusEnum("status").notNull().default("not_started"),
+    completedExerciseIds: text("completed_exercise_ids").array().notNull().default([]),
+    completedCount: integer("completed_count").notNull().default(0),
+    totalExerciseCount: integer("total_exercise_count").notNull().default(0),
+    correctFirstAttemptCount: integer("correct_first_attempt_count").notNull().default(0),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    lastScore: integer("last_score"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    lastPracticedAt: timestamp("last_practiced_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("english_user_progress_owner_topic_uq").on(table.ownerKey, table.topicId),
+    index("english_user_progress_owner_status_idx").on(table.ownerKey, table.status),
+    index("english_user_progress_owner_practiced_idx").on(table.ownerKey, table.lastPracticedAt),
+    check("english_user_progress_completed_count_check", sql`${table.completedCount} >= 0`),
+    check("english_user_progress_total_count_check", sql`${table.totalExerciseCount} >= 0`),
+    check("english_user_progress_first_attempt_count_check", sql`${table.correctFirstAttemptCount} >= 0`),
+    check("english_user_progress_attempt_count_check", sql`${table.attemptCount} >= 0`),
+    check("english_user_progress_completed_total_check", sql`${table.completedCount} <= ${table.totalExerciseCount}`),
+    check("english_user_progress_first_attempt_completed_check", sql`${table.correctFirstAttemptCount} <= ${table.completedCount}`),
+    check("english_user_progress_attempt_completed_check", sql`${table.attemptCount} >= ${table.completedCount}`),
+    check("english_user_progress_exercise_ids_count_check", sql`cardinality(${table.completedExerciseIds}) = ${table.completedCount}`),
+    check("english_user_progress_score_check", sql`${table.lastScore} IS NULL OR (${table.lastScore} >= 0 AND ${table.lastScore} <= 100)`),
+    check("english_user_progress_completed_at_check", sql`(${table.status} = 'completed' AND ${table.completedAt} IS NOT NULL) OR (${table.status} <> 'completed' AND ${table.completedAt} IS NULL)`),
+  ]
+);
+
+export const englishMistakeBank = pgTable(
+  "english_mistake_bank",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
+    topicId: text("topic_id").references(() => englishGrammarTopics.id, {
+      onDelete: "set null",
+    }),
+    source: englishMistakeSourceEnum("source").notNull(),
+    contextKey: text("context_key").notNull(),
+    exerciseId: text("exercise_id"),
+    mistakeHash: text("mistake_hash").notNull(),
+    errorCategory: text("error_category").notNull(),
+    originalText: text("original_text").notNull(),
+    correctedText: text("corrected_text").notNull(),
+    explanationUk: text("explanation_uk"),
+    status: englishMistakeStatusEnum("status").notNull().default("active"),
+    occurrenceCount: integer("occurrence_count").notNull().default(1),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    masteredAt: timestamp("mastered_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("english_mistake_bank_owner_context_hash_uq").on(
+      table.ownerKey,
+      table.source,
+      table.contextKey,
+      table.mistakeHash
+    ),
+    index("english_mistake_bank_owner_status_seen_idx").on(
+      table.ownerKey,
+      table.status,
+      table.lastSeenAt
+    ),
+    index("english_mistake_bank_topic_status_idx").on(table.topicId, table.status),
+    check("english_mistake_bank_occurrence_count_check", sql`${table.occurrenceCount} > 0`),
+    check("english_mistake_bank_mastered_at_check", sql`(${table.status} = 'mastered' AND ${table.masteredAt} IS NOT NULL) OR (${table.status} <> 'mastered' AND ${table.masteredAt} IS NULL)`),
+  ]
+);
