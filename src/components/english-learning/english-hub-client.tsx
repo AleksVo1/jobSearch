@@ -5,7 +5,6 @@ import {
   ArrowRightIcon,
   BarChart3Icon,
   BookOpenCheckIcon,
-  CheckCircle2Icon,
   Clock3Icon,
   HeadphonesIcon,
   LanguagesIcon,
@@ -19,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/components/providers/language-provider";
+import { GrammarLab } from "@/components/english-learning/grammar-lab";
 import { cn } from "@/lib/utils";
 
 type EnglishHubTab = "dashboard" | "grammar" | "speaking";
@@ -51,17 +51,6 @@ const copy = {
       ["03", "Використати вголос", "Цільова конструкція в усній відповіді на запитання."],
       ["04", "Закріпити помилку", "Точковий міні-тренажер на основі власної відповіді."],
     ],
-    grammarHeading: "Каталог Grammar Lab",
-    grammarSubheading: "На цьому кроці зафіксовано структуру модуля. Інтерактивні вправи та збереження прогресу будуть додані наступною ітерацією.",
-    topics: [
-      ["A2", "Основи робочої комунікації", "Present/Past Simple, порядок слів, базові модальні дієслова"],
-      ["B1", "Опис досвіду та результатів", "Present Perfect, герундій/інфінітив, relative clauses"],
-      ["B1+", "Пояснення рішень", "Conditionals, пасивний стан, зв'язки між ідеями"],
-      ["B2", "Складні ситуації на роботі", "Mixed tenses, reported speech, advanced modals"],
-      ["C1", "Точність і природність", "Emphasis, inversion, nuanced professional phrasing"],
-    ],
-    exerciseTitle: "Формати вправ",
-    exercises: ["Smart Gap-Fill", "Sentence Combining", "Context Proofreader", "Voice Grammar Sprint"],
     speakingHeading: "Speaking Studio",
     speakingSubheading: "Каркас сценаріїв готовий до наступного етапу з MediaRecorder, STT та перевіреним контрактом оцінювання.",
     modes: [
@@ -99,17 +88,6 @@ const copy = {
       ["03", "Use it while speaking", "A target structure in an interview-style response."],
       ["04", "Drill the mistake", "A focused mini-drill based on your own answer."],
     ],
-    grammarHeading: "Grammar Lab catalogue",
-    grammarSubheading: "This step establishes the module structure. Interactive exercises and persisted progress will be added in the next iteration.",
-    topics: [
-      ["A2", "Work communication basics", "Present/Past Simple, word order, basic modal verbs"],
-      ["B1", "Describing experience and results", "Present Perfect, gerund/infinitive, relative clauses"],
-      ["B1+", "Explaining decisions", "Conditionals, passive voice, linking ideas"],
-      ["B2", "Complex workplace situations", "Mixed tenses, reported speech, advanced modals"],
-      ["C1", "Precision and natural phrasing", "Emphasis, inversion, nuanced professional phrasing"],
-    ],
-    exerciseTitle: "Exercise formats",
-    exercises: ["Smart Gap-Fill", "Sentence Combining", "Context Proofreader", "Voice Grammar Sprint"],
     speakingHeading: "Speaking Studio",
     speakingSubheading: "The scenario structure is ready for the next stage with MediaRecorder, STT, and a validated evaluation contract.",
     modes: [
@@ -164,7 +142,7 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
       </nav>
 
       {initialTab === "dashboard" ? <DashboardTab text={text} /> : null}
-      {initialTab === "grammar" ? <GrammarTab text={text} /> : null}
+      {initialTab === "grammar" ? <GrammarTab /> : null}
       {initialTab === "speaking" ? <SpeakingTab text={text} /> : null}
     </div>
   );
@@ -208,25 +186,8 @@ function DashboardTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"
   );
 }
 
-function GrammarTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"] }) {
-  return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_19rem]">
-      <section className="space-y-4">
-        <div><h3 className="text-2xl font-semibold text-slate-950">{text.grammarHeading}</h3><p className="mt-1 max-w-3xl text-slate-600">{text.grammarSubheading}</p></div>
-        <div className="grid gap-3">
-          {text.topics.map(([level, title, details]) => (
-            <Card key={level} size="sm"><CardContent className="flex items-start gap-4 p-5"><Badge className="mt-0.5 min-w-12 justify-center rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{level}</Badge><div><p className="font-semibold text-slate-950">{title}</p><p className="mt-1 text-sm leading-6 text-slate-600">{details}</p></div></CardContent></Card>
-          ))}
-        </div>
-      </section>
-      <Card className="h-fit xl:sticky xl:top-24">
-        <CardHeader><CardTitle>{text.exerciseTitle}</CardTitle></CardHeader>
-        <CardContent className="grid gap-3">
-          {text.exercises.map((exercise) => <div key={exercise} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700"><CheckCircle2Icon className="size-4 text-emerald-600" />{exercise}</div>)}
-        </CardContent>
-      </Card>
-    </div>
-  );
+function GrammarTab() {
+  return <GrammarLab />;
 }
 
 function SpeakingTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"] }) {
