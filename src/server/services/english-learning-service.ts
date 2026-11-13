@@ -195,7 +195,7 @@ export async function saveEnglishAttempt(
           contextKey,
           exerciseId: evaluation.exercise.id,
           mistakeHash,
-          errorCategory: "present_perfect",
+          errorCategory: input.topicId,
           originalText: input.answer,
           correctedText: evaluation.exercise.answers[0],
           explanationUk: evaluation.exercise.explanation.uk,

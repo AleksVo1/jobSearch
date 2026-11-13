@@ -77,7 +77,7 @@ const uiCopy = {
     hint: "Підказка",
     answer: "Правильна відповідь",
     completed: "Тему завершено",
-    completedDescription: "Усі вправи цього режиму виконано. Результат збережено.",
+    completedDescription: "Усі 9 вправ теми виконано. Результат збережено.",
   },
   en: {
     title: "Grammar Lab",
@@ -121,7 +121,7 @@ const uiCopy = {
     hint: "Hint",
     answer: "Correct answer",
     completed: "Topic complete",
-    completedDescription: "All exercises in this mode are complete. The result is saved.",
+    completedDescription: "All 9 topic exercises are complete. The result is saved.",
   },
 } as const;
 
@@ -180,7 +180,7 @@ export function GrammarLab() {
       : topicProofreaderExercises;
   const exercise = exercises[activeIndex];
   const completedCount = completed.size;
-  const practiceComplete = exercises.every((item) => completed.has(item.id));
+  const topicComplete = completedCount === validExerciseIds.size;
   const progress = Math.round((completedCount / validExerciseIds.size) * 100);
   const practiceLabels: Record<PracticeMode, string> = {
     gap_fill: text.practice,
@@ -561,7 +561,7 @@ export function GrammarLab() {
             </CardContent>
           </Card>
 
-          {practiceComplete ? <Card className="border-emerald-200 bg-emerald-50"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-emerald-700" /><div><p className="font-semibold text-emerald-950">{text.completed}</p><p className="mt-1 text-sm text-emerald-800">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-white" onClick={() => void resetTopic()} disabled={syncState === "saving"}>{text.reset}</Button></div></CardContent></Card> : null}
+          {topicComplete ? <Card className="border-emerald-200 bg-emerald-50"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-emerald-700" /><div><p className="font-semibold text-emerald-950">{text.completed}</p><p className="mt-1 text-sm text-emerald-800">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-white" onClick={() => void resetTopic()} disabled={syncState === "saving"}>{text.reset}</Button></div></CardContent></Card> : null}
         </div>
       </section>
     </div>

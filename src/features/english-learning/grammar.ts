@@ -1,5 +1,21 @@
 import type { AppLanguage } from "@/components/providers/language-provider";
 
+import {
+  a2ExtraProofreaderExercises,
+  a2ExtraSentenceCombiningExercises,
+  a2ExtraTopics,
+} from "@/features/english-learning/topics/a2-extra";
+import {
+  advancedProofreaderExercises,
+  advancedSentenceCombiningExercises,
+  advancedTopics,
+} from "@/features/english-learning/topics/advanced";
+import {
+  b1ExtraProofreaderExercises,
+  b1ExtraSentenceCombiningExercises,
+  b1ExtraTopics,
+} from "@/features/english-learning/topics/b1-extra";
+
 export type LocalizedText = Record<AppLanguage, string>;
 
 export type GrammarLevel = "A2" | "B1" | "B1+" | "B2" | "C1";
@@ -240,6 +256,9 @@ export const grammarTopics: GrammarTopic[] = [
       },
     ],
   },
+  ...a2ExtraTopics,
+  ...b1ExtraTopics,
+  ...advancedTopics,
 ];
 
 export const grammarCatalogTopics: GrammarCatalogTopic[] = [
@@ -259,7 +278,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Explain what you did and what happened next.", uk: "Пояснюйте, що ви зробили та що відбулося далі." },
     careerFocused: true,
     contexts: ["interview"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "a2_everyday_prepositions",
@@ -268,7 +287,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Choose in, on, and at in common situations.", uk: "Правильно обирайте in, on та at у типових ситуаціях." },
     careerFocused: false,
     contexts: ["general"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "b1_present_perfect_experience",
@@ -286,7 +305,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Express obligations, recommendations, and permissions clearly.", uk: "Чітко передавайте обов’язки, рекомендації та дозволи." },
     careerFocused: true,
     contexts: ["it"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "b1_plus_conditionals_risks",
@@ -295,7 +314,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Discuss likely outcomes and alternative actions.", uk: "Обговорюйте ймовірні наслідки й альтернативні дії." },
     careerFocused: true,
     contexts: ["interview", "it"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "b2_passive_reporting",
@@ -304,7 +323,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Keep reports objective and focus on actions and results.", uk: "Пишіть об’єктивні звіти з фокусом на діях і результатах." },
     careerFocused: true,
     contexts: ["it"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "b2_complex_ideas",
@@ -313,7 +332,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Build clear arguments with contrast, cause, and concession.", uk: "Будуйте чіткі аргументи через контраст, причину та поступку." },
     careerFocused: false,
     contexts: ["general"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "c1_hedging_diplomacy",
@@ -322,7 +341,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Challenge ideas precisely without sounding confrontational.", uk: "Точно заперечуйте ідеї без конфронтаційного тону." },
     careerFocused: true,
     contexts: ["interview", "it"],
-    status: "upcoming",
+    status: "available",
   },
   {
     id: "c1_inversion_emphasis",
@@ -331,7 +350,7 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     summary: { en: "Use advanced emphasis in formal speech and writing.", uk: "Використовуйте просунуте підсилення у формальному мовленні й письмі." },
     careerFocused: false,
     contexts: ["general"],
-    status: "upcoming",
+    status: "available",
   },
 ];
 
@@ -467,6 +486,9 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
       uk: "Have not received ... yet описує очікувану дію, яка досі не завершена.",
     },
   },
+  ...a2ExtraSentenceCombiningExercises,
+  ...b1ExtraSentenceCombiningExercises,
+  ...advancedSentenceCombiningExercises,
 ];
 
 export const proofreaderExercises: GrammarProofreaderExercise[] = [
@@ -602,6 +624,9 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
       uk: "Для очікуваної дії, яка досі не відбулася, використовуйте заперечний Present Perfect.",
     },
   },
+  ...a2ExtraProofreaderExercises,
+  ...b1ExtraProofreaderExercises,
+  ...advancedProofreaderExercises,
 ];
 
 export const allGrammarExercises: GrammarExercise[] = [
