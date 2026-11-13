@@ -50,6 +50,16 @@ import {
   b1PlusConditionalsModalsSentenceCombiningExercises,
   b1PlusConditionalsModalsTopics,
 } from "@/features/english-learning/topics/b1plus-conditionals-modals";
+import {
+  b2FormalReportingProofreaderExercises,
+  b2FormalReportingSentenceCombiningExercises,
+  b2FormalReportingTopics,
+} from "@/features/english-learning/topics/b2-formal-reporting";
+import {
+  b2ArgumentationProofreaderExercises,
+  b2ArgumentationSentenceCombiningExercises,
+  b2ArgumentationTopics,
+} from "@/features/english-learning/topics/b2-argumentation";
 
 export type LocalizedText = Record<AppLanguage, string>;
 
@@ -386,6 +396,8 @@ export const grammarTopics: GrammarTopic[] = [
   ...b1StructureTopics,
   ...b1PlusStructureTopics,
   ...b1PlusConditionalsModalsTopics,
+  ...b2FormalReportingTopics,
+  ...b2ArgumentationTopics,
   ...advancedTopics,
 ];
 
@@ -661,6 +673,60 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     status: "available",
   },
   {
+    id: "b2_modal_perfects",
+    level: "B2",
+    title: { en: "Modal perfects for analysis", uk: "Модальні перфектні форми для аналізу" },
+    summary: { en: "Evaluate past actions, missed obligations, and plausible causes precisely.", uk: "Точно оцінюйте минулі дії, невиконані обов’язки та ймовірні причини." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b2_reporting_verbs",
+    level: "B2",
+    title: { en: "Reporting verbs and evidence", uk: "Дієслова звітування та докази" },
+    summary: { en: "Report findings, recommendations, and commitments with appropriate verb patterns.", uk: "Передавайте висновки, рекомендації та зобов’язання через доречні дієслівні конструкції." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b2_nominalisation_formal",
+    level: "B2",
+    title: { en: "Nominalisation in formal writing", uk: "Номіналізація у формальному письмі" },
+    summary: { en: "Write concise, objective formal statements without losing clarity.", uk: "Пишіть лаконічні й об’єктивні формальні твердження без втрати ясності." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b2_conditionals_hypotheses",
+    level: "B2",
+    title: { en: "Conditionals for hypotheses", uk: "Умовні речення для гіпотез" },
+    summary: { en: "Evaluate scenarios, assumptions, and alternative technical outcomes.", uk: "Оцінюйте сценарії, припущення та альтернативні технічні наслідки." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "b2_concession_adverbials",
+    level: "B2",
+    title: { en: "Concession and adverbial clauses", uk: "Поступка та обставинні підрядні" },
+    summary: { en: "Express contrast, limitation, and unexpected results in a nuanced argument.", uk: "Передавайте контраст, обмеження та неочікувані наслідки в аргументі з нюансами." },
+    careerFocused: true,
+    contexts: ["interview", "it", "general"],
+    status: "available",
+  },
+  {
+    id: "b2_reduced_relative_clauses",
+    level: "B2",
+    title: { en: "Reduced relative clauses", uk: "Скорочені означальні підрядні" },
+    summary: { en: "Write concise descriptions of systems, evidence, and responsibilities.", uk: "Лаконічно описуйте системи, докази та обов’язки." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
     id: "b2_complex_ideas",
     level: "B2",
     title: { en: "Linking complex ideas", uk: "Поєднання складних думок" },
@@ -844,6 +910,8 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   ...b1StructureSentenceCombiningExercises,
   ...b1PlusStructureSentenceCombiningExercises,
   ...b1PlusConditionalsModalsSentenceCombiningExercises,
+  ...b2FormalReportingSentenceCombiningExercises,
+  ...b2ArgumentationSentenceCombiningExercises,
   ...advancedSentenceCombiningExercises,
 ];
 
@@ -1003,6 +1071,8 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
   ...b1StructureProofreaderExercises,
   ...b1PlusStructureProofreaderExercises,
   ...b1PlusConditionalsModalsProofreaderExercises,
+  ...b2FormalReportingProofreaderExercises,
+  ...b2ArgumentationProofreaderExercises,
   ...advancedProofreaderExercises,
 ];
 
