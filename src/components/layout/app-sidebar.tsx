@@ -11,6 +11,7 @@ import {
   FileTextIcon,
   FileUpIcon,
   GraduationCapIcon,
+  LanguagesIcon,
   LayoutDashboardIcon,
   Link2Icon,
   SearchIcon,
@@ -52,6 +53,7 @@ const profileNav = [
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
   { title: "QA Knowledge Base", href: "/qa-knowledge-base", icon: GraduationCapIcon },
   { title: "SQL Trainer", href: "/sql-trainer", icon: DatabaseIcon },
+  { title: "English Learning", href: "/english-learning", icon: LanguagesIcon },
 ];
 
 const systemNav = [
@@ -103,7 +105,7 @@ export function AppSidebar() {
   const localizedSections = [
     { label: "", items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
     { label: "", items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
-    { label: "", items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : "sqlTrainer"}`) })) },
+    { label: "", items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
     { label: "", items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];
 
