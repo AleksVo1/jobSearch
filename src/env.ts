@@ -1,8 +1,13 @@
 import { z } from "zod";
 
-const databaseEnvSchema = z.object({
-  DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
-});
+const databaseEnvSchema = z
+  .object({
+    DATABASE_URL: z.string().min(1).optional(),
+    POSTGRES_URL: z.string().min(1).optional(),
+  })
+  .refine((env) => env.DATABASE_URL || env.POSTGRES_URL, {
+    message: "DATABASE_URL or POSTGRES_URL is required",
+  });
 
 const joobleEnvSchema = z.object({
   JOOBLE_API_KEY: z.string().min(1, "JOOBLE_API_KEY is required"),
@@ -47,7 +52,8 @@ function normalizeOpenAiModel(model?: string) {
 }
 
 export function getDatabaseEnv() {
-  return databaseEnvSchema.parse(process.env);
+  const env = databaseEnvSchema.parse(process.env);
+  return { DATABASE_URL: env.DATABASE_URL ?? env.POSTGRES_URL! };
 }
 
 export function getJoobleEnv() {

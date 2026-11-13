@@ -1,8 +1,19 @@
-import "dotenv/config";
+import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is required to run Drizzle commands.");
+config({ path: ".env.local", quiet: true });
+config({ quiet: true });
+
+const migrationUrl =
+  process.env.DIRECT_DATABASE_URL ??
+  process.env.POSTGRES_URL_NON_POOLING ??
+  process.env.DATABASE_URL ??
+  process.env.POSTGRES_URL;
+
+if (!migrationUrl) {
+  throw new Error(
+    "DIRECT_DATABASE_URL, POSTGRES_URL_NON_POOLING, DATABASE_URL, or POSTGRES_URL is required to run Drizzle commands."
+  );
 }
 
 export default defineConfig({
@@ -10,7 +21,7 @@ export default defineConfig({
   schema: "./src/lib/db/schema.ts",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL,
+    url: migrationUrl,
   },
   strict: true,
   verbose: true,

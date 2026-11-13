@@ -34,6 +34,11 @@ export type GrammarProofreaderExercise = {
   explanation: LocalizedText;
 };
 
+export type GrammarExercise =
+  | GrammarGapFillExercise
+  | GrammarSentenceCombiningExercise
+  | GrammarProofreaderExercise;
+
 export type GrammarTopic = {
   id: string;
   level: "B1";
@@ -281,6 +286,36 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
     },
   },
 ];
+
+export const allGrammarExercises: GrammarExercise[] = [
+  ...grammarTopics.flatMap((topic) => topic.exercises),
+  ...sentenceCombiningExercises,
+  ...proofreaderExercises,
+];
+
+export function findGrammarExercise(exerciseId: string) {
+  return allGrammarExercises.find((exercise) => exercise.id === exerciseId);
+}
+
+export function getGrammarExercisesForTopic(topicId: string) {
+  if (topicId !== grammarTopics[0]?.id) return [];
+  return allGrammarExercises;
+}
+
+export function evaluateGrammarAnswer(
+  exercise: GrammarExercise,
+  answer: string,
+  selectedSegment?: number | null
+) {
+  const answerMatches = exercise.answers
+    .map(normalizeGrammarAnswer)
+    .includes(normalizeGrammarAnswer(answer));
+  const fragmentMatches =
+    exercise.type !== "proofreader" ||
+    selectedSegment === exercise.errorSegmentIndex;
+
+  return answerMatches && fragmentMatches;
+}
 
 export function normalizeGrammarAnswer(value: string) {
   return value.trim().toLocaleLowerCase("en").replace(/[’]/g, "'").replace(/\s+/g, " ").replace(/[.!?]+$/, "");

@@ -1,0 +1,183 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import {
+  englishAttemptSchema,
+  englishProgressImportSchema,
+  englishProgressQuerySchema,
+} from "@/features/english-learning/schemas";
+import {
+  EnglishLearningError,
+  getEnglishProgress,
+  importEnglishProgress,
+  resetEnglishProgress,
+  saveEnglishAttempt,
+} from "@/server/services/english-learning-service";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const noStoreHeaders = { "Cache-Control": "no-store" };
+const MAX_BODY_BYTES = 4096;
+
+function requestBodyTooLarge(request: NextRequest) {
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  return Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES;
+}
+
+async function readBoundedJson(request: NextRequest) {
+  if (requestBodyTooLarge(request)) {
+    return { tooLarge: true, value: null } as const;
+  }
+
+  if (!request.body) {
+    return { tooLarge: false, value: null } as const;
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.byteLength;
+    if (totalBytes > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return { tooLarge: true, value: null } as const;
+    }
+    chunks.push(value);
+  }
+
+  const body = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return {
+      tooLarge: false,
+      value: JSON.parse(new TextDecoder().decode(body)) as unknown,
+    } as const;
+  } catch {
+    return { tooLarge: false, value: null } as const;
+  }
+}
+
+function errorResponse(error: unknown) {
+  if (error instanceof EnglishLearningError) {
+    return NextResponse.json(
+      { code: error.code, error: error.message },
+      { status: 404, headers: noStoreHeaders }
+    );
+  }
+
+  return NextResponse.json(
+    { code: "source_unavailable", error: "English learning progress is temporarily unavailable." },
+    { status: 503, headers: noStoreHeaders }
+  );
+}
+
+export async function GET(request: NextRequest) {
+  const parsed = englishProgressQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "A valid topic id is required." },
+      { status: 400, headers: noStoreHeaders }
+    );
+  }
+
+  try {
+    return NextResponse.json(
+      { progress: await getEnglishProgress(parsed.data.topicId) },
+      { headers: noStoreHeaders }
+    );
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const body = await readBoundedJson(request).catch(() => null);
+  if (!body) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "The request body could not be read." },
+      { status: 400, headers: noStoreHeaders }
+    );
+  }
+  if (body.tooLarge) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "The request body is too large." },
+      { status: 413, headers: noStoreHeaders }
+    );
+  }
+  const parsed = englishAttemptSchema.safeParse(body.value);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "The grammar attempt is invalid." },
+      { status: 400, headers: noStoreHeaders }
+    );
+  }
+
+  try {
+    return NextResponse.json(await saveEnglishAttempt(parsed.data), {
+      headers: noStoreHeaders,
+    });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  const body = await readBoundedJson(request).catch(() => null);
+  if (!body) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "The request body could not be read." },
+      { status: 400, headers: noStoreHeaders }
+    );
+  }
+  if (body.tooLarge) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "The request body is too large." },
+      { status: 413, headers: noStoreHeaders }
+    );
+  }
+  const parsed = englishProgressImportSchema.safeParse(body.value);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "The progress import is invalid." },
+      { status: 400, headers: noStoreHeaders }
+    );
+  }
+
+  try {
+    return NextResponse.json(
+      { progress: await importEnglishProgress(parsed.data) },
+      { headers: noStoreHeaders }
+    );
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const parsed = englishProgressQuerySchema.safeParse(
+    Object.fromEntries(request.nextUrl.searchParams.entries())
+  );
+  if (!parsed.success) {
+    return NextResponse.json(
+      { code: "invalid_input", error: "A valid topic id is required." },
+      { status: 400, headers: noStoreHeaders }
+    );
+  }
+
+  try {
+    await resetEnglishProgress(parsed.data.topicId);
+    return NextResponse.json({ success: true }, { headers: noStoreHeaders });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
