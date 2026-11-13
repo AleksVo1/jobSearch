@@ -26,6 +26,7 @@ import {
   grammarTopics,
   grammarCatalogTopics,
   evaluateGrammarAnswer,
+  getGrammarExercisesForTopic,
   proofreaderExercises,
   sentenceCombiningExercises,
 } from "@/features/english-learning/grammar";
@@ -45,6 +46,7 @@ const uiCopy = {
     available: "Доступно",
     upcoming: "Наступний крок",
     openLesson: "Відкрити урок",
+    exerciseBank: "вправ у банку",
     interviewContext: "Співбесіда",
     itContext: "IT-комунікація",
     generalContext: "Загальна англійська",
@@ -77,7 +79,7 @@ const uiCopy = {
     hint: "Підказка",
     answer: "Правильна відповідь",
     completed: "Тему завершено",
-    completedDescription: "Усі 9 вправ теми виконано. Результат збережено.",
+    completedDescription: "Усі вправи теми виконано. Результат збережено.",
   },
   en: {
     title: "Grammar Lab",
@@ -89,6 +91,7 @@ const uiCopy = {
     available: "Available",
     upcoming: "Next step",
     openLesson: "Open lesson",
+    exerciseBank: "exercises in the bank",
     interviewContext: "Interview",
     itContext: "IT communication",
     generalContext: "General English",
@@ -121,7 +124,7 @@ const uiCopy = {
     hint: "Hint",
     answer: "Correct answer",
     completed: "Topic complete",
-    completedDescription: "All 9 topic exercises are complete. The result is saved.",
+    completedDescription: "All topic exercises are complete. The result is saved.",
   },
 } as const;
 
@@ -425,6 +428,9 @@ export function GrammarLab() {
                         {context === "interview" ? text.interviewContext : context === "it" ? text.itContext : text.generalContext}
                       </Badge>
                     ))}
+                    <Badge variant="outline" className="rounded-full text-xs">
+                      {getGrammarExercisesForTopic(catalogTopic.id).length} {text.exerciseBank}
+                    </Badge>
                   </div>
                   {catalogTopic.status === "available" ? (
                     <Button

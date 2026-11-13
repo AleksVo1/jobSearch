@@ -1,4 +1,5 @@
 import type {
+  GrammarGapFillExercise,
   GrammarProofreaderExercise,
   GrammarSentenceCombiningExercise,
   GrammarTopic,
@@ -612,3 +613,228 @@ export const advancedProofreaderExercises: GrammarProofreaderExercise[] = [
     explanation: { en: "Only after at the front requires inversion in the following main clause.", uk: "Only after на початку вимагає інверсії в наступній головній частині." },
   },
 ];
+
+type AdvancedTopicId =
+  | "b2_passive_reporting"
+  | "b2_complex_ideas"
+  | "c1_hedging_diplomacy"
+  | "c1_inversion_emphasis";
+
+type GapSeed = {
+  id: string;
+  before: string;
+  after: string;
+  answers: string[];
+};
+
+type CombiningSeed = {
+  id: string;
+  sourceSentences: string[];
+  answers: string[];
+};
+
+type ProofSeed = {
+  id: string;
+  segments: string[];
+  answers: string[];
+};
+
+const practiceCopy: Record<AdvancedTopicId, {
+  gapPrompt: { en: string; uk: string };
+  combinePrompt: { en: string; uk: string };
+  proofPrompt: { en: string; uk: string };
+  hint: { en: string; uk: string };
+  explanation: { en: string; uk: string };
+}> = {
+  b2_passive_reporting: {
+    gapPrompt: { en: "Complete the technical update with the correct passive form.", uk: "Доповніть технічне оновлення правильною пасивною формою." },
+    combinePrompt: { en: "Combine the facts into one concise, objective report.", uk: "Об’єднайте факти в один стислий об’єктивний звіт." },
+    proofPrompt: { en: "Select and correct the passive-form error.", uk: "Виберіть і виправте помилку в пасивній формі." },
+    hint: { en: "Match the form of be to the time and subject, then use V3.", uk: "Узгодьте форму be з часом і підметом, а потім використайте V3." },
+    explanation: { en: "A well-formed passive keeps the report focused on the system, action, or result.", uk: "Правильний пасив зберігає фокус звіту на системі, дії або результаті." },
+  },
+  b2_complex_ideas: {
+    gapPrompt: { en: "Complete the workplace argument with the most precise linker.", uk: "Доповніть робочий аргумент найточнішим сполучником." },
+    combinePrompt: { en: "Combine the ideas and make their logical relationship explicit.", uk: "Об’єднайте думки й чітко передайте логічний зв’язок між ними." },
+    proofPrompt: { en: "Select and correct the linking error.", uk: "Виберіть і виправте помилку в засобі зв’язку." },
+    hint: { en: "Check whether the linker needs a clause, noun phrase, or separate sentence.", uk: "Перевірте, чи сполучник вимагає речення, іменникової групи або окремого речення." },
+    explanation: { en: "The corrected linker makes contrast, cause, or consequence unambiguous.", uk: "Виправлений сполучник однозначно передає контраст, причину або наслідок." },
+  },
+  c1_hedging_diplomacy: {
+    gapPrompt: { en: "Complete the statement with a precise diplomatic hedge.", uk: "Доповніть твердження точним дипломатичним пом’якшенням." },
+    combinePrompt: { en: "Combine the concern and evidence without sounding categorical.", uk: "Об’єднайте занепокоєння й докази без надмірної категоричності." },
+    proofPrompt: { en: "Select and rewrite the unnecessarily categorical fragment.", uk: "Виберіть і перепишіть надмірно категоричний фрагмент." },
+    hint: { en: "Match the strength of the claim to the available evidence.", uk: "Узгодьте силу твердження з наявними доказами." },
+    explanation: { en: "The revised wording stays actionable while leaving room for evidence and discussion.", uk: "Виправлене формулювання лишається дієвим, але залишає місце для доказів і дискусії." },
+  },
+  c1_inversion_emphasis: {
+    gapPrompt: { en: "Complete the formal inversion with the correct auxiliary.", uk: "Доповніть формальну інверсію правильним допоміжним дієсловом." },
+    combinePrompt: { en: "Combine the events using formal inversion for emphasis.", uk: "Об’єднайте події, використовуючи формальну інверсію для підсилення." },
+    proofPrompt: { en: "Select and correct the inversion error.", uk: "Виберіть і виправте помилку в інверсії." },
+    hint: { en: "After the initial negative or restrictive phrase, place the auxiliary before the subject.", uk: "Після початкової заперечної або обмежувальної фрази поставте допоміжне дієслово перед підметом." },
+    explanation: { en: "Auxiliary-subject inversion creates accurate formal emphasis without changing the meaning.", uk: "Інверсія допоміжного дієслова й підмета створює точне формальне підсилення без зміни змісту." },
+  },
+};
+
+const gapAdditions: Record<AdvancedTopicId, GapSeed[]> = {
+  b2_passive_reporting: [
+    { id: "b2_passive_gap_04", before: "The payment queue", after: "continuously by the operations team.", answers: ["is monitored"] },
+    { id: "b2_passive_gap_05", before: "The rollback plan", after: "at tomorrow's readiness review.", answers: ["will be reviewed"] },
+    { id: "b2_passive_gap_06", before: "Every configuration change", after: "before the audit began.", answers: ["had been documented"] },
+    { id: "b2_passive_gap_07", before: "Customer identifiers", after: "both in transit and at rest.", answers: ["must be encrypted"] },
+    { id: "b2_passive_gap_08", before: "The intermittent timeout", after: "by the platform team now.", answers: ["is being investigated"] },
+    { id: "b2_passive_gap_09", before: "The migration script", after: "against a production-sized dataset before release.", answers: ["should have been tested"] },
+    { id: "b2_passive_gap_10", before: "A new gateway version", after: "when the alert was triggered.", answers: ["was being deployed"] },
+  ],
+  b2_complex_ideas: [
+    { id: "b2_link_gap_04", before: "The API contract changed;", after: ", the mobile release was postponed.", answers: ["therefore", "consequently"] },
+    { id: "b2_link_gap_05", before: "The fix passed regression testing.", after: ", we kept the feature flag disabled overnight.", answers: ["However"] },
+    { id: "b2_link_gap_06", before: "The backend processes requests synchronously,", after: "the worker handles notifications asynchronously.", answers: ["whereas", "while"] },
+    { id: "b2_link_gap_07", before: "", after: "having limited telemetry, the team isolated the faulty dependency.", answers: ["Despite"] },
+    { id: "b2_link_gap_08", before: "", after: "the prototype met the functional requirements, it was not ready to scale.", answers: ["Although", "Even though"] },
+    { id: "b2_link_gap_09", before: "The cache key was inconsistent.", after: ", users received stale permissions.", answers: ["As a result", "Consequently"] },
+    { id: "b2_link_gap_10", before: "The release can proceed", after: "the final security review is completed.", answers: ["provided that", "as long as"] },
+  ],
+  c1_hedging_diplomacy: [
+    { id: "c1_hedge_gap_04", before: "It", after: "that the current sample may be too small to support that conclusion.", answers: ["appears", "seems"] },
+    { id: "c1_hedge_gap_05", before: "The proposed retry policy", after: "increase load during a regional outage.", answers: ["could", "might", "may"] },
+    { id: "c1_hedge_gap_06", before: "I", after: "reviewing the assumption with the security team before approval.", answers: ["would recommend", "would suggest"] },
+    { id: "c1_hedge_gap_07", before: "This metric", after: "to understate failures caused by client-side timeouts.", answers: ["tends", "appears"] },
+    { id: "c1_hedge_gap_08", before: "", after: ", the current plan prioritizes delivery speed over operational resilience.", answers: ["Arguably"] },
+    { id: "c1_hedge_gap_09", before: "It", after: "that the dependency can meet the proposed latency target without caching.", answers: ["seems unlikely", "appears unlikely"] },
+    { id: "c1_hedge_gap_10", before: "The dashboard", after: "reflect the full impact on users in low-connectivity regions.", answers: ["may not fully", "might not fully"] },
+  ],
+  c1_inversion_emphasis: [
+    { id: "c1_inv_gap_04", before: "Never", after: "we observed this level of queue saturation before the migration.", answers: ["had"] },
+    { id: "c1_inv_gap_05", before: "Under no circumstances", after: "customer tokens be written to application logs.", answers: ["should", "must"] },
+    { id: "c1_inv_gap_06", before: "Scarcely", after: "the deployment completed when the first timeout alert fired.", answers: ["had"] },
+    { id: "c1_inv_gap_07", before: "Only then", after: "the team recognize the configuration drift.", answers: ["did"] },
+    { id: "c1_inv_gap_08", before: "Not until the audit ended", after: "we discover the missing retention policy.", answers: ["did"] },
+    { id: "c1_inv_gap_09", before: "Little", after: "the team know that the certificate would expire that evening.", answers: ["did"] },
+    { id: "c1_inv_gap_10", before: "No sooner", after: "we restored the primary region than the replica began lagging.", answers: ["had"] },
+  ],
+};
+
+const combiningAdditions: Record<AdvancedTopicId, CombiningSeed[]> = {
+  b2_passive_reporting: [
+    { id: "b2_passive_combine_04", sourceSentences: ["Operations monitors the payment queue.", "They monitor it continuously."], answers: ["The payment queue is monitored continuously by operations."] },
+    { id: "b2_passive_combine_05", sourceSentences: ["The board will review the rollback plan tomorrow.", "The review is part of release readiness."], answers: ["The rollback plan will be reviewed tomorrow as part of release readiness."] },
+    { id: "b2_passive_combine_06", sourceSentences: ["The team documented every change.", "The audit started afterwards."], answers: ["Every change had been documented before the audit started."] },
+    { id: "b2_passive_combine_07", sourceSentences: ["We must encrypt customer identifiers.", "This applies in transit and at rest."], answers: ["Customer identifiers must be encrypted both in transit and at rest."] },
+    { id: "b2_passive_combine_08", sourceSentences: ["The platform team is investigating the timeout.", "The timeout is intermittent."], answers: ["The intermittent timeout is being investigated by the platform team."] },
+    { id: "b2_passive_combine_09", sourceSentences: ["Nobody tested the script at production scale.", "The omission increased migration risk."], answers: ["The script should have been tested at production scale to reduce migration risk."] },
+    { id: "b2_passive_combine_10", sourceSentences: ["Engineers were deploying the gateway.", "An alert interrupted the deployment."], answers: ["A new gateway version was being deployed when the alert was triggered."] },
+  ],
+  b2_complex_ideas: [
+    { id: "b2_link_combine_04", sourceSentences: ["The API contract changed.", "The mobile release was postponed."], answers: ["The API contract changed; therefore, the mobile release was postponed."] },
+    { id: "b2_link_combine_05", sourceSentences: ["The fix passed regression testing.", "We kept the feature flag disabled overnight."], answers: ["Although the fix passed regression testing, we kept the feature flag disabled overnight."] },
+    { id: "b2_link_combine_06", sourceSentences: ["The backend is synchronous.", "The notification worker is asynchronous."], answers: ["The backend processes requests synchronously, whereas the notification worker operates asynchronously."] },
+    { id: "b2_link_combine_07", sourceSentences: ["Telemetry was limited.", "The team isolated the faulty dependency."], answers: ["Despite having limited telemetry, the team isolated the faulty dependency."] },
+    { id: "b2_link_combine_08", sourceSentences: ["The prototype met the requirements.", "It was not ready to scale."], answers: ["Although the prototype met the requirements, it was not ready to scale."] },
+    { id: "b2_link_combine_09", sourceSentences: ["The cache key was inconsistent.", "Users received stale permissions."], answers: ["The cache key was inconsistent; as a result, users received stale permissions."] },
+    { id: "b2_link_combine_10", sourceSentences: ["The security review must be completed.", "Then the release can proceed."], answers: ["The release can proceed provided that the security review is completed."] },
+  ],
+  c1_hedging_diplomacy: [
+    { id: "c1_hedge_combine_04", sourceSentences: ["The sample is small.", "The conclusion may not be reliable."], answers: ["It appears that the sample may be too small to support a reliable conclusion."] },
+    { id: "c1_hedge_combine_05", sourceSentences: ["The retry policy increases load.", "This may happen during a regional outage."], answers: ["The proposed retry policy could increase load during a regional outage."] },
+    { id: "c1_hedge_combine_06", sourceSentences: ["Review the assumption.", "Ask the security team before approval."], answers: ["I would suggest reviewing the assumption with the security team before approval."] },
+    { id: "c1_hedge_combine_07", sourceSentences: ["The metric excludes client timeouts.", "It may understate failures."], answers: ["The metric appears to understate failures because it excludes client-side timeouts."] },
+    { id: "c1_hedge_combine_08", sourceSentences: ["The plan favors delivery speed.", "Operational resilience receives less attention."], answers: ["Arguably, the plan prioritizes delivery speed over operational resilience."] },
+    { id: "c1_hedge_combine_09", sourceSentences: ["The dependency has no caching.", "The latency target may be unrealistic."], answers: ["It seems unlikely that the dependency can meet the latency target without caching."] },
+    { id: "c1_hedge_combine_10", sourceSentences: ["The dashboard covers server errors.", "It excludes low-connectivity user impact."], answers: ["The dashboard may not fully reflect user impact because it excludes low-connectivity scenarios."] },
+  ],
+  c1_inversion_emphasis: [
+    { id: "c1_inv_combine_04", sourceSentences: ["We had never observed this saturation.", "It appeared after the migration."], answers: ["Never had we observed this level of saturation before the migration."] },
+    { id: "c1_inv_combine_05", sourceSentences: ["Customer tokens must not be logged.", "There are no exceptions."], answers: ["Under no circumstances should customer tokens be written to application logs."] },
+    { id: "c1_inv_combine_06", sourceSentences: ["The deployment completed.", "Immediately, the first alert fired."], answers: ["Scarcely had the deployment completed when the first alert fired."] },
+    { id: "c1_inv_combine_07", sourceSentences: ["The team compared both manifests.", "Then they recognized the drift."], answers: ["Only then did the team recognize the configuration drift."] },
+    { id: "c1_inv_combine_08", sourceSentences: ["The audit ended.", "We then discovered the missing policy."], answers: ["Not until the audit ended did we discover the missing retention policy."] },
+    { id: "c1_inv_combine_09", sourceSentences: ["The team did not know about the expiry.", "The certificate expired that evening."], answers: ["Little did the team know that the certificate would expire that evening."] },
+    { id: "c1_inv_combine_10", sourceSentences: ["We restored the primary region.", "Immediately, the replica began lagging."], answers: ["No sooner had we restored the primary region than the replica began lagging."] },
+  ],
+};
+
+const proofAdditions: Record<AdvancedTopicId, ProofSeed[]> = {
+  b2_passive_reporting: [
+    { id: "b2_passive_proof_04", segments: ["The payment queue ", "is monitor", " continuously by operations."], answers: ["is monitored"] },
+    { id: "b2_passive_proof_05", segments: ["The rollback plan ", "will reviewed", " tomorrow morning."], answers: ["will be reviewed"] },
+    { id: "b2_passive_proof_06", segments: ["Every change ", "had documented", " before the audit began."], answers: ["had been documented"] },
+    { id: "b2_passive_proof_07", segments: ["Customer identifiers ", "must encrypted", " in transit and at rest."], answers: ["must be encrypted"] },
+    { id: "b2_passive_proof_08", segments: ["The timeout ", "is been investigated", " by the platform team."], answers: ["is being investigated"] },
+    { id: "b2_passive_proof_09", segments: ["The migration script ", "should have tested", " at production scale."], answers: ["should have been tested"] },
+    { id: "b2_passive_proof_10", segments: ["A gateway version ", "was been deployed", " when the alert fired."], answers: ["was being deployed"] },
+  ],
+  b2_complex_ideas: [
+    { id: "b2_link_proof_04", segments: ["The API contract changed; ", "although", ", the mobile release was postponed."], answers: ["therefore", "consequently"] },
+    { id: "b2_link_proof_05", segments: ["The fix passed regression testing. ", "Therefore", ", we kept the flag disabled overnight."], answers: ["However"] },
+    { id: "b2_link_proof_06", segments: ["The backend is synchronous, ", "despite", " the worker is asynchronous."], answers: ["whereas", "while"] },
+    { id: "b2_link_proof_07", segments: ["Despite ", "the telemetry was limited", ", the team isolated the dependency."], answers: ["having limited telemetry", "the limited telemetry"] },
+    { id: "b2_link_proof_08", segments: ["Although the prototype met the requirements, ", "however it was", " not ready to scale."], answers: ["it was"] },
+    { id: "b2_link_proof_09", segments: ["The cache key was inconsistent. ", "Because", ", users received stale permissions."], answers: ["As a result", "Consequently"] },
+    { id: "b2_link_proof_10", segments: ["The release can proceed ", "despite", " the security review is completed."], answers: ["provided that", "as long as"] },
+  ],
+  c1_hedging_diplomacy: [
+    { id: "c1_hedge_proof_04", segments: ["Given the small sample, ", "this conclusion is definitely wrong", "."], answers: ["this conclusion may not be reliable", "the conclusion might be premature"] },
+    { id: "c1_hedge_proof_05", segments: ["The proposed retry policy ", "will certainly overload", " the region."], answers: ["could overload", "might overload", "may overload"] },
+    { id: "c1_hedge_proof_06", segments: ["Before approval, ", "review this assumption", " with the security team."], answers: ["I would suggest reviewing this assumption", "we might want to review this assumption"] },
+    { id: "c1_hedge_proof_07", segments: ["The metric ", "always understates", " client-side failures."], answers: ["appears to understate", "may understate", "might understate"] },
+    { id: "c1_hedge_proof_08", segments: ["The plan ", "obviously ignores", " operational resilience."], answers: ["arguably gives less priority to", "appears to give less priority to"] },
+    { id: "c1_hedge_proof_09", segments: ["The dependency ", "cannot possibly meet", " the target without caching."], answers: ["seems unlikely to meet", "may struggle to meet"] },
+    { id: "c1_hedge_proof_10", segments: ["The dashboard ", "completely proves", " that users are unaffected."], answers: ["may not fully demonstrate", "does not necessarily show"] },
+  ],
+  c1_inversion_emphasis: [
+    { id: "c1_inv_proof_04", segments: ["Never ", "we had observed", " this saturation before the migration."], answers: ["had we observed"] },
+    { id: "c1_inv_proof_05", segments: ["Under no circumstances ", "customer tokens should be", " written to logs."], answers: ["should customer tokens be"] },
+    { id: "c1_inv_proof_06", segments: ["Scarcely ", "the deployment had completed", " when the alert fired."], answers: ["had the deployment completed"] },
+    { id: "c1_inv_proof_07", segments: ["Only then ", "the team did recognize", " the configuration drift."], answers: ["did the team recognize"] },
+    { id: "c1_inv_proof_08", segments: ["Not until the audit ended ", "we did discover", " the missing policy."], answers: ["did we discover"] },
+    { id: "c1_inv_proof_09", segments: ["Little ", "the team knew", " that the certificate would expire."], answers: ["did the team know"] },
+    { id: "c1_inv_proof_10", segments: ["No sooner ", "we had restored", " the primary region than the replica lagged."], answers: ["had we restored"] },
+  ],
+};
+
+for (const [topicId, seeds] of Object.entries(gapAdditions) as Array<[AdvancedTopicId, GapSeed[]]>) {
+  const topic = advancedTopics.find((item) => item.id === topicId);
+  if (!topic) continue;
+  const copy = practiceCopy[topicId];
+  const exercises: GrammarGapFillExercise[] = seeds.map((seed) => ({
+    id: seed.id,
+    type: "gap_fill",
+    prompt: copy.gapPrompt,
+    sentenceBefore: seed.before,
+    sentenceAfter: seed.after,
+    answers: seed.answers,
+    hint: copy.hint,
+    explanation: copy.explanation,
+  }));
+  topic.exercises.push(...exercises);
+}
+
+for (const [topicId, seeds] of Object.entries(combiningAdditions) as Array<[AdvancedTopicId, CombiningSeed[]]>) {
+  const copy = practiceCopy[topicId];
+  advancedSentenceCombiningExercises.push(...seeds.map((seed) => ({
+    id: seed.id,
+    topicId,
+    type: "sentence_combining" as const,
+    prompt: copy.combinePrompt,
+    sourceSentences: seed.sourceSentences,
+    answers: seed.answers,
+    hint: copy.hint,
+    explanation: copy.explanation,
+  })));
+}
+
+for (const [topicId, seeds] of Object.entries(proofAdditions) as Array<[AdvancedTopicId, ProofSeed[]]>) {
+  const copy = practiceCopy[topicId];
+  advancedProofreaderExercises.push(...seeds.map((seed) => ({
+    id: seed.id,
+    topicId,
+    type: "proofreader" as const,
+    prompt: copy.proofPrompt,
+    segments: seed.segments,
+    errorSegmentIndex: 1,
+    answers: seed.answers,
+    hint: copy.hint,
+    explanation: copy.explanation,
+  })));
+}

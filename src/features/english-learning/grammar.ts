@@ -81,6 +81,78 @@ export type GrammarTopic = {
   exercises: GrammarGapFillExercise[];
 };
 
+function gapFill(
+  id: string,
+  verb: string,
+  sentenceBefore: string,
+  sentenceAfter: string,
+  answers: string[],
+  hint: LocalizedText,
+  explanation: LocalizedText
+): GrammarGapFillExercise {
+  return {
+    id,
+    type: "gap_fill",
+    prompt: {
+      en: `Complete the sentence with the correct form of “${verb}”.`,
+      uk: `Доповніть речення правильною формою дієслова “${verb}”.`,
+    },
+    sentenceBefore,
+    sentenceAfter,
+    answers,
+    hint,
+    explanation,
+  };
+}
+
+function combining(
+  id: string,
+  topicId: string,
+  sourceSentences: string[],
+  answers: string[],
+  hint: LocalizedText,
+  explanation: LocalizedText
+): GrammarSentenceCombiningExercise {
+  return {
+    id,
+    topicId,
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas into one clear professional sentence.",
+      uk: "Об’єднайте думки в одне чітке професійне речення.",
+    },
+    sourceSentences,
+    answers,
+    hint,
+    explanation,
+  };
+}
+
+function proofreader(
+  id: string,
+  topicId: string,
+  segments: string[],
+  errorSegmentIndex: number,
+  answers: string[],
+  hint: LocalizedText,
+  explanation: LocalizedText
+): GrammarProofreaderExercise {
+  return {
+    id,
+    topicId,
+    type: "proofreader",
+    prompt: {
+      en: "Select the incorrect fragment, then rewrite only that fragment.",
+      uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його.",
+    },
+    segments,
+    errorSegmentIndex,
+    answers,
+    hint,
+    explanation,
+  };
+}
+
 export const grammarTopics: GrammarTopic[] = [
   {
     id: "a2_present_simple_roles",
@@ -167,6 +239,13 @@ export const grammarTopics: GrammarTopic[] = [
           uk: "З we заперечення в Present Simple має форму do not deploy.",
         },
       },
+      gapFill("a2_ps_04", "write", "She", "clear bug reports after each test run.", ["writes"], { en: "She needs the third-person singular ending -s.", uk: "Після she потрібне закінчення третьої особи -s." }, { en: "A regular responsibility takes the Present Simple form writes.", uk: "Регулярний обов’язок передається формою Present Simple writes." }),
+      gapFill("a2_ps_05", "use", "Our automation engineers", "Playwright for end-to-end checks.", ["use"], { en: "The plural subject takes the base verb.", uk: "З підметом у множині потрібна базова форма дієслова." }, { en: "Engineers is plural, so use has no -s ending.", uk: "Engineers — множина, тому use вживається без -s." }),
+      gapFill("a2_ps_06", "monitor", "The support team", "the error dashboard around the clock.", ["monitors"], { en: "Treat team as a singular unit in this sentence.", uk: "У цьому реченні team позначає одну команду." }, { en: "The singular collective noun team takes monitors.", uk: "Зі збірним іменником team в однині використовуйте monitors." }),
+      gapFill("a2_ps_07", "attend", "I often", "the daily stand-up remotely.", ["attend"], { en: "The frequency adverb does not change the base form after I.", uk: "Прислівник частоти не змінює базову форму після I." }, { en: "Often marks a routine, so Present Simple attend is correct.", uk: "Often позначає регулярність, тому правильно attend у Present Simple." }),
+      gapFill("a2_ps_08", "need", "This regression suite", "about twenty minutes to finish.", ["needs"], { en: "Suite is a singular subject.", uk: "Suite — підмет в однині." }, { en: "A singular thing takes needs in the Present Simple.", uk: "З підметом в однині у Present Simple використовуйте needs." }),
+      gapFill("a2_ps_09", "not run", "The smoke tests", "on local environments.", ["do not run", "don't run"], { en: "Use do not with the plural subject tests.", uk: "З підметом tests у множині використовуйте do not." }, { en: "The negative for a plural subject is do not + base verb.", uk: "Заперечення для множини: do not + базова форма." }),
+      gapFill("a2_ps_10", "verify", "Does the QA lead", "every release candidate?", ["verify"], { en: "After does, keep the main verb in the base form.", uk: "Після does основне дієслово залишається в базовій формі." }, { en: "The auxiliary does already carries the third-person ending.", uk: "Допоміжне does уже містить показник третьої особи." }),
     ],
   },
   {
@@ -254,6 +333,13 @@ export const grammarTopics: GrammarTopic[] = [
           uk: "Використовуйте have not received, бо логи все ще очікуються зараз.",
         },
       },
+      gapFill("b1_pp_04", "work", "I", "with distributed teams for four years.", ["have worked", "I've worked"], { en: "For four years describes experience continuing to the present.", uk: "For four years описує досвід, актуальний до теперішнього часу." }, { en: "Use have worked for accumulated experience over an unfinished period.", uk: "Для накопиченого досвіду в незавершеному періоді використовуйте have worked." }),
+      gapFill("b1_pp_05", "complete", "She has just", "the accessibility audit.", ["completed"], { en: "Has and just are already present; add V3.", uk: "Has і just уже є; додайте третю форму дієслова." }, { en: "Completed is the past participle used after has just.", uk: "Completed — третя форма після has just." }),
+      gapFill("b1_pp_06", "not reproduce", "The developers", "the intermittent failure yet.", ["have not reproduced", "haven't reproduced"], { en: "Yet points to an expected result that is still missing.", uk: "Yet вказує на очікуваний результат, якого досі немає." }, { en: "Use have not reproduced for an unresolved present situation.", uk: "Для невирішеної актуальної ситуації використовуйте have not reproduced." }),
+      gapFill("b1_pp_07", "improve", "Our release process", "significantly since January.", ["has improved"], { en: "Since introduces the starting point of a change relevant now.", uk: "Since вводить початок зміни, актуальної зараз." }, { en: "Process is singular, so use has improved.", uk: "Process — однина, тому використовуйте has improved." }),
+      gapFill("b1_pp_08", "ever lead", "Have you", "an incident response meeting?", ["ever led"], { en: "After have you, use ever + the past participle of lead.", uk: "Після have you використовуйте ever + третю форму lead." }, { en: "Led is the irregular past participle of lead.", uk: "Led — неправильна третя форма дієслова lead." }),
+      gapFill("b1_pp_09", "deploy", "We", "three hotfixes this week.", ["have deployed", "we've deployed"], { en: "This week is still in progress.", uk: "Цей тиждень ще триває." }, { en: "Present Perfect counts results within an unfinished time period.", uk: "Present Perfect рахує результати в незавершеному періоді." }),
+      gapFill("b1_pp_10", "be", "The API", "stable since the rollback.", ["has been"], { en: "Use has + the past participle of be.", uk: "Використайте has + третю форму дієслова be." }, { en: "Has been connects the earlier rollback with the current stable state.", uk: "Has been пов’язує попередній rollback із поточним стабільним станом." }),
     ],
   },
   ...a2ExtraTopics,
@@ -412,6 +498,13 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
       uk: "І checks, і reports узгоджуються з підметом she у третій особі однини.",
     },
   },
+  combining("a2_ps_combine_04", "a2_present_simple_roles", ["I open the test dashboard.", "I check failed scenarios first."], ["I open the test dashboard and check failed scenarios first."], { en: "Keep one I and join the two routine actions with and.", uk: "Залиште один підмет I і поєднайте регулярні дії через and." }, { en: "The shared subject lets the second verb remain in the base form.", uk: "Спільний підмет дозволяє залишити друге дієслово в базовій формі." }),
+  combining("a2_ps_combine_05", "a2_present_simple_roles", ["The build finishes.", "The notification appears in Slack."], ["When the build finishes, the notification appears in Slack."], { en: "Use when to show the regular sequence.", uk: "Використайте when, щоб показати регулярну послідовність." }, { en: "Both repeated events use Present Simple after when.", uk: "Обидві повторювані події вживаються в Present Simple після when." }),
+  combining("a2_ps_combine_06", "a2_present_simple_roles", ["The QA lead assigns priorities.", "The developers fix critical defects first."], ["The QA lead assigns priorities, so the developers fix critical defects first.", "The QA lead assigns priorities so the developers fix critical defects first."], { en: "Use so to connect the routine decision and its result.", uk: "Використайте so для зв’язку регулярного рішення з його результатом." }, { en: "So clearly expresses the cause-and-result workflow.", uk: "So чітко передає робочий зв’язок причини та результату." }),
+  combining("a2_ps_combine_07", "a2_present_simple_roles", ["She does not approve the release.", "The critical tests fail."], ["She does not approve the release when the critical tests fail."], { en: "Use when to state the condition in this regular rule.", uk: "Використайте when для умови в регулярному правилі." }, { en: "Does not approve and fail describe a standard release rule.", uk: "Does not approve і fail описують стандартне правило релізу." }),
+  combining("a2_ps_combine_08", "a2_present_simple_roles", ["We discuss blockers.", "We update the sprint board."], ["We discuss blockers before we update the sprint board."], { en: "Use before to show which routine happens first.", uk: "Використайте before, щоб показати, яка дія відбувається першою." }, { en: "Present Simple describes both steps of the repeated process.", uk: "Present Simple описує обидва кроки повторюваного процесу." }),
+  combining("a2_ps_combine_09", "a2_present_simple_roles", ["The analyst writes acceptance criteria.", "The analyst answers the team's questions."], ["The analyst writes acceptance criteria and answers the team's questions."], { en: "Remove the repeated subject; both verbs need -s.", uk: "Приберіть повторний підмет; обидва дієслова потребують -s." }, { en: "Writes and answers agree with the singular subject analyst.", uk: "Writes і answers узгоджуються з підметом analyst в однині." }),
+  combining("a2_ps_combine_10", "a2_present_simple_roles", ["The tests do not pass.", "The pipeline blocks the deployment."], ["If the tests do not pass, the pipeline blocks the deployment."], { en: "Use if to express the standard automated rule.", uk: "Використайте if для стандартного автоматизованого правила." }, { en: "Present Simple works in both parts of a regular system rule.", uk: "Present Simple вживається в обох частинах регулярного системного правила." }),
   {
     id: "b1_pp_combine_01",
     topicId: "b1_present_perfect_experience",
@@ -486,6 +579,13 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
       uk: "Have not received ... yet описує очікувану дію, яка досі не завершена.",
     },
   },
+  combining("b1_pp_combine_04", "b1_present_perfect_experience", ["I worked with REST APIs on several projects.", "That experience is relevant now."], ["I have worked with REST APIs on several projects."], { en: "Use have worked to present accumulated relevant experience.", uk: "Використайте have worked для накопиченого актуального досвіду." }, { en: "Present Perfect connects past project work to current competence.", uk: "Present Perfect пов’язує минулу роботу з поточною компетенцією." }),
+  combining("b1_pp_combine_05", "b1_present_perfect_experience", ["The team completed the security checks.", "The release is ready now."], ["The team has completed the security checks, so the release is ready now.", "The team has completed the security checks so the release is ready now."], { en: "Use has completed and connect the current result with so.", uk: "Використайте has completed і приєднайте актуальний результат через so." }, { en: "The completed checks have a visible present result.", uk: "Завершені перевірки мають видимий результат зараз." }),
+  combining("b1_pp_combine_06", "b1_present_perfect_experience", ["We started using contract tests in March.", "We still use them."], ["We have used contract tests since March."], { en: "Replace the two statements with have used + since.", uk: "Замініть два твердження конструкцією have used + since." }, { en: "Since marks the starting point of continuing experience.", uk: "Since позначає початок досвіду, який триває." }),
+  combining("b1_pp_combine_07", "b1_present_perfect_experience", ["She never led a retrospective before.", "This is her first one."], ["She has never led a retrospective before."], { en: "Use has never + V3 to describe experience up to now.", uk: "Використайте has never + V3 для досвіду до теперішнього моменту." }, { en: "Has never led describes the absence of prior experience.", uk: "Has never led описує відсутність попереднього досвіду." }),
+  combining("b1_pp_combine_08", "b1_present_perfect_experience", ["The monitoring service stopped sending alerts.", "We still have not fixed it."], ["The monitoring service has stopped sending alerts, and we have not fixed it yet."], { en: "Use Present Perfect for both current results and add yet to the negative.", uk: "Використайте Present Perfect для обох актуальних результатів і yet у запереченні." }, { en: "Both changes remain relevant to the incident now.", uk: "Обидві зміни залишаються актуальними для інциденту зараз." }),
+  combining("b1_pp_combine_09", "b1_present_perfect_experience", ["I automated mobile tests.", "I automated API tests.", "I automated web tests."], ["I have automated mobile, API, and web tests."], { en: "Summarise the accumulated experience with have automated.", uk: "Узагальніть накопичений досвід через have automated." }, { en: "Present Perfect groups several achievements without finished dates.", uk: "Present Perfect об’єднує кілька досягнень без завершених дат." }),
+  combining("b1_pp_combine_10", "b1_present_perfect_experience", ["Have you used Cypress?", "Have you used Playwright?"], ["Have you used Cypress or Playwright?"], { en: "Keep one Present Perfect question and join the tools with or.", uk: "Залиште одне питання в Present Perfect і поєднайте інструменти через or." }, { en: "One auxiliary have can introduce both alternatives.", uk: "Одне допоміжне have може вводити обидві альтернативи." }),
   ...a2ExtraSentenceCombiningExercises,
   ...b1ExtraSentenceCombiningExercises,
   ...advancedSentenceCombiningExercises,
@@ -624,6 +724,20 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
       uk: "Для очікуваної дії, яка досі не відбулася, використовуйте заперечний Present Perfect.",
     },
   },
+  proofreader("a2_ps_proof_04", "a2_present_simple_roles", ["The QA lead ", "review", " every critical defect before release."], 1, ["reviews"], { en: "The singular subject needs a verb ending in -s.", uk: "Підмет в однині потребує закінчення -s." }, { en: "Use reviews with the singular subject the QA lead.", uk: "З підметом the QA lead використовуйте reviews." }),
+  proofreader("a2_ps_proof_05", "a2_present_simple_roles", ["Our engineers ", "uses", " the same staging environment."], 1, ["use"], { en: "A plural subject takes the base verb.", uk: "Підмет у множині вимагає базової форми." }, { en: "Engineers is plural, so use use without -s.", uk: "Engineers — множина, тому потрібне use без -s." }),
+  proofreader("a2_ps_proof_06", "a2_present_simple_roles", ["The pipeline ", "don't start", " when a required check fails."], 1, ["doesn't start", "does not start"], { en: "Pipeline is singular; use does not.", uk: "Pipeline — однина; використайте does not." }, { en: "The correct negative is does not start.", uk: "Правильне заперечення — does not start." }),
+  proofreader("a2_ps_proof_07", "a2_present_simple_roles", ["Does the tester ", "checks", " the mobile build every morning?"], 1, ["check"], { en: "After does, keep the base verb.", uk: "Після does залишайте базову форму." }, { en: "Does already marks third person, so use check.", uk: "Does уже позначає третю особу, тому потрібне check." }),
+  proofreader("a2_ps_proof_08", "a2_present_simple_roles", ["I usually ", "am update", " the test report after stand-up."], 1, ["update"], { en: "A routine uses Present Simple, not am + verb.", uk: "Для рутини потрібен Present Simple, а не am + дієслово." }, { en: "Use the base form update after I.", uk: "Після I використовуйте базову форму update." }),
+  proofreader("a2_ps_proof_09", "a2_present_simple_roles", ["The product owner ", "answer", " clarification questions in refinement."], 1, ["answers"], { en: "Add -s for a singular role.", uk: "Додайте -s для ролі в однині." }, { en: "Product owner is singular, so answers is correct.", uk: "Product owner — однина, тому правильно answers." }),
+  proofreader("a2_ps_proof_10", "a2_present_simple_roles", ["We ", "doesn't deploy", " directly from a developer branch."], 1, ["don't deploy", "do not deploy"], { en: "Use do not with we.", uk: "З we використовуйте do not." }, { en: "The plural negative is do not deploy.", uk: "Заперечення з множиною — do not deploy." }),
+  proofreader("b1_pp_proof_04", "b1_present_perfect_experience", ["I ", "have wrote", " automation tests for three products."], 1, ["have written"], { en: "Use the past participle written.", uk: "Використайте третю форму written." }, { en: "Write has the irregular participle written.", uk: "Write має неправильну третю форму written." }),
+  proofreader("b1_pp_proof_05", "b1_present_perfect_experience", ["The team ", "have completed", " the security review."], 1, ["has completed"], { en: "Treat team as singular here.", uk: "Тут team вживається в однині." }, { en: "Use has completed with the singular collective noun.", uk: "Із team в однині використовуйте has completed." }),
+  proofreader("b1_pp_proof_06", "b1_present_perfect_experience", ["We ", "have deployed", " the hotfix last night."], 1, ["deployed"], { en: "Last night is a finished past time.", uk: "Last night — завершений час у минулому." }, { en: "Use Past Simple with a finished time marker.", uk: "Із завершеним часом використовуйте Past Simple." }),
+  proofreader("b1_pp_proof_07", "b1_present_perfect_experience", ["She ", "has never lead", " an incident review before."], 1, ["has never led"], { en: "The past participle of lead is led.", uk: "Третя форма lead — led." }, { en: "Use has never led for experience up to now.", uk: "Для досвіду до тепер використовуйте has never led." }),
+  proofreader("b1_pp_proof_08", "b1_present_perfect_experience", ["The API ", "has been stable since", " three weeks."], 1, ["has been stable for"], { en: "Use for with a duration.", uk: "З тривалістю використовуйте for." }, { en: "For three weeks states a duration; since needs a starting point.", uk: "For three weeks позначає тривалість; since потребує початкової точки." }),
+  proofreader("b1_pp_proof_09", "b1_present_perfect_experience", ["Did you ", "ever used", " contract testing?"], 1, ["ever use", "use"], { en: "After did, use the base verb; alternatively ask Have you ever used.", uk: "Після did використовуйте базову форму; альтернативно: Have you ever used." }, { en: "The correct Past Simple question uses did + use.", uk: "Правильне питання Past Simple: did + use." }),
+  proofreader("b1_pp_proof_10", "b1_present_perfect_experience", ["We haven't finished the regression run ", "already", "."], 1, ["yet"], { en: "Negative Present Perfect normally uses yet at the end.", uk: "У заперечному Present Perfect наприкінці зазвичай вживається yet." }, { en: "Use haven't finished ... yet for an unfinished expected action.", uk: "Для незавершеної очікуваної дії використовуйте haven't finished ... yet." }),
   ...a2ExtraProofreaderExercises,
   ...b1ExtraProofreaderExercises,
   ...advancedProofreaderExercises,

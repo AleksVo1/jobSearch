@@ -47,16 +47,34 @@ function serializeProgress(
   topicId: string,
   row?: typeof englishUserProgress.$inferSelect
 ): EnglishLearningProgress {
+  const exerciseIds = new Set(
+    getGrammarExercisesForTopic(topicId).map((exercise) => exercise.id)
+  );
+  const completedExerciseIds = (row?.completedExerciseIds ?? []).filter((id) =>
+    exerciseIds.has(id)
+  );
+  const completedCount = completedExerciseIds.length;
+  const totalExerciseCount = exerciseIds.size;
+  const status = completedCount === 0
+    ? "not_started"
+    : completedCount === totalExerciseCount
+      ? "completed"
+      : "in_progress";
+
   return {
     topicId,
-    status: row?.status ?? "not_started",
-    completedExerciseIds: row?.completedExerciseIds ?? [],
-    completedCount: row?.completedCount ?? 0,
-    totalExerciseCount:
-      row?.totalExerciseCount ?? getGrammarExercisesForTopic(topicId).length,
-    correctFirstAttemptCount: row?.correctFirstAttemptCount ?? 0,
+    status,
+    completedExerciseIds,
+    completedCount,
+    totalExerciseCount,
+    correctFirstAttemptCount: Math.min(
+      row?.correctFirstAttemptCount ?? 0,
+      completedCount
+    ),
     attemptCount: row?.attemptCount ?? 0,
-    lastScore: row?.lastScore ?? null,
+    lastScore: row
+      ? Math.round((completedCount / totalExerciseCount) * 100)
+      : null,
     lastPracticedAt: row?.lastPracticedAt?.toISOString() ?? null,
   };
 }

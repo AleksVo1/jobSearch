@@ -1,8 +1,113 @@
 import type {
+  GrammarGapFillExercise,
   GrammarProofreaderExercise,
   GrammarSentenceCombiningExercise,
   GrammarTopic,
 } from "../grammar";
+
+function gap(
+  id: string,
+  before: string,
+  after: string,
+  answers: string[],
+  prompt: [string, string],
+  feedback: [string, string]
+): GrammarGapFillExercise {
+  return { id, type: "gap_fill", prompt: { en: prompt[0], uk: prompt[1] }, sentenceBefore: before, sentenceAfter: after, answers, hint: { en: feedback[0], uk: feedback[1] }, explanation: { en: feedback[0], uk: feedback[1] } };
+}
+
+function combine(
+  id: string,
+  topicId: string,
+  sources: string[],
+  answers: string[],
+  connector: string
+): GrammarSentenceCombiningExercise {
+  return {
+    id, topicId, type: "sentence_combining",
+    prompt: { en: `Combine the ideas using ${connector}.`, uk: `Об’єднайте думки, використовуючи ${connector}.` },
+    sourceSentences: sources, answers,
+    hint: { en: `Keep the timeline clear and use ${connector} to show the relationship.`, uk: `Збережіть чітку послідовність і використайте ${connector}, щоб показати зв’язок.` },
+    explanation: { en: `The combined sentence uses ${connector} to connect the ideas accurately.`, uk: `Об’єднане речення точно пов’язує думки через ${connector}.` },
+  };
+}
+
+function proof(
+  id: string,
+  topicId: string,
+  segments: string[],
+  errorSegmentIndex: number,
+  answers: string[],
+  feedback: [string, string]
+): GrammarProofreaderExercise {
+  return {
+    id, topicId, type: "proofreader",
+    prompt: { en: "Select the incorrect fragment, then rewrite only that fragment.", uk: "Виберіть помилковий фрагмент, а потім перепишіть лише його." },
+    segments, errorSegmentIndex, answers,
+    hint: { en: feedback[0], uk: feedback[1] },
+    explanation: { en: feedback[0], uk: feedback[1] },
+  };
+}
+
+const a2PastGapExtra = [
+  gap("a2_past_projects_gap_04", "The developer", "the API timeout yesterday.", ["fixed"], ["Use the Past Simple form of “fix”.", "Використайте Past Simple дієслова “fix”."], ["Fixed describes a completed action yesterday.", "Fixed описує завершену дію вчора."]),
+  gap("a2_past_projects_gap_05", "Did you", "the failed request in Charles?", ["inspect"], ["Complete the Past Simple question with “inspect”.", "Доповніть питання в Past Simple дієсловом “inspect”."], ["After did, use the base form inspect.", "Після did використовуйте базову форму inspect."]),
+  gap("a2_past_projects_gap_06", "The smoke tests", "in twelve minutes.", ["finished"], ["Use the Past Simple form of “finish”.", "Використайте Past Simple дієслова “finish”."], ["Finished is the regular past form for a completed run.", "Finished — правильна форма для завершеного запуску."]),
+  gap("a2_past_projects_gap_07", "We", "the release notes before the demo.", ["prepared"], ["Use the Past Simple form of “prepare”.", "Використайте Past Simple дієслова “prepare”."], ["Prepared describes a finished task.", "Prepared описує завершену задачу."]),
+  gap("a2_past_projects_gap_08", "The client", "the updated acceptance criteria.", ["sent"], ["Use the Past Simple form of “send”.", "Використайте Past Simple дієслова “send”."], ["Send is irregular; its past form is sent.", "Send — неправильне дієслово; форма Past Simple — sent."]),
+  gap("a2_past_projects_gap_09", "I", "the issue on the first attempt.", ["did not reproduce", "didn't reproduce"], ["Use the negative Past Simple of “reproduce”.", "Використайте заперечний Past Simple дієслова “reproduce”."], ["Use did not plus the base form reproduce.", "Використайте did not і базову форму reproduce."]),
+  gap("a2_past_projects_gap_10", "When did the outage", "?", ["start"], ["Complete the Past Simple question with “start”.", "Доповніть питання в Past Simple дієсловом “start”."], ["After did, start remains in the base form.", "Після did start залишається в базовій формі."]),
+];
+
+const a2PrepositionsGapExtra = [
+  gap("a2_prepositions_gap_04", "The release is scheduled", "15 November.", ["on"], ["Add the correct preposition for a date.", "Додайте правильний прийменник для дати."], ["Use on with a specific date.", "З конкретною датою використовуйте on."]),
+  gap("a2_prepositions_gap_05", "We usually deploy", "the evening.", ["in"], ["Add the correct preposition for a part of the day.", "Додайте правильний прийменник для частини дня."], ["Use in with the evening.", "З evening використовуйте in."]),
+  gap("a2_prepositions_gap_06", "The status update is", "the project channel.", ["in"], ["Add the correct place preposition.", "Додайте правильний прийменник місця."], ["The message is inside the channel, so use in.", "Повідомлення знаходиться в каналі, тому використайте in."]),
+  gap("a2_prepositions_gap_07", "I shared the screen", "the call.", ["on"], ["Add the natural preposition for a call.", "Додайте природний прийменник для дзвінка."], ["Use on in the phrase on the call.", "У фразі on the call використовуйте on."]),
+  gap("a2_prepositions_gap_08", "The interviewer joined", "noon.", ["at"], ["Add the correct preposition for an exact time point.", "Додайте правильний прийменник для точного моменту."], ["Use at with noon.", "З noon використовуйте at."]),
+  gap("a2_prepositions_gap_09", "Our retrospective is", "the end of the sprint.", ["at"], ["Complete the phrase for a point in a process.", "Доповніть фразу для точки в процесі."], ["Use at the end for a specific endpoint.", "Для конкретної кінцевої точки використовуйте at the end."]),
+  gap("a2_prepositions_gap_10", "The new QA joined the team", "October.", ["in"], ["Add the correct preposition for a month.", "Додайте правильний прийменник для місяця."], ["Use in with months.", "З назвами місяців використовуйте in."]),
+];
+
+const a2PastCombineExtra = [
+  combine("a2_past_projects_combine_04", "a2_past_simple_projects", ["I checked the logs.", "I found the timeout."], ["I checked the logs and found the timeout."], "and"),
+  combine("a2_past_projects_combine_05", "a2_past_simple_projects", ["The build failed.", "We cancelled the deployment."], ["We cancelled the deployment because the build failed."], "because"),
+  combine("a2_past_projects_combine_06", "a2_past_simple_projects", ["We fixed the blocker.", "We released the build."], ["After we fixed the blocker, we released the build.", "We released the build after we fixed the blocker."], "after"),
+  combine("a2_past_projects_combine_07", "a2_past_simple_projects", ["The test passed.", "I closed the ticket."], ["The test passed, so I closed the ticket."], "so"),
+  combine("a2_past_projects_combine_08", "a2_past_simple_projects", ["The client reported a defect.", "I reproduced it."], ["When the client reported a defect, I reproduced it.", "I reproduced the defect when the client reported it."], "when"),
+  combine("a2_past_projects_combine_09", "a2_past_simple_projects", ["I updated the test data.", "Then I reran the suite."], ["I updated the test data and then reran the suite."], "and then"),
+  combine("a2_past_projects_combine_10", "a2_past_simple_projects", ["We did not deploy.", "The approval arrived late."], ["We did not deploy because the approval arrived late."], "because"),
+];
+
+const a2PrepositionsCombineExtra = [
+  combine("a2_prepositions_combine_04", "a2_everyday_prepositions", ["The demo is on Thursday.", "It starts at 2 p.m."], ["The demo is on Thursday at 2 p.m."], "on + at"),
+  combine("a2_prepositions_combine_05", "a2_everyday_prepositions", ["We work in the office.", "We are there on Tuesdays."], ["We work in the office on Tuesdays."], "in + on"),
+  combine("a2_prepositions_combine_06", "a2_everyday_prepositions", ["The report is in the folder.", "The folder is on the shared drive."], ["The report is in the folder on the shared drive."], "in + on"),
+  combine("a2_prepositions_combine_07", "a2_everyday_prepositions", ["The call is on Monday.", "It is in the morning."], ["The call is on Monday in the morning."], "on + in"),
+  combine("a2_prepositions_combine_08", "a2_everyday_prepositions", ["The incident happened at night.", "It happened in production."], ["The incident happened in production at night.", "The incident happened at night in production."], "in + at"),
+  combine("a2_prepositions_combine_09", "a2_everyday_prepositions", ["The interview is in December.", "It is on the 12th."], ["The interview is on 12 December.", "The interview is on the 12th of December."], "in + on"),
+  combine("a2_prepositions_combine_10", "a2_everyday_prepositions", ["The notes are in Jira.", "They are on the task page."], ["The notes are in Jira on the task page."], "in + on"),
+];
+
+const a2PastProofExtra = [
+  proof("a2_past_projects_proof_04", "a2_past_simple_projects", ["Yesterday I ", "find", " a blocker in checkout."], 1, ["found"], ["Use the irregular Past Simple form found.", "Використайте неправильну форму Past Simple found."]),
+  proof("a2_past_projects_proof_05", "a2_past_simple_projects", ["We ", "did not released", " the build last night."], 1, ["did not release", "didn't release"], ["After did not, use the base form release.", "Після did not використовуйте базову форму release."]),
+  proof("a2_past_projects_proof_06", "a2_past_simple_projects", ["The team ", "writed", " a post-incident report."], 1, ["wrote"], ["The Past Simple form of write is wrote.", "Форма Past Simple дієслова write — wrote."]),
+  proof("a2_past_projects_proof_07", "a2_past_simple_projects", ["Did you ", "checked", " the mobile build?"], 1, ["check"], ["After did, use the base form check.", "Після did використовуйте базову форму check."]),
+  proof("a2_past_projects_proof_08", "a2_past_simple_projects", ["Last sprint we ", "automate", " the smoke suite."], 1, ["automated"], ["Use automated for a completed past task.", "Для завершеної минулої задачі використовуйте automated."]),
+  proof("a2_past_projects_proof_09", "a2_past_simple_projects", ["The regression run ", "stoped", " after ten minutes."], 1, ["stopped"], ["Double the final consonant: stopped.", "Подвойте кінцеву приголосну: stopped."]),
+  proof("a2_past_projects_proof_10", "a2_past_simple_projects", ["I ", "didn't saw", " the warning in the logs."], 1, ["didn't see", "did not see"], ["After did not, use see, not saw.", "Після did not використовуйте see, а не saw."]),
+];
+
+const a2PrepositionsProofExtra = [
+  proof("a2_prepositions_proof_04", "a2_everyday_prepositions", ["The review starts ", "in 4 p.m.", " on Friday."], 1, ["at 4 p.m."], ["Use at with an exact time.", "З точним часом використовуйте at."]),
+  proof("a2_prepositions_proof_05", "a2_everyday_prepositions", ["The deadline is ", "in Monday", "."], 1, ["on Monday"], ["Use on with a day.", "З днем тижня використовуйте on."]),
+  proof("a2_prepositions_proof_06", "a2_everyday_prepositions", ["Our devices are ", "at the QA lab", "."], 1, ["in the QA lab"], ["Use in for an enclosed room.", "Для приміщення використовуйте in."]),
+  proof("a2_prepositions_proof_07", "a2_everyday_prepositions", ["We discussed it ", "in the call", "."], 1, ["on the call"], ["The natural phrase is on the call.", "Природна фраза — on the call."]),
+  proof("a2_prepositions_proof_08", "a2_everyday_prepositions", ["The release happened ", "on night", "."], 1, ["at night"], ["Use at in the fixed phrase at night.", "У сталому виразі at night використовуйте at."]),
+  proof("a2_prepositions_proof_09", "a2_everyday_prepositions", ["She joined the project ", "on September", "."], 1, ["in September"], ["Use in with months.", "З місяцями використовуйте in."]),
+  proof("a2_prepositions_proof_10", "a2_everyday_prepositions", ["The checklist is ", "at the shared folder", "."], 1, ["in the shared folder"], ["Use in when something is inside a folder.", "Використовуйте in, коли щось знаходиться в папці."]),
+];
 
 export const a2ExtraTopics: GrammarTopic[] = [
   {
@@ -90,6 +195,7 @@ export const a2ExtraTopics: GrammarTopic[] = [
           uk: "Wrote — форма Past Simple для завершеної задачі зі створення звіту.",
         },
       },
+      ...a2PastGapExtra,
     ],
   },
   {
@@ -177,6 +283,7 @@ export const a2ExtraTopics: GrammarTopic[] = [
           uk: "Використовуйте in, коли щось розташоване всередині кімнати або зони.",
         },
       },
+      ...a2PrepositionsGapExtra,
     ],
   },
 ];
@@ -299,6 +406,8 @@ export const a2ExtraSentenceCombiningExercises: GrammarSentenceCombiningExercise
       uk: "З місяцями вживається in, а з назвами днів — on.",
     },
   },
+  ...a2PastCombineExtra,
+  ...a2PrepositionsCombineExtra,
 ];
 
 export const a2ExtraProofreaderExercises: GrammarProofreaderExercise[] = [
@@ -422,4 +531,6 @@ export const a2ExtraProofreaderExercises: GrammarProofreaderExercise[] = [
       uk: "Для розташування всередині кімнати або закритої зони використовуйте in.",
     },
   },
+  ...a2PastProofExtra,
+  ...a2PrepositionsProofExtra,
 ];
