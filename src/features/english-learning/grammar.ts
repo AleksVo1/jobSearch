@@ -13,6 +13,16 @@ export type GrammarGapFillExercise = {
   explanation: LocalizedText;
 };
 
+export type GrammarSentenceCombiningExercise = {
+  id: string;
+  type: "sentence_combining";
+  prompt: LocalizedText;
+  sourceSentences: string[];
+  answers: string[];
+  hint: LocalizedText;
+  explanation: LocalizedText;
+};
+
 export type GrammarTopic = {
   id: string;
   level: "B1";
@@ -112,6 +122,80 @@ export const grammarTopics: GrammarTopic[] = [
         },
       },
     ],
+  },
+];
+
+export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
+  {
+    id: "b1_pp_combine_01",
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas into one sentence using Present Perfect.",
+      uk: "Об’єднайте думки в одне речення, використовуючи Present Perfect.",
+    },
+    sourceSentences: [
+      "I tested three payment integrations.",
+      "This experience is relevant to my work now.",
+    ],
+    answers: ["I have tested three payment integrations."],
+    hint: {
+      en: "Remove the explanation about relevance and express the accumulated experience with I have + V3.",
+      uk: "Приберіть пояснення про актуальність і передайте накопичений досвід через I have + V3.",
+    },
+    explanation: {
+      en: "Present Perfect connects completed testing experience with the present professional context.",
+      uk: "Present Perfect пов’язує завершений досвід тестування з актуальним професійним контекстом.",
+    },
+  },
+  {
+    id: "b1_pp_combine_02",
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas using “so” and Present Perfect.",
+      uk: "Об’єднайте думки за допомогою “so” та Present Perfect.",
+    },
+    sourceSentences: [
+      "Our team fixed the release blocker.",
+      "The release can proceed now.",
+    ],
+    answers: [
+      "Our team has fixed the release blocker, so the release can proceed now.",
+      "Our team has fixed the release blocker so the release can proceed now.",
+    ],
+    hint: {
+      en: "Start with Our team has fixed, then connect the current result with so.",
+      uk: "Почніть з Our team has fixed, а потім приєднайте актуальний результат через so.",
+    },
+    explanation: {
+      en: "Has fixed presents the completed action through its current result: the release can proceed.",
+      uk: "Has fixed показує завершену дію через її актуальний результат: реліз може продовжуватися.",
+    },
+  },
+  {
+    id: "b1_pp_combine_03",
+    type: "sentence_combining",
+    prompt: {
+      en: "Combine the ideas using “yet”, “so”, and the negative Present Perfect.",
+      uk: "Об’єднайте думки, використовуючи “yet”, “so” та заперечний Present Perfect.",
+    },
+    sourceSentences: [
+      "We did not receive the production logs.",
+      "We are still waiting.",
+    ],
+    answers: [
+      "We have not received the production logs yet, so we are still waiting.",
+      "We haven't received the production logs yet, so we are still waiting.",
+      "We have not received the production logs yet so we are still waiting.",
+      "We haven't received the production logs yet so we are still waiting.",
+    ],
+    hint: {
+      en: "Use We have not received ... yet, then add the current consequence with so.",
+      uk: "Використайте We have not received ... yet, а потім додайте актуальний наслідок через so.",
+    },
+    explanation: {
+      en: "Have not received ... yet describes an expected action that remains unfinished now.",
+      uk: "Have not received ... yet описує очікувану дію, яка досі не завершена.",
+    },
   },
 ];
 

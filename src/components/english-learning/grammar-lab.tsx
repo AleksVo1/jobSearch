@@ -16,25 +16,36 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { grammarTopics, normalizeGrammarAnswer } from "@/features/english-learning/grammar";
+import {
+  grammarTopics,
+  normalizeGrammarAnswer,
+  sentenceCombiningExercises,
+} from "@/features/english-learning/grammar";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "english-grammar-completed-v1";
+const topic = grammarTopics[0];
+const validExerciseIds = new Set([
+  ...topic.exercises.map((exercise) => exercise.id),
+  ...sentenceCombiningExercises.map((exercise) => exercise.id),
+]);
 
 const uiCopy = {
   uk: {
     title: "Grammar Lab",
-    description: "Перша робоча тема: коротка теорія та три вправи з двома спробами.",
-    progress: "Прогрес теми",
+    description: "Перша робоча тема: коротка теорія та два формати активної практики.",
+    progress: "Загальний прогрес",
     theory: "Шпаргалка",
     formula: "Формула",
     markers: "Маркери",
     examples: "Приклади",
     mistake: "Типова помилка",
     practice: "Smart Gap-Fill",
+    sentenceCombining: "Sentence Combining",
     exercise: "Вправа",
     of: "з",
     placeholder: "Введіть пропущену частину",
+    combiningPlaceholder: "Напишіть об’єднане речення",
     check: "Перевірити",
     next: "Наступна вправа",
     retry: "Спробувати ще раз",
@@ -49,17 +60,19 @@ const uiCopy = {
   },
   en: {
     title: "Grammar Lab",
-    description: "The first working topic: concise theory and three exercises with two attempts each.",
-    progress: "Topic progress",
+    description: "The first working topic: concise theory and two active-practice formats.",
+    progress: "Overall progress",
     theory: "Reference card",
     formula: "Formula",
     markers: "Markers",
     examples: "Examples",
     mistake: "Common mistake",
     practice: "Smart Gap-Fill",
+    sentenceCombining: "Sentence Combining",
     exercise: "Exercise",
     of: "of",
     placeholder: "Enter the missing part",
+    combiningPlaceholder: "Write the combined sentence",
     check: "Check answer",
     next: "Next exercise",
     retry: "Try again",
@@ -75,34 +88,36 @@ const uiCopy = {
 } as const;
 
 type ResultState = "idle" | "correct" | "first_error" | "final_error";
+type PracticeMode = "gap_fill" | "sentence_combining";
 
 export function GrammarLab() {
   const { language } = useLanguage();
   const text = uiCopy[language];
-  const topic = grammarTopics[0];
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>("gap_fill");
   const [activeIndex, setActiveIndex] = useState(0);
   const [answer, setAnswer] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [result, setResult] = useState<ResultState>("idle");
   const [completed, setCompleted] = useState<Set<string>>(new Set());
 
-  const exercise = topic.exercises[activeIndex];
+  const exercises = practiceMode === "gap_fill" ? topic.exercises : sentenceCombiningExercises;
+  const exercise = exercises[activeIndex];
   const completedCount = completed.size;
-  const topicComplete = completedCount === topic.exercises.length;
-  const progress = Math.round((completedCount / topic.exercises.length) * 100);
+  const practiceComplete = exercises.every((item) => completed.has(item.id));
+  const progress = Math.round((completedCount / validExerciseIds.size) * 100);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       try {
         const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]") as string[];
-        setCompleted(new Set(saved.filter((id) => topic.exercises.some((item) => item.id === id))));
+        setCompleted(new Set(saved.filter((id) => validExerciseIds.has(id))));
       } catch {
         setCompleted(new Set());
       }
     }, 0);
 
     return () => window.clearTimeout(timeoutId);
-  }, [topic.exercises]);
+  }, []);
 
   const acceptedAnswers = useMemo(
     () => exercise.answers.map(normalizeGrammarAnswer),
@@ -137,6 +152,11 @@ export function GrammarLab() {
     setResult("idle");
   }
 
+  function selectPracticeMode(mode: PracticeMode) {
+    setPracticeMode(mode);
+    selectExercise(0);
+  }
+
   function resetTopic() {
     saveCompleted(new Set());
     selectExercise(0);
@@ -150,14 +170,14 @@ export function GrammarLab() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{topic.level}</Badge>
-            <Badge variant="outline" className="rounded-full">Smart Gap-Fill</Badge>
+            <Badge variant="outline" className="rounded-full">{practiceMode === "gap_fill" ? text.practice : text.sentenceCombining}</Badge>
           </div>
           <h3 className="mt-3 text-2xl font-semibold text-slate-950">{text.title}</h3>
           <p className="mt-1 max-w-3xl text-slate-600">{text.description}</p>
         </div>
         <Card size="sm">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between text-sm"><span className="text-slate-600">{text.progress}</span><strong>{completedCount}/{topic.exercises.length}</strong></div>
+            <div className="flex items-center justify-between text-sm"><span className="text-slate-600">{text.progress}</span><strong>{completedCount}/{validExerciseIds.size}</strong></div>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} /></div>
           </CardContent>
         </Card>
@@ -177,21 +197,45 @@ export function GrammarLab() {
         </div>
 
         <div className="grid min-w-0 gap-4">
+          <div className="grid gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm sm:grid-cols-2">
+            {(["gap_fill", "sentence_combining"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => selectPracticeMode(mode)}
+                aria-pressed={practiceMode === mode}
+                className={cn(
+                  "rounded-xl px-4 py-3 text-sm font-semibold transition",
+                  practiceMode === mode ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                )}
+              >
+                {mode === "gap_fill" ? text.practice : text.sentenceCombining}
+              </button>
+            ))}
+          </div>
+
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><CardTitle>{text.practice}</CardTitle><CardDescription>{text.exercise} {activeIndex + 1} {text.of} {topic.exercises.length}</CardDescription></div>
-                <div className="flex gap-2">{topic.exercises.map((item, index) => <button key={item.id} type="button" onClick={() => selectExercise(index)} aria-label={`${text.exercise} ${index + 1}`} className={cn("rounded-full", index === activeIndex && "ring-2 ring-indigo-300 ring-offset-2")}>{completed.has(item.id) ? <CheckCircle2Icon className="size-6 text-emerald-600" /> : <CircleIcon className="size-6 text-slate-300" />}</button>)}</div>
+                <div><CardTitle>{practiceMode === "gap_fill" ? text.practice : text.sentenceCombining}</CardTitle><CardDescription>{text.exercise} {activeIndex + 1} {text.of} {exercises.length}</CardDescription></div>
+                <div className="flex gap-2">{exercises.map((item, index) => <button key={item.id} type="button" onClick={() => selectExercise(index)} aria-label={`${text.exercise} ${index + 1}`} className={cn("rounded-full", index === activeIndex && "ring-2 ring-indigo-300 ring-offset-2")}>{completed.has(item.id) ? <CheckCircle2Icon className="size-6 text-emerald-600" /> : <CircleIcon className="size-6 text-slate-300" />}</button>)}</div>
               </div>
             </CardHeader>
             <CardContent className="grid gap-5">
               <div className="rounded-2xl bg-slate-50 p-5">
                 <p className="text-sm leading-6 text-slate-600">{exercise.prompt[language]}</p>
-                <div className="mt-4 flex flex-col gap-2 text-lg font-medium text-slate-950 sm:flex-row sm:items-center">
-                  <span>{exercise.sentenceBefore}</span>
-                  <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && !locked) checkAnswer(); }} disabled={locked} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.placeholder} className="h-11 max-w-md bg-white text-base" autoComplete="off" />
-                  <span>{exercise.sentenceAfter}</span>
-                </div>
+                {exercise.type === "gap_fill" ? (
+                  <div className="mt-4 flex flex-col gap-2 text-lg font-medium text-slate-950 sm:flex-row sm:items-center">
+                    <span>{exercise.sentenceBefore}</span>
+                    <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && !locked) checkAnswer(); }} disabled={locked} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.placeholder} className="h-11 max-w-md bg-white text-base" autoComplete="off" />
+                    <span>{exercise.sentenceAfter}</span>
+                  </div>
+                ) : (
+                  <div className="mt-4 grid gap-3">
+                    <div className="grid gap-2 sm:grid-cols-2">{exercise.sourceSentences.map((sentence) => <div key={sentence} className="rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-800">{sentence}</div>)}</div>
+                    <textarea value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} disabled={locked} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.combiningPlaceholder} className="min-h-28 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-base outline-none transition focus:border-indigo-500 focus:ring-3 focus:ring-indigo-200 aria-invalid:border-rose-500" />
+                  </div>
+                )}
               </div>
 
               {result === "correct" ? <Feedback tone="success" icon={CheckCircle2Icon} title={text.correct}><p>{exercise.explanation[language]}</p></Feedback> : null}
@@ -200,13 +244,13 @@ export function GrammarLab() {
 
               <div className="flex flex-wrap gap-2">
                 {!locked ? <Button onClick={checkAnswer} disabled={!answer.trim()}>{result === "first_error" ? text.retry : text.check}</Button> : null}
-                {locked && activeIndex < topic.exercises.length - 1 ? <Button onClick={() => selectExercise(activeIndex + 1)}>{text.next}</Button> : null}
+                {locked && activeIndex < exercises.length - 1 ? <Button onClick={() => selectExercise(activeIndex + 1)}>{text.next}</Button> : null}
                 <Button variant="outline" onClick={() => { setAnswer(""); setAttempts(0); setResult("idle"); }}><RotateCcwIcon />{text.retry}</Button>
               </div>
             </CardContent>
           </Card>
 
-          {topicComplete ? <Card className="border-emerald-200 bg-emerald-50"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-emerald-700" /><div><p className="font-semibold text-emerald-950">{text.completed}</p><p className="mt-1 text-sm text-emerald-800">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-white" onClick={resetTopic}>{text.reset}</Button></div></CardContent></Card> : null}
+          {practiceComplete ? <Card className="border-emerald-200 bg-emerald-50"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-emerald-700" /><div><p className="font-semibold text-emerald-950">{text.completed}</p><p className="mt-1 text-sm text-emerald-800">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-white" onClick={resetTopic}>{text.reset}</Button></div></CardContent></Card> : null}
         </div>
       </section>
     </div>
