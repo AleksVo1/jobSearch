@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
+  ArrowLeftIcon,
   BookOpenCheckIcon,
   BriefcaseBusinessIcon,
   CheckCircle2Icon,
@@ -19,7 +21,7 @@ import {
 
 import { useLanguage } from "@/components/providers/language-provider";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -136,10 +138,18 @@ type ProgressPayload = {
   completedExerciseIds: string[];
 };
 
-export function GrammarLab() {
+export function GrammarLab({
+  initialTopicId,
+  practiceOnly = false,
+}: {
+  initialTopicId?: string;
+  practiceOnly?: boolean;
+}) {
   const { language } = useLanguage();
   const text = uiCopy[language];
-  const [activeTopicId, setActiveTopicId] = useState(grammarTopics[0].id);
+  const [activeTopicId] = useState(
+    grammarTopics.some((item) => item.id === initialTopicId) ? initialTopicId! : grammarTopics[0].id
+  );
   const [practiceMode, setPracticeMode] = useState<PracticeMode>("gap_fill");
   const [activeIndex, setActiveIndex] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -260,27 +270,6 @@ export function GrammarLab() {
     window.localStorage.setItem(storageKey, JSON.stringify(Array.from(next)));
   }
 
-  function openTopic(topicId: string) {
-    const topicChanged = topicId !== topic.id;
-    if (topicChanged) {
-      setActiveTopicId(topicId);
-      setCompleted(new Set());
-      setSyncState("saving");
-    }
-    setPracticeMode("gap_fill");
-    setActiveIndex(0);
-    setAnswer("");
-    setAttempts(0);
-    setResult("idle");
-    setSelectedSegment(null);
-    window.requestAnimationFrame(() => {
-      document.getElementById("active-grammar-lesson")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
-  }
-
   async function checkAnswer() {
     if (syncState === "saving") return;
     const localIsCorrect = evaluateGrammarAnswer(exercise, answer, selectedSegment);
@@ -369,7 +358,7 @@ export function GrammarLab() {
 
   return (
     <div className="grid gap-6" data-native-i18n>
-      <section className="grid gap-4">
+      {!practiceOnly ? <section className="grid gap-4">
         <div>
           <h3 className="text-2xl font-semibold text-slate-950">{text.catalogTitle}</h3>
           <p className="mt-1 max-w-3xl text-slate-600">{text.catalogDescription}</p>
@@ -433,13 +422,12 @@ export function GrammarLab() {
                     </Badge>
                   </div>
                   {catalogTopic.status === "available" ? (
-                    <Button
-                      size="sm"
-                      className="w-fit"
-                      onClick={() => openTopic(catalogTopic.id)}
+                    <Link
+                      href={`/english-learning/grammar/${catalogTopic.id}`}
+                      className={cn(buttonVariants({ size: "sm" }), "w-fit transition-transform active:scale-[0.98]")}
                     >
                       <PlayCircleIcon />{text.openLesson}
-                    </Button>
+                    </Link>
                   ) : (
                     <Button size="sm" variant="outline" className="w-fit" disabled>
                       <LockKeyholeIcon />{text.upcoming}
@@ -452,10 +440,19 @@ export function GrammarLab() {
         ) : (
           <Card><CardContent className="p-6 text-sm text-slate-600">{text.emptyCatalog}</CardContent></Card>
         )}
-      </section>
+      </section> : null}
 
+      {practiceOnly ? <>
       <section id="active-grammar-lesson" className="grid scroll-mt-24 gap-4 lg:grid-cols-[1fr_16rem]">
         <div>
+          {practiceOnly ? (
+            <Link
+              href="/english-learning?tab=grammar"
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "mb-4 -ml-2 text-slate-600")}
+            >
+              <ArrowLeftIcon />{language === "uk" ? "Усі теми" : "All topics"}
+            </Link>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{topic.level}</Badge>
             <Badge variant="outline" className="rounded-full">{practiceLabels[practiceMode]}</Badge>
@@ -570,6 +567,7 @@ export function GrammarLab() {
           {topicComplete ? <Card className="border-emerald-200 bg-emerald-50"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-emerald-700" /><div><p className="font-semibold text-emerald-950">{text.completed}</p><p className="mt-1 text-sm text-emerald-800">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-white" onClick={() => void resetTopic()} disabled={syncState === "saving"}>{text.reset}</Button></div></CardContent></Card> : null}
         </div>
       </section>
+      </> : null}
     </div>
   );
 }
