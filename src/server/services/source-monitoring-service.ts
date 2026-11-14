@@ -147,8 +147,8 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
 
   try {
     const [runs, errors, counts] = await Promise.all([
-      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)),
-      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)),
+      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
+      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100),
       db
         .select({
           source: vacancies.source,
