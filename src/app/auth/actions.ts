@@ -46,7 +46,7 @@ export async function signUpAction(formData: FormData) {
   });
   if (error) authError(error.message);
   if (data.session) redirect("/auth/claim");
-  redirect("/auth?message=Перевірте email і підтвердьте реєстрацію.");
+  redirect(`/auth?message=${encodeURIComponent("Перевірте email і підтвердьте реєстрацію.")}`);
 }
 
 export async function signOutAction() {
@@ -59,13 +59,13 @@ export async function claimAnonymousDataAction(formData: FormData) {
   const identity = await getCurrentIdentity();
   if (!identity.authenticated) authError("Спочатку увійдіть у профіль.");
   if (field(formData, "confirm") !== "yes") {
-    redirect("/auth/claim?error=Потрібне підтвердження перенесення.");
+    redirect(`/auth/claim?error=${encodeURIComponent("Потрібне підтвердження перенесення.")}`);
   }
 
   const legacyCode = field(formData, "legacyCode");
   const configuredLegacyCode = process.env.LEGACY_DATA_CLAIM_CODE?.trim();
   if (legacyCode && (!configuredLegacyCode || !matchesSecret(legacyCode, configuredLegacyCode))) {
-    redirect("/auth/claim?error=Невірний код перенесення історичних даних.");
+    redirect(`/auth/claim?error=${encodeURIComponent("Невірний код перенесення історичних даних.")}`);
   }
   const sourceOwnerKey = legacyCode ? "default" : identity.anonymousOwnerKey;
 
