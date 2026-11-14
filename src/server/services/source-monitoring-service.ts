@@ -146,17 +146,15 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
-    const [runs, errors, counts] = await Promise.all([
-      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
-      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100),
-      db
+    const runs = await db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100);
+    const errors = await db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100);
+    const counts = await db
         .select({
           source: vacancies.source,
           count: sql<number>`count(*)::int`,
         })
         .from(vacancies)
-        .groupBy(vacancies.source),
-    ]);
+        .groupBy(vacancies.source);
 
     return sourceDefinitions.map((definition) => {
       const latestRun = runs.find((item) => item.source === definition.source) ?? null;

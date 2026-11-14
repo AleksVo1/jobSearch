@@ -49,10 +49,8 @@ export default async function SettingsPage({
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const status = typeof params.status === "string" ? params.status : undefined;
   const message = typeof params.message === "string" ? params.message : undefined;
-  const [sources, recentRuns] = await Promise.all([
-    listSourceStatuses(),
-    listRecentParserRuns(12),
-  ]);
+  const sources = await listSourceStatuses();
+  const recentRuns = await listRecentParserRuns(12);
   const latestRun = recentRuns.find((run) => run.triggerType === "manual") ?? null;
   const latestAutomaticRun = recentRuns.find((run) => run.triggerType === "cron") ?? null;
   const automaticSyncConfigured = isAutomaticSyncConfigured();

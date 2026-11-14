@@ -81,7 +81,7 @@ function SidebarSection({
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
                 isActive={pathname === item.href}
-                render={<Link href={item.href} />}
+                render={<Link href={item.href} prefetch={false} />}
                 tooltip={item.title}
                 onClick={onNavigate}
                 className="h-10 rounded-2xl px-3 text-[0.92rem] text-slate-700 transition-all duration-150 data-[active=true]:bg-slate-900 data-[active=true]:text-white data-[active=true]:shadow-sm hover:bg-white/80"
