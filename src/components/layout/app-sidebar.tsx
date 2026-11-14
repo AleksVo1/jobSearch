@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,14 +17,13 @@ import {
   Link2Icon,
   SearchIcon,
   Settings2Icon,
+  UserRoundIcon,
 } from "lucide-react";
 
-import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/components/providers/language-provider";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -48,6 +48,7 @@ const jobManagementNav = [
 ];
 
 const profileNav = [
+  { title: "Account", href: "/account", icon: UserRoundIcon },
   { title: "HR Agent", href: "/hr-agent", icon: CompassIcon },
   { title: "My Resume", href: "/resume", icon: FileTextIcon },
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },
@@ -73,8 +74,8 @@ function SidebarSection({
   onNavigate: () => void;
 }) {
   return (
-    <SidebarGroup>
-      {label ? <SidebarGroupLabel className="px-2 text-[0.68rem] font-semibold uppercase tracking-[0.24em] text-slate-500 group-data-[collapsible=icon]:hidden">{label}</SidebarGroupLabel> : null}
+    <SidebarGroup className="px-2 py-1.5">
+      {label ? <SidebarGroupLabel className="h-7 px-2 text-[0.72rem] font-medium tracking-normal text-muted-foreground group-data-[collapsible=icon]:hidden">{label}</SidebarGroupLabel> : null}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => (
@@ -84,7 +85,7 @@ function SidebarSection({
                 render={<Link href={item.href} prefetch={false} />}
                 tooltip={item.title}
                 onClick={onNavigate}
-                className="h-10 rounded-2xl px-3 text-[0.92rem] text-slate-700 transition-all duration-150 data-[active=true]:bg-slate-900 data-[active=true]:text-white data-[active=true]:shadow-sm hover:bg-white/80"
+                className="h-11 rounded-lg px-2.5 text-[0.9rem] text-slate-700 transition-[background-color,color,transform] duration-150 active:scale-[0.98] data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary hover:bg-sidebar-accent md:h-9"
               >
                 <item.icon />
                 <span>{item.title}</span>
@@ -103,10 +104,10 @@ export function AppSidebar() {
   const { t } = useLanguage();
 
   const localizedSections = [
-    { label: "", items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
-    { label: "", items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
-    { label: "", items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
-    { label: "", items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
+    { label: t("nav.mainMenu"), items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
+    { label: t("nav.jobManagement"), items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
+    { label: t("nav.profileData"), items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
+    { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];
 
   const handleNavigate = () => {
@@ -116,27 +117,20 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader className="gap-3 px-3 py-3 group-data-[collapsible=icon]:px-2">
-        <div className="rounded-[1.35rem] border border-white/80 bg-white/86 p-3 shadow-sm group-data-[collapsible=icon]:p-2.5">
-          <div className="flex items-center justify-between gap-3 group-data-[collapsible=icon]:justify-center">
-            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <h2 className="mt-1 text-sm font-semibold text-slate-950">{t("nav.menu")}</h2>
-            </div>
-            <SidebarTrigger className="rounded-2xl border border-slate-200/80 bg-white/80 shadow-sm transition-none" />
-          </div>
+    <Sidebar collapsible="icon" variant="sidebar">
+      <SidebarHeader className="px-3 pb-2 pt-3 group-data-[collapsible=icon]:px-2">
+        <div className="flex h-11 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
+          <Link href="/dashboard" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-white p-1.5"><Image src="/site-logo.png" alt="Job Search Workspace" width={32} height={32} className="size-full object-contain" /></Link>
+          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-sm font-medium tracking-[-0.01em] text-sidebar-foreground">Job Search</p><p className="truncate text-xs text-muted-foreground">QA workspace</p></div>
+          <SidebarTrigger className="shrink-0 group-data-[collapsible=icon]:hidden" />
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="gap-2 px-2 pb-4">
+      <SidebarContent className="gap-1 pb-3">
         {localizedSections.map((section) => (
           <SidebarSection key={section.items[0]?.href} label={section.label} items={section.items} pathname={pathname} onNavigate={handleNavigate} />
         ))}
       </SidebarContent>
-
-      <SidebarFooter className="px-3 pb-4 group-data-[collapsible=icon]:px-2">
-        <Separator className="bg-slate-200/80" />
-      </SidebarFooter>
 
       <SidebarRail />
     </Sidebar>

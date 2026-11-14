@@ -106,11 +106,11 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   return (
     <div className="flex flex-col gap-5">
       <section className="grid gap-4 xl:grid-cols-[1.45fr_0.85fr]">
-        <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#e0f2fe_0%,#eef2ff_54%,#ffffff_100%)] shadow-sm ring-1 ring-sky-200/70">
-          <CardHeader className="gap-3 pb-5">
+        <Card className="overflow-hidden bg-card">
+          <CardHeader className="gap-2 pb-4">
             <div>
-              <CardTitle className="text-3xl text-slate-950 sm:text-4xl">Relevant Vacancies</CardTitle>
-              <CardDescription className="mt-2 max-w-2xl text-base text-slate-600">
+              <CardTitle className="text-2xl font-normal tracking-[-0.025em] text-slate-950 sm:text-3xl">Relevant Vacancies</CardTitle>
+              <CardDescription className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">
                 Browse vacancies from connected sources, filter by experience, work format, and source, and keep track of your applications.
               </CardDescription>
             </div>
@@ -118,11 +118,11 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
         </Card>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
+          <Card size="sm" className="bg-card">
             <CardHeader><CardTitle>Best Matches</CardTitle></CardHeader>
             <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{stats.relevant}</span><Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Strong match</Badge></CardContent>
           </Card>
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
+          <Card size="sm" className="bg-card">
             <CardHeader><CardTitle>Applications</CardTitle></CardHeader>
             <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{appliedIds.length}</span><Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Tracked</Badge></CardContent>
           </Card>

@@ -1,0 +1,29 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
+
+import { AppHeader } from "@/components/layout/app-header";
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { LanguageProvider } from "@/components/providers/language-provider";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+
+export function AppShellFrame({ children, userEmail, authEnabled }: { children: ReactNode; userEmail: string | null; authEnabled: boolean }) {
+  const pathname = usePathname();
+
+  if (pathname.startsWith("/auth")) {
+    return <LanguageProvider><main id="main-content" className="grid min-h-svh place-items-center bg-background p-4 sm:p-8">{children}</main></LanguageProvider>;
+  }
+
+  return <LanguageProvider>
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset className="min-h-svh bg-background">
+        <AppHeader userEmail={userEmail} authEnabled={authEnabled} />
+        <main id="main-content" className="min-w-0 flex-1 px-4 pb-8 pt-5 md:px-6 lg:px-8">
+          <div className="mx-auto flex min-w-0 w-full max-w-[1320px] flex-col gap-5">{children}</div>
+        </main>
+      </SidebarInset>
+    </SidebarProvider>
+  </LanguageProvider>;
+}

@@ -112,28 +112,28 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
 
   return (
     <div className="flex flex-col gap-6" data-native-i18n>
-      <section className="overflow-hidden rounded-[1.75rem] bg-[linear-gradient(135deg,#172554_0%,#4338ca_52%,#06b6d4_100%)] px-6 py-8 text-white shadow-xl shadow-indigo-950/10 sm:px-9 sm:py-10">
-        <div className="max-w-4xl space-y-4">
+      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 px-5 py-6 text-white sm:px-7 sm:py-7">
+        <div className="max-w-4xl space-y-3">
           <div className="flex flex-wrap gap-2">
-            <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15"><LanguagesIcon className="mr-1 size-3.5" />{text.eyebrow}</Badge>
-            <Badge className="rounded-full bg-cyan-300/20 text-cyan-50 hover:bg-cyan-300/20"><SparklesIcon className="mr-1 size-3.5" />{text.stage}</Badge>
+            <Badge className="rounded-md bg-white/10 text-white hover:bg-white/10"><LanguagesIcon className="mr-1 size-3.5" />{text.eyebrow}</Badge>
+            <Badge className="rounded-md bg-blue-400/15 text-blue-200 hover:bg-blue-400/15"><SparklesIcon className="mr-1 size-3.5" />{text.stage}</Badge>
           </div>
           <div>
-            <h2 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">{text.title}</h2>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-white/80 sm:text-lg">{text.description}</p>
+            <h2 className="max-w-3xl text-3xl font-normal leading-tight tracking-[-0.035em] sm:text-4xl">{text.title}</h2>
+            <p className="mt-2 max-w-2xl text-base leading-7 text-slate-300">{text.description}</p>
           </div>
         </div>
       </section>
 
-      <nav className="grid gap-2 rounded-[1.4rem] border border-white/80 bg-white/80 p-2 shadow-sm sm:grid-cols-3" aria-label="English learning sections">
+      <nav className="grid gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-3" aria-label="English learning sections">
         {tabs.map((tab) => (
           <Link
             key={tab.id}
             href={`/english-learning?tab=${tab.id}`}
             aria-current={initialTab === tab.id ? "page" : undefined}
             className={cn(
-              "flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition",
-              initialTab === tab.id ? "bg-slate-950 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+              "flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-[transform,background-color,color] duration-150 active:scale-[0.98]",
+              initialTab === tab.id ? "bg-primary text-white" : "text-slate-600 hover:bg-muted hover:text-slate-950"
             )}
           >
             <tab.icon className="size-4" />{tab.label}
@@ -152,7 +152,7 @@ function DashboardTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"
   return (
     <div className="grid gap-6">
       <section>
-        <h3 className="text-2xl font-semibold tracking-tight text-slate-950">{text.dashboardTitle}</h3>
+        <h3 className="text-xl font-medium tracking-[-0.02em] text-slate-950">{text.dashboardTitle}</h3>
         <p className="mt-1 max-w-3xl text-slate-600">{text.dashboardDescription}</p>
       </section>
 
