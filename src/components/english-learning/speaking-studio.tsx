@@ -1,0 +1,394 @@
+"use client";
+
+import {
+  AlertCircleIcon,
+  CheckCircle2Icon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CircleStopIcon,
+  HeadphonesIcon,
+  LightbulbIcon,
+  Mic2Icon,
+  PauseIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  ShieldCheckIcon,
+  UploadIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { useLanguage } from "@/components/providers/language-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  SPEAKING_ANSWER_LIMIT_SECONDS,
+  SPEAKING_STALL_THRESHOLD_MS,
+  speakingRoles,
+} from "@/features/english-learning/speaking";
+import { cn } from "@/lib/utils";
+
+type RecorderState = "idle" | "requesting" | "recording" | "paused" | "review";
+
+const ui = {
+  uk: {
+    eyebrow: "Speaking Studio · етап 2",
+    title: "Відповідайте у своєму темпі",
+    description: "Запитання не перебиває вас. Запишіть відповідь, прослухайте її та перезапишіть до відправлення на аналіз.",
+    role: "Роль і напрямок",
+    question: "Запитання",
+    questionCounter: (current: number, total: number) => `Запитання ${current} з ${total}`,
+    previous: "Попереднє",
+    next: "Наступне",
+    grammar: "Граматична місія",
+    recommended: "Рекомендовано 60–120 секунд",
+    idle: "Мікрофон ще не активний",
+    requesting: "Запитую доступ до мікрофона…",
+    recording: "Запис триває",
+    paused: "Запис на паузі",
+    review: "Запис готовий до прослуховування",
+    start: "Почати запис",
+    pause: "Пауза",
+    resume: "Продовжити",
+    stop: "Завершити",
+    retry: "Записати ще раз",
+    upload: "Завантажити аудіо",
+    uploadHint: "Fallback, якщо браузер не надає доступ до мікрофона.",
+    privacy: "Аудіо залишається у браузері, доки ви не відправите його на аналіз.",
+    stallTitle: "Можна спертися на ці фрази",
+    stallDescription: "Пауза довша за 4 секунди — це нормально. Продовжуйте з будь-якої опори.",
+    unsupported: "Цей браузер не підтримує запис через MediaRecorder. Завантажте готовий аудіофайл.",
+    denied: "Не вдалося отримати доступ до мікрофона. Дозвольте доступ у налаштуваннях браузера або завантажте аудіо.",
+    empty: "Запис не містить аудіоданих. Спробуйте ще раз.",
+    nextStep: "Транскрипція та AI-звіт будуть підключені наступним кроком.",
+  },
+  en: {
+    eyebrow: "Speaking Studio · stage 2",
+    title: "Answer at your own pace",
+    description: "The interviewer will not interrupt you. Record, review, and retry your answer before sending it for analysis.",
+    role: "Role and track",
+    question: "Question",
+    questionCounter: (current: number, total: number) => `Question ${current} of ${total}`,
+    previous: "Previous",
+    next: "Next",
+    grammar: "Grammar mission",
+    recommended: "Recommended: 60–120 seconds",
+    idle: "Microphone is not active",
+    requesting: "Requesting microphone access…",
+    recording: "Recording",
+    paused: "Recording paused",
+    review: "Recording ready for review",
+    start: "Start recording",
+    pause: "Pause",
+    resume: "Resume",
+    stop: "Finish",
+    retry: "Record again",
+    upload: "Upload audio",
+    uploadHint: "Fallback when the browser cannot access your microphone.",
+    privacy: "Audio stays in your browser until you send it for analysis.",
+    stallTitle: "Use one of these prompts",
+    stallDescription: "A pause longer than four seconds is fine. Continue with any prompt.",
+    unsupported: "This browser does not support MediaRecorder. Upload an existing audio file instead.",
+    denied: "Microphone access failed. Allow it in browser settings or upload an audio file.",
+    empty: "The recording contains no audio. Please try again.",
+    nextStep: "Transcription and the AI report will be connected in the next step.",
+  },
+} as const;
+
+function formatTime(seconds: number) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function preferredMimeType() {
+  if (typeof MediaRecorder === "undefined") return "";
+  return ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((type) => MediaRecorder.isTypeSupported(type)) ?? "";
+}
+
+export function SpeakingStudio() {
+  const { language } = useLanguage();
+  const text = ui[language];
+  const [roleId, setRoleId] = useState(speakingRoles[0].id);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [state, setState] = useState<RecorderState>("idle");
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [volume, setVolume] = useState(0);
+  const [showStallHints, setShowStallHints] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const lastVoiceAtRef = useRef(0);
+  const lastMeterPaintRef = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const role = useMemo(() => speakingRoles.find((item) => item.id === roleId) ?? speakingRoles[0], [roleId]);
+  const statusText = text[state];
+
+  const stopMeter = useCallback(() => {
+    if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
+    animationFrameRef.current = null;
+    void audioContextRef.current?.close().catch(() => undefined);
+    audioContextRef.current = null;
+    setVolume(0);
+  }, []);
+
+  const releaseStream = useCallback(() => {
+    stopMeter();
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }, [stopMeter]);
+
+  const clearRecording = useCallback(() => {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    setAudioUrl(null);
+    setElapsedSeconds(0);
+    setShowStallHints(false);
+    setError(null);
+    chunksRef.current = [];
+  }, [audioUrl]);
+
+  useEffect(() => () => {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
+    releaseStream();
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+  }, [audioUrl, releaseStream]);
+
+  useEffect(() => {
+    if (state !== "recording") return;
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((current) => Math.min(current + 1, SPEAKING_ANSWER_LIMIT_SECONDS));
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [state]);
+
+  useEffect(() => {
+    if (state !== "recording" || elapsedSeconds < SPEAKING_ANSWER_LIMIT_SECONDS) return;
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+  }, [elapsedSeconds, state]);
+
+  const startMeter = useCallback((stream: MediaStream) => {
+    const AudioContextClass = window.AudioContext;
+    const context = new AudioContextClass();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    context.createMediaStreamSource(stream).connect(analyser);
+    audioContextRef.current = context;
+    const samples = new Uint8Array(analyser.frequencyBinCount);
+    lastVoiceAtRef.current = performance.now();
+
+    const measure = (now: number) => {
+      analyser.getByteTimeDomainData(samples);
+      const level = samples.reduce((sum, sample) => sum + Math.abs(sample - 128), 0) / samples.length / 42;
+      const normalized = Math.min(1, level);
+      if (normalized > 0.075) {
+        lastVoiceAtRef.current = now;
+        setShowStallHints(false);
+      } else if (now - lastVoiceAtRef.current >= SPEAKING_STALL_THRESHOLD_MS) {
+        setShowStallHints(true);
+      }
+      if (now - lastMeterPaintRef.current > 70) {
+        setVolume(normalized);
+        lastMeterPaintRef.current = now;
+      }
+      animationFrameRef.current = requestAnimationFrame(measure);
+    };
+    animationFrameRef.current = requestAnimationFrame(measure);
+  }, []);
+
+  async function startRecording() {
+    clearRecording();
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError(text.unsupported);
+      return;
+    }
+
+    setState("requesting");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mimeType = preferredMimeType();
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      recorderRef.current = recorder;
+      streamRef.current = stream;
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        releaseStream();
+        if (!blob.size) {
+          setError(text.empty);
+          setState("idle");
+          return;
+        }
+        setAudioUrl(URL.createObjectURL(blob));
+        setState("review");
+      };
+      recorder.start(250);
+      startMeter(stream);
+      setState("recording");
+    } catch {
+      releaseStream();
+      setState("idle");
+      setError(text.denied);
+    }
+  }
+
+  function pauseRecording() {
+    if (recorderRef.current?.state !== "recording") return;
+    recorderRef.current.pause();
+    setState("paused");
+    setShowStallHints(false);
+    stopMeter();
+  }
+
+  function resumeRecording() {
+    if (recorderRef.current?.state !== "paused" || !streamRef.current) return;
+    recorderRef.current.resume();
+    startMeter(streamRef.current);
+    setState("recording");
+  }
+
+  function stopRecording() {
+    if (!recorderRef.current || recorderRef.current.state === "inactive") return;
+    recorderRef.current.stop();
+  }
+
+  function retryRecording() {
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      recorderRef.current.onstop = null;
+      recorderRef.current.stop();
+    }
+    recorderRef.current = null;
+    releaseStream();
+    clearRecording();
+    setState("idle");
+  }
+
+  function changeQuestion(direction: -1 | 1) {
+    retryRecording();
+    setQuestionIndex((current) => Math.min(role.questions.length - 1, Math.max(0, current + direction)));
+  }
+
+  function selectRole(nextRoleId: typeof roleId) {
+    if (nextRoleId === roleId) return;
+    retryRecording();
+    setRoleId(nextRoleId);
+    setQuestionIndex(0);
+  }
+
+  function loadAudioFile(file: File | undefined) {
+    if (!file || !file.type.startsWith("audio/")) return;
+    clearRecording();
+    setAudioUrl(URL.createObjectURL(file));
+    setState("review");
+  }
+
+  const bars = Array.from({ length: 18 }, (_, index) => {
+    const shape = 0.35 + ((index * 7) % 11) / 15;
+    return Math.max(0.12, Math.min(1, volume * 2.1 * shape));
+  });
+
+  return (
+    <div className="grid gap-5" data-native-i18n>
+      <section className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Badge className="rounded-md bg-cyan-100 text-cyan-900 hover:bg-cyan-100"><Mic2Icon className="mr-1 size-3.5" />{text.eyebrow}</Badge>
+          <h3 className="mt-3 text-2xl font-medium tracking-[-0.025em] text-slate-950">{text.title}</h3>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">{text.description}</p>
+        </div>
+      </section>
+
+      <section className="grid gap-5 xl:grid-cols-[17rem_minmax(0,1fr)]">
+        <Card className="h-fit">
+          <CardHeader><CardTitle className="text-base">{text.role}</CardTitle></CardHeader>
+          <CardContent className="grid gap-2">
+            {speakingRoles.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                disabled={state === "requesting" || state === "recording" || state === "paused"}
+                onClick={() => selectRole(item.id)}
+                className={cn(
+                  "flex min-h-10 items-center rounded-lg border px-3 text-left text-sm font-medium transition-[transform,background-color,border-color,color] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+                  item.id === role.id ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                )}
+              >
+                {item.shortTitle}
+              </button>
+            ))}
+          </CardContent>
+        </Card>
+
+        <div className="grid min-w-0 gap-5">
+          <Card>
+            <CardHeader className="gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><Badge variant="outline">{role.title}</Badge><span className="text-xs text-muted-foreground">{text.questionCounter(questionIndex + 1, role.questions.length)}</span></div>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" disabled={questionIndex === 0 || state === "recording" || state === "paused"} onClick={() => changeQuestion(-1)}><ChevronLeftIcon />{text.previous}</Button>
+                  <Button variant="outline" size="sm" disabled={questionIndex === role.questions.length - 1 || state === "recording" || state === "paused"} onClick={() => changeQuestion(1)}>{text.next}<ChevronRightIcon data-icon="inline-end" /></Button>
+                </div>
+              </div>
+              <div>
+                <CardDescription>{text.question}</CardDescription>
+                <CardTitle className="mt-2 max-w-3xl text-2xl font-medium leading-8">{role.questions[questionIndex]}</CardTitle>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 text-sm text-indigo-950">
+                <ShieldCheckIcon className="size-4 shrink-0 text-indigo-700" /><span className="font-medium">{text.grammar}:</span><span>{role.grammarTarget}</span>
+              </div>
+            </CardHeader>
+          </Card>
+
+          <Card className="overflow-hidden">
+            <CardContent className="grid gap-5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className={cn("size-2.5 rounded-full", state === "recording" ? "bg-rose-500" : state === "paused" ? "bg-amber-500" : state === "review" ? "bg-emerald-500" : "bg-slate-300")} />
+                  <div><p className="text-sm font-semibold text-slate-950">{statusText}</p><p className="text-xs text-slate-500">{text.recommended}</p></div>
+                </div>
+                <span className="font-mono text-2xl tabular-nums text-slate-950">{formatTime(elapsedSeconds)}</span>
+              </div>
+
+              <div className="flex h-24 items-center justify-center gap-1 rounded-xl bg-slate-950 px-5" aria-label="Microphone level">
+                {bars.map((scale, index) => <span key={index} className="h-12 w-1.5 origin-center rounded-full bg-cyan-300 transition-transform duration-100" style={{ transform: `scaleY(${scale})` }} />)}
+              </div>
+
+              {showStallHints && state === "recording" ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-950">
+                  <div className="flex gap-3"><LightbulbIcon className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{text.stallTitle}</p><p className="mt-1 text-xs leading-5 text-amber-900/80">{text.stallDescription}</p></div></div>
+                  <div className="mt-3 flex flex-wrap gap-2">{role.hints.map((hint) => <Badge key={hint} variant="outline" className="border-amber-300 bg-white text-amber-950">{hint}</Badge>)}</div>
+                </div>
+              ) : null}
+
+              {error ? <div className="flex gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"><AlertCircleIcon className="mt-0.5 size-4 shrink-0" /><span>{error}</span></div> : null}
+
+              {audioUrl ? <audio className="w-full" controls src={audioUrl}><track kind="captions" /></audio> : null}
+
+              <div className="flex flex-wrap gap-2">
+                {state === "idle" ? <Button onClick={() => void startRecording()}><Mic2Icon />{text.start}</Button> : null}
+                {state === "requesting" ? <Button disabled><Mic2Icon />{text.requesting}</Button> : null}
+                {state === "recording" ? <><Button variant="outline" onClick={pauseRecording}><PauseIcon />{text.pause}</Button><Button variant="destructive" onClick={stopRecording}><CircleStopIcon />{text.stop}</Button></> : null}
+                {state === "paused" ? <><Button onClick={resumeRecording}><PlayIcon />{text.resume}</Button><Button variant="destructive" onClick={stopRecording}><CircleStopIcon />{text.stop}</Button></> : null}
+                {state === "review" ? <Button variant="outline" onClick={retryRecording}><RotateCcwIcon />{text.retry}</Button> : null}
+                {state === "idle" || state === "review" ? <Button variant="ghost" onClick={() => fileInputRef.current?.click()}><UploadIcon />{text.upload}</Button> : null}
+                <input ref={fileInputRef} type="file" accept="audio/*" className="sr-only" onChange={(event) => loadAudioFile(event.target.files?.[0])} />
+              </div>
+
+              <div className="flex items-start gap-2 text-xs leading-5 text-slate-500"><CheckCircle2Icon className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />{text.privacy}</div>
+              <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600"><HeadphonesIcon className="mt-0.5 size-3.5 shrink-0" /><span>{text.uploadHint} {text.nextStep}</span></div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    </div>
+  );
+}

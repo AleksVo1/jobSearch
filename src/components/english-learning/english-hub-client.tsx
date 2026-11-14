@@ -6,9 +6,7 @@ import {
   BarChart3Icon,
   BookOpenCheckIcon,
   Clock3Icon,
-  HeadphonesIcon,
   LanguagesIcon,
-  LockKeyholeIcon,
   Mic2Icon,
   SparklesIcon,
   TargetIcon,
@@ -19,6 +17,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/components/providers/language-provider";
 import { GrammarLab } from "@/components/english-learning/grammar-lab";
+import { SpeakingStudio } from "@/components/english-learning/speaking-studio";
 import { cn } from "@/lib/utils";
 
 type EnglishHubTab = "dashboard" | "grammar" | "speaking";
@@ -30,6 +29,7 @@ const copy = {
     title: "Англійська для співбесід і щоденної роботи",
     description: "Єдиний цикл навчання: коротке правило, активна практика, усна відповідь і робота над власними помилками.",
     stage: "Етап 1 · основа",
+    speakingStage: "Етап 2 · запис голосу",
     dashboardTitle: "Почніть із персонального маршруту",
     dashboardDescription: "Діагностика й історія прогресу з'являться після підключення навчальних даних. Уже зараз можна переглянути структуру майбутньої програми.",
     levelLabel: "Поточний рівень",
@@ -67,6 +67,7 @@ const copy = {
     title: "English for interviews and everyday work",
     description: "One learning loop: a concise rule, active practice, a spoken answer, and drills based on your own mistakes.",
     stage: "Stage 1 · foundation",
+    speakingStage: "Stage 2 · voice recording",
     dashboardTitle: "Start with a personal learning path",
     dashboardDescription: "Assessment and progress history will appear after learning data is connected. The full programme structure is available now.",
     levelLabel: "Current level",
@@ -116,7 +117,7 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
         <div className="max-w-4xl space-y-3">
           <div className="flex flex-wrap gap-2">
             <Badge className="rounded-md bg-white/10 text-white hover:bg-white/10"><LanguagesIcon className="mr-1 size-3.5" />{text.eyebrow}</Badge>
-            <Badge className="rounded-md bg-blue-400/15 text-blue-200 hover:bg-blue-400/15"><SparklesIcon className="mr-1 size-3.5" />{text.stage}</Badge>
+            <Badge className="rounded-md bg-blue-400/15 text-blue-200 hover:bg-blue-400/15"><SparklesIcon className="mr-1 size-3.5" />{initialTab === "speaking" ? text.speakingStage : text.stage}</Badge>
           </div>
           <div>
             <h2 className="max-w-3xl text-3xl font-normal leading-tight tracking-[-0.035em] sm:text-4xl">{text.title}</h2>
@@ -191,20 +192,8 @@ function GrammarTab() {
 }
 
 function SpeakingTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"] }) {
-  return (
-    <div className="grid gap-6">
-      <div><h3 className="text-2xl font-semibold text-slate-950">{text.speakingHeading}</h3><p className="mt-1 max-w-3xl text-slate-600">{text.speakingSubheading}</p></div>
-      <section className="grid gap-4 lg:grid-cols-3">
-        {text.modes.map(([title, description], index) => {
-          const Icon = [Mic2Icon, HeadphonesIcon, TargetIcon][index];
-          return <Card key={title}><CardHeader><div className="flex size-11 items-center justify-center rounded-2xl bg-cyan-100 text-cyan-800"><Icon className="size-5" /></div><CardTitle className="mt-3">{title}</CardTitle><CardDescription className="leading-6">{description}</CardDescription></CardHeader></Card>;
-        })}
-      </section>
-      <Card className="border-amber-200 bg-amber-50/80">
-        <CardContent className="flex items-start gap-3 p-5"><LockKeyholeIcon className="mt-0.5 size-5 shrink-0 text-amber-700" /><div><p className="font-semibold text-amber-950">{text.unavailable}</p><p className="mt-1 text-sm leading-6 text-amber-900/80">{text.unavailableHint}</p></div></CardContent>
-      </Card>
-    </div>
-  );
+  void text;
+  return <SpeakingStudio />;
 }
 
 function ModuleCard({ icon: Icon, title, description, action, href, tone }: { icon: typeof BookOpenCheckIcon; title: string; description: string; action: string; href: string; tone: "indigo" | "cyan" }) {

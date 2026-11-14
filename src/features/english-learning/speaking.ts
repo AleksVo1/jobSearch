@@ -1,0 +1,86 @@
+export type SpeakingRoleId = "qa" | "automation" | "developer" | "product" | "hr";
+
+export type SpeakingRole = {
+  id: SpeakingRoleId;
+  title: string;
+  shortTitle: string;
+  questions: string[];
+  grammarTarget: string;
+  hints: string[];
+};
+
+export const speakingRoles: SpeakingRole[] = [
+  {
+    id: "qa",
+    title: "QA Engineer",
+    shortTitle: "Manual QA",
+    questions: [
+      "Tell me about a challenging bug you found and how you investigated it.",
+      "How do you decide what to test first when the release deadline is close?",
+      "Describe a situation where your testing changed a product decision.",
+      "How would you explain a critical defect to a developer who disagrees with you?",
+      "What would you improve in the QA process of your current or previous team?",
+    ],
+    grammarTarget: "Past Simple + Past Perfect",
+    hints: ["The issue appeared when…", "Before I reproduced it, I had…", "As a result, the team…"],
+  },
+  {
+    id: "automation",
+    title: "Automation QA Engineer",
+    shortTitle: "Automation QA",
+    questions: [
+      "Describe an automation framework you built or significantly improved.",
+      "How do you choose which test cases should be automated?",
+      "Tell me about a flaky test and how you made it reliable.",
+      "How would you introduce automated testing into a project that has none?",
+      "What metrics do you use to evaluate the value of test automation?",
+    ],
+    grammarTarget: "Present Perfect + because / therefore",
+    hints: ["I have worked with…", "We chose this approach because…", "Therefore, the pipeline…"],
+  },
+  {
+    id: "developer",
+    title: "Software Developer",
+    shortTitle: "Developer",
+    questions: [
+      "Tell me about a technical decision you made and the trade-offs you considered.",
+      "Describe a production incident and your role in resolving it.",
+      "How do you keep a codebase maintainable as a product grows?",
+      "Tell me about a disagreement during a code review.",
+      "What would you change if you rebuilt your most recent project today?",
+    ],
+    grammarTarget: "Second Conditional + contrast clauses",
+    hints: ["If I rebuilt it, I would…", "Although the first option…", "The main trade-off was…"],
+  },
+  {
+    id: "product",
+    title: "Product Manager",
+    shortTitle: "Product",
+    questions: [
+      "Describe a product decision you made with incomplete information.",
+      "How do you prioritize conflicting requests from stakeholders?",
+      "Tell me about a feature that did not perform as expected.",
+      "How do you connect user feedback with measurable product outcomes?",
+      "What would you do if engineering estimates made a key deadline impossible?",
+    ],
+    grammarTarget: "Conditionals + language of evidence",
+    hints: ["The data suggested that…", "If we delayed it, we would…", "The outcome showed…"],
+  },
+  {
+    id: "hr",
+    title: "HR General Interview",
+    shortTitle: "General HR",
+    questions: [
+      "Tell me about yourself and the experience most relevant to this role.",
+      "Why are you considering a new opportunity now?",
+      "Describe a difficult situation with a colleague and how you handled it.",
+      "What professional achievement are you most proud of?",
+      "What are you looking for in your next team and manager?",
+    ],
+    grammarTarget: "Present Perfect + STAR structure",
+    hints: ["I have focused on…", "The situation was…", "The result was measurable because…"],
+  },
+];
+
+export const SPEAKING_ANSWER_LIMIT_SECONDS = 120;
+export const SPEAKING_STALL_THRESHOLD_MS = 4_000;
