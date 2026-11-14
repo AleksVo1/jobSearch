@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { speakingRoles } from "@/features/english-learning/speaking";
 import { getCurrentIdentity } from "@/lib/auth/identity";
 import { evaluateSpeakingAudio, SpeakingEvaluationError } from "@/server/services/speaking-evaluation-service";
-import { saveSpeakingSession } from "@/server/services/speaking-session-service";
+import { saveSpeakingMistakes, saveSpeakingSession } from "@/server/services/speaking-session-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     const { model, ...result } = evaluated;
     const role = speakingRoles.find((item) => item.id === roleId)!;
     let saved = false;
+    let mistakesSaved = 0;
     try {
       saved = await saveSpeakingSession({
         ownerKey: identity.ownerKey,
@@ -73,7 +74,12 @@ export async function POST(request: Request) {
     } catch (persistenceError) {
       console.error("Speaking session persistence failed", persistenceError);
     }
-    return NextResponse.json({ result, saved }, { headers: { "Cache-Control": "no-store" } });
+    try {
+      mistakesSaved = await saveSpeakingMistakes({ ownerKey: identity.ownerKey, result });
+    } catch (persistenceError) {
+      console.error("Speaking mistakes persistence failed", persistenceError);
+    }
+    return NextResponse.json({ result, saved, mistakesSaved }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof SpeakingEvaluationError) {
       return jsonError(error.code, error.message, error.code === "invalid_scenario" ? 400 : 422);
