@@ -2,8 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import { notifications } from "@/lib/db/schema";
-
-const DEFAULT_OWNER_KEY = "default";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
 function isMissingNotificationsTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -29,7 +28,7 @@ export async function createNotificationForVacancy(input: {
     await db
       .insert(notifications)
       .values({
-        ownerKey: input.ownerKey ?? DEFAULT_OWNER_KEY,
+        ownerKey: await resolveOwnerKey(input.ownerKey),
         vacancyId: input.vacancyId,
         type: "new_relevant_vacancy",
         title: input.vacancyTitle,
@@ -46,7 +45,8 @@ export async function createNotificationForVacancy(input: {
   }
 }
 
-export async function listNotifications(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listNotifications(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -70,15 +70,16 @@ export async function listNotifications(ownerKey = DEFAULT_OWNER_KEY) {
   }
 }
 
-export async function getUnreadNotificationsCount(ownerKey = DEFAULT_OWNER_KEY) {
+export async function getUnreadNotificationsCount(ownerKey?: string) {
   const items = await listNotifications(ownerKey);
   return items.filter((item) => !item.isRead).length;
 }
 
 export async function markNotificationRead(
   id: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -102,8 +103,9 @@ export async function markNotificationRead(
 
 export async function hideNotification(
   id: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {

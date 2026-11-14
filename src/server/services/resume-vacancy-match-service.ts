@@ -1,14 +1,13 @@
 import { getResumeMatchForVacancyUsingResume } from "@/server/services/resume-match-service";
 import { getResumeById } from "@/server/services/resume-service";
-
-const DEFAULT_OWNER_KEY = "default";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
 export async function getResumeVacancyMatch(input: {
   resumeId: string;
   vacancyId: string;
   ownerKey?: string;
 }) {
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const ownerKey = await resolveOwnerKey(input.ownerKey);
   const resume = await getResumeById(input.resumeId, ownerKey);
 
   if (!resume) {

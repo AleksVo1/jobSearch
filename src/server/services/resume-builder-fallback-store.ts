@@ -103,8 +103,12 @@ export function listFallbackResumeBuilderDocuments(ownerKey = DEFAULT_OWNER_KEY)
     .map((document) => resumeBuilderDocumentSummarySchema.parse(document));
 }
 
-export function getFallbackResumeBuilderDocumentById(documentId: string) {
-  return getDocumentRecord(documentId);
+export function getFallbackResumeBuilderDocumentById(
+  documentId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
+  const record = getDocumentRecord(documentId);
+  return record?.document.ownerKey === ownerKey ? record : null;
 }
 
 export function createFallbackResumeBuilderDraft(input?: {
@@ -246,6 +250,7 @@ export function setActiveFallbackResumeBuilderDocument(
 }
 
 export function createFallbackResumeBuilderImport(input: {
+  ownerKey?: string;
   documentId: string;
   fileName: string;
   fileUrl: string;
@@ -256,7 +261,7 @@ export function createFallbackResumeBuilderImport(input: {
   const createdAt = nowIso();
   const record = resumeBuilderImportRecordSchema.parse({
     id: crypto.randomUUID(),
-    ownerKey: DEFAULT_OWNER_KEY,
+    ownerKey: input.ownerKey ?? DEFAULT_OWNER_KEY,
     documentId: input.documentId,
     fileName: input.fileName,
     fileUrl: input.fileUrl,
@@ -274,20 +279,24 @@ export function createFallbackResumeBuilderImport(input: {
   return record;
 }
 
-export function getFallbackResumeBuilderImport(importId: string) {
+export function getFallbackResumeBuilderImport(
+  importId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
   const record = imports.get(importId);
-  return record ? resumeBuilderImportRecordSchema.parse(record) : null;
+  return record?.ownerKey === ownerKey ? resumeBuilderImportRecordSchema.parse(record) : null;
 }
 
 export function updateFallbackResumeBuilderImport(input: {
   importId: string;
+  ownerKey?: string;
   status: "text_extracted" | "parsed" | "failed" | "applied";
   parsedJson?: ResumeBuilderData | null;
   errorMessage?: string | null;
 }) {
   const existing = imports.get(input.importId);
 
-  if (!existing) {
+  if (!existing || existing.ownerKey !== (input.ownerKey ?? DEFAULT_OWNER_KEY)) {
     return null;
   }
 
@@ -306,10 +315,13 @@ export function updateFallbackResumeBuilderImport(input: {
   return updated;
 }
 
-export function markFallbackResumeBuilderImportApplied(importId: string) {
+export function markFallbackResumeBuilderImportApplied(
+  importId: string,
+  ownerKey = DEFAULT_OWNER_KEY
+) {
   const existing = imports.get(importId);
 
-  if (!existing) {
+  if (!existing || existing.ownerKey !== ownerKey) {
     return null;
   }
 

@@ -3,8 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { vacancySources } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { hiddenVacancies, savedVacancies, vacancies } from "@/lib/db/schema";
-
-const DEFAULT_OWNER_KEY = "default";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
 function isMissingTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -14,7 +13,8 @@ function isMissingTableError(error: unknown) {
   return error.message.includes('relation "saved_vacancies" does not exist') || error.message.includes('relation "hidden_vacancies" does not exist') || error.message.includes("DATABASE_URL is not configured");
 }
 
-export async function saveVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function saveVacancy(vacancyId: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     await db.insert(savedVacancies).values({ ownerKey, vacancyId }).onConflictDoNothing();
@@ -24,7 +24,8 @@ export async function saveVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_KE
   }
 }
 
-export async function unsaveVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function unsaveVacancy(vacancyId: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     await db.delete(savedVacancies).where(and(eq(savedVacancies.ownerKey, ownerKey), eq(savedVacancies.vacancyId, vacancyId)));
@@ -34,7 +35,8 @@ export async function unsaveVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_
   }
 }
 
-export async function hideVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function hideVacancy(vacancyId: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     await db.insert(hiddenVacancies).values({ ownerKey, vacancyId }).onConflictDoNothing();
@@ -44,7 +46,8 @@ export async function hideVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_KE
   }
 }
 
-export async function unhideVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function unhideVacancy(vacancyId: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     await db.delete(hiddenVacancies).where(and(eq(hiddenVacancies.ownerKey, ownerKey), eq(hiddenVacancies.vacancyId, vacancyId)));
@@ -54,7 +57,8 @@ export async function unhideVacancy(vacancyId: string, ownerKey = DEFAULT_OWNER_
   }
 }
 
-export async function listSavedVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listSavedVacancyIds(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     const items = await db.select({ vacancyId: savedVacancies.vacancyId }).from(savedVacancies).where(eq(savedVacancies.ownerKey, ownerKey));
@@ -65,7 +69,8 @@ export async function listSavedVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
   }
 }
 
-export async function listHiddenVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listHiddenVacancyIds(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     const items = await db.select({ vacancyId: hiddenVacancies.vacancyId }).from(hiddenVacancies).where(eq(hiddenVacancies.ownerKey, ownerKey));
@@ -76,12 +81,14 @@ export async function listHiddenVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
   }
 }
 
-export async function getVacancyLibraryState(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function getVacancyLibraryState(vacancyId: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const [savedIds, hiddenIds] = await Promise.all([listSavedVacancyIds(ownerKey), listHiddenVacancyIds(ownerKey)]);
   return { isSaved: savedIds.includes(vacancyId), isHidden: hiddenIds.includes(vacancyId) };
 }
 
-export async function listSavedVacancies(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listSavedVacancies(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     const saved = await db.select({ vacancyId: savedVacancies.vacancyId }).from(savedVacancies).where(eq(savedVacancies.ownerKey, ownerKey)).orderBy(desc(savedVacancies.createdAt));
@@ -94,7 +101,8 @@ export async function listSavedVacancies(ownerKey = DEFAULT_OWNER_KEY) {
   }
 }
 
-export async function listHiddenVacancies(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listHiddenVacancies(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
   try {
     const hidden = await db.select({ vacancyId: hiddenVacancies.vacancyId }).from(hiddenVacancies).where(eq(hiddenVacancies.ownerKey, ownerKey)).orderBy(desc(hiddenVacancies.createdAt));

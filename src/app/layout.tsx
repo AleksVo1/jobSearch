@@ -6,6 +6,7 @@ import { SiteAccessGate } from "@/components/layout/site-access-gate";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import "./globals.css";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
@@ -38,7 +39,7 @@ export default function RootLayout({
       <body className="antialiased">
         <QueryProvider>
           <TooltipProvider>
-            <SiteAccessGate><AppShell>{children}</AppShell></SiteAccessGate>
+            <SiteAccessGate authEnabled={Boolean(getSupabasePublicConfig())}><AppShell>{children}</AppShell></SiteAccessGate>
           </TooltipProvider>
         </QueryProvider>
       </body>

@@ -13,13 +13,13 @@ import type {
   EnglishProgressImportInput,
 } from "@/features/english-learning/schemas";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import {
   englishGrammarTopics,
   englishMistakeBank,
   englishUserProgress,
 } from "@/lib/db/schema";
 
-const DEFAULT_OWNER_KEY = "default";
 
 export class EnglishLearningError extends Error {
   constructor(
@@ -120,8 +120,9 @@ async function ensureTopicExists(
 
 export async function getEnglishProgress(
   topicId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   ensureCatalogTopic(topicId);
   const db = getDb();
   await ensureTopicExists(db, topicId);
@@ -140,7 +141,8 @@ export async function getEnglishProgress(
   return serializeProgress(topicId, progress);
 }
 
-export async function getEnglishProgressOverview(ownerKey = DEFAULT_OWNER_KEY) {
+export async function getEnglishProgressOverview(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const knownTopicIds = new Set(grammarTopics.map((topic) => topic.id));
   const rows = await getDb()
     .select()
@@ -154,8 +156,9 @@ export async function getEnglishProgressOverview(ownerKey = DEFAULT_OWNER_KEY) {
 
 export async function saveEnglishAttempt(
   input: EnglishAttemptInput,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   ensureCatalogTopic(input.topicId);
 
   const evaluation = evaluateAttempt(input);
@@ -324,8 +327,9 @@ export async function saveEnglishAttempt(
 
 export async function importEnglishProgress(
   input: EnglishProgressImportInput,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   ensureCatalogTopic(input.topicId);
   const topicExercises = getGrammarExercisesForTopic(input.topicId);
   const allowedExerciseIds = new Set(topicExercises.map((exercise) => exercise.id));
@@ -418,8 +422,9 @@ export async function importEnglishProgress(
 
 export async function resetEnglishProgress(
   topicId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   ensureCatalogTopic(topicId);
   const db = getDb();
   await db.transaction(async (tx) => {

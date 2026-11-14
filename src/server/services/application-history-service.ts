@@ -3,9 +3,9 @@ import { z } from "zod";
 import { applicationResponseStatuses, type ApplicationResponseStatus } from "@/features/applications/constants";
 import { applicationMilestoneInputSchema, buildApplicationPipelineDiagnostics, type ApplicationMilestoneInput, type ApplicationPipelineEvent } from "@/features/applications/pipeline";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { applications, applicationPipelineEvents } from "@/lib/db/schema";
 
-const OWNER_KEY = "default";
 export type ApplicationHistoryTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 export interface TrackedApplicationInput {
   vacancyId: string; applicationDate: Date; responseStatus: ApplicationResponseStatus;
@@ -34,7 +34,8 @@ export async function ensureApplicationHistorySchema() {
 function mapEvent(row: typeof applicationPipelineEvents.$inferSelect): ApplicationPipelineEvent {
   return { id: row.id, applicationId: row.applicationId, kind: row.kind as ApplicationPipelineEvent["kind"], stage: row.stage as ApplicationPipelineEvent["stage"], fromStatus: row.fromStatus as ApplicationResponseStatus | null, toStatus: row.toStatus as ApplicationResponseStatus | null, occurredAt: row.occurredAt.toISOString(), recordedAt: row.recordedAt.toISOString() };
 }
-export async function upsertTrackedApplication(tx: ApplicationHistoryTransaction, input: TrackedApplicationInput, ownerKey = OWNER_KEY) {
+export async function upsertTrackedApplication(tx: ApplicationHistoryTransaction, input: TrackedApplicationInput, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   if (!z.string().uuid().safeParse(input.vacancyId).success || !applicationResponseStatuses.includes(input.responseStatus) || !Number.isFinite(input.applicationDate.getTime())) throw Error("APPLICATION_HISTORY_INVALID_INPUT");
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerKey + ":" + input.vacancyId}, 0))`);
   const find = () => tx.select().from(applications).where(and(eq(applications.ownerKey, ownerKey), eq(applications.vacancyId, input.vacancyId))).limit(1).for("update");
@@ -57,13 +58,15 @@ export async function upsertTrackedApplication(tx: ApplicationHistoryTransaction
   if (!record) throw Error("APPLICATION_HISTORY_NOT_FOUND");
   return record;
 }
-export async function listApplicationPipelineEvents(applicationId: string, ownerKey = OWNER_KEY): Promise<ApplicationPipelineEvent[]> {
+export async function listApplicationPipelineEvents(applicationId: string, ownerKey?: string): Promise<ApplicationPipelineEvent[]> {
+  ownerKey = await resolveOwnerKey(ownerKey);
   z.string().uuid().parse(applicationId);
   await ensureApplicationHistorySchema();
   const rows = await getDb().select().from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), eq(applicationPipelineEvents.applicationId, applicationId))).orderBy(asc(applicationPipelineEvents.occurredAt), asc(applicationPipelineEvents.recordedAt));
   return rows.map(mapEvent);
 }
-export async function recordApplicationMilestone(applicationId: string, raw: ApplicationMilestoneInput, ownerKey = OWNER_KEY) {
+export async function recordApplicationMilestone(applicationId: string, raw: ApplicationMilestoneInput, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   if (!z.string().uuid().safeParse(applicationId).success) throw Error("APPLICATION_HISTORY_INVALID_INPUT");
   const parsed = applicationMilestoneInputSchema.safeParse(raw);
   if (!parsed.success) throw Error("APPLICATION_HISTORY_INVALID_INPUT");
@@ -87,7 +90,8 @@ export async function recordApplicationMilestone(applicationId: string, raw: App
     return { event: mapEvent(event), replayed: false };
   });
 }
-export async function getApplicationPipelineDiagnostics(ownerKey = OWNER_KEY) {
+export async function getApplicationPipelineDiagnostics(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   await ensureApplicationHistorySchema();
   return getDb().transaction(async tx => {
     const apps = await tx.select({ id: applications.id, applicationDate: applications.applicationDate, responseStatus: applications.responseStatus }).from(applications).where(eq(applications.ownerKey, ownerKey));

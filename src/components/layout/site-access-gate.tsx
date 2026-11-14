@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const UNLOCK_KEY = "job-searches-site-unlocked";
-const EXCLUDED_PATHS = new Set(["/", "/dashboard", "/qa-knowledge-base", "/sql-trainer"]);
+const EXCLUDED_PATHS = new Set(["/", "/dashboard", "/qa-knowledge-base", "/sql-trainer", "/auth"]);
 
 function isExcluded(pathname: string) {
   return EXCLUDED_PATHS.has(pathname);
 }
 
-export function SiteAccessGate({ children }: { children: React.ReactNode }) {
+export function SiteAccessGate({ children, authEnabled }: { children: React.ReactNode; authEnabled: boolean }) {
   const pathname = usePathname();
   const [password, setPassword] = useState("");
   const [unlocked, setUnlocked] = useState(false);
@@ -23,8 +23,11 @@ export function SiteAccessGate({ children }: { children: React.ReactNode }) {
   const excluded = isExcluded(pathname);
 
   useEffect(() => {
-    setUnlocked(window.sessionStorage.getItem(UNLOCK_KEY) === "true");
-    setReady(true);
+    const frame = window.requestAnimationFrame(() => {
+      setUnlocked(window.sessionStorage.getItem(UNLOCK_KEY) === "true");
+      setReady(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, []);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -39,7 +42,7 @@ export function SiteAccessGate({ children }: { children: React.ReactNode }) {
     setError(true);
   }
 
-  const locked = ready && !excluded && !unlocked;
+  const locked = !authEnabled && ready && !excluded && !unlocked;
   return (
     <>
       <div className={locked ? "pointer-events-none select-none blur-md" : undefined} aria-hidden={locked || undefined}>{children}</div>

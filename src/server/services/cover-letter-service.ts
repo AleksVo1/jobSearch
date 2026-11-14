@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { type CoverLetterResult, coverLetterResultSchema } from "@/features/ai/cover-letter";
 import { validateCoverLetterPresentation } from "@/features/ai/cover-letter-grounding";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { coverLetters, vacancies } from "@/lib/db/schema";
 import {
   createAiOutput,
@@ -17,7 +18,6 @@ import {
 } from "@/server/services/resume-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
-const DEFAULT_OWNER_KEY = "default";
 const COVER_LETTER_PROMPT_VERSION = "cover_letter_v10_prompt_contract";
 
 function buildCoverLetterInputHash(input: {
@@ -70,7 +70,8 @@ function parseStoredCoverLetter(value: unknown) {
   }
 }
 
-async function getCoverLetterRecordByHash(inputHash: string, ownerKey = DEFAULT_OWNER_KEY) {
+async function getCoverLetterRecordByHash(inputHash: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -100,7 +101,7 @@ async function saveGeneratedCoverLetter(input: {
   ownerKey?: string;
 }) {
   const db = getDb();
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const ownerKey = await resolveOwnerKey(input.ownerKey);
 
   try {
     const [created] = await db

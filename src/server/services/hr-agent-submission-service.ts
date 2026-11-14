@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { applicationSubmissionSnapshots, applications, resumeBuilderVersions, vacancies } from "@/lib/db/schema";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import { builderAuditText } from "@/features/hr-agent/resume-audit";
@@ -11,7 +12,6 @@ import { getVacancyById } from "./vacancy-query-service";
 import { ensureApplicationsSchema } from "./application-service";
 import { ensureApplicationHistorySchema, upsertTrackedApplication } from "./application-history-service";
 
-const OWNER = "default";
 export class HrSubmissionError extends Error { constructor(readonly code: "not_found" | "stale" | "conflict" | "invalid_input" | "source_error") { super(code); } }
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 let schemaReady: Promise<void> | undefined;
@@ -31,13 +31,14 @@ export async function ensureSubmissionSchema() {
   await schemaReady;
 }
 export async function loadHrSubmissionContext(input: SubmissionContextInput) {
+  const ownerKey = await resolveOwnerKey();
   let resume: SubmissionResume;
   if (input.resumeBuilderDocumentId) {
     const record = await getResumeBuilderDocumentById(input.resumeBuilderDocumentId);
     if (!record) throw new HrSubmissionError("not_found");
     let version = record.activeVersion;
     if (input.resumeBuilderVersionId) {
-      const rows = await getDb().select().from(resumeBuilderVersions).where(and(eq(resumeBuilderVersions.id, input.resumeBuilderVersionId), eq(resumeBuilderVersions.documentId, input.resumeBuilderDocumentId), eq(resumeBuilderVersions.ownerKey, OWNER))).limit(1);
+      const rows = await getDb().select().from(resumeBuilderVersions).where(and(eq(resumeBuilderVersions.id, input.resumeBuilderVersionId), eq(resumeBuilderVersions.documentId, input.resumeBuilderDocumentId), eq(resumeBuilderVersions.ownerKey, ownerKey))).limit(1);
       if (!rows[0]) throw new HrSubmissionError("not_found");
       const row = rows[0];
       if (input.selectedVacancyId && row.vacancyId && row.vacancyId !== input.selectedVacancyId) throw new HrSubmissionError("invalid_input");
@@ -69,33 +70,34 @@ export async function loadHrSubmissionContext(input: SubmissionContextInput) {
   return { resume, vacancy, context: { reviewHash, resume: displayResume, vacancy } satisfies HrSubmissionContext };
 }
 export async function captureHrSubmission(input: CaptureSubmissionInput) {
+  const ownerKey = await resolveOwnerKey();
   await ensureSubmissionSchema();
   const { language: _language, requestId: _requestId, ...semanticInput } = input; void _language; void _requestId;
   const requestHash = hash({ ...semanticInput, sentAt: new Date(input.sentAt).toISOString() });
-  const prior = await getDb().select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, OWNER), eq(applicationSubmissionSnapshots.requestId, input.requestId))).limit(1);
+  const prior = await getDb().select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, ownerKey), eq(applicationSubmissionSnapshots.requestId, input.requestId))).limit(1);
   if (prior[0]) {
     if (prior[0].requestHash !== requestHash) throw new HrSubmissionError("conflict");
     const snapshot = prior[0].snapshot as HrSubmissionSnapshot;
     return { snapshot: viewHrSubmission(snapshot), replayed: true };
   }
-  const duplicate = await getDb().select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, OWNER), eq(applicationSubmissionSnapshots.requestHash, requestHash))).limit(1);
+  const duplicate = await getDb().select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, ownerKey), eq(applicationSubmissionSnapshots.requestHash, requestHash))).limit(1);
   if (duplicate[0]) return { snapshot: viewHrSubmission(duplicate[0].snapshot as HrSubmissionSnapshot), replayed: true };
   const loaded = await loadHrSubmissionContext(input);
   if (loaded.context.reviewHash !== input.reviewHash) throw new HrSubmissionError("stale");
   return getDb().transaction(async tx => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`submission:${OWNER}:${input.requestId}`}, 0))`);
-    const repeated = await tx.select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, OWNER), eq(applicationSubmissionSnapshots.requestId, input.requestId))).limit(1);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`submission:${ownerKey}:${input.requestId}`}, 0))`);
+    const repeated = await tx.select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, ownerKey), eq(applicationSubmissionSnapshots.requestId, input.requestId))).limit(1);
     if (repeated[0]) {
       if (repeated[0].requestHash !== requestHash) throw new HrSubmissionError("conflict");
       return { snapshot: viewHrSubmission(repeated[0].snapshot as HrSubmissionSnapshot), replayed: true };
     }
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`submission-payload:${OWNER}:${requestHash}`}, 0))`);
-    const duplicate = await tx.select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, OWNER), eq(applicationSubmissionSnapshots.requestHash, requestHash))).limit(1);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`submission-payload:${ownerKey}:${requestHash}`}, 0))`);
+    const duplicate = await tx.select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, ownerKey), eq(applicationSubmissionSnapshots.requestHash, requestHash))).limit(1);
     if (duplicate[0]) return { snapshot: viewHrSubmission(duplicate[0].snapshot as HrSubmissionSnapshot), replayed: true };
     let vacancyId = loaded.vacancy.id;
     if (!vacancyId) {
-      const contentHash = hash(["manual_submission_vacancy", OWNER, loaded.vacancy]);
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`submission-job:${OWNER}:${contentHash}`}, 0))`);
+      const contentHash = hash(["manual_submission_vacancy", ownerKey, loaded.vacancy]);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`submission-job:${ownerKey}:${contentHash}`}, 0))`);
       const [existing] = await tx.select({ id: vacancies.id }).from(vacancies).where(eq(vacancies.contentHash, contentHash)).limit(1);
       if (existing) vacancyId = existing.id;
       else {
@@ -104,16 +106,17 @@ export async function captureHrSubmission(input: CaptureSubmissionInput) {
         vacancyId = created.id;
       }
     }
-    const application = await upsertTrackedApplication(tx, { vacancyId, applicationDate: new Date(input.sentAt), responseStatus: "no_response", preserveExisting: true }, OWNER);
+    const application = await upsertTrackedApplication(tx, { vacancyId, applicationDate: new Date(input.sentAt), responseStatus: "no_response", preserveExisting: true }, ownerKey);
     const snapshot: HrSubmissionSnapshot = { id: randomUUID(), applicationId: application.id, version: HR_SUBMISSION_VERSION, sentAt: input.sentAt, createdAt: new Date().toISOString(), vacancy: { ...loaded.vacancy, id: vacancyId }, resume: loaded.resume, answers: input.answers };
-    await tx.insert(applicationSubmissionSnapshots).values({ id: snapshot.id, ownerKey: OWNER, applicationId: application.id, requestId: input.requestId, requestHash, snapshot, createdAt: new Date(snapshot.createdAt) });
+    await tx.insert(applicationSubmissionSnapshots).values({ id: snapshot.id, ownerKey, applicationId: application.id, requestId: input.requestId, requestHash, snapshot, createdAt: new Date(snapshot.createdAt) });
     return { snapshot: viewHrSubmission(snapshot), replayed: false };
   });
 }
 export async function listHrSubmissionSnapshots(applicationId: string) {
+  const ownerKey = await resolveOwnerKey();
   await ensureSubmissionSchema();
-  const [application] = await getDb().select({ id: applications.id }).from(applications).where(and(eq(applications.id, applicationId), eq(applications.ownerKey, OWNER))).limit(1);
+  const [application] = await getDb().select({ id: applications.id }).from(applications).where(and(eq(applications.id, applicationId), eq(applications.ownerKey, ownerKey))).limit(1);
   if (!application) throw new HrSubmissionError("not_found");
-  const rows = await getDb().select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, OWNER), eq(applicationSubmissionSnapshots.applicationId, applicationId))).orderBy(desc(applicationSubmissionSnapshots.createdAt)).limit(10);
+  const rows = await getDb().select().from(applicationSubmissionSnapshots).where(and(eq(applicationSubmissionSnapshots.ownerKey, ownerKey), eq(applicationSubmissionSnapshots.applicationId, applicationId))).orderBy(desc(applicationSubmissionSnapshots.createdAt)).limit(10);
   return rows.map(row => viewHrSubmission(row.snapshot as HrSubmissionSnapshot));
 }

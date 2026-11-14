@@ -934,3 +934,17 @@ export const englishMistakeBank = pgTable(
     check("english_mistake_bank_mastered_at_check", sql`(${table.status} = 'mastered' AND ${table.masteredAt} IS NOT NULL) OR (${table.status} <> 'mastered' AND ${table.masteredAt} IS NULL)`),
   ]
 );
+
+export const ownerDataClaims = pgTable(
+  "owner_data_claims",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    sourceOwnerKey: text("source_owner_key").notNull(),
+    targetOwnerKey: text("target_owner_key").notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("owner_data_claims_source_owner_uq").on(table.sourceOwnerKey),
+    index("owner_data_claims_target_owner_idx").on(table.targetOwnerKey),
+  ]
+);

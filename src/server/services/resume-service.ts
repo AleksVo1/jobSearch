@@ -4,8 +4,7 @@ import type { ResumeFileType } from "@/features/resume/types";
 import { getDb } from "@/lib/db";
 import { resumes } from "@/lib/db/schema";
 import { extractTextFromResumeBuffer } from "@/server/services/resume-text-extractor-service";
-
-const DEFAULT_OWNER_KEY = "default";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
 function isMissingResumesTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -18,7 +17,8 @@ function isMissingResumesTableError(error: unknown) {
   );
 }
 
-export async function listResumes(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listResumes(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -46,7 +46,7 @@ export async function saveUploadedResume(input: {
   ownerKey?: string;
 }) {
   const db = getDb();
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const ownerKey = await resolveOwnerKey(input.ownerKey);
 
   try {
     return await db.transaction(async (tx) => {
@@ -83,12 +83,13 @@ export async function saveUploadedResume(input: {
   }
 }
 
-export async function getActiveResume(ownerKey = DEFAULT_OWNER_KEY) {
+export async function getActiveResume(ownerKey?: string) {
   const items = await listResumes(ownerKey);
   return items.find((item) => item.isActive) ?? null;
 }
 
-export async function getResumeById(id: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function getResumeById(id: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {

@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { HR_RECRUITING_VERSION, type HrJobXray } from "@/features/hr-agent/recruiting";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
-const OWNER_KEY = "default";
 let schemaReady: Promise<void> | undefined;
 async function ensureSchema() {
   if (!schemaReady) schemaReady = (async () => {
@@ -21,15 +21,17 @@ async function ensureSchema() {
 }
 
 export async function getStoredHrJobAnalysis(inputHash: string): Promise<HrJobXray | null> {
+  const ownerKey = await resolveOwnerKey();
   await ensureSchema();
-  const rows = await getDb().execute(sql`SELECT "analysis" FROM "hr_job_analyses" WHERE "owner_key" = ${OWNER_KEY} AND "input_hash" = ${inputHash} AND "prompt_version" = ${HR_RECRUITING_VERSION} ORDER BY "created_at" DESC LIMIT 1`);
+  const rows = await getDb().execute(sql`SELECT "analysis" FROM "hr_job_analyses" WHERE "owner_key" = ${ownerKey} AND "input_hash" = ${inputHash} AND "prompt_version" = ${HR_RECRUITING_VERSION} ORDER BY "created_at" DESC LIMIT 1`);
   const analysis = (rows[0] as { analysis?: HrJobXray } | undefined)?.analysis;
   if (!analysis || analysis.inputHash !== inputHash || analysis.promptVersion !== HR_RECRUITING_VERSION || !Array.isArray(analysis.criteria)) return null;
   return analysis;
 }
 
 export async function storeHrJobAnalysis(analysis: HrJobXray) {
+  const ownerKey = await resolveOwnerKey();
   if (!analysis.vacancy.id) return;
   await ensureSchema();
-  await getDb().execute(sql`INSERT INTO "hr_job_analyses" ("id", "owner_key", "vacancy_id", "input_hash", "prompt_version", "analysis") VALUES (${analysis.id}, ${OWNER_KEY}, ${analysis.vacancy.id}, ${analysis.inputHash}, ${HR_RECRUITING_VERSION}, ${JSON.stringify(analysis)}::jsonb) ON CONFLICT ("owner_key", "input_hash") DO UPDATE SET "analysis" = EXCLUDED."analysis"`);
+  await getDb().execute(sql`INSERT INTO "hr_job_analyses" ("id", "owner_key", "vacancy_id", "input_hash", "prompt_version", "analysis") VALUES (${analysis.id}, ${ownerKey}, ${analysis.vacancy.id}, ${analysis.inputHash}, ${HR_RECRUITING_VERSION}, ${JSON.stringify(analysis)}::jsonb) ON CONFLICT ("owner_key", "input_hash") DO UPDATE SET "analysis" = EXCLUDED."analysis"`);
 }

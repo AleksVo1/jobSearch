@@ -2,11 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Globe2Icon } from "lucide-react";
+import { Globe2Icon, LogInIcon, LogOutIcon } from "lucide-react";
+import { signOutAction } from "@/app/auth/actions";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useLanguage, type AppLanguage } from "@/components/providers/language-provider";
 
-export function AppHeader() {
+export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null; authEnabled: boolean }) {
   const { language, setLanguage, t } = useLanguage();
 
   return (
@@ -50,6 +51,10 @@ export function AppHeader() {
             <option value="uk">UA</option>
           </select>
         </label>
+
+        {authEnabled ? userEmail ? <form action={signOutAction}>
+          <button type="submit" className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700" title={userEmail}><LogOutIcon className="size-4" /><span className="hidden lg:inline">Вийти</span></button>
+        </form> : <Link href="/auth" className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-950 px-3 text-xs font-semibold text-white"><LogInIcon className="size-4" /><span className="hidden sm:inline">Увійти</span></Link> : null}
 
       </div>
     </header>

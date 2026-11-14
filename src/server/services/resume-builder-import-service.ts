@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { resumeBuilderImportRecordSchema } from "@/features/resume-builder/schemas";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { resumeBuilderImports } from "@/lib/db/schema";
 import {
   createFallbackResumeBuilderImport,
@@ -13,7 +14,6 @@ import {
 import { generateResumeBuilderImportParse } from "@/server/services/openai-service";
 import { saveResumeBuilderDraft } from "@/server/services/resume-builder-service";
 
-const DEFAULT_OWNER_KEY = "default";
 
 function getErrorChain(error: unknown) {
   const chain: unknown[] = [];
@@ -93,7 +93,7 @@ export async function createResumeBuilderImport(input: {
   extractedText: string;
   ownerKey?: string;
 }) {
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const ownerKey = await resolveOwnerKey(input.ownerKey);
   const normalizedText = ensureTextBasedPdf(input.extractedText);
   const db = getDb();
 
@@ -117,6 +117,7 @@ export async function createResumeBuilderImport(input: {
   } catch (error) {
     if (isMissingResumeBuilderImportsTableError(error)) {
       return createFallbackResumeBuilderImport({
+        ownerKey,
         documentId: input.documentId,
         fileName: input.fileName,
         fileUrl: input.fileUrl,
@@ -132,8 +133,9 @@ export async function createResumeBuilderImport(input: {
 
 export async function parseResumeBuilderImport(
   importId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const importRecord = await getResumeBuilderImportById(importId, ownerKey);
 
   if (!importRecord) {
@@ -172,6 +174,7 @@ export async function parseResumeBuilderImport(
       if (isMissingResumeBuilderImportsTableError(error)) {
         const updated = updateFallbackResumeBuilderImport({
           importId,
+          ownerKey,
           status: "parsed",
           parsedJson: parsed.result,
           errorMessage: null,
@@ -213,6 +216,7 @@ export async function parseResumeBuilderImport(
       ) {
         updateFallbackResumeBuilderImport({
           importId,
+          ownerKey,
           status: "failed",
           errorMessage: message,
         });
@@ -227,8 +231,9 @@ export async function parseResumeBuilderImport(
 
 export async function getResumeBuilderImportById(
   id: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -247,7 +252,7 @@ export async function getResumeBuilderImportById(
     return row ? mapImport(row) : null;
   } catch (error) {
     if (isMissingResumeBuilderImportsTableError(error)) {
-      return getFallbackResumeBuilderImport(id);
+      return getFallbackResumeBuilderImport(id, ownerKey);
     }
 
     throw error;
@@ -256,8 +261,9 @@ export async function getResumeBuilderImportById(
 
 export async function applyResumeBuilderImport(
   importId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const importRecord = await getResumeBuilderImportById(importId, ownerKey);
 
   if (!importRecord?.documentId || !importRecord.parsedJson) {
@@ -284,7 +290,7 @@ export async function applyResumeBuilderImport(
       .where(eq(resumeBuilderImports.id, importId));
   } catch (error) {
     if (isMissingResumeBuilderImportsTableError(error)) {
-      markFallbackResumeBuilderImportApplied(importId);
+      markFallbackResumeBuilderImportApplied(importId, ownerKey);
     } else {
       throw error;
     }
@@ -301,7 +307,7 @@ export async function applyParsedResumeBuilderImport(input: {
   parsedJson: ResumeBuilderData;
   ownerKey?: string;
 }) {
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const ownerKey = await resolveOwnerKey(input.ownerKey);
 
   return saveResumeBuilderDraft({
     documentId: input.documentId,

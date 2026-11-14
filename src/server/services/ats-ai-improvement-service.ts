@@ -6,8 +6,7 @@ import { createAiOutput, getAiOutputByHash } from "@/server/services/ai-output-s
 import { getCurrentAtsCheckForResume, runAtsCheckForResume } from "@/server/services/ats-check-service";
 import { generateResumeAtsImprovements } from "@/server/services/openai-service";
 import { ensureResumeExtractedText, getResumeById } from "@/server/services/resume-service";
-
-const DEFAULT_OWNER_KEY = "default";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
 function buildInputHash(input: {
   resumeId: string;
@@ -32,8 +31,9 @@ function buildInputHash(input: {
 
 export async function getResumeAtsImprovements(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const resume = await getResumeById(resumeId, ownerKey);
 
   if (!resume) {

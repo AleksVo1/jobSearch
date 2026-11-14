@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 
 import { resumeBuilderExportRecordSchema } from "@/features/resume-builder/schemas";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { resumeBuilderExports } from "@/lib/db/schema";
 import {
   createFallbackResumeBuilderExport,
@@ -12,7 +13,6 @@ import { renderResumeBuilderPdfBuffer } from "@/server/services/resume-builder-p
 import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
 import { uploadResumeBuilderPdf } from "@/server/storage/blob-resume-builder-storage";
 
-const DEFAULT_OWNER_KEY = "default";
 const PDF_RENDER_VERSION = "6";
 
 function getErrorChain(error: unknown) {
@@ -79,7 +79,7 @@ export async function exportResumeBuilderPdf(input: {
   documentId: string;
   ownerKey?: string;
 }) {
-  const ownerKey = input.ownerKey ?? DEFAULT_OWNER_KEY;
+  const ownerKey = await resolveOwnerKey(input.ownerKey);
   const document = await getResumeBuilderDocumentById(input.documentId, ownerKey);
 
   if (!document?.activeVersion) {

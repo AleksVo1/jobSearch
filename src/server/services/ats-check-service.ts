@@ -16,6 +16,7 @@ import {
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { atsChecks, resumes } from "@/lib/db/schema";
 import {
   buildAtsAnalysis,
@@ -27,7 +28,6 @@ import {
   getResumeById,
 } from "@/server/services/resume-service";
 
-const DEFAULT_OWNER_KEY = "default";
 const ATS_CHECK_VERSION = "v11";
 
 const MAJOR_SECTION_LINE_EXPRESSION =
@@ -760,8 +760,9 @@ async function saveAtsCheck(input: {
 
 export async function getLatestAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -784,8 +785,9 @@ export async function getLatestAtsCheckForResume(
 
 export async function getCurrentAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const resume = await getResumeById(resumeId, ownerKey);
 
   if (!resume) {
@@ -813,9 +815,10 @@ export async function getCurrentAtsCheckForResume(
 
 export async function runAtsCheckForResume(
   resumeId: string,
-  ownerKey = DEFAULT_OWNER_KEY,
+  ownerKey?: string,
   force = false
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const resume = await getResumeById(resumeId, ownerKey);
 
   if (!resume) {

@@ -3,8 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { applications, savedVacancies, vacancies } from "@/lib/db/schema";
 import { ensureApplicationHistorySchema, upsertTrackedApplication, type TrackedApplicationInput } from "@/server/services/application-history-service";
-
-const DEFAULT_OWNER_KEY = "default";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
 let applicationsSchemaReady: Promise<void> | undefined;
 export async function ensureApplicationsSchema() {
@@ -170,13 +169,15 @@ function buildFallbackApplication(
   };
 }
 
-export async function upsertApplication(input: TrackedApplicationInput, ownerKey = DEFAULT_OWNER_KEY) {
+export async function upsertApplication(input: TrackedApplicationInput, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   await ensureApplicationsSchema();
   await ensureApplicationHistorySchema();
   return getDb().transaction(tx => upsertTrackedApplication(tx, input, ownerKey));
 }
 
-export async function removeApplication(vacancyId: string, ownerKey = DEFAULT_OWNER_KEY) {
+export async function removeApplication(vacancyId: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   await ensureApplicationsSchema();
   await getDb().transaction(async tx => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerKey + ":" + vacancyId}, 0))`);
@@ -188,8 +189,9 @@ export async function removeApplication(vacancyId: string, ownerKey = DEFAULT_OW
 
 export async function getApplicationForVacancy(
   vacancyId: string,
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -254,7 +256,8 @@ export async function getApplicationForVacancy(
   }
 }
 
-export async function listAppliedVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listAppliedVacancyIds(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -303,8 +306,9 @@ export async function listAppliedVacancyIds(ownerKey = DEFAULT_OWNER_KEY) {
 
 export async function listApplicationsByVacancyIds(
   vacancyIds: string[],
-  ownerKey = DEFAULT_OWNER_KEY
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   if (vacancyIds.length === 0) {
     return new Map<string, ApplicationRecord>();
   }
@@ -372,7 +376,8 @@ export async function listApplicationsByVacancyIds(
   }
 }
 
-export async function listApplications(ownerKey = DEFAULT_OWNER_KEY) {
+export async function listApplications(ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {

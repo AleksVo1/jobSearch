@@ -4,8 +4,8 @@ import { z } from "zod";
 import { caseInputSchema, caseUpdateInputSchema, type HrCaseInput, type HrCaseUpdateInput, type HrUserCase } from "@/features/hr-agent/cases";
 import { getDb } from "@/lib/db";
 import { hrUserCases } from "@/lib/db/schema";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 
-const OWNER_KEY = "default";
 let schemaReady: Promise<void> | undefined;
 
 async function ensureCaseSchema() {
@@ -42,37 +42,42 @@ function rowFields(row: typeof hrUserCases.$inferSelect) {
 }
 
 export async function listHrUserCases(): Promise<HrUserCase[]> {
+  const ownerKey = await resolveOwnerKey();
   await ensureCaseSchema();
-  const rows = await getDb().select().from(hrUserCases).where(eq(hrUserCases.ownerKey, OWNER_KEY)).orderBy(desc(hrUserCases.updatedAt), desc(hrUserCases.id)).limit(200);
+  const rows = await getDb().select().from(hrUserCases).where(eq(hrUserCases.ownerKey, ownerKey)).orderBy(desc(hrUserCases.updatedAt), desc(hrUserCases.id)).limit(200);
   return rows.map(mapCase);
 }
 
 export async function getHrUserCase(id: string): Promise<HrUserCase | null> {
+  const ownerKey = await resolveOwnerKey();
   const validId = z.string().uuid().parse(id);
   await ensureCaseSchema();
-  const [row] = await getDb().select().from(hrUserCases).where(and(eq(hrUserCases.ownerKey, OWNER_KEY), eq(hrUserCases.id, validId))).limit(1);
+  const [row] = await getDb().select().from(hrUserCases).where(and(eq(hrUserCases.ownerKey, ownerKey), eq(hrUserCases.id, validId))).limit(1);
   return row ? mapCase(row) : null;
 }
 
 export async function createHrUserCase(input: HrCaseInput): Promise<HrUserCase> {
+  const ownerKey = await resolveOwnerKey();
   const valid = caseInputSchema.parse(input);
   await ensureCaseSchema();
-  const [row] = await getDb().insert(hrUserCases).values({ ...valid, ownerKey: OWNER_KEY }).returning();
+  const [row] = await getDb().insert(hrUserCases).values({ ...valid, ownerKey }).returning();
   if (!row) throw new Error("HR_CASE_SAVE_FAILED");
   return mapCase(row);
 }
 
 export async function updateHrUserCase(id: string, input: HrCaseUpdateInput): Promise<HrUserCase | null> {
+  const ownerKey = await resolveOwnerKey();
   const validId = z.string().uuid().parse(id);
   const valid = caseUpdateInputSchema.parse(input);
   await ensureCaseSchema();
-  const [row] = await getDb().update(hrUserCases).set({ ...valid, updatedAt: new Date() }).where(and(eq(hrUserCases.ownerKey, OWNER_KEY), eq(hrUserCases.id, validId))).returning();
+  const [row] = await getDb().update(hrUserCases).set({ ...valid, updatedAt: new Date() }).where(and(eq(hrUserCases.ownerKey, ownerKey), eq(hrUserCases.id, validId))).returning();
   return row ? mapCase(row) : null;
 }
 
 export async function deleteHrUserCase(id: string): Promise<boolean> {
+  const ownerKey = await resolveOwnerKey();
   const validId = z.string().uuid().parse(id);
   await ensureCaseSchema();
-  const rows = await getDb().delete(hrUserCases).where(and(eq(hrUserCases.ownerKey, OWNER_KEY), eq(hrUserCases.id, validId))).returning({ id: hrUserCases.id });
+  const rows = await getDb().delete(hrUserCases).where(and(eq(hrUserCases.ownerKey, ownerKey), eq(hrUserCases.id, validId))).returning({ id: hrUserCases.id });
   return rows.length > 0;
 }
