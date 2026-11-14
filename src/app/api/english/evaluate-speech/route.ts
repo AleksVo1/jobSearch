@@ -1,0 +1,66 @@
+import { NextResponse } from "next/server";
+
+import { getCurrentIdentity } from "@/lib/auth/identity";
+import { evaluateSpeakingAudio, SpeakingEvaluationError } from "@/server/services/speaking-evaluation-service";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+const ALLOWED_AUDIO_TYPES = new Set([
+  "audio/webm",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/ogg",
+]);
+
+function jsonError(code: string, error: string, status: number) {
+  return NextResponse.json({ code, error }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: Request) {
+  const identity = await getCurrentIdentity();
+  if (!identity.authenticated) {
+    return jsonError("auth_required", "Увійдіть у профіль, щоб аналізувати голосові відповіді.", 401);
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_AUDIO_BYTES + 16_384) {
+    return jsonError("audio_too_large", "Аудіофайл має бути меншим за 4 МБ.", 413);
+  }
+
+  const formData = await request.formData().catch(() => null);
+  const audio = formData?.get("audio");
+  const roleId = formData?.get("roleId");
+  const questionIndex = Number(formData?.get("questionIndex"));
+  if (!(audio instanceof File) || typeof roleId !== "string" || !Number.isInteger(questionIndex)) {
+    return jsonError("invalid_input", "Аудіо або сценарій відсутні.", 400);
+  }
+  if (audio.size < 512) return jsonError("empty_audio", "Запис порожній. Спробуйте ще раз.", 422);
+  if (audio.size > MAX_AUDIO_BYTES) return jsonError("audio_too_large", "Аудіофайл має бути меншим за 4 МБ.", 413);
+  const mimeType = audio.type.split(";")[0].toLowerCase();
+  if (!ALLOWED_AUDIO_TYPES.has(mimeType)) {
+    return jsonError("unsupported_audio", "Підтримуються WebM, MP4, MP3, WAV та OGG.", 415);
+  }
+
+  try {
+    const result = await evaluateSpeakingAudio({
+      bytes: new Uint8Array(await audio.arrayBuffer()),
+      fileName: audio.name || `speaking.${mimeType.split("/")[1] || "webm"}`,
+      mimeType,
+      roleId,
+      questionIndex,
+    });
+    return NextResponse.json({ result }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    if (error instanceof SpeakingEvaluationError) {
+      return jsonError(error.code, error.message, error.code === "invalid_scenario" ? 400 : 422);
+    }
+    console.error("Speaking evaluation failed", error);
+    return jsonError("evaluation_failed", "Не вдалося проаналізувати запис. Спробуйте ще раз пізніше.", 502);
+  }
+}

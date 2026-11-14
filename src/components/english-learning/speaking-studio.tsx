@@ -8,6 +8,7 @@ import {
   CircleStopIcon,
   HeadphonesIcon,
   LightbulbIcon,
+  LoaderCircleIcon,
   Mic2Icon,
   PauseIcon,
   PlayIcon,
@@ -26,6 +27,7 @@ import {
   SPEAKING_STALL_THRESHOLD_MS,
   speakingRoles,
 } from "@/features/english-learning/speaking";
+import type { SpeakingEvaluationResult } from "@/features/english-learning/schemas";
 import { cn } from "@/lib/utils";
 
 type RecorderState = "idle" | "requesting" | "recording" | "paused" | "review";
@@ -61,6 +63,16 @@ const ui = {
     denied: "Не вдалося отримати доступ до мікрофона. Дозвольте доступ у налаштуваннях браузера або завантажте аудіо.",
     empty: "Запис не містить аудіоданих. Спробуйте ще раз.",
     nextStep: "Транскрипція та AI-звіт будуть підключені наступним кроком.",
+    analyze: "Проаналізувати відповідь",
+    analyzing: "Транскрибую та оцінюю…",
+    report: "Звіт Speaking",
+    transcript: "Транскрипт",
+    metrics: "Метрики мовлення",
+    corrections: "Точкові виправлення",
+    vocabulary: "Vocabulary Booster",
+    original: "Ваша фраза",
+    grammarFix: "Grammar fix",
+    seniorUpgrade: "Natural / Senior phrasing",
   },
   en: {
     eyebrow: "Speaking Studio · stage 2",
@@ -92,6 +104,16 @@ const ui = {
     denied: "Microphone access failed. Allow it in browser settings or upload an audio file.",
     empty: "The recording contains no audio. Please try again.",
     nextStep: "Transcription and the AI report will be connected in the next step.",
+    analyze: "Analyze answer",
+    analyzing: "Transcribing and evaluating…",
+    report: "Speaking report",
+    transcript: "Transcript",
+    metrics: "Speech metrics",
+    corrections: "Focused corrections",
+    vocabulary: "Vocabulary Booster",
+    original: "Your phrase",
+    grammarFix: "Grammar fix",
+    seniorUpgrade: "Natural / Senior phrasing",
   },
 } as const;
 
@@ -114,7 +136,10 @@ export function SpeakingStudio() {
   const [volume, setVolume] = useState(0);
   const [showStallHints, setShowStallHints] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [report, setReport] = useState<SpeakingEvaluationResult | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -145,9 +170,11 @@ export function SpeakingStudio() {
   const clearRecording = useCallback(() => {
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudioUrl(null);
+    setAudioBlob(null);
     setElapsedSeconds(0);
     setShowStallHints(false);
     setError(null);
+    setReport(null);
     chunksRef.current = [];
   }, [audioUrl]);
 
@@ -230,6 +257,7 @@ export function SpeakingStudio() {
           return;
         }
         setAudioUrl(URL.createObjectURL(blob));
+        setAudioBlob(blob);
         setState("review");
       };
       recorder.start(250);
@@ -289,7 +317,30 @@ export function SpeakingStudio() {
     if (!file || !file.type.startsWith("audio/")) return;
     clearRecording();
     setAudioUrl(URL.createObjectURL(file));
+    setAudioBlob(file);
     setState("review");
+  }
+
+  async function analyzeRecording() {
+    if (!audioBlob || analyzing) return;
+    setAnalyzing(true);
+    setError(null);
+    setReport(null);
+    try {
+      const formData = new FormData();
+      const extension = audioBlob.type.includes("mp4") ? "mp4" : audioBlob.type.includes("mpeg") ? "mp3" : audioBlob.type.includes("wav") ? "wav" : audioBlob.type.includes("ogg") ? "ogg" : "webm";
+      formData.set("audio", audioBlob, `speaking.${extension}`);
+      formData.set("roleId", role.id);
+      formData.set("questionIndex", String(questionIndex));
+      const response = await fetch("/api/english/evaluate-speech", { method: "POST", body: formData });
+      const payload = await response.json() as { result?: SpeakingEvaluationResult; error?: string };
+      if (!response.ok || !payload.result) throw new Error(payload.error || "Speaking evaluation failed.");
+      setReport(payload.result);
+    } catch (analysisError) {
+      setError(analysisError instanceof Error ? analysisError.message : "Speaking evaluation failed.");
+    } finally {
+      setAnalyzing(false);
+    }
   }
 
   const bars = Array.from({ length: 18 }, (_, index) => {
@@ -378,17 +429,69 @@ export function SpeakingStudio() {
                 {state === "requesting" ? <Button disabled><Mic2Icon />{text.requesting}</Button> : null}
                 {state === "recording" ? <><Button variant="outline" onClick={pauseRecording}><PauseIcon />{text.pause}</Button><Button variant="destructive" onClick={stopRecording}><CircleStopIcon />{text.stop}</Button></> : null}
                 {state === "paused" ? <><Button onClick={resumeRecording}><PlayIcon />{text.resume}</Button><Button variant="destructive" onClick={stopRecording}><CircleStopIcon />{text.stop}</Button></> : null}
-                {state === "review" ? <Button variant="outline" onClick={retryRecording}><RotateCcwIcon />{text.retry}</Button> : null}
+                {state === "review" ? <><Button onClick={() => void analyzeRecording()} disabled={!audioBlob || analyzing}>{analyzing ? <LoaderCircleIcon className="animate-spin" /> : <HeadphonesIcon />}{analyzing ? text.analyzing : text.analyze}</Button><Button variant="outline" onClick={retryRecording} disabled={analyzing}><RotateCcwIcon />{text.retry}</Button></> : null}
                 {state === "idle" || state === "review" ? <Button variant="ghost" onClick={() => fileInputRef.current?.click()}><UploadIcon />{text.upload}</Button> : null}
                 <input ref={fileInputRef} type="file" accept="audio/*" className="sr-only" onChange={(event) => loadAudioFile(event.target.files?.[0])} />
               </div>
 
               <div className="flex items-start gap-2 text-xs leading-5 text-slate-500"><CheckCircle2Icon className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />{text.privacy}</div>
-              <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600"><HeadphonesIcon className="mt-0.5 size-3.5 shrink-0" /><span>{text.uploadHint} {text.nextStep}</span></div>
+              <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600"><HeadphonesIcon className="mt-0.5 size-3.5 shrink-0" /><span>{text.uploadHint}</span></div>
             </CardContent>
           </Card>
+
+          {report ? <SpeakingReport report={report} text={text} /> : null}
         </div>
       </section>
     </div>
   );
+}
+
+function SpeakingReport({ report, text }: { report: SpeakingEvaluationResult; text: (typeof ui)["uk"] | (typeof ui)["en"] }) {
+  const scoreCards = [
+    ["Grammar", report.scores.grammar],
+    ["Fluency", report.scores.fluency],
+    ["Vocabulary", report.scores.vocabulary],
+    ["Relevance", report.scores.relevance],
+  ] as const;
+
+  return (
+    <section className="grid gap-4" aria-labelledby="speaking-report-title">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
+        <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-700">{text.report}</p><h3 id="speaking-report-title" className="mt-1 text-2xl font-medium text-slate-950">CEFR {report.overallCefr}</h3></div>
+        <p className="max-w-2xl text-sm leading-6 text-slate-600">{report.summaryUk}</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {scoreCards.map(([label, score]) => <Card key={label} size="sm"><CardContent className="p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-semibold text-slate-950">{score}<span className="text-sm font-normal text-slate-400">/100</span></p><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-cyan-600" style={{ width: `${score}%` }} /></div></CardContent></Card>)}
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">{text.metrics}</CardTitle></CardHeader>
+        <CardContent className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+          <Metric label="WPM" value={report.metrics.wordsPerMinute} />
+          <Metric label="Words" value={report.metrics.wordCount} />
+          <Metric label="Seconds" value={Math.round(report.metrics.durationSeconds)} />
+          <Metric label="Pauses >1.5s" value={report.metrics.pauseCount} />
+          <Metric label="Filler words" value={report.metrics.fillerWordCount} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">{text.transcript}</CardTitle></CardHeader>
+        <CardContent><p className="whitespace-pre-wrap text-sm leading-7 text-slate-700">{report.transcript}</p></CardContent>
+      </Card>
+
+      {report.sentenceComparisons.length ? <Card><CardHeader><CardTitle className="text-base">{text.corrections}</CardTitle></CardHeader><CardContent className="grid gap-3">{report.sentenceComparisons.map((item, index) => <div key={`${item.original}-${index}`} className="grid gap-2 rounded-xl border border-slate-200 p-4"><Comparison label={text.original} value={item.original} tone="slate" /><Comparison label={text.grammarFix} value={item.grammarFix} tone="amber" /><Comparison label={text.seniorUpgrade} value={item.seniorUpgrade} tone="emerald" /><p className="text-xs leading-5 text-slate-500">{item.ruleUk}</p></div>)}</CardContent></Card> : null}
+
+      {report.vocabularyBooster.length ? <Card><CardHeader><CardTitle className="text-base">{text.vocabulary}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-2">{report.vocabularyBooster.map((item) => <div key={`${item.basic}-${item.upgrade}`} className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500"><span className="line-through">{item.basic}</span> → <span className="font-semibold text-cyan-800">{item.upgrade}</span></p><p className="mt-2 text-sm leading-6 text-slate-700">{item.example}</p></div>)}</CardContent></Card> : null}
+    </section>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-lg font-semibold tabular-nums text-slate-950">{value}</p></div>;
+}
+
+function Comparison({ label, value, tone }: { label: string; value: string; tone: "slate" | "amber" | "emerald" }) {
+  return <div className={cn("rounded-lg px-3 py-2.5", tone === "slate" ? "bg-slate-50" : tone === "amber" ? "bg-amber-50" : "bg-emerald-50")}><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</p><p className="mt-1 text-sm leading-6 text-slate-800">{value}</p></div>;
 }

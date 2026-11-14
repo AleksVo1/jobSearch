@@ -1,5 +1,5 @@
 import { buildCoverLetterSources, coverLetterInstructions, groundedCoverLetterSchema, validateCoverLetterGrounding, validateCoverLetterPresentation } from "@/features/ai/cover-letter-grounding";
-import OpenAI, { APIError } from "openai";
+import OpenAI, { APIError, toFile } from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 
 import { DEFAULT_OPENAI_MODEL, getAiEnv } from "@/env";
@@ -38,6 +38,10 @@ import {
   qaAiAnswerEvaluationSchema,
   qaInterviewDistractorsSchema,
 } from "@/features/qa-knowledge-base/schemas";
+import {
+  type SpeakingAiEvaluation,
+  speakingAiEvaluationSchema,
+} from "@/features/english-learning/schemas";
 
 let client: OpenAI | null = null;
 
@@ -94,6 +98,73 @@ function getClient() {
   }
 
   return client;
+}
+
+export async function transcribeSpeakingAudio(input: {
+  bytes: Uint8Array;
+  fileName: string;
+  mimeType: string;
+}) {
+  const file = await toFile(input.bytes, input.fileName, { type: input.mimeType });
+  const transcription = await getClient().audio.transcriptions.create({
+    file,
+    model: "whisper-1",
+    language: "en",
+    response_format: "verbose_json",
+    timestamp_granularities: ["word"],
+    temperature: 0,
+    prompt: "Transcribe the English answer exactly as spoken. Preserve filler words, repetitions, incomplete phrases, and grammar mistakes. Do not rewrite or correct the speaker.",
+  });
+
+  return {
+    text: transcription.text.trim(),
+    durationSeconds: transcription.duration,
+    words: transcription.words ?? [],
+  };
+}
+
+export async function evaluateSpeakingTranscript(input: {
+  transcript: string;
+  question: string;
+  role: string;
+  grammarTarget: string;
+  metrics: {
+    durationSeconds: number;
+    wordCount: number;
+    wordsPerMinute: number;
+    pauseCount: number;
+    fillerWordCount: number;
+    fluencyScore: number;
+  };
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You are a strict CEFR speaking examiner for Ukrainian IT professionals.",
+          "Evaluate only the supplied transcript and prepared speech metrics.",
+          "Do not claim to assess pronunciation, accent, confidence, tone, or audio quality.",
+          "Do not invent words the speaker did not say.",
+          "Score grammar, vocabulary, and answer relevance from 0 to 100.",
+          "The backend calculates fluency; do not rescore it.",
+          "Keep Ukrainian feedback concise, specific, supportive, and evidence-based.",
+          "For sentence comparisons, quote a real fragment from the transcript as original.",
+          "grammarFix must preserve the speaker's meaning and only correct the language.",
+          "seniorUpgrade should sound natural in an international technical interview without inventing experience or outcomes.",
+          "If the transcript is already correct, return an empty sentenceComparisons array.",
+          "Use the target grammar as a coaching goal, but do not penalize it unless the task clearly required it.",
+        ].join("\n"),
+      },
+      { role: "user", content: JSON.stringify(input) },
+    ],
+    responseFormat: zodResponseFormat(speakingAiEvaluationSchema, "speaking_evaluation"),
+  });
+  const message = completion.choices[0]?.message;
+  if (!message?.parsed) throw new Error("OpenAI did not return a structured speaking evaluation.");
+  return { result: message.parsed as SpeakingAiEvaluation, model: completion.model };
 }
 
 export async function generateResumeMatch(input: {
