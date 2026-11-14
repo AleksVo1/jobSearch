@@ -113,6 +113,13 @@
       "when": 1794632400000,
       "tag": "0015_owner_data_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794643200000,
+      "tag": "0016_english_speaking_sessions",
+      "breakpoints": true
     }
   ]
 }

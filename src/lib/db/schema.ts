@@ -935,6 +935,37 @@ export const englishMistakeBank = pgTable(
   ]
 );
 
+export const englishSpeakingSessions = pgTable(
+  "english_speaking_sessions",
+  {
+    id: uuid("id").primaryKey(),
+    ownerKey: text("owner_key").notNull(),
+    roleId: text("role_id").notNull(),
+    questionIndex: integer("question_index").notNull(),
+    question: text("question").notNull(),
+    grammarTarget: text("grammar_target").notNull(),
+    transcript: text("transcript").notNull(),
+    overallCefr: text("overall_cefr").notNull(),
+    grammarScore: integer("grammar_score").notNull(),
+    fluencyScore: integer("fluency_score").notNull(),
+    vocabularyScore: integer("vocabulary_score").notNull(),
+    relevanceScore: integer("relevance_score").notNull(),
+    metrics: jsonb("metrics").notNull(),
+    feedback: jsonb("feedback").notNull(),
+    model: text("model").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("english_speaking_sessions_owner_created_idx").on(table.ownerKey, table.createdAt),
+    index("english_speaking_sessions_owner_role_idx").on(table.ownerKey, table.roleId, table.createdAt),
+    check("english_speaking_sessions_question_index_check", sql`${table.questionIndex} >= 0`),
+    check("english_speaking_sessions_grammar_score_check", sql`${table.grammarScore} >= 0 AND ${table.grammarScore} <= 100`),
+    check("english_speaking_sessions_fluency_score_check", sql`${table.fluencyScore} >= 0 AND ${table.fluencyScore} <= 100`),
+    check("english_speaking_sessions_vocabulary_score_check", sql`${table.vocabularyScore} >= 0 AND ${table.vocabularyScore} <= 100`),
+    check("english_speaking_sessions_relevance_score_check", sql`${table.relevanceScore} >= 0 AND ${table.relevanceScore} <= 100`),
+  ]
+);
+
 export const ownerDataClaims = pgTable(
   "owner_data_claims",
   {

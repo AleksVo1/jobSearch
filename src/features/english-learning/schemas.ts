@@ -65,9 +65,20 @@ export const speakingEvaluationResultSchema = z.object({
   vocabularyBooster: speakingAiEvaluationSchema.shape.vocabularyBooster,
 });
 
+export const speakingSessionSummarySchema = z.object({
+  id: z.string().uuid(),
+  roleId: z.string(),
+  question: z.string(),
+  overallCefr: speakingCefrSchema,
+  scores: speakingEvaluationResultSchema.shape.scores,
+  metrics: speakingEvaluationResultSchema.shape.metrics,
+  createdAt: z.string().datetime(),
+});
+
 export type EnglishAttemptInput = z.infer<typeof englishAttemptSchema>;
 export type EnglishProgressImportInput = z.infer<
   typeof englishProgressImportSchema
 >;
 export type SpeakingAiEvaluation = z.infer<typeof speakingAiEvaluationSchema>;
 export type SpeakingEvaluationResult = z.infer<typeof speakingEvaluationResultSchema>;
+export type SpeakingSessionSummary = z.infer<typeof speakingSessionSummarySchema>;

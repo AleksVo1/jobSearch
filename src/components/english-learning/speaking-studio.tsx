@@ -27,7 +27,7 @@ import {
   SPEAKING_STALL_THRESHOLD_MS,
   speakingRoles,
 } from "@/features/english-learning/speaking";
-import type { SpeakingEvaluationResult } from "@/features/english-learning/schemas";
+import type { SpeakingEvaluationResult, SpeakingSessionSummary } from "@/features/english-learning/schemas";
 import { cn } from "@/lib/utils";
 
 type RecorderState = "idle" | "requesting" | "recording" | "paused" | "review";
@@ -73,6 +73,7 @@ const ui = {
     original: "Ваша фраза",
     grammarFix: "Grammar fix",
     seniorUpgrade: "Natural / Senior phrasing",
+    history: "Останні Speaking-сесії",
   },
   en: {
     eyebrow: "Speaking Studio · stage 2",
@@ -114,6 +115,7 @@ const ui = {
     original: "Your phrase",
     grammarFix: "Grammar fix",
     seniorUpgrade: "Natural / Senior phrasing",
+    history: "Recent speaking sessions",
   },
 } as const;
 
@@ -140,6 +142,7 @@ export function SpeakingStudio() {
   const [error, setError] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState<SpeakingEvaluationResult | null>(null);
+  const [recentSessions, setRecentSessions] = useState<SpeakingSessionSummary[]>([]);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -152,6 +155,17 @@ export function SpeakingStudio() {
 
   const role = useMemo(() => speakingRoles.find((item) => item.id === roleId) ?? speakingRoles[0], [roleId]);
   const statusText = text[state];
+
+  const loadRecentSessions = useCallback(async () => {
+    try {
+      const response = await fetch("/api/english/speaking-sessions", { cache: "no-store" });
+      if (!response.ok) return;
+      const payload = await response.json() as { sessions?: SpeakingSessionSummary[] };
+      setRecentSessions(payload.sessions ?? []);
+    } catch {
+      // History is supplementary and must not block the recorder.
+    }
+  }, []);
 
   const stopMeter = useCallback(() => {
     if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
@@ -186,6 +200,11 @@ export function SpeakingStudio() {
     releaseStream();
     if (audioUrl) URL.revokeObjectURL(audioUrl);
   }, [audioUrl, releaseStream]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => void loadRecentSessions(), 0);
+    return () => window.clearTimeout(timeout);
+  }, [loadRecentSessions]);
 
   useEffect(() => {
     if (state !== "recording") return;
@@ -333,9 +352,10 @@ export function SpeakingStudio() {
       formData.set("roleId", role.id);
       formData.set("questionIndex", String(questionIndex));
       const response = await fetch("/api/english/evaluate-speech", { method: "POST", body: formData });
-      const payload = await response.json() as { result?: SpeakingEvaluationResult; error?: string };
+      const payload = await response.json() as { result?: SpeakingEvaluationResult; saved?: boolean; error?: string };
       if (!response.ok || !payload.result) throw new Error(payload.error || "Speaking evaluation failed.");
       setReport(payload.result);
+      if (payload.saved) void loadRecentSessions();
     } catch (analysisError) {
       setError(analysisError instanceof Error ? analysisError.message : "Speaking evaluation failed.");
     } finally {
@@ -440,10 +460,18 @@ export function SpeakingStudio() {
           </Card>
 
           {report ? <SpeakingReport report={report} text={text} /> : null}
+          {recentSessions.length ? <RecentSpeakingSessions sessions={recentSessions} title={text.history} /> : null}
         </div>
       </section>
     </div>
   );
+}
+
+function RecentSpeakingSessions({ sessions, title }: { sessions: SpeakingSessionSummary[]; title: string }) {
+  return <Card><CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader><CardContent className="grid gap-2">{sessions.map((session) => {
+    const average = Math.round((session.scores.grammar + session.scores.fluency + session.scores.vocabulary + session.scores.relevance) / 4);
+    return <div key={session.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-3"><div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-cyan-50 text-sm font-semibold text-cyan-900">{session.overallCefr}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-900">{session.question}</p><p className="mt-0.5 text-xs text-slate-500">{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(session.createdAt))}</p></div><span className="text-sm font-semibold tabular-nums text-slate-700">{average}/100</span></div>;
+  })}</CardContent></Card>;
 }
 
 function SpeakingReport({ report, text }: { report: SpeakingEvaluationResult; text: (typeof ui)["uk"] | (typeof ui)["en"] }) {
