@@ -11,12 +11,16 @@ import type {
   QaKnowledgeBaseStatus,
 } from "@/features/qa-knowledge-base/types";
 import { getDb } from "@/lib/db";
-import { resolveOwnerKey } from "@/lib/auth/identity";
 import { qaAiRuns, qaAnswers, qaQuestions } from "@/lib/db/schema";
 import { generateQaKnowledgeBaseAnswer } from "@/server/services/openai-service";
 
 const QA_PROMPT_VERSION = "v4";
 const PROCESS_BATCH_SIZE = 20;
+const QA_SHARED_OWNER_KEY = "default";
+
+function getQaSharedOwnerKey() {
+  return QA_SHARED_OWNER_KEY;
+}
 
 type QaQuestionServiceRecord = {
   id: string;
@@ -170,7 +174,7 @@ export async function bulkCreateQaQuestions(input: {
   level: QaKnowledgeBaseLevel;
   ownerKey?: string;
 }) {
-  const ownerKey = await resolveOwnerKey(input.ownerKey);
+  const ownerKey = getQaSharedOwnerKey();
   const db = getDb();
   const parts = splitBulkQuestions(input.text);
 
@@ -249,7 +253,7 @@ export async function listQaQuestions(filters?: {
   level?: QaKnowledgeBaseLevel | "all";
   ownerKey?: string;
 }) {
-  const ownerKey = await resolveOwnerKey(filters?.ownerKey);
+  const ownerKey = getQaSharedOwnerKey();
   const db = getDb();
   const latestAiError = sql<string | null>`(
     select ${qaAiRuns.errorMessage}
@@ -336,7 +340,7 @@ export async function getQaQuestionById(
   id: string,
   ownerKey?: string
 ): Promise<QaQuestionServiceRecord | null> {
-  ownerKey = await resolveOwnerKey(ownerKey);
+  ownerKey = getQaSharedOwnerKey();
   const db = getDb();
   const latestAiError = sql<string | null>`(
     select ${qaAiRuns.errorMessage}
@@ -415,7 +419,7 @@ export async function updateQaQuestion(
   },
   ownerKey?: string
 ) {
-  ownerKey = await resolveOwnerKey(ownerKey);
+  ownerKey = getQaSharedOwnerKey();
   const current = await getQaQuestionById(id, ownerKey);
 
   if (!current) {
@@ -464,7 +468,7 @@ export async function updateQaQuestion(
 }
 
 export async function deleteQaQuestion(id: string, ownerKey?: string) {
-  ownerKey = await resolveOwnerKey(ownerKey);
+  ownerKey = getQaSharedOwnerKey();
   const db = getDb();
   await db
     .delete(qaQuestions)
@@ -588,7 +592,7 @@ export async function processQaQuestion(
   id: string,
   options?: { regenerate?: boolean; ownerKey?: string }
 ) {
-  const ownerKey = await resolveOwnerKey(options?.ownerKey);
+  const ownerKey = getQaSharedOwnerKey();
   const record = await getQaQuestionById(id, ownerKey);
 
   if (!record) {
@@ -665,7 +669,7 @@ export async function processQaQuestion(
 }
 
 export async function processNewQaQuestions(ownerKey?: string) {
-  ownerKey = await resolveOwnerKey(ownerKey);
+  ownerKey = getQaSharedOwnerKey();
   const db = getDb();
   const candidates = await db
     .select({ id: qaQuestions.id })

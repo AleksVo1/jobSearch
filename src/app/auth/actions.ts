@@ -16,6 +16,14 @@ function authError(message: string): never {
   redirect(`/auth?error=${encodeURIComponent(message)}`);
 }
 
+function authProviderError(error: { code?: string; message: string; status?: number }) {
+  if (error.code === "over_email_send_rate_limit" || error.status === 429) {
+    return "Ліміт листів Supabase вичерпано. Зачекайте приблизно годину або налаштуйте власний SMTP.";
+  }
+
+  return error.message;
+}
+
 function matchesSecret(value: string, expected: string) {
   const digest = (input: string) => createHash("sha256").update(input).digest();
   return timingSafeEqual(digest(value), digest(expected));
@@ -28,7 +36,7 @@ export async function signInAction(formData: FormData) {
   const email = field(formData, "email");
   const password = field(formData, "password");
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) authError(error.message);
+  if (error) authError(authProviderError(error));
   redirect("/dashboard");
 }
 
@@ -44,7 +52,7 @@ export async function signUpAction(formData: FormData) {
     password,
     options: appUrl ? { emailRedirectTo: `${appUrl}/auth/callback` } : undefined,
   });
-  if (error) authError(error.message);
+  if (error) authError(authProviderError(error));
   if (data.session) redirect("/auth/claim");
   redirect(`/auth?message=${encodeURIComponent("Перевірте email і підтвердьте реєстрацію.")}`);
 }
