@@ -59,9 +59,12 @@ const uiCopy = {
     markers: "Маркери",
     examples: "Приклади",
     mistake: "Типова помилка",
-    practice: "Smart Gap-Fill",
-    sentenceCombining: "Sentence Combining",
-    proofreader: "Context Proofreader",
+    mistakeHint: "Верхній рядок містить помилку, нижній — правильний варіант. Порівняйте слово або конструкцію, яку потрібно замінити.",
+    incorrect: "Неправильно",
+    correctLabel: "Правильно",
+    practice: "Заповнення пропусків",
+    sentenceCombining: "Об’єднання речень",
+    proofreader: "Виправлення помилки",
     exercise: "Вправа",
     of: "з",
     placeholder: "Введіть пропущену частину",
@@ -82,6 +85,8 @@ const uiCopy = {
     answer: "Правильна відповідь",
     completed: "Тему завершено",
     completedDescription: "Усі вправи теми виконано. Результат збережено.",
+    completedBadge: "Пройдено",
+    progressBadge: "Виконано",
   },
   en: {
     title: "Grammar Lab",
@@ -104,6 +109,9 @@ const uiCopy = {
     markers: "Markers",
     examples: "Examples",
     mistake: "Common mistake",
+    mistakeHint: "The top line contains the mistake; the line below shows the correct form. Compare the word or structure that changed.",
+    incorrect: "Incorrect",
+    correctLabel: "Correct",
     practice: "Smart Gap-Fill",
     sentenceCombining: "Sentence Combining",
     proofreader: "Context Proofreader",
@@ -127,6 +135,8 @@ const uiCopy = {
     answer: "Correct answer",
     completed: "Topic complete",
     completedDescription: "All topic exercises are complete. The result is saved.",
+    completedBadge: "Complete",
+    progressBadge: "Completed",
   },
 } as const;
 
@@ -136,6 +146,13 @@ type SyncState = "local" | "saving" | "synced";
 
 type ProgressPayload = {
   completedExerciseIds: string[];
+};
+
+type TopicProgress = ProgressPayload & {
+  topicId: string;
+  status: "not_started" | "in_progress" | "completed";
+  completedCount: number;
+  totalExerciseCount: number;
 };
 
 export function GrammarLab({
@@ -160,6 +177,7 @@ export function GrammarLab({
   const [syncState, setSyncState] = useState<SyncState>("saving");
   const [levelFilter, setLevelFilter] = useState<"all" | GrammarLevel>("all");
   const [careerOnly, setCareerOnly] = useState(true);
+  const [catalogProgress, setCatalogProgress] = useState<Record<string, TopicProgress>>({});
   const loadGeneration = useRef(0);
 
   const topic = grammarTopics.find((item) => item.id === activeTopicId) ?? grammarTopics[0];
@@ -264,6 +282,28 @@ export function GrammarLab({
       window.clearTimeout(timeoutId);
     };
   }, [storageKey, topic.id, validExerciseIds]);
+
+  useEffect(() => {
+    if (practiceOnly) return;
+
+    const controller = new AbortController();
+    void fetch("/api/english-learning/progress?overview=1", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Progress overview unavailable.");
+        const payload = (await response.json()) as { progress: TopicProgress[] };
+        setCatalogProgress(
+          Object.fromEntries(payload.progress.map((progress) => [progress.topicId, progress]))
+        );
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      });
+
+    return () => controller.abort();
+  }, [practiceOnly]);
 
   function saveCompleted(next: Set<string>) {
     setCompleted(next);
@@ -417,9 +457,15 @@ export function GrammarLab({
                         {context === "interview" ? text.interviewContext : context === "it" ? text.itContext : text.generalContext}
                       </Badge>
                     ))}
-                    <Badge variant="outline" className="rounded-full text-xs">
-                      {getGrammarExercisesForTopic(catalogTopic.id).length} {text.exerciseBank}
-                    </Badge>
+                    {catalogProgress[catalogTopic.id]?.status === "completed" ? (
+                      <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                        <CheckCircle2Icon className="mr-1 size-3.5" />{text.completedBadge}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="rounded-full text-xs">
+                        {text.progressBadge} {catalogProgress[catalogTopic.id]?.completedCount ?? 0}/{getGrammarExercisesForTopic(catalogTopic.id).length}
+                      </Badge>
+                    )}
                   </div>
                   {catalogTopic.status === "available" ? (
                     <Link
@@ -480,13 +526,13 @@ export function GrammarLab({
               <div><p className="font-semibold text-slate-900">{text.formula}</p><code className="mt-1 block rounded-xl bg-slate-950 px-3 py-2 text-emerald-200">{topic.formula}</code></div>
               <div><p className="font-semibold text-slate-900">{text.markers}</p><div className="mt-2 flex flex-wrap gap-1.5">{topic.markers.map((marker) => <Badge key={marker} variant="outline" className="rounded-full">{marker}</Badge>)}</div></div>
               <div><p className="font-semibold text-slate-900">{text.examples}</p><div className="mt-2 grid gap-2">{topic.examples.map((example) => <div key={example.correct} className="rounded-xl bg-emerald-50 p-3"><p className="font-medium text-emerald-950">{example.correct}</p>{language === "uk" ? <p className="mt-1 text-xs text-emerald-800">{example.translation}</p> : null}</div>)}</div></div>
-              <div><p className="font-semibold text-slate-900">{text.mistake}</p><div className="mt-2 rounded-xl bg-rose-50 p-3"><p className="text-rose-800">✕ {topic.commonMistake.incorrect}</p><p className="mt-1 text-emerald-800">✓ {topic.commonMistake.correct}</p></div></div>
+              <div><p className="font-semibold text-slate-900">{text.mistake}</p><p className="mt-1 text-xs leading-5 text-slate-500">{text.mistakeHint}</p><div className="mt-2 rounded-xl bg-rose-50 p-3"><p className="text-rose-800"><strong>{text.incorrect}:</strong> {topic.commonMistake.incorrect}</p><p className="mt-2 text-emerald-800"><strong>{text.correctLabel}:</strong> {topic.commonMistake.correct}</p></div></div>
             </CardContent>
           </Card>
         </div>
 
         <div className="grid min-w-0 gap-4">
-          <div className="grid gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm sm:grid-cols-3">
+          <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm">
             {(["gap_fill", "sentence_combining", "proofreader"] as const).map((mode) => (
               <button
                 key={mode}
@@ -495,7 +541,7 @@ export function GrammarLab({
                 aria-pressed={practiceMode === mode}
                 disabled={syncState === "saving"}
                 className={cn(
-                  "rounded-xl px-4 py-3 text-sm font-semibold transition",
+                  "shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition",
                   practiceMode === mode ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
                 )}
               >

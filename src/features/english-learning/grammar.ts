@@ -60,6 +60,16 @@ import {
   b2ArgumentationSentenceCombiningExercises,
   b2ArgumentationTopics,
 } from "@/features/english-learning/topics/b2-argumentation";
+import {
+  c1FormalPrecisionProofreaderExercises,
+  c1FormalPrecisionSentenceCombiningExercises,
+  c1FormalPrecisionTopics,
+} from "@/features/english-learning/topics/c1-formal-precision";
+import {
+  c1DiscourseProofreaderExercises,
+  c1DiscourseSentenceCombiningExercises,
+  c1DiscourseTopics,
+} from "@/features/english-learning/topics/c1-discourse";
 
 export type LocalizedText = Record<AppLanguage, string>;
 
@@ -398,6 +408,8 @@ export const grammarTopics: GrammarTopic[] = [
   ...b1PlusConditionalsModalsTopics,
   ...b2FormalReportingTopics,
   ...b2ArgumentationTopics,
+  ...c1FormalPrecisionTopics,
+  ...c1DiscourseTopics,
   ...advancedTopics,
 ];
 
@@ -745,6 +757,60 @@ export const grammarCatalogTopics: GrammarCatalogTopic[] = [
     status: "available",
   },
   {
+    id: "c1_formal_subjunctive",
+    level: "C1",
+    title: { en: "Formal subjunctive and recommendations", uk: "Формальний суб’юнктив і рекомендації" },
+    summary: { en: "Make formal requirements and recommendations precise without sounding abrupt.", uk: "Точно формулюйте формальні вимоги й рекомендації без різкості." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "c1_advanced_reporting",
+    level: "C1",
+    title: { en: "Advanced reporting structures", uk: "Просунуті конструкції для звітування" },
+    summary: { en: "Report beliefs, findings, and decisions with precise distance and certainty.", uk: "Передавайте погляди, висновки та рішення з точним ступенем дистанційованості й упевненості." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "c1_ellipsis_substitution",
+    level: "C1",
+    title: { en: "Ellipsis and substitution", uk: "Еліпсис і слова-замінники" },
+    summary: { en: "Avoid repetition while keeping dense professional communication unambiguous.", uk: "Уникайте повторів, зберігаючи насичене професійне повідомлення однозначним." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "c1_discourse_precision",
+    level: "C1",
+    title: { en: "Discourse precision and stance", uk: "Точність дискурсу та позиція автора" },
+    summary: { en: "Qualify claims, frame evidence, and guide a high-stakes argument carefully.", uk: "Обережно уточнюйте твердження, подавайте докази та ведіть аргументацію з високими ставками." },
+    careerFocused: true,
+    contexts: ["interview", "it", "general"],
+    status: "available",
+  },
+  {
+    id: "c1_fronting_focus",
+    level: "C1",
+    title: { en: "Fronting and focus", uk: "Винесення вперед і фокус" },
+    summary: { en: "Bring the key action, contrast, or reason to the foreground.", uk: "Виносьте ключову дію, контраст або причину на перший план." },
+    careerFocused: true,
+    contexts: ["interview", "it"],
+    status: "available",
+  },
+  {
+    id: "c1_complex_prepositions",
+    level: "C1",
+    title: { en: "Complex prepositions and fixed patterns", uk: "Складні прийменники та сталі конструкції" },
+    summary: { en: "Use precise formal relationships of cause, exception, reference, and condition.", uk: "Точно передавайте формальні зв’язки причини, винятку, посилання й умови." },
+    careerFocused: true,
+    contexts: ["interview", "it", "general"],
+    status: "available",
+  },
+  {
     id: "c1_inversion_emphasis",
     level: "C1",
     title: { en: "Inversion for emphasis", uk: "Інверсія для підсилення" },
@@ -912,6 +978,8 @@ export const sentenceCombiningExercises: GrammarSentenceCombiningExercise[] = [
   ...b1PlusConditionalsModalsSentenceCombiningExercises,
   ...b2FormalReportingSentenceCombiningExercises,
   ...b2ArgumentationSentenceCombiningExercises,
+  ...c1FormalPrecisionSentenceCombiningExercises,
+  ...c1DiscourseSentenceCombiningExercises,
   ...advancedSentenceCombiningExercises,
 ];
 
@@ -1073,6 +1141,8 @@ export const proofreaderExercises: GrammarProofreaderExercise[] = [
   ...b1PlusConditionalsModalsProofreaderExercises,
   ...b2FormalReportingProofreaderExercises,
   ...b2ArgumentationProofreaderExercises,
+  ...c1FormalPrecisionProofreaderExercises,
+  ...c1DiscourseProofreaderExercises,
   ...advancedProofreaderExercises,
 ];
 
@@ -1112,5 +1182,20 @@ export function evaluateGrammarAnswer(
 }
 
 export function normalizeGrammarAnswer(value: string) {
-  return value.trim().toLocaleLowerCase("en").replace(/[’]/g, "'").replace(/\s+/g, " ").replace(/[.!?]+$/, "");
+  return value
+    .normalize("NFKC")
+    .trim()
+    .toLocaleLowerCase("en")
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\bcan't\b/g, "cannot")
+    .replace(/\bwon't\b/g, "will not")
+    .replace(/\b(i|you|we|they)'ve\b/g, "$1 have")
+    .replace(/\b(i|you|we|they)'re\b/g, "$1 are")
+    .replace(/\b(i)'m\b/g, "$1 am")
+    .replace(/\b(\w+)n't\b/g, "$1 not")
+    .replace(/[‐‑‒–—-]/g, " ")
+    .replace(/[.,;:!?()[\]{}"']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }

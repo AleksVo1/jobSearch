@@ -8,6 +8,7 @@ import {
 import {
   EnglishLearningError,
   getEnglishProgress,
+  getEnglishProgressOverview,
   importEnglishProgress,
   resetEnglishProgress,
   saveEnglishAttempt,
@@ -80,6 +81,17 @@ function errorResponse(error: unknown) {
 }
 
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("overview") === "1") {
+    try {
+      return NextResponse.json(
+        { progress: await getEnglishProgressOverview() },
+        { headers: noStoreHeaders }
+      );
+    } catch (error) {
+      return errorResponse(error);
+    }
+  }
+
   const parsed = englishProgressQuerySchema.safeParse(
     Object.fromEntries(request.nextUrl.searchParams.entries())
   );

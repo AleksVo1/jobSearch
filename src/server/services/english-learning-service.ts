@@ -140,6 +140,18 @@ export async function getEnglishProgress(
   return serializeProgress(topicId, progress);
 }
 
+export async function getEnglishProgressOverview(ownerKey = DEFAULT_OWNER_KEY) {
+  const knownTopicIds = new Set(grammarTopics.map((topic) => topic.id));
+  const rows = await getDb()
+    .select()
+    .from(englishUserProgress)
+    .where(eq(englishUserProgress.ownerKey, ownerKey));
+
+  return rows
+    .filter((row) => knownTopicIds.has(row.topicId))
+    .map((row) => serializeProgress(row.topicId, row));
+}
+
 export async function saveEnglishAttempt(
   input: EnglishAttemptInput,
   ownerKey = DEFAULT_OWNER_KEY
