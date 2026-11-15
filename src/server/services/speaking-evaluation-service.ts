@@ -12,7 +12,7 @@ const MAX_DURATION_SECONDS = 180;
 const FILLER_PATTERN = /\b(?:um+|uh+|erm+|like|actually|basically)\b|\byou know\b/giu;
 
 export class SpeakingEvaluationError extends Error {
-  constructor(public readonly code: "too_short" | "too_long" | "invalid_scenario", message: string) {
+  constructor(public readonly code: "too_short" | "too_long" | "invalid_scenario" | "transcription_unavailable", message: string) {
     super(message);
     this.name = "SpeakingEvaluationError";
   }
@@ -60,6 +60,7 @@ export async function evaluateSpeakingAudio(input: {
   roleId: string;
   questionIndex: number;
   question?: string;
+  durationSeconds?: number;
 }) {
   const role = speakingRoles.find((item) => item.id === input.roleId);
   const question = input.question?.trim() || role?.questions[input.questionIndex];
@@ -67,11 +68,21 @@ export async function evaluateSpeakingAudio(input: {
     throw new SpeakingEvaluationError("invalid_scenario", "Speaking scenario is invalid.");
   }
 
-  const transcription = await transcribeSpeakingAudio({
-    bytes: input.bytes,
-    fileName: input.fileName,
-    mimeType: input.mimeType,
-  });
+  let transcription;
+  try {
+    transcription = await transcribeSpeakingAudio({
+      bytes: input.bytes,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      durationSeconds: input.durationSeconds,
+    });
+  } catch (error) {
+    console.error("Speaking transcription failed", error);
+    throw new SpeakingEvaluationError(
+      "transcription_unavailable",
+      "Сервіс транскрипції тимчасово недоступний. Спробуйте ще раз пізніше."
+    );
+  }
   const wordCount = countWords(transcription.text);
   if (wordCount < MIN_WORDS) {
     throw new SpeakingEvaluationError("too_short", "Запишіть щонайменше 5 англійських слів для надійного аналізу.");
@@ -80,7 +91,8 @@ export async function evaluateSpeakingAudio(input: {
     throw new SpeakingEvaluationError("too_long", "Запис має бути коротшим за 3 хвилини.");
   }
 
-  const durationSeconds = Math.max(1, transcription.durationSeconds);
+  const estimatedDurationSeconds = wordCount > 0 ? (wordCount / 130) * 60 : 1;
+  const durationSeconds = Math.max(1, transcription.durationSeconds || estimatedDurationSeconds);
   const wordsPerMinute = Math.round((wordCount / durationSeconds) * 60);
   const pauseCount = transcription.words.reduce((count, word, index, words) => {
     if (!index) return count;

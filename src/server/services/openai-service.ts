@@ -2,7 +2,11 @@ import { buildCoverLetterSources, coverLetterInstructions, groundedCoverLetterSc
 import OpenAI, { APIError, toFile } from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 
-import { DEFAULT_OPENAI_MODEL, getAiEnv } from "@/env";
+import {
+  DEFAULT_OPENAI_MODEL,
+  DEFAULT_OPENAI_TRANSCRIPTION_MODEL,
+  getAiEnv,
+} from "@/env";
 import { withPromptPolicy } from "@/features/ai/prompt-policy";
 import {
   type CoverLetterTranslationResult,
@@ -106,23 +110,62 @@ export async function transcribeSpeakingAudio(input: {
   bytes: Uint8Array;
   fileName: string;
   mimeType: string;
+  durationSeconds?: number;
 }) {
   const file = await toFile(input.bytes, input.fileName, { type: input.mimeType });
-  const transcription = await getClient().audio.transcriptions.create({
-    file,
-    model: "whisper-1",
-    language: "en",
-    response_format: "verbose_json",
-    timestamp_granularities: ["word"],
-    temperature: 0,
-    prompt: "Transcribe the English answer exactly as spoken. Preserve filler words, repetitions, incomplete phrases, and grammar mistakes. Do not rewrite or correct the speaker.",
-  });
+  const env = getAiEnv();
+  const modelCandidates = Array.from(new Set([
+    env.OPENAI_TRANSCRIPTION_MODEL,
+    DEFAULT_OPENAI_TRANSCRIPTION_MODEL,
+    "gpt-4o-transcribe" as const,
+  ]));
+  let lastError: unknown;
 
-  return {
-    text: transcription.text.trim(),
-    durationSeconds: transcription.duration,
-    words: transcription.words ?? [],
-  };
+  for (const model of modelCandidates) {
+    const startedAt = Date.now();
+    try {
+      const transcription = await getClient().audio.transcriptions.create({
+        file,
+        model,
+        language: "en",
+        response_format: "json",
+        temperature: 0,
+        prompt: "Transcribe the English answer exactly as spoken. Preserve filler words, repetitions, incomplete phrases, and grammar mistakes. Do not rewrite or correct the speaker.",
+      });
+      const usageDuration = transcription.usage?.type === "duration"
+        ? transcription.usage.seconds
+        : undefined;
+      console.info("speaking-transcription", {
+        requestedModel: env.OPENAI_TRANSCRIPTION_MODEL,
+        actualModel: model,
+        durationMs: Date.now() - startedAt,
+        success: true,
+        audioBytes: input.bytes.byteLength,
+        mimeType: input.mimeType,
+      });
+      return {
+        text: transcription.text.trim(),
+        durationSeconds: usageDuration ?? input.durationSeconds ?? 0,
+        words: [] as Array<{ word: string; start: number; end: number }>,
+      };
+    } catch (error) {
+      lastError = error;
+      console.info("speaking-transcription", {
+        requestedModel: env.OPENAI_TRANSCRIPTION_MODEL,
+        actualModel: model,
+        durationMs: Date.now() - startedAt,
+        success: false,
+        errorCode: error instanceof APIError ? error.code ?? error.status : "unknown",
+        audioBytes: input.bytes.byteLength,
+        mimeType: input.mimeType,
+      });
+      if (!isModelAccessError(error)) throw error;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("OpenAI transcription request failed.");
 }
 
 export async function evaluateSpeakingTranscript(input: {

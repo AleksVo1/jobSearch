@@ -40,6 +40,7 @@ export async function POST(request: Request) {
   const roleId = formData?.get("roleId");
   const submittedQuestion = formData?.get("question");
   const questionIndex = Number(formData?.get("questionIndex"));
+  const submittedDurationSeconds = Number(formData?.get("durationSeconds"));
   if (!(audio instanceof File) || typeof roleId !== "string" || !Number.isInteger(questionIndex)) {
     return jsonError("invalid_input", "Аудіо або сценарій відсутні.", 400);
   }
@@ -64,6 +65,9 @@ export async function POST(request: Request) {
       roleId,
       questionIndex,
       question: question || undefined,
+      durationSeconds: Number.isFinite(submittedDurationSeconds) && submittedDurationSeconds > 0
+        ? Math.min(submittedDurationSeconds, 180)
+        : undefined,
     });
     const { model, ...result } = evaluated;
     const role = selectedRole;
@@ -90,7 +94,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ result, saved, mistakesSaved }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof SpeakingEvaluationError) {
-      return jsonError(error.code, error.message, error.code === "invalid_scenario" ? 400 : 422);
+      const status = error.code === "invalid_scenario"
+        ? 400
+        : error.code === "transcription_unavailable"
+          ? 503
+          : 422;
+      return jsonError(error.code, error.message, status);
     }
     console.error("Speaking evaluation failed", error);
     return jsonError("evaluation_failed", "Не вдалося проаналізувати запис. Спробуйте ще раз пізніше.", 502);

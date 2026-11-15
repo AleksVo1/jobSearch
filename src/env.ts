@@ -20,6 +20,7 @@ const cronEnvSchema = z.object({
 const aiEnvSchema = z.object({
   OPENAI_API_KEY: z.string().min(1, "OPENAI_API_KEY is required"),
   OPENAI_MODEL: z.string().min(1).optional(),
+  OPENAI_TRANSCRIPTION_MODEL: z.string().min(1).optional(),
   OPENAI_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
 });
 
@@ -36,8 +37,15 @@ export const ALLOWED_OPENAI_MODELS = [
 ] as const;
 
 export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini" as const;
+export const DEFAULT_OPENAI_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe" as const;
+
+const allowedOpenAiTranscriptionModels = [
+  "gpt-4o-mini-transcribe",
+  "gpt-4o-transcribe",
+] as const;
 
 const openAiModelSchema = z.enum(ALLOWED_OPENAI_MODELS);
+const openAiTranscriptionModelSchema = z.enum(allowedOpenAiTranscriptionModels);
 
 const storageEnvSchema = z.object({
   BLOB_READ_WRITE_TOKEN: z.string().min(1, "BLOB_READ_WRITE_TOKEN is required"),
@@ -70,6 +78,9 @@ export function getAiEnv() {
   return {
     OPENAI_API_KEY: env.OPENAI_API_KEY,
     OPENAI_MODEL: normalizeOpenAiModel(env.OPENAI_MODEL),
+    OPENAI_TRANSCRIPTION_MODEL: openAiTranscriptionModelSchema.parse(
+      env.OPENAI_TRANSCRIPTION_MODEL?.trim() || DEFAULT_OPENAI_TRANSCRIPTION_MODEL
+    ),
     OPENAI_TIMEOUT_MS: env.OPENAI_TIMEOUT_MS ?? 30_000,
   };
 }

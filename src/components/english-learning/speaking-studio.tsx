@@ -374,7 +374,16 @@ export function SpeakingStudio() {
   function loadAudioFile(file: File | undefined) {
     if (!file || !file.type.startsWith("audio/")) return;
     clearRecording();
-    setAudioUrl(URL.createObjectURL(file));
+    const objectUrl = URL.createObjectURL(file);
+    const metadataAudio = document.createElement("audio");
+    metadataAudio.preload = "metadata";
+    metadataAudio.src = objectUrl;
+    metadataAudio.onloadedmetadata = () => {
+      if (Number.isFinite(metadataAudio.duration) && metadataAudio.duration > 0) {
+        setElapsedSeconds(Math.min(SPEAKING_ANSWER_LIMIT_SECONDS, Math.ceil(metadataAudio.duration)));
+      }
+    };
+    setAudioUrl(objectUrl);
     setAudioBlob(file);
     setState("review");
   }
@@ -418,6 +427,7 @@ export function SpeakingStudio() {
       formData.set("roleId", role.id);
       formData.set("questionIndex", String(questionIndex));
       formData.set("question", activeQuestions[questionIndex]);
+      formData.set("durationSeconds", String(Math.max(1, elapsedSeconds)));
       const response = await fetch("/api/english/evaluate-speech", { method: "POST", body: formData });
       const payload = await response.json() as { result?: SpeakingEvaluationResult; saved?: boolean; error?: string };
       if (!response.ok || !payload.result) throw new Error(payload.error || "Speaking evaluation failed.");
