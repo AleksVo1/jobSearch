@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 
 import { NotificationCard } from "@/components/notifications/notification-card";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { hideNotification, listNotifications, markNotificationRead } from "@/server/services/notification-service";
 
 export const dynamic = "force-dynamic";
@@ -38,21 +38,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#1d4ed8_48%,#38bdf8_100%)] text-white ring-0">
-          <CardHeader>
-            <CardTitle className="text-3xl">Newly discovered vacancies</CardTitle>
-            <CardDescription className="max-w-2xl text-white/78">
-              Notifications appear when the app finds a new vacancy that matches your current filters and saves it for the first time.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <Card size="sm"><CardHeader><CardTitle>Unread</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{unreadCount}</CardContent></Card>
-          <Card size="sm"><CardHeader><CardTitle>Total visible</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{allItems.length}</CardContent></Card>
-        </div>
-      </section>
+      <PageIntro title="Vacancy notifications" description="New matching vacancies appear here after they are saved from a connected source." meta={<><span className="text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{unreadCount}</strong> unread</span><span className="text-border">•</span><span className="text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{allItems.length}</strong> visible</span></>} />
 
       <section className="grid gap-4">
         {items.length > 0 ? items.map((item) => (
@@ -75,3 +61,4 @@ export default async function NotificationsPage({ searchParams }: { searchParams
     </div>
   );
 }
+import { PageIntro } from "@/components/common/page-intro";

@@ -47,6 +47,11 @@ export const speakingAiEvaluationSchema = z.object({
 
 export const speakingCefrSchema = z.enum(["A2", "B1", "B1+", "B2", "B2+", "C1"]);
 
+export const personalizedSpeakingQuestionsSchema = z.object({
+  questions: z.array(z.string().trim().min(10).max(400)).length(5),
+  focusLabel: z.string().trim().min(1).max(120),
+});
+
 export const speakingEvaluationResultSchema = z.object({
   sessionId: z.string().uuid(),
   overallCefr: speakingCefrSchema,
@@ -89,3 +94,4 @@ export type EnglishProgressImportInput = z.infer<
 export type SpeakingAiEvaluation = z.infer<typeof speakingAiEvaluationSchema>;
 export type SpeakingEvaluationResult = z.infer<typeof speakingEvaluationResultSchema>;
 export type SpeakingSessionSummary = z.infer<typeof speakingSessionSummarySchema>;
+export type PersonalizedSpeakingQuestions = z.infer<typeof personalizedSpeakingQuestionsSchema>;

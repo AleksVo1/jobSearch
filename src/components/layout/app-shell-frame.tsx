@@ -20,8 +20,8 @@ export function AppShellFrame({ children, userEmail, authEnabled }: { children: 
       <AppSidebar />
       <SidebarInset className="min-h-svh bg-background">
         <AppHeader userEmail={userEmail} authEnabled={authEnabled} />
-        <main id="main-content" className="min-w-0 flex-1 px-4 pb-8 pt-5 md:px-6 lg:px-8">
-          <div className="mx-auto flex min-w-0 w-full max-w-[1320px] flex-col gap-5">{children}</div>
+        <main id="main-content" className="min-w-0 flex-1 px-4 pb-10 pt-5 sm:px-6 lg:px-8 lg:pt-6">
+          <div className="mx-auto flex min-w-0 w-full max-w-[1280px] flex-col gap-6">{children}</div>
         </main>
       </SidebarInset>
     </SidebarProvider>

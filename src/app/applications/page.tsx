@@ -16,6 +16,7 @@ import { ApplicationsFilters } from "@/components/applications/applications-filt
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
+import { PageIntro } from "@/components/common/page-intro";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -182,18 +183,7 @@ export default async function ApplicationsPage({
   if (allApplications.length === 0) {
     return (
       <div className="flex min-w-0 flex-col gap-6">
-        <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
-          <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
-            <CardHeader className="gap-4">
-              <div>
-                <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
-                <CardDescription className="max-w-2xl text-white/80">
-                  Keep your job applications in one place, follow recruiter responses, and stay on top of every next step.
-                </CardDescription>
-              </div>
-            </CardHeader>
-          </Card>
-        </section>
+        <PageIntro title="Applications" description="Track application status, recruiter replies, and planned follow-ups." />
 
         <ApplicationPipelineDiagnostics />
         <EmptyState
@@ -207,26 +197,15 @@ export default async function ApplicationsPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <section className="grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#082f49_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
-          <CardHeader className="gap-4">
-            <div>
-              <CardTitle className="mt-3 text-3xl">Applications</CardTitle>
-              <CardDescription className="max-w-2xl text-white/80">
-                Keep your applications in one place, track recruiter responses, and stay on top of every next step.
-              </CardDescription>
-            </div>
-          </CardHeader>
-        </Card>
-      </section>
+      <PageIntro title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
 
       <section className="grid grid-cols-3 gap-2 xl:grid-cols-6">
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Sent</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.applicationsSent}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Replies</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Response rate</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.responseRate === null ? "—" : `${kpis.responseRate}%`}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Interview scheduled</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.interviews}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Offers</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.offers}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-2.5 pb-0.5 pt-2.5"><CardTitle className="text-[0.58rem] uppercase tracking-[0.14em] text-slate-500">Avg. response time</CardTitle></CardHeader><CardContent className="px-2.5 pb-2.5 text-base font-semibold sm:text-lg">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Sent</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.applicationsSent}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Replies</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.repliesReceived}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Response rate</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.responseRate === null ? "—" : `${kpis.responseRate}%`}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Interviews</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.interviews}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Offers</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.offers}</CardContent></Card>
+        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Avg. response</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
       <section className="grid gap-4 xl:grid-cols-3">

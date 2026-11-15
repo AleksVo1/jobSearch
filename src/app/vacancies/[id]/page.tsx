@@ -70,18 +70,18 @@ export default async function VacancyDetailsPage({
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-        <Card className="border-none bg-[linear-gradient(135deg,#0f172a_0%,#1e293b_48%,#0f766e_100%)] text-white ring-0">
+        <Card className="bg-white">
           <CardHeader className="gap-4">
             <div className="flex flex-wrap gap-2">
               <Badge variant="secondary">{vacancy.source}</Badge>
-              {isNew ? <Badge className="bg-emerald-500 text-white hover:bg-emerald-500">New</Badge> : null}
-              {application ? <Badge className="bg-emerald-500 text-white hover:bg-emerald-500">{`Applied · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
+              {isNew ? <Badge>Нова</Badge> : null}
+              {application ? <Badge variant="secondary">{`Відгук надіслано · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
               <Badge variant="secondary">{vacancy.qaType}</Badge>
               <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
               <Badge variant="secondary">{vacancy.workFormat}</Badge>
             </div>
-            <CardTitle className="text-3xl">{vacancy.title}</CardTitle>
-            <div className="flex flex-wrap gap-4 text-sm text-white/80">
+            <CardTitle className="text-2xl">{vacancy.title}</CardTitle>
+            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Building2Icon className="size-4" />
                 {vacancy.companyName}

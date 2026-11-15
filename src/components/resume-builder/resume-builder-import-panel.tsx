@@ -154,7 +154,7 @@ export function ResumeBuilderImportPanel({
   const parsed = record?.parsedJson;
 
   return (
-    <Card className="border-none bg-[linear-gradient(135deg,#eff6ff_0%,#ecfccb_100%)] ring-1 ring-sky-200/80">
+    <Card className="bg-white">
       <CardHeader className="gap-1 px-5 py-4">
         <CardTitle className="text-xl">Import PDF Resume</CardTitle>
         <CardDescription>

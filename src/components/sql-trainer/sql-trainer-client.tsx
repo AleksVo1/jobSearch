@@ -124,16 +124,16 @@ export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: st
   return (
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.45fr_0.75fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#0f766e_58%,#99f6e4_100%)] text-white ring-0">
+        <Card className="bg-white">
           <CardHeader className="gap-4">
             <div className="flex flex-wrap gap-2">
-              <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15">SQL Trainer</Badge>
-              <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15">Safe Practice Database</Badge>
+              <Badge variant="secondary">SQL-тренажер</Badge>
+              <Badge variant="outline">Безпечне навчальне середовище</Badge>
             </div>
             <div>
-              <CardTitle className="text-3xl">Practice SQL with realistic data</CardTitle>
-              <CardDescription className="mt-2 max-w-2xl text-white/80">
-                Write SELECT queries, see results immediately, and progress from simple filters to joins, aggregates, and subqueries.
+              <CardTitle className="text-2xl">Практика SQL на реалістичних даних</CardTitle>
+              <CardDescription className="mt-2 max-w-2xl">
+                Виконуйте SELECT-запити, одразу перевіряйте результат і переходьте від фільтрації до JOIN, агрегацій та підзапитів.
               </CardDescription>
             </div>
           </CardHeader>
@@ -141,17 +141,17 @@ export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: st
 
         <div className="grid grid-cols-2 gap-3">
           <Card size="sm">
-            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Exercises</CardTitle></CardHeader>
+            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-sm text-muted-foreground">Вправи</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4 text-3xl font-semibold">{sqlTrainerExercises.length}</CardContent>
           </Card>
           <Card size="sm">
-            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Completed</CardTitle></CardHeader>
+            <CardHeader className="px-4 pb-1 pt-4"><CardTitle className="text-sm text-muted-foreground">Виконано</CardTitle></CardHeader>
             <CardContent className="px-4 pb-4 text-3xl font-semibold text-emerald-700">{completed.size}</CardContent>
           </Card>
           <Card size="sm" className="col-span-2">
             <CardContent className="px-4 py-4">
               <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-                <span>Progress</span><span>{Math.round((completed.size / sqlTrainerExercises.length) * 100)}%</span>
+                <span>Прогрес</span><span>{Math.round((completed.size / sqlTrainerExercises.length) * 100)}%</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(completed.size / sqlTrainerExercises.length) * 100}%` }} />
@@ -164,8 +164,8 @@ export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: st
       <section className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
         <Card className="overflow-hidden">
           <CardHeader>
-            <CardTitle>Exercises</CardTitle>
-            <CardDescription>From beginner to advanced</CardDescription>
+            <CardTitle>Вправи</CardTitle>
+            <CardDescription>Від базових запитів до складних сценаріїв</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 px-3 pb-4">
             {exerciseLevels.map((level) => {

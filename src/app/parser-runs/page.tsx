@@ -55,11 +55,11 @@ export default async function ParserRunsPage({
   return (
     <div className="flex flex-col gap-4">
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#1e3a8a_50%,#38bdf8_100%)] text-white ring-0">
+        <Card className="bg-white">
           <CardHeader className="gap-2 px-5 py-5">
-            <CardTitle className="text-2xl">Recent sync runs and source errors</CardTitle>
-            <CardDescription className="max-w-2xl text-white/78">
-              Inspect the most recent cron executions, imported counts, and source-level errors without leaving the app.
+            <CardTitle className="text-2xl">Історія синхронізації джерел</CardTitle>
+            <CardDescription className="max-w-2xl">
+              Перевіряйте останні запуски імпорту, кількість отриманих вакансій і помилки окремих джерел.
             </CardDescription>
           </CardHeader>
         </Card>
@@ -67,13 +67,13 @@ export default async function ParserRunsPage({
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
           <Card size="sm">
             <CardHeader className="px-4 pb-1 pt-3">
-              <CardTitle>Visible runs</CardTitle>
+              <CardTitle>Показано запусків</CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-3 text-2xl font-semibold">{visibleRuns.length}</CardContent>
           </Card>
           <Card size="sm">
             <CardHeader className="px-4 pb-1 pt-3">
-              <CardTitle>Recent errors</CardTitle>
+              <CardTitle>Останні помилки</CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-3 text-2xl font-semibold">{errors.length}</CardContent>
           </Card>
@@ -83,7 +83,7 @@ export default async function ParserRunsPage({
       <section className="grid gap-4">
         <Card>
           <CardHeader className="gap-1 px-5 py-4">
-            <CardTitle>Run history</CardTitle>
+            <CardTitle>Журнал запусків</CardTitle>
             <CardDescription>
               Showing the latest {showAllRuns ? visibleRuns.length : Math.min(visibleRuns.length, 3)} parser executions.
             </CardDescription>

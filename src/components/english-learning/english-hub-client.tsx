@@ -6,12 +6,11 @@ import {
   BarChart3Icon,
   BookOpenCheckIcon,
   Clock3Icon,
-  LanguagesIcon,
   Mic2Icon,
-  SparklesIcon,
   TargetIcon,
 } from "lucide-react";
 
+import { PageIntro, SectionHeader } from "@/components/common/page-intro";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,79 +24,55 @@ type EnglishHubTab = "dashboard" | "grammar" | "speaking";
 const copy = {
   uk: {
     nav: { dashboard: "Огляд і рівень", grammar: "Grammar Lab", speaking: "Speaking Studio" },
-    eyebrow: "English Practice Hub",
-    title: "Англійська для співбесід і щоденної роботи",
-    description: "Єдиний цикл навчання: коротке правило, активна практика, усна відповідь і робота над власними помилками.",
-    stage: "Етап 1 · основа",
-    speakingStage: "Етап 2 · запис голосу",
-    dashboardTitle: "Почніть із персонального маршруту",
-    dashboardDescription: "Діагностика й історія прогресу з'являться після підключення навчальних даних. Уже зараз можна переглянути структуру майбутньої програми.",
+    title: "Англійська для роботи в міжнародній команді",
+    description: "Відпрацьовуйте граматику A2–C1, записуйте усні відповіді та закріплюйте помилки з персонального AI-звіту.",
+    dashboardTitle: "Ваш план навчання",
+    dashboardDescription: "Оберіть Grammar Lab для письмової практики або Speaking Studio для усних відповідей і персонального розбору.",
     levelLabel: "Поточний рівень",
-    levelValue: "Ще не визначено",
-    levelHint: "Інтерактивний 12-хвилинний діагностичний тест очікує на підключення окремим кроком.",
-    weeklyTitle: "План на тиждень",
-    weeklyValue: "3 короткі сесії",
-    weeklyHint: "Граматика → speaking → повторення помилок.",
+    levelValue: "Рівень не визначено",
+    levelHint: "Діагностичний тест поки недоступний. Практику можна почати з будь-якого рівня.",
+    weeklyTitle: "Рекомендований цикл",
+    weeklyValue: "Grammar + Speaking",
+    weeklyHint: "Правило → власна фраза → усна відповідь → робота над помилкою.",
     grammarTitle: "Active Grammar Lab",
     grammarDescription: "Практичні теми A2–C1 у контексті QA, IT та співбесід.",
     grammarAction: "Перейти до Grammar Lab",
     speakingTitle: "Speaking Studio",
     speakingDescription: "Асинхронні відповіді, робочі рольові сценарії та звіт після запису.",
     speakingAction: "Переглянути Speaking Studio",
-    flowTitle: "Як працюватиме навчальний цикл",
+    flowTitle: "Навчальний цикл",
     flow: [
       ["01", "Вивчити правило", "Коротка шпаргалка з прикладами з робочого контексту."],
       ["02", "Скласти власну фразу", "Gap-fill, трансформація та об'єднання речень."],
       ["03", "Використати вголос", "Цільова конструкція в усній відповіді на запитання."],
       ["04", "Закріпити помилку", "Точковий міні-тренажер на основі власної відповіді."],
     ],
-    speakingHeading: "Speaking Studio",
-    speakingSubheading: "Каркас сценаріїв готовий до наступного етапу з MediaRecorder, STT та перевіреним контрактом оцінювання.",
-    modes: [
-      ["Job & Tech Interview", "5–7 запитань із повторним записом до відправлення."],
-      ["Daily Work Role-Plays", "Короткі робочі сценарії з трьома мовними місіями."],
-      ["Monologue & Retelling", "Структурні відповіді за STAR або PREP."],
-    ],
-    unavailable: "Запис аудіо ще не підключено",
-    unavailableHint: "Це навмисне обмеження першого кроку: сторінка не імітує аналіз, доки немає STT та бекенд-оцінювання.",
   },
   en: {
     nav: { dashboard: "Dashboard & Level", grammar: "Grammar Lab", speaking: "Speaking Studio" },
-    eyebrow: "English Practice Hub",
-    title: "English for interviews and everyday work",
-    description: "One learning loop: a concise rule, active practice, a spoken answer, and drills based on your own mistakes.",
-    stage: "Stage 1 · foundation",
-    speakingStage: "Stage 2 · voice recording",
-    dashboardTitle: "Start with a personal learning path",
-    dashboardDescription: "Assessment and progress history will appear after learning data is connected. The full programme structure is available now.",
+    title: "English for international work",
+    description: "Practise A2–C1 grammar, record spoken answers, and drill mistakes from your personal AI report.",
+    dashboardTitle: "Your learning plan",
+    dashboardDescription: "Use Grammar Lab for written practice or Speaking Studio for spoken answers and personalised feedback.",
     levelLabel: "Current level",
-    levelValue: "Not assessed yet",
-    levelHint: "A 12-minute assessment will be delivered as a separate next step.",
-    weeklyTitle: "Weekly plan",
-    weeklyValue: "3 short sessions",
-    weeklyHint: "Grammar → speaking → mistake review.",
+    levelValue: "Level not assessed",
+    levelHint: "The diagnostic test is not available yet. You can start practising at any level.",
+    weeklyTitle: "Recommended cycle",
+    weeklyValue: "Grammar + Speaking",
+    weeklyHint: "Rule → own sentence → spoken answer → mistake drill.",
     grammarTitle: "Active Grammar Lab",
     grammarDescription: "Practical A2–C1 topics for QA, IT, and interview contexts.",
     grammarAction: "Open Grammar Lab",
     speakingTitle: "Speaking Studio",
     speakingDescription: "Asynchronous answers, workplace role-plays, and a post-recording report.",
     speakingAction: "Explore Speaking Studio",
-    flowTitle: "How the learning loop will work",
+    flowTitle: "Learning cycle",
     flow: [
       ["01", "Learn the rule", "A compact reference card with workplace examples."],
       ["02", "Build your own sentence", "Gap-fill, transformation, and sentence combining."],
       ["03", "Use it while speaking", "A target structure in an interview-style response."],
       ["04", "Drill the mistake", "A focused mini-drill based on your own answer."],
     ],
-    speakingHeading: "Speaking Studio",
-    speakingSubheading: "The scenario structure is ready for the next stage with MediaRecorder, STT, and a validated evaluation contract.",
-    modes: [
-      ["Job & Tech Interview", "5–7 questions with unlimited retries before submission."],
-      ["Daily Work Role-Plays", "Short workplace scenarios with three speaking missions."],
-      ["Monologue & Retelling", "Structured STAR or PREP responses."],
-    ],
-    unavailable: "Audio recording is not connected yet",
-    unavailableHint: "This is an intentional first-step boundary: the page does not simulate analysis before STT and backend evaluation exist.",
   },
 } as const;
 
@@ -113,18 +88,7 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
 
   return (
     <div className="flex flex-col gap-6" data-native-i18n>
-      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 px-5 py-6 text-white sm:px-7 sm:py-7">
-        <div className="max-w-4xl space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Badge className="rounded-md bg-white/10 text-white hover:bg-white/10"><LanguagesIcon className="mr-1 size-3.5" />{text.eyebrow}</Badge>
-            <Badge className="rounded-md bg-blue-400/15 text-blue-200 hover:bg-blue-400/15"><SparklesIcon className="mr-1 size-3.5" />{initialTab === "speaking" ? text.speakingStage : text.stage}</Badge>
-          </div>
-          <div>
-            <h2 className="max-w-3xl text-3xl font-normal leading-tight tracking-[-0.035em] sm:text-4xl">{text.title}</h2>
-            <p className="mt-2 max-w-2xl text-base leading-7 text-slate-300">{text.description}</p>
-          </div>
-        </div>
-      </section>
+      <PageIntro title={text.title} description={text.description} meta={<><Badge variant="outline">Grammar A2–C1</Badge><Badge variant="outline">Speaking + AI report</Badge></>} />
 
       <nav className="grid gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-3" aria-label="English learning sections">
         {tabs.map((tab) => (
@@ -133,8 +97,8 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
             href={`/english-learning?tab=${tab.id}`}
             aria-current={initialTab === tab.id ? "page" : undefined}
             className={cn(
-              "flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-[transform,background-color,color] duration-150 active:scale-[0.98]",
-              initialTab === tab.id ? "bg-primary text-white" : "text-slate-600 hover:bg-muted hover:text-slate-950"
+              "flex min-h-10 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-[transform,background-color,color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.98]",
+              initialTab === tab.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             <tab.icon className="size-4" />{tab.label}
@@ -152,19 +116,16 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
 function DashboardTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"] }) {
   return (
     <div className="grid gap-6">
-      <section>
-        <h3 className="text-xl font-medium tracking-[-0.02em] text-slate-950">{text.dashboardTitle}</h3>
-        <p className="mt-1 max-w-3xl text-slate-600">{text.dashboardDescription}</p>
-      </section>
+      <SectionHeader title={text.dashboardTitle} description={text.dashboardDescription} />
 
       <section className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader><CardDescription>{text.levelLabel}</CardDescription><CardTitle className="text-2xl">{text.levelValue}</CardTitle></CardHeader>
-          <CardContent className="flex items-start gap-2 text-sm leading-6 text-slate-600"><TargetIcon className="mt-1 size-4 shrink-0 text-indigo-600" />{text.levelHint}</CardContent>
+          <CardContent className="flex items-start gap-2 text-sm leading-6 text-muted-foreground"><TargetIcon className="mt-1 size-4 shrink-0 text-primary" />{text.levelHint}</CardContent>
         </Card>
         <Card>
           <CardHeader><CardDescription>{text.weeklyTitle}</CardDescription><CardTitle className="text-2xl">{text.weeklyValue}</CardTitle></CardHeader>
-          <CardContent className="flex items-start gap-2 text-sm leading-6 text-slate-600"><Clock3Icon className="mt-1 size-4 shrink-0 text-cyan-600" />{text.weeklyHint}</CardContent>
+          <CardContent className="flex items-start gap-2 text-sm leading-6 text-muted-foreground"><Clock3Icon className="mt-1 size-4 shrink-0 text-primary" />{text.weeklyHint}</CardContent>
         </Card>
       </section>
 
@@ -174,11 +135,11 @@ function DashboardTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-xl font-semibold text-slate-950">{text.flowTitle}</h3>
+        <SectionHeader title={text.flowTitle} />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {text.flow.map(([step, title, description]) => (
             <Card key={step} size="sm">
-              <CardContent className="p-5"><span className="text-xs font-semibold tracking-[0.18em] text-indigo-600">{step}</span><p className="mt-3 font-semibold text-slate-950">{title}</p><p className="mt-1 text-sm leading-6 text-slate-600">{description}</p></CardContent>
+              <CardContent className="p-4"><span className="font-mono text-xs text-primary">{step}</span><p className="mt-3 font-medium text-foreground">{title}</p><p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p></CardContent>
             </Card>
           ))}
         </div>
@@ -197,9 +158,10 @@ function SpeakingTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"]
 }
 
 function ModuleCard({ icon: Icon, title, description, action, href, tone }: { icon: typeof BookOpenCheckIcon; title: string; description: string; action: string; href: string; tone: "indigo" | "cyan" }) {
+  void tone;
   return (
-    <Card className={cn("border-none shadow-sm ring-1", tone === "indigo" ? "bg-indigo-50/70 ring-indigo-200" : "bg-cyan-50/70 ring-cyan-200")}>
-      <CardHeader><div className={cn("flex size-11 items-center justify-center rounded-2xl", tone === "indigo" ? "bg-indigo-600 text-white" : "bg-cyan-600 text-white")}><Icon className="size-5" /></div><CardTitle className="mt-3 text-xl">{title}</CardTitle><CardDescription className="leading-6">{description}</CardDescription></CardHeader>
+    <Card className="bg-card">
+      <CardHeader><div className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Icon className="size-5" /></div><CardTitle className="mt-3 text-lg">{title}</CardTitle><CardDescription>{description}</CardDescription></CardHeader>
       <CardContent><Link href={href} className={buttonVariants({ variant: "outline" })}>{action}<ArrowRightIcon data-icon="inline-end" /></Link></CardContent>
     </Card>
   );

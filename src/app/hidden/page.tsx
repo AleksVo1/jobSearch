@@ -2,9 +2,10 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
+import { PageIntro } from "@/components/common/page-intro";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   listApplicationsByVacancyIds,
 } from "@/server/services/application-service";
@@ -45,16 +46,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#3f0d12_0%,#a61e4d_50%,#fda4af_100%)] text-white ring-0">
-          <CardHeader>
-            <CardTitle className="text-3xl">Hidden Vacancies</CardTitle>
-            <CardDescription className="max-w-2xl text-white/78">Hidden vacancies stay out of the main feed until you restore them.</CardDescription>
-          </CardHeader>
-        </Card>
-
-        <Card size="sm"><CardHeader><CardTitle>Total hidden</CardTitle></CardHeader><CardContent className="text-3xl font-semibold">{allItems.length}</CardContent></Card>
-      </section>
+      <PageIntro title="Hidden vacancies" description="Hidden vacancies stay outside the main feed until you restore them." meta={<span className="text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{allItems.length}</strong> hidden</span>} />
 
       <section className="grid gap-4">
         {items.length > 0 ? items.map((vacancy) => {

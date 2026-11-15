@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Onest } from "next/font/google";
+import { JetBrains_Mono, Manrope } from "next/font/google";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { SiteAccessGate } from "@/components/layout/site-access-gate";
@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import "./globals.css";
 
-const onest = Onest({ subsets: ["latin", "cyrillic"], variable: "--font-sans" });
-const ibmPlexMono = IBM_Plex_Mono({
+const manrope = Manrope({ subsets: ["latin", "cyrillic"], variable: "--font-sans" });
+const jetBrainsMono = JetBrains_Mono({
   subsets: ["latin", "cyrillic"],
   weight: ["400", "500"],
   variable: "--font-mono",
@@ -42,8 +42,7 @@ export default function RootLayout({
       data-type="software"
       data-radius="soft"
       data-buttons="solid"
-      data-motion="quiet"
-      className={cn("font-sans", onest.variable, ibmPlexMono.variable)}
+      className={cn("font-sans", manrope.variable, jetBrainsMono.variable)}
     >
       <body className="antialiased">
         <QueryProvider>

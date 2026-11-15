@@ -38,10 +38,17 @@ export async function POST(request: Request) {
   const formData = await request.formData().catch(() => null);
   const audio = formData?.get("audio");
   const roleId = formData?.get("roleId");
+  const submittedQuestion = formData?.get("question");
   const questionIndex = Number(formData?.get("questionIndex"));
   if (!(audio instanceof File) || typeof roleId !== "string" || !Number.isInteger(questionIndex)) {
     return jsonError("invalid_input", "Аудіо або сценарій відсутні.", 400);
   }
+  const selectedRole = speakingRoles.find((item) => item.id === roleId);
+  if (!selectedRole || questionIndex < 0 || questionIndex >= selectedRole.questions.length) {
+    return jsonError("invalid_scenario", "Невідомий сценарій Speaking Studio.", 400);
+  }
+  const question = typeof submittedQuestion === "string" ? submittedQuestion.trim() : "";
+  if (question.length > 400) return jsonError("invalid_question", "Запитання надто довге.", 400);
   if (audio.size < 512) return jsonError("empty_audio", "Запис порожній. Спробуйте ще раз.", 422);
   if (audio.size > MAX_AUDIO_BYTES) return jsonError("audio_too_large", "Аудіофайл має бути меншим за 4 МБ.", 413);
   const mimeType = audio.type.split(";")[0].toLowerCase();
@@ -56,9 +63,10 @@ export async function POST(request: Request) {
       mimeType,
       roleId,
       questionIndex,
+      question: question || undefined,
     });
     const { model, ...result } = evaluated;
-    const role = speakingRoles.find((item) => item.id === roleId)!;
+    const role = selectedRole;
     let saved = false;
     let mistakesSaved = 0;
     try {
@@ -66,7 +74,7 @@ export async function POST(request: Request) {
         ownerKey: identity.ownerKey,
         roleId,
         questionIndex,
-        question: role.questions[questionIndex],
+        question: question || role.questions[questionIndex],
         grammarTarget: role.grammarTarget,
         result,
         model,

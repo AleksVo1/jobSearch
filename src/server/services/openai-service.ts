@@ -40,6 +40,8 @@ import {
 } from "@/features/qa-knowledge-base/schemas";
 import {
   type SpeakingAiEvaluation,
+  type PersonalizedSpeakingQuestions,
+  personalizedSpeakingQuestionsSchema,
   speakingAiEvaluationSchema,
 } from "@/features/english-learning/schemas";
 
@@ -169,6 +171,36 @@ export async function evaluateSpeakingTranscript(input: {
   const message = completion.choices[0]?.message;
   if (!message?.parsed) throw new Error("OpenAI did not return a structured speaking evaluation.");
   return { result: message.parsed as SpeakingAiEvaluation, model: completion.model };
+}
+
+export async function generatePersonalizedSpeakingQuestions(input: {
+  role: string;
+  resumeContext: string;
+}) {
+  const env = getAiEnv();
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: [
+          "You create realistic English interview questions for a Ukrainian professional.",
+          "Return exactly five concise questions for the requested interview role.",
+          "Use only skills, roles, projects, and achievements explicitly present in the supplied resume context.",
+          "Never mention or infer the candidate's name, contact details, age, location, protected traits, salary, or private life.",
+          "Do not invent employers, tools, metrics, responsibilities, or achievements.",
+          "Ask open-ended questions that can be answered in 60–120 seconds.",
+          "Vary the questions across experience, decisions, problem solving, collaboration, and reflection.",
+          "focusLabel must be a short non-sensitive summary such as 'QA + API testing'.",
+        ].join("\n"),
+      },
+      { role: "user", content: JSON.stringify(input) },
+    ],
+    responseFormat: zodResponseFormat(personalizedSpeakingQuestionsSchema, "personalized_speaking_questions"),
+  });
+  const message = completion.choices[0]?.message;
+  if (!message?.parsed) throw new Error("OpenAI did not return personalized speaking questions.");
+  return { result: message.parsed as PersonalizedSpeakingQuestions, model: completion.model };
 }
 
 export async function generateResumeMatch(input: {

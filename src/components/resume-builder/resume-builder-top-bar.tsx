@@ -48,7 +48,7 @@ export function ResumeBuilderTopBar({
       : title;
 
   return (
-    <Card className="border-none bg-[linear-gradient(135deg,#fff7ed_0%,#fef3c7_40%,#e0f2fe_100%)] ring-1 ring-amber-200/80">
+    <Card className="bg-white">
       <CardContent className="flex flex-col gap-5 py-4">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="min-w-0 flex-1">

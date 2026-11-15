@@ -27,13 +27,13 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
     : "nav.home";
 
   return (
-    <header className="sticky top-0 z-20 h-16 border-b border-border bg-background">
-      <div className="mx-auto flex h-full max-w-[1320px] items-center gap-3 px-4 md:px-6 lg:px-8">
-        <SidebarTrigger className="size-11 shrink-0 border border-border bg-white md:hidden" />
+    <header className="sticky top-0 z-20 h-14 border-b border-border bg-background/95 supports-[backdrop-filter]:bg-background/90 supports-[backdrop-filter]:backdrop-blur-md">
+      <div className="mx-auto flex h-full max-w-[1280px] items-center gap-2.5 px-4 sm:px-6 lg:px-8">
+        <SidebarTrigger className="size-10 shrink-0 border border-border bg-card md:hidden" />
 
         <Link
           href="/dashboard"
-          className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-white p-2 md:hidden"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card p-2 md:hidden"
         >
           <Image
             src="/site-logo.png"
@@ -46,15 +46,15 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
         </Link>
 
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
-        <h1 className="min-w-0 flex-1 truncate text-base font-medium tracking-[-0.01em] text-foreground sm:text-lg">{t(titleKey)}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[0.95rem] font-medium tracking-[-0.015em] text-foreground sm:text-base">{t(titleKey)}</h1>
 
-        <label className="relative flex h-11 shrink-0 items-center rounded-lg border border-border bg-white px-2.5 text-xs font-medium text-muted-foreground sm:h-9" title={t("language.label")}>
+        <label className="relative flex h-10 shrink-0 items-center rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground sm:h-9" title={t("language.label")}>
           <span className="sr-only">{t("language.label")}</span>
           <select
             aria-label={t("language.label")}
             value={language}
             onChange={(event) => setLanguage(event.target.value as AppLanguage)}
-            className="cursor-pointer appearance-none bg-transparent px-1 outline-none"
+            className="cursor-pointer appearance-none rounded-sm bg-transparent px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <option value="en">EN</option>
             <option value="uk">UA</option>
@@ -62,9 +62,9 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
         </label>
 
         {authEnabled ? userEmail ? <div className="flex items-center gap-1.5">
-          <Link href="/account" aria-label="Відкрити профіль" className="inline-flex h-11 max-w-44 items-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:h-9" title={userEmail}><UserRoundIcon className="size-4 text-muted-foreground" /><span className="hidden truncate lg:inline">{userEmail}</span></Link>
-          <form action={signOutAction}><button type="submit" aria-label="Вийти" className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground transition-[transform,background-color,color] duration-150 active:scale-[0.97] hover:bg-muted hover:text-foreground sm:size-9"><LogOutIcon className="size-4" /></button></form>
-        </div> : <Link href="/auth" className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-[transform,background-color] duration-150 active:scale-[0.97] hover:bg-[#1824c7] sm:h-9"><LogInIcon className="size-4" /><span>Увійти</span></Link> : <Link href="/auth" aria-label="Відкрити профіль" className="inline-flex size-11 items-center justify-center rounded-lg border border-border bg-white text-xs font-medium text-foreground hover:bg-muted sm:h-9 sm:w-auto sm:px-3"><LogInIcon className="size-4" /><span className="hidden sm:inline">Профіль</span></Link>}
+          <Link href="/account" aria-label="Відкрити профіль" className="inline-flex h-10 max-w-44 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:h-9" title={userEmail}><UserRoundIcon className="size-4 text-muted-foreground" /><span className="hidden truncate lg:inline">{userEmail}</span></Link>
+          <form action={signOutAction}><button type="submit" aria-label="Вийти" className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-[transform,background-color,color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.97] hover:bg-muted hover:text-foreground sm:size-9"><LogOutIcon className="size-4" /></button></form>
+        </div> : <Link href="/auth" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-[transform,background-color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.97] hover:bg-[#1925c8] sm:h-9"><LogInIcon className="size-4" /><span>Увійти</span></Link> : <Link href="/auth" aria-label="Відкрити профіль" className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted sm:h-9 sm:w-auto sm:px-3"><LogInIcon className="size-4" /><span className="hidden sm:inline">Профіль</span></Link>}
 
       </div>
     </header>

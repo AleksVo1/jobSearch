@@ -69,7 +69,7 @@ export function ResumeBuilderAiPanel({
   const [draft, setDraft] = React.useState<ResumeBuilderAiSuggestions | null>(suggestions);
 
   return (
-    <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
+    <Card className="bg-white">
       <CardHeader>
         <CardTitle>AI Suggestions</CardTitle>
         <CardDescription>

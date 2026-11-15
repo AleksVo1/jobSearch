@@ -101,7 +101,7 @@ export function ResumeBuilderPreviewPanel({
   }, [PreviewDocument, isMobile, resume]);
 
   return (
-    <Card className="border-none bg-[linear-gradient(180deg,#f8fafc_0%,#eef2ff_100%)] ring-1 ring-slate-200/90">
+    <Card className="bg-white">
       <CardHeader>
         <CardTitle>Live PDF Preview</CardTitle>
         <CardDescription>

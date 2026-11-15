@@ -47,7 +47,7 @@ const jobManagementNav = [
   { title: "Hidden Jobs", href: "/hidden", icon: EyeOffIcon },
 ];
 
-const profileNav = [
+const careerNav = [
   { title: "Account", href: "/account", icon: UserRoundIcon },
   { title: "HR Agent", href: "/hr-agent", icon: CompassIcon },
   { title: "My Resume", href: "/resume", icon: FileTextIcon },
@@ -75,17 +75,17 @@ function SidebarSection({
 }) {
   return (
     <SidebarGroup className="px-2 py-1.5">
-      {label ? <SidebarGroupLabel className="h-7 px-2 text-[0.72rem] font-medium tracking-normal text-muted-foreground group-data-[collapsible=icon]:hidden">{label}</SidebarGroupLabel> : null}
+      {label ? <SidebarGroupLabel className="h-7 px-2 text-xs font-medium tracking-normal text-muted-foreground group-data-[collapsible=icon]:hidden">{label}</SidebarGroupLabel> : null}
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
-                isActive={pathname === item.href}
+                isActive={pathname === item.href || pathname.startsWith(`${item.href}/`)}
                 render={<Link href={item.href} prefetch={false} />}
                 tooltip={item.title}
                 onClick={onNavigate}
-                className="h-11 rounded-lg px-2.5 text-[0.9rem] text-slate-700 transition-[background-color,color,transform] duration-150 active:scale-[0.98] data-[active=true]:bg-primary/10 data-[active=true]:font-medium data-[active=true]:text-primary hover:bg-sidebar-accent md:h-9"
+                className="h-11 rounded-lg px-2.5 text-sm text-sidebar-foreground transition-[background-color,color,transform] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.98] data-[active=true]:bg-primary data-[active=true]:font-medium data-[active=true]:text-primary-foreground hover:bg-sidebar-accent md:h-9"
               >
                 <item.icon />
                 <span>{item.title}</span>
@@ -104,9 +104,8 @@ export function AppSidebar() {
   const { t } = useLanguage();
 
   const localizedSections = [
-    { label: t("nav.mainMenu"), items: primaryNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title.toLowerCase()}`) })) },
-    { label: t("nav.jobManagement"), items: jobManagementNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
-    { label: t("nav.profileData"), items: profileNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
+    { label: t("nav.mainMenu"), items: [...primaryNav, ...jobManagementNav].map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
+    { label: t("nav.profileData"), items: careerNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
     { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];
 
@@ -118,10 +117,10 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader className="px-3 pb-2 pt-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="border-b border-sidebar-border px-3 py-2.5 group-data-[collapsible=icon]:px-2">
         <div className="flex h-11 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
-          <Link href="/dashboard" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-white p-1.5"><Image src="/site-logo.png" alt="Job Search Workspace" width={32} height={32} className="size-full object-contain" /></Link>
-          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-sm font-medium tracking-[-0.01em] text-sidebar-foreground">Job Search</p><p className="truncate text-xs text-muted-foreground">QA workspace</p></div>
+          <Link href="/dashboard" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-card p-1.5"><Image src="/site-logo.png" alt="Job Search Workspace" width={32} height={32} className="size-full object-contain" /></Link>
+          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-sm font-medium tracking-[-0.015em] text-sidebar-foreground">Job Search Workspace</p><p className="truncate text-xs text-muted-foreground">Пошук роботи для QA</p></div>
           <SidebarTrigger className="shrink-0 group-data-[collapsible=icon]:hidden" />
         </div>
       </SidebarHeader>

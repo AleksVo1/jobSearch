@@ -39,7 +39,7 @@ export function ResumeBuilderAtsPanel({
   isChecking: boolean;
 }) {
   return (
-    <Card className="border-none bg-[linear-gradient(180deg,#ffffff_0%,#f8fafc_100%)] ring-1 ring-slate-200/80">
+    <Card className="bg-white">
       <CardHeader>
         <CardTitle>ATS-перевірка</CardTitle>
         <CardDescription>

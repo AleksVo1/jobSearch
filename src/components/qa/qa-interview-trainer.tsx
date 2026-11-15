@@ -230,7 +230,7 @@ export function QaInterviewTrainer() {
   }
 
   return (
-    <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#172554_0%,#075985_50%,#ecfeff_100%)] text-white shadow-lg">
+    <Card className="overflow-hidden border-slate-800 bg-slate-950 text-white">
       <CardHeader className="gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15">Тренажер інтерв’ю</Badge>

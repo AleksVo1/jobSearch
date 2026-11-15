@@ -15,6 +15,7 @@ import {
   PlayIcon,
   RotateCcwIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   UploadIcon,
   Volume2Icon,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import {
   SPEAKING_STALL_THRESHOLD_MS,
   speakingRoles,
 } from "@/features/english-learning/speaking";
-import type { SpeakingEvaluationResult, SpeakingSessionSummary } from "@/features/english-learning/schemas";
+import type { PersonalizedSpeakingQuestions, SpeakingEvaluationResult, SpeakingSessionSummary } from "@/features/english-learning/schemas";
 import { cn } from "@/lib/utils";
 
 type RecorderState = "idle" | "requesting" | "recording" | "paused" | "review";
@@ -64,7 +65,6 @@ const ui = {
     unsupported: "Цей браузер не підтримує запис через MediaRecorder. Завантажте готовий аудіофайл.",
     denied: "Не вдалося отримати доступ до мікрофона. Дозвольте доступ у налаштуваннях браузера або завантажте аудіо.",
     empty: "Запис не містить аудіоданих. Спробуйте ще раз.",
-    nextStep: "Транскрипція та AI-звіт будуть підключені наступним кроком.",
     analyze: "Проаналізувати відповідь",
     analyzing: "Транскрибую та оцінюю…",
     report: "Звіт Speaking",
@@ -76,6 +76,9 @@ const ui = {
     grammarFix: "Grammar fix",
     seniorUpgrade: "Natural / Senior phrasing",
     history: "Останні Speaking-сесії",
+    personalize: "Запитання з мого резюме",
+    personalizing: "Створюю запитання…",
+    personalized: "Персональний фокус",
     practiceMistakes: "Відпрацювати помилки",
     closePractice: "Закрити тренування",
     drillTitle: "3-хвилинний Grammar Fix",
@@ -120,7 +123,6 @@ const ui = {
     unsupported: "This browser does not support MediaRecorder. Upload an existing audio file instead.",
     denied: "Microphone access failed. Allow it in browser settings or upload an audio file.",
     empty: "The recording contains no audio. Please try again.",
-    nextStep: "Transcription and the AI report will be connected in the next step.",
     analyze: "Analyze answer",
     analyzing: "Transcribing and evaluating…",
     report: "Speaking report",
@@ -132,6 +134,9 @@ const ui = {
     grammarFix: "Grammar fix",
     seniorUpgrade: "Natural / Senior phrasing",
     history: "Recent speaking sessions",
+    personalize: "Questions from my resume",
+    personalizing: "Creating questions…",
+    personalized: "Personal focus",
     practiceMistakes: "Practice mistakes",
     closePractice: "Close practice",
     drillTitle: "3-minute Grammar Fix",
@@ -173,6 +178,8 @@ export function SpeakingStudio() {
   const [analyzing, setAnalyzing] = useState(false);
   const [report, setReport] = useState<SpeakingEvaluationResult | null>(null);
   const [recentSessions, setRecentSessions] = useState<SpeakingSessionSummary[]>([]);
+  const [personalizedQuestions, setPersonalizedQuestions] = useState<Partial<Record<string, PersonalizedSpeakingQuestions>>>({});
+  const [personalizing, setPersonalizing] = useState(false);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -184,6 +191,8 @@ export function SpeakingStudio() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const role = useMemo(() => speakingRoles.find((item) => item.id === roleId) ?? speakingRoles[0], [roleId]);
+  const personalized = personalizedQuestions[role.id];
+  const activeQuestions = personalized?.questions ?? role.questions;
   const statusText = text[state];
 
   const loadRecentSessions = useCallback(async () => {
@@ -352,7 +361,7 @@ export function SpeakingStudio() {
 
   function changeQuestion(direction: -1 | 1) {
     retryRecording();
-    setQuestionIndex((current) => Math.min(role.questions.length - 1, Math.max(0, current + direction)));
+    setQuestionIndex((current) => Math.min(activeQuestions.length - 1, Math.max(0, current + direction)));
   }
 
   function selectRole(nextRoleId: typeof roleId) {
@@ -370,6 +379,33 @@ export function SpeakingStudio() {
     setState("review");
   }
 
+  async function personalizeQuestions() {
+    if (personalizing) return;
+    setPersonalizing(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/english/speaking-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roleId: role.id }),
+      });
+      const payload = await response.json() as Partial<PersonalizedSpeakingQuestions> & { error?: string };
+      if (!response.ok || !payload.questions || !payload.focusLabel) {
+        throw new Error(payload.error || "Question generation failed.");
+      }
+      retryRecording();
+      setPersonalizedQuestions((current) => ({
+        ...current,
+        [role.id]: { questions: payload.questions!, focusLabel: payload.focusLabel! },
+      }));
+      setQuestionIndex(0);
+    } catch (personalizationError) {
+      setError(personalizationError instanceof Error ? personalizationError.message : "Question generation failed.");
+    } finally {
+      setPersonalizing(false);
+    }
+  }
+
   async function analyzeRecording() {
     if (!audioBlob || analyzing) return;
     setAnalyzing(true);
@@ -381,6 +417,7 @@ export function SpeakingStudio() {
       formData.set("audio", audioBlob, `speaking.${extension}`);
       formData.set("roleId", role.id);
       formData.set("questionIndex", String(questionIndex));
+      formData.set("question", activeQuestions[questionIndex]);
       const response = await fetch("/api/english/evaluate-speech", { method: "POST", body: formData });
       const payload = await response.json() as { result?: SpeakingEvaluationResult; saved?: boolean; error?: string };
       if (!response.ok || !payload.result) throw new Error(payload.error || "Speaking evaluation failed.");
@@ -433,16 +470,17 @@ export function SpeakingStudio() {
           <Card>
             <CardHeader className="gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2"><Badge variant="outline">{role.title}</Badge><span className="text-xs text-muted-foreground">{text.questionCounter(questionIndex + 1, role.questions.length)}</span></div>
+                <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{role.title}</Badge><span className="text-xs text-muted-foreground">{text.questionCounter(questionIndex + 1, activeQuestions.length)}</span>{personalized ? <Badge className="bg-violet-100 text-violet-900 hover:bg-violet-100">{text.personalized}: {personalized.focusLabel}</Badge> : null}</div>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" disabled={questionIndex === 0 || state === "recording" || state === "paused"} onClick={() => changeQuestion(-1)}><ChevronLeftIcon />{text.previous}</Button>
-                  <Button variant="outline" size="sm" disabled={questionIndex === role.questions.length - 1 || state === "recording" || state === "paused"} onClick={() => changeQuestion(1)}>{text.next}<ChevronRightIcon data-icon="inline-end" /></Button>
+                  <Button variant="outline" size="sm" disabled={questionIndex === activeQuestions.length - 1 || state === "recording" || state === "paused"} onClick={() => changeQuestion(1)}>{text.next}<ChevronRightIcon data-icon="inline-end" /></Button>
                 </div>
               </div>
               <div>
                 <CardDescription>{text.question}</CardDescription>
-                <CardTitle className="mt-2 max-w-3xl text-2xl font-medium leading-8">{role.questions[questionIndex]}</CardTitle>
+                <CardTitle className="mt-2 max-w-3xl text-2xl font-medium leading-8">{activeQuestions[questionIndex]}</CardTitle>
               </div>
+              <div><Button type="button" size="sm" variant="outline" disabled={personalizing || state === "recording" || state === "paused"} onClick={() => void personalizeQuestions()}>{personalizing ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}{personalizing ? text.personalizing : text.personalize}</Button></div>
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 text-sm text-indigo-950">
                 <ShieldCheckIcon className="size-4 shrink-0 text-indigo-700" /><span className="font-medium">{text.grammar}:</span><span>{role.grammarTarget}</span>
               </div>

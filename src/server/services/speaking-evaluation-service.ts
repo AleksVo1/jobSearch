@@ -59,9 +59,10 @@ export async function evaluateSpeakingAudio(input: {
   mimeType: string;
   roleId: string;
   questionIndex: number;
+  question?: string;
 }) {
   const role = speakingRoles.find((item) => item.id === input.roleId);
-  const question = role?.questions[input.questionIndex];
+  const question = input.question?.trim() || role?.questions[input.questionIndex];
   if (!role || !question) {
     throw new SpeakingEvaluationError("invalid_scenario", "Speaking scenario is invalid.");
   }

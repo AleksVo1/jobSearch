@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -104,30 +105,12 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="grid gap-4 xl:grid-cols-[1.45fr_0.85fr]">
-        <Card className="overflow-hidden bg-card">
-          <CardHeader className="gap-2 pb-4">
-            <div>
-              <CardTitle className="text-2xl font-normal tracking-[-0.025em] text-slate-950 sm:text-3xl">Relevant Vacancies</CardTitle>
-              <CardDescription className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">
-                Browse vacancies from connected sources, filter by experience, work format, and source, and keep track of your applications.
-              </CardDescription>
-            </div>
-          </CardHeader>
-        </Card>
-
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <Card size="sm" className="bg-card">
-            <CardHeader><CardTitle>Best Matches</CardTitle></CardHeader>
-            <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{stats.relevant}</span><Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Strong match</Badge></CardContent>
-          </Card>
-          <Card size="sm" className="bg-card">
-            <CardHeader><CardTitle>Applications</CardTitle></CardHeader>
-            <CardContent className="flex items-end justify-between gap-3 text-3xl font-semibold"><span>{appliedIds.length}</span><Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Tracked</Badge></CardContent>
-          </Card>
-        </div>
-      </section>
+    <div className="flex flex-col gap-6">
+      <PageIntro
+        title="Relevant vacancies"
+        description="Filter vacancies from connected sources by QA direction, experience, work format, and publication source."
+        meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> relevant</span><span className="text-border">•</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{appliedIds.length}</strong> applications tracked</span></>}
+      />
 
       <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} />
 
@@ -167,9 +150,9 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
             );
           }) : (
             <EmptyState
-              title="Finding relevant vacancies"
-              description="No vacancies match the selected filters. Adjust the filters or run a manual sync in Settings."
-              action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Review Source Settings</Link></div>}
+              title="No vacancies found"
+              description="No vacancies match the selected filters. Change the search criteria or update the connected sources."
+              action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Open source settings</Link></div>}
             />
           )}
 
@@ -183,19 +166,19 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
         </div>
 
         <div className="grid gap-4 self-start xl:sticky xl:top-24">
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
-            <CardHeader><CardTitle>Sources</CardTitle><CardDescription>Connected sources currently contributing vacancies.</CardDescription></CardHeader>
-            <CardContent className="space-y-2">{facets.sources.map((item) => <div key={item.value} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+          <Card size="sm">
+            <CardHeader><CardTitle>Vacancy sources</CardTitle><CardDescription>Sources represented in the current feed.</CardDescription></CardHeader>
+            <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
 
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
-            <CardHeader><CardTitle>Role Type</CardTitle><CardDescription>Role types available in the current feed.</CardDescription></CardHeader>
-            <CardContent className="space-y-2">{facets.qaTypes.map((item) => <div key={item.value} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+          <Card size="sm">
+            <CardHeader><CardTitle>QA direction</CardTitle><CardDescription>Directions represented in the current feed.</CardDescription></CardHeader>
+            <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
 
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
+          <Card size="sm">
             <CardHeader><CardTitle>Work Format</CardTitle><CardDescription>Remote, hybrid, and on-site opportunities.</CardDescription></CardHeader>
-            <CardContent className="space-y-2">{facets.workFormats.map((item) => <div key={item.value} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+            <CardContent className="divide-y divide-border">{facets.workFormats.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
         </div>
       </section>

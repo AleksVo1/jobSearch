@@ -2,7 +2,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
+import { PageIntro } from "@/components/common/page-intro";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { SourceSyncButton } from "@/components/source-sync-button";
 import { SyncScheduleStatus } from "@/components/settings/sync-schedule-status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,25 +86,11 @@ export default async function SettingsPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#1f2937_0%,#334155_48%,#93c5fd_100%)] text-white ring-0">
-          <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-3xl">Vacancy Sources &amp; Synchronization</CardTitle>
-              <CardDescription className="max-w-2xl text-white/78">
-                Manage connected sources and run a manual update whenever you need the latest vacancies.
-              </CardDescription>
-            </div>
-            <Link
-              href="/parser-runs"
-              className="inline-flex w-fit items-center rounded-xl border border-slate-900 px-4 py-2 text-sm font-semibold transition-colors hover:bg-slate-800"
-              style={{ color: "#ffffff", backgroundColor: "#0f172a", WebkitTextFillColor: "#ffffff" }}
-            >
-              <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Sync History</span>
-            </Link>
-          </CardHeader>
-        </Card>
-      </section>
+      <PageIntro
+        title="Vacancy sources"
+        description="Review source health and run a manual update when you need fresh vacancies."
+        actions={<Link href="/parser-runs" className={buttonVariants({ variant: "outline" })}>View sync history</Link>}
+      />
 
       {message ? (
         <Card className={status === "error" ? "ring-1 ring-red-200" : "ring-1 ring-emerald-200"}>
@@ -113,7 +101,7 @@ export default async function SettingsPage({
       <section className="grid gap-4">
         <Card>
           <CardHeader>
-            <CardTitle>Automatic vacancy updates</CardTitle>
+            <CardTitle>Automatic updates</CardTitle>
             <CardDescription>
               {automaticSyncConfigured
                 ? `Expected schedule: twice a day at ${AUTOMATIC_SYNC_TIMES.join(" and ")} ${AUTOMATIC_SYNC_TIMEZONE}.`
@@ -141,16 +129,16 @@ export default async function SettingsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Manual source synchronization</CardTitle>
+            <CardTitle>Update one source</CardTitle>
             <CardDescription>
-              Synchronize one source at a time. Results appear after completion. Vacancies older than one month are removed after a successful run, while applications remain preserved.
+              Update sources one at a time. After a successful run, vacancies older than one month are removed while applications remain saved.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             {sources.filter((source) => source.mode !== "planned").map((source) => (
               <div
                 key={source.source}
-                className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-muted/45 px-4 py-4 md:flex-row md:items-center md:justify-between"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-2">
@@ -159,7 +147,7 @@ export default async function SettingsPage({
                     <Badge variant={source.configured ? "secondary" : "outline"}>{formatSetupLabel(source.configured)}</Badge>
                   </div>
                   <div className="text-sm text-muted-foreground">{source.description}</div>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-muted-foreground">
                     Last successful update: {source.lastSuccessAt
                       ? new Intl.DateTimeFormat("uk-UA", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Kyiv" }).format(source.lastSuccessAt) + " (Kyiv)"
                       : "Not updated yet"}

@@ -49,14 +49,14 @@ export default async function SourcesPage() {
   return (
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card className="overflow-hidden border-none bg-[linear-gradient(135deg,#082f49_0%,#155e75_48%,#67e8f9_100%)] text-white shadow-xl shadow-cyan-950/10 ring-0">
+        <Card className="overflow-hidden bg-white">
           <CardHeader>
-            <Badge className="w-fit rounded-full bg-white/14 text-white hover:bg-white/14">
-              Vacancy Sources
+            <Badge variant="secondary" className="w-fit">
+              Джерела вакансій
             </Badge>
-            <CardTitle className="text-3xl">Source health and feed coverage</CardTitle>
-          <CardDescription className="max-w-2xl text-white/78">
-              See which sources are configured, when they last ran, and how many vacancies they contribute.
+            <CardTitle className="text-2xl">Стан джерел та покриття вакансій</CardTitle>
+          <CardDescription className="max-w-2xl">
+              Перевіряйте підключені джерела, час останньої синхронізації та внесок кожного каналу.
             </CardDescription>
             <div className="pt-1">
               <Link
@@ -65,22 +65,22 @@ export default async function SourcesPage() {
                 style={{ color: "#ffffff", backgroundColor: "#0f172a", WebkitTextFillColor: "#ffffff" }}
               >
                 <ActivityIcon className="size-4" style={{ color: "#ffffff" }} />
-                <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Sync History</span>
+                <span style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}>Історія синхронізації</span>
               </Link>
             </div>
           </CardHeader>
         </Card>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
+          <Card size="sm">
             <CardHeader>
-              <CardTitle>Active Sources</CardTitle>
+              <CardTitle>Активні джерела</CardTitle>
             </CardHeader>
             <CardContent className="text-3xl font-semibold">{healthyCount}</CardContent>
           </Card>
-          <Card size="sm" className="border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm">
+          <Card size="sm">
             <CardHeader>
-              <CardTitle>Total Sources</CardTitle>
+              <CardTitle>Усього джерел</CardTitle>
             </CardHeader>
             <CardContent className="text-3xl font-semibold">{sources.length}</CardContent>
           </Card>
@@ -91,7 +91,7 @@ export default async function SourcesPage() {
         {sources.map((source) => (
           <details
             key={source.source}
-            className="group rounded-[1.4rem] border border-white/80 bg-white/84 shadow-sm backdrop-blur-sm"
+            className="group rounded-xl border border-border bg-white"
           >
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0 space-y-2">

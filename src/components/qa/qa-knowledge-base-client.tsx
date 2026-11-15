@@ -505,23 +505,23 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   return (
     <div className="flex flex-col gap-6">
       <section className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
-        <Card className="border-none bg-[linear-gradient(135deg,#111827_0%,#0f766e_55%,#d1fae5_100%)] text-white ring-0">
+        <Card className="bg-white">
           <CardHeader className="gap-4">
             <div className="flex flex-wrap gap-2">
-              <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">QA Knowledge Base</Badge>
-              <Badge className="rounded-full bg-white/14 text-white hover:bg-white/14">AI for New Questions</Badge>
+              <Badge variant="secondary">База знань QA</Badge>
+              <Badge variant="outline">AI лише для нових питань</Badge>
             </div>
             <div>
-              <CardTitle className="text-3xl">QA Knowledge Base</CardTitle>
-              <CardDescription className="mt-2 max-w-2xl text-white/80">
-                Add QA questions in bulk. AI generates answers only for new questions, and all results are saved.
+              <CardTitle className="text-2xl">База знань QA</CardTitle>
+              <CardDescription className="mt-2 max-w-2xl">
+                Додавайте питання списком. Відповіді генеруються лише для нових записів, а результат зберігається для всіх користувачів.
               </CardDescription>
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <Button onClick={handleBulkAdd} disabled={submitting || !text.trim()} className="rounded-xl">
               {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
-              Add Questions
+              Додати питання
             </Button>
             <Button
               variant="secondary"
@@ -530,16 +530,16 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
               className="rounded-xl"
             >
               {processingAll ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
-              Process New Questions
+              Опрацювати нові питання
             </Button>
           </CardContent>
         </Card>
 
         <section className="grid grid-cols-2 gap-3">
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">All</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.all}</CardContent></Card>
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Answered</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.answered}</CardContent></Card>
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Pending</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.pending}</CardContent></Card>
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-xs uppercase tracking-[0.16em] text-slate-500">Failed</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.failed}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">Усього</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.all}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">З відповідями</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.answered}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">Очікують</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.pending}</CardContent></Card>
+          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">Помилки</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.failed}</CardContent></Card>
         </section>
       </section>
 

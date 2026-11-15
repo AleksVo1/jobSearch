@@ -161,10 +161,10 @@ export function HrAgentWorkspace() {
   ] as const;
 
   return <div data-native-i18n className="flex min-w-0 flex-col gap-6">
-    <section className="rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-blue-700 p-6 text-white sm:p-8">
-      <div className="mb-4 flex items-center gap-2 text-sm text-blue-200"><CompassIcon className="size-5" />{t("КАР’ЄРНИЙ РОБОЧИЙ ПРОСТІР")}</div>
-      <h1 className="text-3xl font-semibold">{t("HR Агент")}</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">{t("Оберіть вакансію, відділіть обов’язкові вимоги від припущень і підготуйте конкретну відповідь на основі реальних робочих кейсів.")}</p>
+    <section className="border-b border-border pb-5">
+      <div className="mb-3 flex items-center gap-2 text-sm font-medium text-primary"><CompassIcon className="size-4" />{t("Кар’єрний робочий простір")}</div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("HR Агент")}</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{t("Проаналізуйте вимоги вакансії та підготуйте аргументовану відповідь на основі підтвердженого досвіду.")}</p>
     </section>
     <section aria-label={t("Почніть із цих трьох кроків")} className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700">
       <h2 className="mb-2 font-semibold">{t("Почніть із цих трьох кроків")}</h2>
