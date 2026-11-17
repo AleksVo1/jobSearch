@@ -127,6 +127,13 @@
       "when": 1794924000000,
       "tag": "0017_qa_company_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794927600000,
+      "tag": "0018_company_qualification",
+      "breakpoints": true
     }
   ]
 }
