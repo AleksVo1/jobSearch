@@ -3,11 +3,12 @@ import { getDb } from "@/lib/db";
 import { getQaLeadParserEnv } from "@/env";
 import { z } from "zod";
 import { isIP } from "node:net";
+import { eq } from "drizzle-orm";
 import { defaultIcpPrompt, defaultLeadQueries, type LeadConfig } from "@/features/qa-leads/config";
+import { getLeadSearchBatch, GOOGLE_RESULTS_PER_PAGE, RESULTS_PER_RUN } from "@/features/qa-leads/search-batches";
 
 const REQUEST_TIMEOUT_MS = 8_000;
 const MAX_PAGE_TEXT_LENGTH = 24_000;
-const MAX_CANDIDATES_PER_RUN = 9;
 
 export async function generateQaLeadQueries(icpPrompt: string) {
   const { GEMINI_API_KEY, GEMINI_MODEL } = getQaLeadParserEnv();
@@ -249,58 +250,64 @@ function errorCategory(error: unknown) {
   return "page_or_database_error";
 }
 
-export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: number; page?: number } = {}) {
+export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: number } = {}) {
   const { SERPAPI_KEY } = getQaLeadParserEnv();
   const queries = input.queries ?? defaultLeadQueries;
   const icpPrompt = input.icpPrompt ?? defaultIcpPrompt;
-  const perQuery = Math.max(1, Math.min(input.perQuery ?? 10, 20));
+  const { queryIndex, googlePage, resultOffset } = getLeadSearchBatch(input.page ?? 0, queries.length);
   const seen = new Set<string>();
-  const summary = { parserVersion: 3, queries: queries.length, found: 0, stored: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
+  const summary = { parserVersion: 4, queries: 1, found: 0, stored: 0, created: 0, updated: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, searchFailed: false, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
   const record = (reason: string) => { summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1; };
-  for (const query of queries) {
-    if (summary.found >= MAX_CANDIDATES_PER_RUN) break;
-    const searchUrl = new URL("https://serpapi.com/search.json");
-    searchUrl.searchParams.set("engine", "google"); searchUrl.searchParams.set("q", query); searchUrl.searchParams.set("num", String(perQuery)); searchUrl.searchParams.set("api_key", SERPAPI_KEY);
-    searchUrl.searchParams.set("gl", "ua"); searchUrl.searchParams.set("hl", "uk");
-    searchUrl.searchParams.set("start", String((input.page ?? 0) * 10));
-    try {
-      const response = await fetch(searchUrl, { signal: AbortSignal.timeout(10_000) });
-      if (!response.ok) throw new Error(`SerpApi request failed (${response.status}).`);
-      const payload = await response.json() as { organic_results?: SearchResult[] };
-      if (!Array.isArray(payload.organic_results)) throw new Error("SerpApi returned no organic results.");
-      let queryCandidates = 0;
-      for (const item of payload.organic_results ?? []) {
-        if (summary.found >= MAX_CANDIDATES_PER_RUN) break;
-        if (queryCandidates >= 3) break;
-        const resolved = await resolveSearchResult(item);
-        const normalized = companyWebsite(resolved);
-        if (!normalized) {
-          summary.rejected += 1; record("not_company_site");
-          try {
-            if (summary.rejectedSamples.length < 9 && item.link) {
-              const url = new URL(item.link);
-              const target = url.searchParams.get("url");
-              let targetHost = "none";
-              try { if (target) targetHost = new URL(target).hostname; } catch { targetHost = "invalid"; }
-              summary.rejectedSamples.push(`${url.hostname}${url.pathname} [${[...url.searchParams.keys()].slice(0, 6).join(",")}] -> ${targetHost}`);
-            }
-          } catch { /* Invalid URL was already rejected. */ }
-          continue;
-        }
-        if (seen.has(normalized)) continue;
-        seen.add(normalized); summary.found += 1;
-        queryCandidates += 1;
+  const query = queries[queryIndex];
+  const searchUrl = new URL("https://serpapi.com/search.json");
+  searchUrl.searchParams.set("engine", "google"); searchUrl.searchParams.set("q", query); searchUrl.searchParams.set("num", String(GOOGLE_RESULTS_PER_PAGE)); searchUrl.searchParams.set("api_key", SERPAPI_KEY);
+  searchUrl.searchParams.set("gl", "ua"); searchUrl.searchParams.set("hl", "uk");
+  searchUrl.searchParams.set("start", String(googlePage * GOOGLE_RESULTS_PER_PAGE));
+  try {
+    const response = await fetch(searchUrl, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error(`SerpApi request failed (${response.status}).`);
+    const payload = await response.json() as { organic_results?: SearchResult[] };
+    if (!Array.isArray(payload.organic_results)) throw new Error("SerpApi returned no organic results.");
+    const results = payload.organic_results.slice(resultOffset, resultOffset + RESULTS_PER_RUN);
+    const processItem = async (item: SearchResult) => {
+      const resolved = await resolveSearchResult(item);
+      const normalized = companyWebsite(resolved);
+      if (!normalized) {
+        summary.rejected += 1; record("not_company_site");
         try {
-          const lead = await parseSearchResult({ ...item, link: resolved! }, query, icpPrompt);
-          if (!lead.lead) { summary.skipped += 1; record(lead.reason); continue; }
-          if (lead.aiError) { summary.aiUnavailable += 1; record(errorCategory(lead.aiError)); }
-          await getDb().insert(companies).values(lead.lead).onConflictDoUpdate({ target: companies.website, set: { name: lead.lead.name, email: lead.lead.email, linkedinUrl: lead.lead.linkedinUrl, telegramUrl: lead.lead.telegramUrl, description: lead.lead.description, qualification: lead.lead.qualification, matchEvidence: lead.lead.matchEvidence, regionEvidence: lead.lead.regionEvidence, sourceQuery: lead.lead.sourceQuery, sourceUrl: lead.lead.sourceUrl, extractedAt: lead.lead.extractedAt, updatedAt: new Date() } });
-          summary.stored += 1;
-          if (lead.lead.qualification === "matched") summary.matched += 1;
-          else summary.review += 1;
-        } catch (error) { summary.failed += 1; record(errorCategory(error)); }
+          if (summary.rejectedSamples.length < 9 && item.link) {
+            const url = new URL(item.link);
+            const target = url.searchParams.get("url");
+            let targetHost = "none";
+            try { if (target) targetHost = new URL(target).hostname; } catch { targetHost = "invalid"; }
+            summary.rejectedSamples.push(`${url.hostname}${url.pathname} [${[...url.searchParams.keys()].slice(0, 6).join(",")}] -> ${targetHost}`);
+          }
+        } catch { /* Invalid URL was already rejected. */ }
+        return;
       }
-    } catch (error) { summary.failed += 1; record(errorCategory(error)); }
-  }
+      if (seen.has(normalized)) return;
+      seen.add(normalized); summary.found += 1;
+      try {
+        const lead = await parseSearchResult({ ...item, link: resolved! }, query, icpPrompt);
+        if (!lead.lead) { summary.skipped += 1; record(lead.reason); return; }
+        if (lead.aiError) { summary.aiUnavailable += 1; record(errorCategory(lead.aiError)); }
+        const inserted = await getDb().insert(companies).values(lead.lead).onConflictDoNothing({ target: companies.website }).returning({ id: companies.id });
+        if (inserted.length) summary.created += 1;
+        else {
+          await getDb().update(companies).set({ name: lead.lead.name, email: lead.lead.email, linkedinUrl: lead.lead.linkedinUrl, telegramUrl: lead.lead.telegramUrl, description: lead.lead.description, qualification: lead.lead.qualification, matchEvidence: lead.lead.matchEvidence, regionEvidence: lead.lead.regionEvidence, sourceQuery: lead.lead.sourceQuery, sourceUrl: lead.lead.sourceUrl, extractedAt: lead.lead.extractedAt, updatedAt: new Date() }).where(eq(companies.website, lead.lead.website));
+          summary.updated += 1;
+        }
+        summary.stored += 1;
+        if (lead.lead.qualification === "matched") summary.matched += 1;
+        else summary.review += 1;
+      } catch (error) { summary.failed += 1; record(errorCategory(error)); }
+    };
+    for (let offset = 0; offset < results.length; offset += 2) {
+      const outcomes = await Promise.allSettled(results.slice(offset, offset + 2).map(processItem));
+      for (const outcome of outcomes) {
+        if (outcome.status === "rejected") { summary.failed += 1; record(errorCategory(outcome.reason)); }
+      }
+    }
+  } catch (error) { summary.failed += 1; summary.searchFailed = true; record(errorCategory(error)); }
   return summary;
 }
