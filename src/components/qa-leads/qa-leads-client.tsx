@@ -2,6 +2,7 @@
 
 import { CopyIcon, ExternalLinkIcon, MailIcon, MessageCircleIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import type { CompanyLeadStatus } from "@/server/services/company-lead-service";
@@ -11,6 +12,7 @@ const proposal = "Вітаю! Пропоную послуги QA-тестува�
 const labels: Record<CompanyLeadStatus, string> = { new: "Новий", contacted: "Написано", replied: "Відповіли", not_interested: "Нецікаво" };
 
 export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }) {
+  const router = useRouter();
   const [companies, setCompanies] = useState(initialCompanies);
   const [saving, setSaving] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -28,6 +30,7 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
     setRunning(true); setRunMessage("");
     try {
       const response = await fetch("/api/qa-leads/run", { method: "POST" });
+      if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Не вдалося запустити парсер.");
       setRunMessage(`Готово: знайдено ${payload.found}, збережено ${payload.stored}, помилок ${payload.failed}.`);

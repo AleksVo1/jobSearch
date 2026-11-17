@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const QA_LEADS_ACCESS_COOKIE = "qa-leads-access";
+export const QA_LEADS_ACCESS_COOKIE = "qa-leads-access-v2";
 const password = "198669";
 
 function token() {
