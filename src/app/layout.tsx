@@ -1,20 +1,11 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Manrope } from "next/font/google";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { SiteAccessGate } from "@/components/layout/site-access-gate";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import "./globals.css";
-
-const manrope = Manrope({ subsets: ["latin", "cyrillic"], variable: "--font-sans" });
-const jetBrainsMono = JetBrains_Mono({
-  subsets: ["latin", "cyrillic"],
-  weight: ["400", "500"],
-  variable: "--font-mono",
-});
 
 export const metadata: Metadata = {
   title: "QA Job Search Workspace",
@@ -42,7 +33,7 @@ export default function RootLayout({
       data-type="software"
       data-radius="soft"
       data-buttons="solid"
-      className={cn("font-sans", manrope.variable, jetBrainsMono.variable)}
+      className="font-sans"
     >
       <body className="antialiased">
         <QueryProvider>

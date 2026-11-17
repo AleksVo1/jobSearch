@@ -55,6 +55,8 @@
 }
 
 :root {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
     --background: #f4f5f7;
     --foreground: #111318;
     --card: #ffffff;
