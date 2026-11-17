@@ -63,8 +63,17 @@ function normalizeHttpUrl(value: string | null | undefined) {
   }
 }
 
-function companyWebsite(value: string | null | undefined) {
+function resolveSearchLink(value: string | null | undefined) {
   const normalized = normalizeHttpUrl(value);
+  if (!normalized) return null;
+  const url = new URL(normalized);
+  if (!/^google\.[a-z.]+$/.test(url.hostname.replace(/^www\./, "")) || url.pathname !== "/url") return normalized;
+  const target = url.searchParams.get("url") ?? url.searchParams.get("q");
+  return normalizeHttpUrl(target);
+}
+
+function companyWebsite(value: string | null | undefined) {
+  const normalized = resolveSearchLink(value);
   if (!normalized) return null;
   const url = new URL(normalized);
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
@@ -200,7 +209,7 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
     matchEvidence,
     regionEvidence,
     sourceQuery: query,
-    sourceUrl: normalizeHttpUrl(item.link) ?? website,
+    sourceUrl: resolveSearchLink(item.link) ?? website,
     extractedAt: new Date(),
   }, aiError };
 }
@@ -240,7 +249,12 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
         const normalized = companyWebsite(item.link);
         if (!normalized) {
           summary.rejected += 1; record("not_company_site");
-          try { if (summary.rejectedSamples.length < 9 && item.link) summary.rejectedSamples.push(new URL(item.link).hostname); } catch { /* Invalid URL was already rejected. */ }
+          try {
+            if (summary.rejectedSamples.length < 9 && item.link) {
+              const url = new URL(item.link);
+              summary.rejectedSamples.push(`${url.hostname}${url.pathname} [${[...url.searchParams.keys()].slice(0, 6).join(",")}]`);
+            }
+          } catch { /* Invalid URL was already rejected. */ }
           continue;
         }
         if (seen.has(normalized)) continue;
