@@ -2,13 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { companyLeadStatuses, listCompanyLeads, updateCompanyLeadStatus } from "@/server/services/company-lead-service";
+import { hasQaLeadsAccess, QA_LEADS_ACCESS_COOKIE } from "@/lib/auth/qa-leads-access";
 
 const updateSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(companyLeadStatuses),
 });
 
-export async function GET() {
+function isAuthorized(request: NextRequest) { return hasQaLeadsAccess(request.cookies.get(QA_LEADS_ACCESS_COOKIE)?.value); }
+
+export async function GET(request: NextRequest) {
+  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     return NextResponse.json({ companies: await listCompanyLeads() });
   } catch {
@@ -17,6 +21,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Некоректні дані." }, { status: 400 });
   try {

@@ -11,7 +11,7 @@ const UNLOCK_KEY = "job-searches-site-unlocked";
 const EXCLUDED_PATHS = new Set(["/", "/dashboard", "/qa-knowledge-base", "/sql-trainer", "/auth"]);
 
 function isExcluded(pathname: string) {
-  return EXCLUDED_PATHS.has(pathname);
+  return EXCLUDED_PATHS.has(pathname) || pathname.startsWith("/qa-leads");
 }
 
 export function SiteAccessGate({ children, authEnabled }: { children: React.ReactNode; authEnabled: boolean }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, ExternalLinkIcon, MailIcon, MessageCircleIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, MailIcon, MessageCircleIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ const labels: Record<CompanyLeadStatus, string> = { new: "Новий", contacted
 export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }) {
   const [companies, setCompanies] = useState(initialCompanies);
   const [saving, setSaving] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [runMessage, setRunMessage] = useState("");
   async function updateStatus(id: string, status: CompanyLeadStatus) {
     setSaving(id);
     try {
@@ -22,6 +24,19 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
       setCompanies((items) => items.map((item) => item.id === id ? { ...item, status: payload.company.status } : item));
     } finally { setSaving(null); }
   }
+  async function runParser() {
+    setRunning(true); setRunMessage("");
+    try {
+      const response = await fetch("/api/qa-leads/run", { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "Не вдалося запустити парсер.");
+      setRunMessage(`Готово: знайдено ${payload.found}, збережено ${payload.stored}, помилок ${payload.failed}.`);
+      const leadsResponse = await fetch("/api/qa-leads");
+      const leads = await leadsResponse.json();
+      if (leadsResponse.ok) setCompanies(leads.companies);
+    } catch (cause) { setRunMessage(cause instanceof Error ? cause.message : "Не вдалося запустити парсер."); }
+    finally { setRunning(false); }
+  }
   async function copyAndOpen(url: string) { await navigator.clipboard.writeText(proposal); window.open(url, "_blank", "noopener,noreferrer"); }
-  return <div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full min-w-[950px] text-sm"><thead className="border-b bg-muted/40 text-left text-muted-foreground"><tr><th className="p-3 font-medium">Компанія</th><th className="p-3 font-medium">Контакти</th><th className="p-3 font-medium">Опис</th><th className="p-3 font-medium">Статус</th><th className="p-3 font-medium">Дії</th></tr></thead><tbody>{companies.map((company) => <tr key={company.id} className="border-b last:border-0 align-top"><td className="p-3"><a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">{company.name}</a><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{company.website}</p></td><td className="p-3"><div className="flex gap-1">{company.email ? <Button size="icon-xs" variant="outline" render={<a href={`mailto:${company.email}?subject=${encodeURIComponent("QA Testing Services Proposal")}&body=${encodeURIComponent(proposal)}`} aria-label="Написати email" />}><MailIcon /></Button> : null}{company.telegramUrl ? <Button size="icon-xs" variant="outline" render={<a href={`https://t.me/share/url?url=${encodeURIComponent(company.telegramUrl)}&text=${encodeURIComponent(proposal)}`} target="_blank" rel="noreferrer" aria-label="Відкрити Telegram" />}><MessageCircleIcon /></Button> : null}{company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company.linkedinUrl!)} aria-label="Скопіювати пропозицію та відкрити LinkedIn"><CopyIcon /></Button> : null}</div></td><td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">{company.description ?? "—"}</td><td className="p-3"><select aria-label="Статус ліда" disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className="h-8 rounded-md border bg-background px-2 text-xs">{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td className="p-3"><Button size="sm" variant="ghost" render={<a href={company.website} target="_blank" rel="noreferrer" />}><ExternalLinkIcon />Сайт</Button></td></tr>)}{!companies.length ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Лідів ще немає. Після першого запуску планувальника вони з’являться тут.</td></tr> : null}</tbody></table></div>;
+  return <div className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"><p className="text-sm text-muted-foreground">Ручний запуск використовує ключі лише на сервері.</p><Button disabled={running} onClick={runParser}><PlayIcon />{running ? "Збір лідів…" : "Запустити парсер"}</Button></div>{runMessage ? <p className="rounded-lg bg-muted px-3 py-2 text-sm">{runMessage}</p> : null}<div className="overflow-x-auto rounded-xl border bg-card"><table className="w-full min-w-[950px] text-sm"><thead className="border-b bg-muted/40 text-left text-muted-foreground"><tr><th className="p-3 font-medium">Компанія</th><th className="p-3 font-medium">Контакти</th><th className="p-3 font-medium">Опис</th><th className="p-3 font-medium">Статус</th><th className="p-3 font-medium">Дії</th></tr></thead><tbody>{companies.map((company) => <tr key={company.id} className="border-b last:border-0 align-top"><td className="p-3"><a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">{company.name}</a><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{company.website}</p></td><td className="p-3"><div className="flex gap-1">{company.email ? <Button size="icon-xs" variant="outline" render={<a href={`mailto:${company.email}?subject=${encodeURIComponent("QA Testing Services Proposal")}&body=${encodeURIComponent(proposal)}`} aria-label="Написати email" />}><MailIcon /></Button> : null}{company.telegramUrl ? <Button size="icon-xs" variant="outline" render={<a href={`https://t.me/share/url?url=${encodeURIComponent(company.telegramUrl)}&text=${encodeURIComponent(proposal)}`} target="_blank" rel="noreferrer" aria-label="Відкрити Telegram" />}><MessageCircleIcon /></Button> : null}{company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company.linkedinUrl!)} aria-label="Скопіювати пропозицію та відкрити LinkedIn"><CopyIcon /></Button> : null}</div></td><td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">{company.description ?? "—"}</td><td className="p-3"><select aria-label="Статус ліда" disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className="h-8 rounded-md border bg-background px-2 text-xs">{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td><td className="p-3"><Button size="sm" variant="ghost" render={<a href={company.website} target="_blank" rel="noreferrer" />}><ExternalLinkIcon />Сайт</Button></td></tr>)}{!companies.length ? <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">Лідів ще немає. Натисніть «Запустити парсер», щоб виконати перший збір.</td></tr> : null}</tbody></table></div></div>;
 }
