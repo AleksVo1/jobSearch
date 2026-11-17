@@ -67,7 +67,7 @@ function resolveSearchLink(value: string | null | undefined) {
   const normalized = normalizeHttpUrl(value);
   if (!normalized) return null;
   const url = new URL(normalized);
-  if (!/^google\.[a-z.]+$/.test(url.hostname.replace(/^www\./, "")) || url.pathname !== "/url") return normalized;
+  if (!/^google\.[a-z.]+$/.test(url.hostname.replace(/^www\./, "")) || !["/url", "/goto"].includes(url.pathname)) return normalized;
   const target = url.searchParams.get("url") ?? url.searchParams.get("q");
   return normalizeHttpUrl(target);
 }
