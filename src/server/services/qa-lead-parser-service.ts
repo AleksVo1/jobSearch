@@ -32,6 +32,7 @@ const excludedHosts = new Set([
   "clutch.co", "goodfirms.co", "linkedin.com", "facebook.com", "instagram.com",
   "medium.com", "dev.to", "dou.ua", "ain.ua", "forbes.com", "wikipedia.org",
   "upwork.com", "sortlist.com", "designrush.com", "themanifest.com",
+  "google.com", "google.com.ua", "bing.com", "yahoo.com", "duckduckgo.com", "youtube.com",
 ]);
 const excludedPaths = /\/(?:blog|articles?|news|posts?|insights|resources|guides|reviews|rankings|top-\d+)(?:\/|$)/i;
 const serviceTerms = /\b(?:web(?:site)?\s+(?:development|design)|software\s+development|mobile\s+(?:app|application)\s+development|app\s+development|crm\s+(?:development|solutions?|systems?)|custom\s+software|digital\s+product\s+development)\b|(?:розробк[а-яіїєґ]*|створенн[яа])\s+(?:сайт[а-яіїєґ]*|мобільн[а-яіїєґ\s]*застосунк[а-яіїєґ]*|додатк[а-яіїєґ]*|crm|срм|програмн[а-яіїєґ\s]*забезпеченн[яа])/i;
@@ -67,6 +68,7 @@ function companyWebsite(value: string | null | undefined) {
   if (!normalized) return null;
   const url = new URL(normalized);
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (/^google\.[a-z.]+$/.test(host)) return null;
   if ([...excludedHosts].some((excluded) => host === excluded || host.endsWith(`.${excluded}`))) return null;
   if (excludedPaths.test(url.pathname)) return null;
   return url.origin;
@@ -106,7 +108,7 @@ async function fetchText(url: string, timeoutMs = REQUEST_TIMEOUT_MS) {
       redirect: "follow",
     });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return null;
-    return await response.text();
+    return { html: await response.text(), finalUrl: response.url };
   } finally { clearTimeout(timer); }
 }
 
@@ -152,14 +154,16 @@ function verifiedQuote(value: string | null | undefined, text: string) {
 }
 
 async function parseSearchResult(item: SearchResult, query: string, icpPrompt: string) {
-  const website = companyWebsite(item.link);
-  if (!website) return { reason: "not_company_site" as const };
-  const html = await fetchText(website);
-  if (!html) return { reason: "page_unavailable" as const };
-  let text = cleanText(html);
+  const sourceWebsite = companyWebsite(item.link);
+  if (!sourceWebsite) return { reason: "not_company_site" as const };
+  const page = await fetchText(sourceWebsite);
+  if (!page) return { reason: "page_unavailable" as const };
+  const website = companyWebsite(page.finalUrl);
+  if (!website) return { reason: "redirected_to_non_company" as const };
+  let text = cleanText(page.html);
   if (!text) return { reason: "page_empty" as const };
   const hasServiceClue = serviceTerms.test(text.slice(0, 12000)) && agencyTerms.test(text.slice(0, 12000));
-  let hrefs = extractHrefValues(html, website);
+  let hrefs = extractHrefValues(page.html, website);
   if (!hrefs.some((href) => href.startsWith("mailto:"))) {
     const contact = hrefs.find((href) => {
       try { const url = new URL(href); return url.origin === website && /^\/(?:contact|contacts|kontakt|kontakty)(?:\/|$)/i.test(url.pathname); } catch { return false; }
@@ -167,7 +171,7 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
     if (contact) {
       try {
         const contactHtml = await fetchText(contact, 5_000);
-        if (contactHtml) { text += ` CONTACT PAGE: ${cleanText(contactHtml).slice(0, 6000)}`; hrefs = [...hrefs, ...extractHrefValues(contactHtml, website)]; }
+        if (contactHtml && companyWebsite(contactHtml.finalUrl) === website) { text += ` CONTACT PAGE: ${cleanText(contactHtml.html).slice(0, 6000)}`; hrefs = [...hrefs, ...extractHrefValues(contactHtml.html, website)]; }
       } catch { /* Homepage evidence remains usable. */ }
     }
   }
@@ -180,6 +184,7 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
   catch (error) { aiError = error instanceof Error ? error.message : "Gemini failed"; }
   if (!extracted && !hasServiceClue) return { reason: "unverified_company" as const };
   const matchEvidence = verifiedQuote(extracted?.matchEvidence, text);
+  if (!hasServiceClue && !matchEvidence) return { reason: "no_company_services" as const };
   const regionEvidence = verifiedQuote(extracted?.regionEvidence, text);
   const qualification = extracted?.verdict === "match" && matchEvidence && regionEvidence ? "matched" : "review";
   if (extracted?.verdict === "reject" && verifiedQuote(extracted.rejectionEvidence, text)) return { reason: "icp_rejected" as const };
