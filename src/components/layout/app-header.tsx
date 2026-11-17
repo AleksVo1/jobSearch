@@ -15,6 +15,7 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
     : pathname.startsWith("/notifications") ? "nav.notifications"
     : pathname.startsWith("/applications") ? "nav.applications"
     : pathname.startsWith("/hidden") ? "nav.hiddenJobs"
+    : pathname.startsWith("/qa-leads") ? "nav.qaLeads"
     : pathname.startsWith("/hr-agent") ? "nav.hrAgent"
     : pathname.startsWith("/resume-builder") ? "nav.resumeBuilder"
     : pathname.startsWith("/resume") ? "nav.myResume"

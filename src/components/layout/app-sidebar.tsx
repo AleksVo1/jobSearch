@@ -15,6 +15,7 @@ import {
   LanguagesIcon,
   LayoutDashboardIcon,
   Link2Icon,
+  ContactRoundIcon,
   SearchIcon,
   Settings2Icon,
   UserRoundIcon,
@@ -45,6 +46,7 @@ const primaryNav = [
 const jobManagementNav = [
   { title: "Applications", href: "/applications", icon: BriefcaseBusinessIcon },
   { title: "Hidden Jobs", href: "/hidden", icon: EyeOffIcon },
+  { title: "QA Leads", href: "/qa-leads", icon: ContactRoundIcon },
 ];
 
 const careerNav = [
@@ -104,7 +106,7 @@ export function AppSidebar() {
   const { t } = useLanguage();
 
   const localizedSections = [
-    { label: t("nav.mainMenu"), items: [...primaryNav, ...jobManagementNav].map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title === "Hidden Jobs" ? "hiddenJobs" : item.title.toLowerCase()}`) })) },
+    { label: t("nav.mainMenu"), items: [...primaryNav, ...jobManagementNav].map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title === "Hidden Jobs" ? "hiddenJobs" : item.title === "QA Leads" ? "qaLeads" : item.title.toLowerCase()}`) })) },
     { label: t("nav.profileData"), items: careerNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
     { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];

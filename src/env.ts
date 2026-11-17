@@ -17,6 +17,12 @@ const cronEnvSchema = z.object({
   CRON_SECRET: z.string().min(1, "CRON_SECRET is required"),
 });
 
+const qaLeadParserEnvSchema = z.object({
+  GEMINI_API_KEY: z.string().min(1, "GEMINI_API_KEY is required"),
+  SERPAPI_KEY: z.string().min(1, "SERPAPI_KEY is required"),
+  GEMINI_MODEL: z.string().min(1).optional(),
+});
+
 const aiEnvSchema = z.object({
   OPENAI_API_KEY: z.string().min(1, "OPENAI_API_KEY is required"),
   OPENAI_MODEL: z.string().min(1).optional(),
@@ -70,6 +76,15 @@ export function getJoobleEnv() {
 
 export function getCronEnv() {
   return cronEnvSchema.parse(process.env);
+}
+
+export function getQaLeadParserEnv() {
+  const env = qaLeadParserEnvSchema.parse(process.env);
+  return {
+    GEMINI_API_KEY: env.GEMINI_API_KEY,
+    SERPAPI_KEY: env.SERPAPI_KEY,
+    GEMINI_MODEL: env.GEMINI_MODEL?.trim() || "gemini-2.0-flash",
+  };
 }
 
 export function getAiEnv() {

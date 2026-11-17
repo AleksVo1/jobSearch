@@ -176,6 +176,13 @@ export const englishMistakeStatusEnum = pgEnum("english_mistake_status", [
   "mastered",
 ]);
 
+export const companyLeadStatusEnum = pgEnum("company_lead_status", [
+  "new",
+  "contacted",
+  "replied",
+  "not_interested",
+]);
+
 export const vacancies = pgTable(
   "vacancies",
   {
@@ -977,5 +984,28 @@ export const ownerDataClaims = pgTable(
   (table) => [
     uniqueIndex("owner_data_claims_source_owner_uq").on(table.sourceOwnerKey),
     index("owner_data_claims_target_owner_idx").on(table.targetOwnerKey),
+  ]
+);
+
+export const companies = pgTable(
+  "companies",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: text("name").notNull(),
+    website: text("website").notNull(),
+    email: text("email"),
+    linkedinUrl: text("linkedin_url"),
+    telegramUrl: text("telegram_url"),
+    description: text("description"),
+    status: companyLeadStatusEnum("status").notNull().default("new"),
+    sourceQuery: text("source_query"),
+    sourceUrl: text("source_url"),
+    extractedAt: timestamp("extracted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("companies_website_uq").on(table.website),
+    index("companies_status_updated_idx").on(table.status, table.updatedAt),
   ]
 );
