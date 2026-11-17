@@ -2,6 +2,7 @@ import { companies } from "@/lib/db/schema";
 import { getDb } from "@/lib/db";
 import { getQaLeadParserEnv } from "@/env";
 import { z } from "zod";
+import { isIP } from "node:net";
 import { defaultIcpPrompt, defaultLeadQueries, type LeadConfig } from "@/features/qa-leads/config";
 
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -38,7 +39,7 @@ const excludedPaths = /\/(?:blog|articles?|news|posts?|insights|resources|guides
 const serviceTerms = /\b(?:web(?:site)?\s+(?:development|design)|software\s+development|mobile\s+(?:app|application)\s+development|app\s+development|crm\s+(?:development|solutions?|systems?)|custom\s+software|digital\s+product\s+development)\b|(?:розробк[а-яіїєґ]*|створенн[яа])\s+(?:сайт[а-яіїєґ]*|мобільн[а-яіїєґ\s]*застосунк[а-яіїєґ]*|додатк[а-яіїєґ]*|crm|срм|програмн[а-яіїєґ\s]*забезпеченн[яа])/i;
 const agencyTerms = /\b(?:we|our|agency|studio|company|team|services|clients|portfolio|projects|contact us|about us)\b|(?:ми|наша|компанія|студія|послуги|портфоліо|проєкти|клієнти|контакти)/i;
 
-type SearchResult = { link?: string; title?: string };
+type SearchResult = { link?: string; title?: string; displayed_link?: string };
 type ParsedCompany = {
   name: string | null;
   email: string | null;
@@ -72,11 +73,36 @@ function resolveSearchLink(value: string | null | undefined) {
   return normalizeHttpUrl(target);
 }
 
+async function resolveSearchResult(item: SearchResult) {
+  const direct = resolveSearchLink(item.link);
+  if (direct && companyWebsite(direct)) return direct;
+  if (item.link) {
+    try {
+      const url = new URL(item.link);
+      if (/^google\.[a-z.]+$/.test(url.hostname.replace(/^www\./, "")) && url.pathname === "/goto") {
+        const response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(5_000) });
+        const location = response.headers.get("location");
+        if (response.status >= 300 && response.status < 400 && location) {
+          const destination = normalizeHttpUrl(new URL(location, url).toString());
+          if (destination && companyWebsite(destination)) return destination;
+        }
+      }
+    } catch { /* A displayed domain can still be checked below. */ }
+  }
+  const displayed = item.displayed_link?.trim().split(/\s|›|»/)[0];
+  if (displayed && /^(?:https?:\/\/)?(?:www\.)?[a-z\d-]+(?:\.[a-z\d-]+)+\/?$/i.test(displayed)) {
+    const candidate = normalizeHttpUrl(/^https?:\/\//i.test(displayed) ? displayed : `https://${displayed}`);
+    if (candidate && companyWebsite(candidate)) return candidate;
+  }
+  return null;
+}
+
 function companyWebsite(value: string | null | undefined) {
   const normalized = resolveSearchLink(value);
   if (!normalized) return null;
   const url = new URL(normalized);
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (isIP(host) || host === "localhost" || host.endsWith(".local")) return null;
   if (/^google\.[a-z.]+$/.test(host)) return null;
   if ([...excludedHosts].some((excluded) => host === excluded || host.endsWith(`.${excluded}`))) return null;
   if (excludedPaths.test(url.pathname)) return null;
@@ -246,7 +272,8 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
       for (const item of payload.organic_results ?? []) {
         if (summary.found >= MAX_CANDIDATES_PER_RUN) break;
         if (queryCandidates >= 3) break;
-        const normalized = companyWebsite(item.link);
+        const resolved = await resolveSearchResult(item);
+        const normalized = companyWebsite(resolved);
         if (!normalized) {
           summary.rejected += 1; record("not_company_site");
           try {
@@ -264,7 +291,7 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
         seen.add(normalized); summary.found += 1;
         queryCandidates += 1;
         try {
-          const lead = await parseSearchResult(item, query, icpPrompt);
+          const lead = await parseSearchResult({ ...item, link: resolved! }, query, icpPrompt);
           if (!lead.lead) { summary.skipped += 1; record(lead.reason); continue; }
           if (lead.aiError) { summary.aiUnavailable += 1; record(errorCategory(lead.aiError)); }
           await getDb().insert(companies).values(lead.lead).onConflictDoUpdate({ target: companies.website, set: { name: lead.lead.name, email: lead.lead.email, linkedinUrl: lead.lead.linkedinUrl, telegramUrl: lead.lead.telegramUrl, description: lead.lead.description, qualification: lead.lead.qualification, matchEvidence: lead.lead.matchEvidence, regionEvidence: lead.lead.regionEvidence, sourceQuery: lead.lead.sourceQuery, sourceUrl: lead.lead.sourceUrl, extractedAt: lead.lead.extractedAt, updatedAt: new Date() } });
