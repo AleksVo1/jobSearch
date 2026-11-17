@@ -220,7 +220,7 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
   const icpPrompt = input.icpPrompt ?? defaultIcpPrompt;
   const perQuery = Math.max(1, Math.min(input.perQuery ?? 10, 20));
   const seen = new Set<string>();
-  const summary = { queries: queries.length, found: 0, stored: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number> };
+  const summary = { queries: queries.length, found: 0, stored: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
   const record = (reason: string) => { summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1; };
   for (const query of queries) {
     if (summary.found >= MAX_CANDIDATES_PER_RUN) break;
@@ -238,7 +238,11 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
         if (summary.found >= MAX_CANDIDATES_PER_RUN) break;
         if (queryCandidates >= 3) break;
         const normalized = companyWebsite(item.link);
-        if (!normalized) { summary.rejected += 1; record("not_company_site"); continue; }
+        if (!normalized) {
+          summary.rejected += 1; record("not_company_site");
+          try { if (summary.rejectedSamples.length < 9 && item.link) summary.rejectedSamples.push(new URL(item.link).hostname); } catch { /* Invalid URL was already rejected. */ }
+          continue;
+        }
         if (seen.has(normalized)) continue;
         seen.add(normalized); summary.found += 1;
         queryCandidates += 1;
