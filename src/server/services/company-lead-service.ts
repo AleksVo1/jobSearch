@@ -18,3 +18,8 @@ export async function updateCompanyLeadStatus(id: string, status: CompanyLeadSta
     .returning();
   return updated ?? null;
 }
+
+export async function deleteCompanyLead(id: string) {
+  const [deleted] = await getDb().delete(companies).where(eq(companies.id, id)).returning({ id: companies.id });
+  return Boolean(deleted);
+}

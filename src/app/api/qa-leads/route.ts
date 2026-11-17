@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { companyLeadStatuses, listCompanyLeads, updateCompanyLeadStatus } from "@/server/services/company-lead-service";
+import { companyLeadStatuses, deleteCompanyLead, listCompanyLeads, updateCompanyLeadStatus } from "@/server/services/company-lead-service";
 import { hasQaLeadsAccess, QA_LEADS_ACCESS_COOKIE } from "@/lib/auth/qa-leads-access";
 
 const updateSchema = z.object({
@@ -30,5 +30,17 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ company });
   } catch {
     return NextResponse.json({ error: "Не вдалося оновити статус." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = z.string().uuid().safeParse(request.nextUrl.searchParams.get("id"));
+  if (!parsed.success) return NextResponse.json({ error: "Некоректний ID." }, { status: 400 });
+  try {
+    if (!await deleteCompanyLead(parsed.data)) return NextResponse.json({ error: "Лід не знайдено." }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Не вдалося видалити компанію." }, { status: 500 });
   }
 }
