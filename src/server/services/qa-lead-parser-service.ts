@@ -5,9 +5,19 @@ import { getQaLeadParserEnv } from "@/env";
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_PAGE_TEXT_LENGTH = 24_000;
 const defaultQueries = [
-  "QA testing outsourcing Ukraine",
-  "custom software development company Kyiv",
+  "web development agency Ukraine custom websites company -clutch -goodfirms -linkedin",
+  "mobile app development company Ukraine portfolio services -clutch -goodfirms",
+  "CRM development company Ukraine custom software services -clutch -goodfirms",
 ];
+
+const excludedHosts = new Set([
+  "clutch.co", "goodfirms.co", "linkedin.com", "facebook.com", "instagram.com",
+  "medium.com", "dev.to", "dou.ua", "ain.ua", "forbes.com", "wikipedia.org",
+  "upwork.com", "sortlist.com", "designrush.com", "themanifest.com",
+]);
+const excludedPaths = /\/(?:blog|articles?|news|posts?|insights|resources|guides|reviews|rankings|top-\d+)(?:\/|$)/i;
+const serviceTerms = /\b(?:web(?:site)?\s+(?:development|design)|software\s+development|mobile\s+(?:app|application)\s+development|app\s+development|crm\s+(?:development|solutions?|systems?)|custom\s+software|digital\s+product\s+development)\b|(?:розробк[а-яіїєґ]*|створенн[яа])\s+(?:сайт[а-яіїєґ]*|мобільн[а-яіїєґ\s]*застосунк[а-яіїєґ]*|додатк[а-яіїєґ]*|crm|срм|програмн[а-яіїєґ\s]*забезпеченн[яа])/i;
+const agencyTerms = /\b(?:we|our|agency|studio|company|team|services|clients|portfolio|projects|contact us|about us)\b|\b(?:ми|наша|компанія|студія|послуги|портфоліо|проєкти|клієнти|контакти)\b/i;
 
 type SearchResult = { link?: string; title?: string };
 type ParsedCompany = {
@@ -28,6 +38,16 @@ function normalizeHttpUrl(value: string | null | undefined) {
   } catch {
     return null;
   }
+}
+
+function companyWebsite(value: string | null | undefined) {
+  const normalized = normalizeHttpUrl(value);
+  if (!normalized) return null;
+  const url = new URL(normalized);
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if ([...excludedHosts].some((excluded) => host === excluded || host.endsWith(`.${excluded}`))) return null;
+  if (excludedPaths.test(url.pathname)) return null;
+  return url.origin;
 }
 
 function cleanText(html: string) {
@@ -100,12 +120,13 @@ function verifiedValue(value: string | null, values: string[]) {
 }
 
 async function parseSearchResult(item: SearchResult, query: string) {
-  const website = normalizeHttpUrl(item.link);
-  if (!website) return { reason: "invalid_url" as const };
+  const website = companyWebsite(item.link);
+  if (!website) return { reason: "not_company_site" as const };
   const html = await fetchText(website);
   if (!html) return { reason: "page_unavailable" as const };
   const text = cleanText(html);
   if (!text) return { reason: "page_empty" as const };
+  if (!serviceTerms.test(text.slice(0, 12000)) || !agencyTerms.test(text.slice(0, 12000))) return { reason: "no_company_services" as const };
   const hrefs = extractHrefValues(html, website);
   const emails = Array.from(new Set([firstEmail(text), ...hrefs.filter((href) => href.startsWith("mailto:")).map((href) => firstEmail(href.slice(7)))].filter((value): value is string => Boolean(value))));
   const linkedinUrls = Array.from(new Set(hrefs.filter((href) => /^https:\/\/(www\.)?linkedin\.com\//i.test(href))));
@@ -123,7 +144,7 @@ async function parseSearchResult(item: SearchResult, query: string) {
     telegramUrl: extracted ? verifiedValue(extracted.telegramUrl, telegramUrls) : telegramUrls[0] ?? null,
     description: extracted?.description?.trim().slice(0, 280) || null,
     sourceQuery: query,
-    sourceUrl: website,
+    sourceUrl: normalizeHttpUrl(item.link) ?? website,
     extractedAt: new Date(),
   }, aiError };
 }
@@ -142,7 +163,7 @@ export async function runQaLeadParser(input: { queries?: string[]; perQuery?: nu
   const queries = (input.queries?.map((query) => query.trim()).filter(Boolean) ?? defaultQueries).slice(0, 8);
   const perQuery = Math.max(1, Math.min(input.perQuery ?? 25, 100));
   const seen = new Set<string>();
-  const summary = { queries: queries.length, found: 0, stored: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number> };
+  const summary = { queries: queries.length, found: 0, stored: 0, rejected: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number> };
   const record = (reason: string) => { summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1; };
   for (const query of queries) {
     const searchUrl = new URL("https://serpapi.com/search.json");
@@ -153,8 +174,9 @@ export async function runQaLeadParser(input: { queries?: string[]; perQuery?: nu
       const payload = await response.json() as { organic_results?: SearchResult[] };
       if (!Array.isArray(payload.organic_results)) throw new Error("SerpApi returned no organic results.");
       for (const item of payload.organic_results ?? []) {
-        const normalized = normalizeHttpUrl(item.link);
-        if (!normalized || seen.has(normalized)) continue;
+        const normalized = companyWebsite(item.link);
+        if (!normalized) { summary.rejected += 1; record("not_company_site"); continue; }
+        if (seen.has(normalized)) continue;
         seen.add(normalized); summary.found += 1;
         try {
           const lead = await parseSearchResult(item, query);
