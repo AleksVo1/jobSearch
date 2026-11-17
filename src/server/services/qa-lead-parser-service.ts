@@ -229,7 +229,7 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
   const icpPrompt = input.icpPrompt ?? defaultIcpPrompt;
   const perQuery = Math.max(1, Math.min(input.perQuery ?? 10, 20));
   const seen = new Set<string>();
-  const summary = { queries: queries.length, found: 0, stored: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
+  const summary = { parserVersion: 2, queries: queries.length, found: 0, stored: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
   const record = (reason: string) => { summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1; };
   for (const query of queries) {
     if (summary.found >= MAX_CANDIDATES_PER_RUN) break;
@@ -252,7 +252,10 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
           try {
             if (summary.rejectedSamples.length < 9 && item.link) {
               const url = new URL(item.link);
-              summary.rejectedSamples.push(`${url.hostname}${url.pathname} [${[...url.searchParams.keys()].slice(0, 6).join(",")}]`);
+              const target = url.searchParams.get("url");
+              let targetHost = "none";
+              try { if (target) targetHost = new URL(target).hostname; } catch { targetHost = "invalid"; }
+              summary.rejectedSamples.push(`${url.hostname}${url.pathname} [${[...url.searchParams.keys()].slice(0, 6).join(",")}] -> ${targetHost}`);
             }
           } catch { /* Invalid URL was already rejected. */ }
           continue;
