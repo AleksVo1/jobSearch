@@ -158,7 +158,7 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
   if (!html) return { reason: "page_unavailable" as const };
   let text = cleanText(html);
   if (!text) return { reason: "page_empty" as const };
-  if (!serviceTerms.test(text.slice(0, 12000)) || !agencyTerms.test(text.slice(0, 12000))) return { reason: "no_company_services" as const };
+  const hasServiceClue = serviceTerms.test(text.slice(0, 12000)) && agencyTerms.test(text.slice(0, 12000));
   let hrefs = extractHrefValues(html, website);
   if (!hrefs.some((href) => href.startsWith("mailto:"))) {
     const contact = hrefs.find((href) => {
@@ -178,6 +178,7 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
   let aiError: string | null = null;
   try { extracted = await findCompanyWithGemini(text, { emails, linkedinUrls, telegramUrls }, item.title ?? "", icpPrompt); }
   catch (error) { aiError = error instanceof Error ? error.message : "Gemini failed"; }
+  if (!extracted && !hasServiceClue) return { reason: "unverified_company" as const };
   const matchEvidence = verifiedQuote(extracted?.matchEvidence, text);
   const regionEvidence = verifiedQuote(extracted?.regionEvidence, text);
   const qualification = extracted?.verdict === "match" && matchEvidence && regionEvidence ? "matched" : "review";
@@ -208,7 +209,7 @@ function errorCategory(error: unknown) {
   return "page_or_database_error";
 }
 
-export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: number } = {}) {
+export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: number; page?: number } = {}) {
   const { SERPAPI_KEY } = getQaLeadParserEnv();
   const queries = input.queries ?? defaultLeadQueries;
   const icpPrompt = input.icpPrompt ?? defaultIcpPrompt;
@@ -221,6 +222,7 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { perQuery?: 
     const searchUrl = new URL("https://serpapi.com/search.json");
     searchUrl.searchParams.set("engine", "google"); searchUrl.searchParams.set("q", query); searchUrl.searchParams.set("num", String(perQuery)); searchUrl.searchParams.set("api_key", SERPAPI_KEY);
     searchUrl.searchParams.set("gl", "ua"); searchUrl.searchParams.set("hl", "uk");
+    searchUrl.searchParams.set("start", String((input.page ?? 0) * 10));
     try {
       const response = await fetch(searchUrl, { signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error(`SerpApi request failed (${response.status}).`);
