@@ -39,7 +39,8 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
       if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
       const payload = await response.json();
       if (!response.ok) throw new Error(copy.runError);
-      setRunMessage(copy.runResult(payload.found, payload.stored, payload.failed));
+      const reasons = Object.entries(payload.reasons ?? {}).map(([reason, count]) => `${reason}: ${count}`).join(", ") || "—";
+      setRunMessage(`${copy.runResult(payload.found, payload.stored, payload.failed)} ${copy.runDetails(payload.skipped ?? 0, payload.aiUnavailable ?? 0, reasons)}`);
       const leadsResponse = await fetch("/api/qa-leads");
       const leads = await leadsResponse.json();
       if (leadsResponse.ok) setCompanies(leads.companies);

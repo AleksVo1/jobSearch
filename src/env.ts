@@ -83,7 +83,7 @@ export function getQaLeadParserEnv() {
   return {
     GEMINI_API_KEY: env.GEMINI_API_KEY,
     SERPAPI_KEY: env.SERPAPI_KEY,
-    GEMINI_MODEL: env.GEMINI_MODEL?.trim() || "gemini-2.0-flash",
+    GEMINI_MODEL: env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
   };
 }
 
