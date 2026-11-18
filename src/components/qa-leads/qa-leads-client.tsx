@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CopyIcon, ExternalLinkIcon, MailIcon, MessageCircleIcon, PlayIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, MailIcon, MessageCircleIcon, PlayIcon, SparklesIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -10,13 +10,22 @@ import { PageIntro } from "@/components/common/page-intro";
 import { useLanguage, type AppLanguage } from "@/components/providers/language-provider";
 import { qaLeadsCopy } from "@/components/qa-leads/copy";
 import { QaLeadConfigEditor } from "@/components/qa-leads/qa-lead-config-editor";
+import { OutreachEditor } from "@/components/qa-leads/outreach-editor";
 import { defaultIcpPrompt, defaultLeadQueries, leadConfigSchema, leadDraftSchema, type LeadConfig } from "@/features/qa-leads/config";
 import { GOOGLE_RESULTS_PER_PAGE, MAX_GOOGLE_PAGES, RESULTS_PER_RUN } from "@/features/qa-leads/search-batches";
+import { emptyOutreachSettings, gmailComposeUrl, outreachSettingsSchema, type OutreachSettings } from "@/features/qa-leads/outreach";
+import { COMPANY_LEAD_PAGE_SIZE } from "@/features/qa-leads/lead-pagination";
 import type { CompanyLeadStatus } from "@/server/services/company-lead-service";
 
 type Lead = { id: string; name: string; website: string; email: string | null; linkedinUrl: string | null; telegramUrl: string | null; description: string | null; qualification: string; matchEvidence: string | null; regionEvidence: string | null; status: CompanyLeadStatus; extractedAt: string | Date | null };
 type RunSummary = { found: number; created: number; updated: number; matched: number; review: number; rejected: number; skipped: number; failed: number; aiUnavailable: number; searchFailed: boolean; reasons: Record<string, number> };
 type LeadCopy = (typeof qaLeadsCopy)[AppLanguage];
+const statusTone: Record<CompanyLeadStatus, string> = {
+  new: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
+  contacted: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200",
+  replied: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+  not_interested: "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
+};
 
 function reasonLabel(reason: string, copy: LeadCopy) {
   const status = reason.match(/\((\d{3})\)/)?.[1] ?? null;
@@ -43,24 +52,23 @@ function RunFeedback({ summary, copy }: { summary: RunSummary; copy: LeadCopy })
 
 const CONFIG_STORAGE_KEY = "qa-leads-search-config-v1";
 const PAGE_STORAGE_KEY = "qa-leads-search-page-v2";
+const OUTREACH_STORAGE_KEY = "qa-leads-outreach-v2";
 const defaultConfig: LeadConfig = { icpPrompt: defaultIcpPrompt, queries: defaultLeadQueries };
 
-function gmailComposeUrl(recipient: string, subject: string, body: string) {
-  const url = new URL("https://mail.google.com/mail/u/inrixtest1st@gmail.com/");
-  url.searchParams.set("view", "cm");
-  url.searchParams.set("fs", "1");
-  url.searchParams.set("to", recipient);
-  url.searchParams.set("su", subject);
-  url.searchParams.set("body", body);
-  return url.toString();
-}
-
-export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }) {
+export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompanies: Lead[]; initialTotal: number }) {
   const router = useRouter();
   const { language } = useLanguage();
   const copy = qaLeadsCopy[language];
   const [companies, setCompanies] = useState(initialCompanies);
+  const [companyPage, setCompanyPage] = useState(1);
+  const [companyTotal, setCompanyTotal] = useState(initialTotal);
+  const [loadingCompanies, setLoadingCompanies] = useState(false);
+  const pageCount = Math.max(1, Math.ceil(companyTotal / COMPANY_LEAD_PAGE_SIZE));
   const [config, setConfig] = useState<LeadConfig>(defaultConfig);
+  const [outreach, setOutreach] = useState<OutreachSettings>(emptyOutreachSettings);
+  const [outreachError, setOutreachError] = useState<"resumeRequired" | "outreachGenerateError" | "anotherCompanyDraft" | "outreachRequired" | null>(null);
+  const [generatingOutreach, setGeneratingOutreach] = useState(false);
+  const [generatedFor, setGeneratedFor] = useState<{ id: string; name: string } | null>(null);
   const [searchPage, setSearchPage] = useState(0);
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [runError, setRunError] = useState(false);
@@ -73,6 +81,8 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
         const saved = JSON.parse(window.localStorage.getItem(CONFIG_STORAGE_KEY) ?? "null");
         const parsed = leadDraftSchema.safeParse(saved);
         if (parsed.success) setConfig(parsed.data);
+        const savedOutreach = outreachSettingsSchema.safeParse(JSON.parse(window.localStorage.getItem(OUTREACH_STORAGE_KEY) ?? "null"));
+        if (savedOutreach.success) setOutreach(savedOutreach.data);
         const savedPage = Number(window.localStorage.getItem(PAGE_STORAGE_KEY));
         const queryCount = parsed.success ? parsed.data.queries.length : defaultLeadQueries.length;
         if (Number.isInteger(savedPage) && savedPage >= 0 && savedPage <= queryCount * MAX_GOOGLE_PAGES * GOOGLE_RESULTS_PER_PAGE / RESULTS_PER_RUN) setSearchPage(savedPage);
@@ -87,6 +97,36 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
     setSearchPage(0); window.localStorage.setItem(PAGE_STORAGE_KEY, "0");
   }
   function resetConfig() { changeConfig(defaultConfig); }
+  function changeOutreach(next: OutreachSettings) {
+    if (next.subject !== outreach.subject || next.message !== outreach.message) setGeneratedFor(null);
+    setOutreach(next); setOutreachError(null);
+    window.localStorage.setItem(OUTREACH_STORAGE_KEY, JSON.stringify(next));
+  }
+  async function generateOutreach(company: Lead) {
+    if (outreach.resumeText.trim().length < 50) { setOutreachError("resumeRequired"); return; }
+    setGeneratingOutreach(true); setOutreachError(null);
+    try {
+      const response = await fetch("/api/qa-leads/outreach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language, resumeText: outreach.resumeText, companyName: company.name, companyDescription: company.description ?? "", companyServices: company.matchEvidence ?? "" }) });
+      if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
+      if (!response.ok) throw new Error("Generation failed");
+      const draft = await response.json() as { subject: string; message: string };
+      const next = { ...outreach, subject: draft.subject, message: draft.message };
+      setOutreach(next); window.localStorage.setItem(OUTREACH_STORAGE_KEY, JSON.stringify(next));
+      setGeneratedFor({ id: company.id, name: company.name });
+    } catch { setOutreachError("outreachGenerateError"); }
+    finally { setGeneratingOutreach(false); }
+  }
+  function openGmail(company: Lead) {
+    if (!company.email) return;
+    if (generatedFor && generatedFor.id !== company.id) { setOutreachError("anotherCompanyDraft"); return; }
+    if (!outreachSettingsSchema.safeParse(outreach).success || !outreach.gmailAccount || !outreach.subject.trim() || !outreach.message.trim()) { setOutreachError("outreachRequired"); return; }
+    window.open(gmailComposeUrl(outreach.gmailAccount, company.email, outreach.subject, outreach.message), "_blank", "noopener,noreferrer");
+  }
+  function messageReadyFor(company: Lead) {
+    if (generatedFor && generatedFor.id !== company.id) { setOutreachError("anotherCompanyDraft"); return false; }
+    if (!outreach.message.trim()) { setOutreachError("outreachRequired"); return false; }
+    return true;
+  }
   async function generateQueries() {
     if (config.icpPrompt.trim().length < 20 || config.icpPrompt.length > 1800) { setConfigError(copy.configError); return; }
     setGenerating(true); setConfigError("");
@@ -105,6 +145,17 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
   const [deleting, setDeleting] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Lead | null>(null);
   const [deleteError, setDeleteError] = useState(false);
+  async function loadCompanies(page: number) {
+    setLoadingCompanies(true);
+    try {
+      const response = await fetch(`/api/qa-leads?page=${page}`);
+      if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
+      if (!response.ok) throw new Error("Could not load companies");
+      const payload = await response.json() as { companies: Lead[]; total: number };
+      setCompanies(payload.companies); setCompanyTotal(payload.total); setCompanyPage(page);
+    } catch { setStatusError(copy.loadCompaniesError); }
+    finally { setLoadingCompanies(false); }
+  }
   async function deleteLead() {
     const company = deleteTarget;
     if (!company || deleting) return;
@@ -114,8 +165,8 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
       const response = await fetch(`/api/qa-leads?id=${encodeURIComponent(company.id)}`, { method: "DELETE" });
       if (response.status === 401) { setDeleteTarget(null); router.replace("/qa-leads/unlock"); return; }
       if (!response.ok) throw new Error(copy.deleteError);
-      setCompanies((items) => items.filter((item) => item.id !== company.id));
       setDeleteTarget(null);
+      await loadCompanies(companyPage > 1 && companies.length === 1 ? companyPage - 1 : companyPage);
     } catch { setDeleteError(true); }
     finally { setDeleting(null); }
   }
@@ -126,7 +177,7 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
       const response = await fetch("/api/qa-leads", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, status }) });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error);
-      setCompanies((items) => items.map((item) => item.id === id ? { ...item, status: payload.company.status } : item));
+      await loadCompanies(companyPage);
     } catch { setStatusError(copy.statusError); }
     finally { setSaving(null); }
   }
@@ -141,9 +192,7 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
       const payload = await response.json() as RunSummary;
       if (!response.ok) throw new Error(copy.runError);
       setRunSummary(payload);
-      const leadsResponse = await fetch("/api/qa-leads");
-      const leads = await leadsResponse.json();
-      if (leadsResponse.ok) setCompanies(leads.companies);
+      await loadCompanies(1);
       if (!payload.searchFailed) {
         const nextPage = searchPage + 1;
         setSearchPage(nextPage);
@@ -152,12 +201,14 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
     } catch { setRunError(true); }
     finally { setRunning(false); }
   }
-  async function copyAndOpen(url: string) { await navigator.clipboard.writeText(copy.proposal); window.open(url, "_blank", "noopener,noreferrer"); }
+  async function copyAndOpen(company: Lead) { if (!company.linkedinUrl || !messageReadyFor(company)) return; await navigator.clipboard.writeText(outreach.message); window.open(company.linkedinUrl, "_blank", "noopener,noreferrer"); }
+  function openTelegram(company: Lead) { if (!company.telegramUrl || !messageReadyFor(company)) return; window.open(`https://t.me/share/url?url=${encodeURIComponent(company.telegramUrl)}&text=${encodeURIComponent(outreach.message)}`, "_blank", "noopener,noreferrer"); }
   return (
     <>
       <div className="space-y-6">
         <PageIntro title={copy.title} description={copy.description} />
         <QaLeadConfigEditor config={config} language={language} generating={generating} error={configError} onChange={changeConfig} onGenerate={generateQueries} onReset={resetConfig} />
+        <OutreachEditor settings={outreach} language={language} generating={generatingOutreach} error={outreachError ? copy[outreachError] : ""} generatedFor={generatedFor?.name ?? ""} onChange={changeOutreach} />
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
             <p className="text-sm text-muted-foreground">{copy.serverKeys} {copy.searchPage(searchPage + 1, totalBatches)}</p>
@@ -178,15 +229,27 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
               <tbody>
                 {companies.map((company) => <tr key={company.id} className="border-b last:border-0 align-top">
                   <td className="p-3"><a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">{company.name}</a><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{company.website}</p></td>
-                  <td className="p-3"><div className="flex gap-1">{company.email ? <Button size="icon-xs" variant="outline" render={<a href={gmailComposeUrl(company.email, copy.proposalSubject, copy.proposal)} target="_blank" rel="noopener noreferrer" aria-label={copy.email} />}><MailIcon /></Button> : null}{company.telegramUrl ? <Button size="icon-xs" variant="outline" render={<a href={`https://t.me/share/url?url=${encodeURIComponent(company.telegramUrl)}&text=${encodeURIComponent(copy.proposal)}`} target="_blank" rel="noreferrer" aria-label={copy.telegram} />}><MessageCircleIcon /></Button> : null}{company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company.linkedinUrl!)} aria-label={copy.linkedin}><CopyIcon /></Button> : null}</div></td>
+                  <td className="p-3"><div className="flex gap-1">
+                    {company.email ? <Button size="icon-xs" variant="outline" onClick={() => openGmail(company)} aria-label={copy.email}><MailIcon /></Button> : null}
+                    {company.telegramUrl ? <Button size="icon-xs" variant="outline" onClick={() => openTelegram(company)} aria-label={copy.telegram}><MessageCircleIcon /></Button> : null}
+                    {company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company)} aria-label={copy.linkedin}><CopyIcon /></Button> : null}
+                    <Button size="icon-xs" variant="outline" disabled={generatingOutreach} onClick={() => generateOutreach(company)} aria-label={`${copy.generateMessage}: ${company.name}`}><SparklesIcon /></Button>
+                  </div></td>
                   <td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">{company.description ?? "—"}</td>
                   <td className="max-w-xs p-3 text-xs leading-5"><p className="font-medium">{company.qualification === "matched" ? copy.matched : copy.review}</p>{company.matchEvidence ? <p className="mt-1 text-muted-foreground">{copy.matchEvidence}: “{company.matchEvidence}”</p> : null}{company.regionEvidence ? <p className="mt-1 text-muted-foreground">{copy.regionEvidence}: “{company.regionEvidence}”</p> : null}</td>
-                  <td className="p-3"><select aria-label={copy.status} disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className="h-8 rounded-md border bg-background px-2 text-xs">{Object.entries(copy.statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
+                  <td className="p-3"><select aria-label={copy.status} disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className={`h-8 rounded-full border px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 ${statusTone[company.status]}`}>{Object.entries(copy.statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
                   <td className="p-3"><div className="flex items-center gap-1"><Button size="sm" variant="ghost" render={<a href={company.website} target="_blank" rel="noreferrer" />}><ExternalLinkIcon />{copy.site}</Button><Button size="sm" variant="destructive" disabled={deleting === company.id} onClick={() => { setDeleteTarget(company); setDeleteError(false); }} aria-label={`${copy.delete}: ${company.name}`}><Trash2Icon />{copy.delete}</Button></div></td>
                 </tr>)}
                 {!companies.length ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{copy.empty}</td></tr> : null}
               </tbody>
             </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+            <p>{copy.companyPagination(companyPage, pageCount, companyTotal)}</p>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" disabled={loadingCompanies || companyPage <= 1} onClick={() => loadCompanies(companyPage - 1)}>{copy.previousPage}</Button>
+              <Button variant="outline" size="sm" disabled={loadingCompanies || companyPage >= pageCount} onClick={() => loadCompanies(companyPage + 1)}>{copy.nextPage}</Button>
+            </div>
           </div>
         </div>
       </div>

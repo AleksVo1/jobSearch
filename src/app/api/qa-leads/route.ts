@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { companyLeadStatuses, deleteCompanyLead, listCompanyLeads, updateCompanyLeadStatus } from "@/server/services/company-lead-service";
+import { COMPANY_LEAD_PAGE_SIZE } from "@/features/qa-leads/lead-pagination";
 import { hasQaLeadsAccess, QA_LEADS_ACCESS_COOKIE } from "@/lib/auth/qa-leads-access";
 
 const updateSchema = z.object({
@@ -13,8 +14,10 @@ function isAuthorized(request: NextRequest) { return hasQaLeadsAccess(request.co
 
 export async function GET(request: NextRequest) {
   if (!isAuthorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const page = z.coerce.number().int().min(1).max(10_000).safeParse(request.nextUrl.searchParams.get("page") ?? "1");
+  if (!page.success) return NextResponse.json({ error: "Invalid page." }, { status: 400 });
   try {
-    return NextResponse.json({ companies: await listCompanyLeads() });
+    return NextResponse.json({ ...await listCompanyLeads(page.data), page: page.data, pageSize: COMPANY_LEAD_PAGE_SIZE });
   } catch {
     return NextResponse.json({ error: "Не вдалося завантажити ліди." }, { status: 500 });
   }
