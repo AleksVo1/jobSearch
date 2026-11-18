@@ -1,7 +1,8 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { CopyIcon, ExternalLinkIcon, MailIcon, MessageCircleIcon, PlayIcon, SparklesIcon, Trash2Icon } from "lucide-react";
+import { Popover } from "@base-ui/react/popover";
+import { CopyIcon, ExternalLinkIcon, InfoIcon, MailIcon, MessageCircleIcon, PlayIcon, SparklesIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -38,14 +39,23 @@ function RunFeedback({ summary, copy }: { summary: RunSummary; copy: LeadCopy })
   const reasons = Object.entries(summary.reasons ?? {}).filter(([, count]) => count > 0);
   const details = copy.runDetails(summary.rejected, summary.skipped, summary.failed, summary.aiUnavailable);
   return <section role="status" aria-live="polite" className="rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
-    <h2 className="font-heading font-medium text-foreground">{summary.searchFailed ? copy.runInterrupted : copy.runFinished}</h2>
+    <div className="flex items-center gap-1.5">
+      <h2 className="font-heading font-medium text-foreground">{summary.searchFailed ? copy.runInterrupted : copy.runFinished}</h2>
+      {reasons.length ? <Popover.Root>
+        <Popover.Trigger type="button" aria-label={copy.reasonsTitle} className="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"><InfoIcon className="size-4" /></Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner side="bottom" align="start" sideOffset={8} className="z-50">
+            <Popover.Popup className="w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-none">
+              <Popover.Title className="font-heading text-sm font-medium">{copy.reasonsTitle}</Popover.Title>
+              <ul className="mt-3 space-y-2 text-sm text-muted-foreground">{reasons.map(([reason, count]) => <li key={reason} className="flex items-start justify-between gap-4"><span>{reasonLabel(reason, copy)}</span><span className="shrink-0 tabular-nums font-medium text-foreground">{count}</span></li>)}</ul>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root> : null}
+    </div>
     <p className="mt-2 text-foreground">{copy.runResult(summary.found, summary.created ?? 0, summary.updated ?? 0)}</p>
     <p className="mt-1 text-muted-foreground">{copy.qualificationResult(summary.matched, summary.review)}</p>
     {details ? <p className="mt-1 text-muted-foreground">{details}</p> : null}
-    {reasons.length ? <div className="mt-3 border-t border-border pt-3">
-      <p className="font-medium text-foreground">{copy.reasonsTitle}</p>
-      <ul className="mt-2 space-y-1 text-muted-foreground">{reasons.map(([reason, count]) => <li key={reason} className="flex justify-between gap-4"><span>{reasonLabel(reason, copy)}</span><span className="tabular-nums text-foreground">{count}</span></li>)}</ul>
-    </div> : null}
     {summary.searchFailed ? <p className="mt-3 text-destructive">{copy.retrySearch}</p> : null}
   </section>;
 }
