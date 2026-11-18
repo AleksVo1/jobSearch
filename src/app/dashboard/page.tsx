@@ -49,7 +49,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-7">
       <PageIntro
-        title="QA job search workspace"
+        title="Job search workspace"
         description="Collect vacancies from connected sources, prepare your resume, and track employer responses in one workflow."
         actions={<><Link href="/vacancies" className={buttonVariants({ size: "lg" })}>View vacancies <ArrowUpRightIcon data-icon="inline-end" /></Link><Link href="/resume" className={buttonVariants({ variant: "outline", size: "lg" })}>Check resume</Link></>}
       />

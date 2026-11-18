@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { MAX_LEAD_QUERIES } from "./search-batches";
 
-export const defaultIcpPrompt = "Find Ukrainian or Ukrainian-led web, mobile, CRM and SaaS development studios and digital product agencies, including teams with offices in the EU or US. Prefer small and medium studios building client products. Exclude directories, publishers, marketplaces and businesses primarily selling QA outsourcing. Do not infer whether a studio has an internal QA team.";
+export const defaultIcpPrompt = "Find companies with a Ukrainian team, founder, or origin that may be relevant to a job search. Include companies with offices abroad. Prefer their own websites with clear information about their work and contact details. Exclude directories, publishers, job boards, and articles. The target role and industry can be changed in this profile.";
 
 export const defaultLeadQueries = [
-  "українська веб студія розробка сайтів портфоліо контакти -clutch -goodfirms",
-  "Ukraine mobile app development studio portfolio contact -clutch -goodfirms",
-  "Ukrainian founded software agency EU CRM SaaS development -clutch -goodfirms",
+  "українська компанія команда кар'єра контакти офіційний сайт -clutch -goodfirms",
+  "Ukrainian company careers team contact official website -clutch -goodfirms",
+  "Ukraine founded company international office careers contact -clutch -goodfirms",
 ];
 
 export const leadConfigSchema = z.object({

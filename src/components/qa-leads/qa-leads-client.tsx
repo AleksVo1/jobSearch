@@ -76,6 +76,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
   const pageCount = Math.max(1, Math.ceil(companyTotal / COMPANY_LEAD_PAGE_SIZE));
   const [config, setConfig] = useState<LeadConfig>(defaultConfig);
   const [outreach, setOutreach] = useState<OutreachSettings>(emptyOutreachSettings);
+  const [outreachOpen, setOutreachOpen] = useState(false);
   const [outreachError, setOutreachError] = useState<"resumeRequired" | "outreachGenerateError" | "anotherCompanyDraft" | "outreachRequired" | null>(null);
   const [generatingOutreach, setGeneratingOutreach] = useState(false);
   const [generatedFor, setGeneratedFor] = useState<{ id: string; name: string } | null>(null);
@@ -90,12 +91,14 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
       try {
         const saved = JSON.parse(window.localStorage.getItem(CONFIG_STORAGE_KEY) ?? "null");
         const parsed = leadDraftSchema.safeParse(saved);
-        if (parsed.success) setConfig(parsed.data);
+        const oldDefaultProfile = parsed.success && parsed.data.icpPrompt.includes("Do not infer whether a studio has an internal QA team.");
+        if (oldDefaultProfile) window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(defaultConfig));
+        else if (parsed.success) setConfig(parsed.data);
         const savedOutreach = outreachSettingsSchema.safeParse(JSON.parse(window.localStorage.getItem(OUTREACH_STORAGE_KEY) ?? "null"));
         if (savedOutreach.success) setOutreach(savedOutreach.data);
         const savedPage = Number(window.localStorage.getItem(PAGE_STORAGE_KEY));
-        const queryCount = parsed.success ? parsed.data.queries.length : defaultLeadQueries.length;
-        if (Number.isInteger(savedPage) && savedPage >= 0 && savedPage <= queryCount * MAX_GOOGLE_PAGES * GOOGLE_RESULTS_PER_PAGE / RESULTS_PER_RUN) setSearchPage(savedPage);
+        const queryCount = parsed.success && !oldDefaultProfile ? parsed.data.queries.length : defaultLeadQueries.length;
+        if (!oldDefaultProfile && Number.isInteger(savedPage) && savedPage >= 0 && savedPage <= queryCount * MAX_GOOGLE_PAGES * GOOGLE_RESULTS_PER_PAGE / RESULTS_PER_RUN) setSearchPage(savedPage);
       } catch { /* Use the default profile. */ }
     });
     return () => window.cancelAnimationFrame(frame);
@@ -113,6 +116,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
     window.localStorage.setItem(OUTREACH_STORAGE_KEY, JSON.stringify(next));
   }
   async function generateOutreach(company: Lead) {
+    setOutreachOpen(true);
     if (outreach.resumeText.trim().length < 50) { setOutreachError("resumeRequired"); return; }
     setGeneratingOutreach(true); setOutreachError(null);
     try {
@@ -128,13 +132,13 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
   }
   function openGmail(company: Lead) {
     if (!company.email) return;
-    if (generatedFor && generatedFor.id !== company.id) { setOutreachError("anotherCompanyDraft"); return; }
-    if (!outreachSettingsSchema.safeParse(outreach).success || !outreach.gmailAccount || !outreach.subject.trim() || !outreach.message.trim()) { setOutreachError("outreachRequired"); return; }
+    if (generatedFor && generatedFor.id !== company.id) { setOutreachOpen(true); setOutreachError("anotherCompanyDraft"); return; }
+    if (!outreachSettingsSchema.safeParse(outreach).success || !outreach.gmailAccount || !outreach.subject.trim() || !outreach.message.trim()) { setOutreachOpen(true); setOutreachError("outreachRequired"); return; }
     window.open(gmailComposeUrl(outreach.gmailAccount, company.email, outreach.subject, outreach.message), "_blank", "noopener,noreferrer");
   }
   function messageReadyFor(company: Lead) {
-    if (generatedFor && generatedFor.id !== company.id) { setOutreachError("anotherCompanyDraft"); return false; }
-    if (!outreach.message.trim()) { setOutreachError("outreachRequired"); return false; }
+    if (generatedFor && generatedFor.id !== company.id) { setOutreachOpen(true); setOutreachError("anotherCompanyDraft"); return false; }
+    if (!outreach.message.trim()) { setOutreachOpen(true); setOutreachError("outreachRequired"); return false; }
     return true;
   }
   async function generateQueries() {
@@ -218,7 +222,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
       <div className="space-y-6">
         <PageIntro title={copy.title} description={copy.description} />
         <QaLeadConfigEditor config={config} language={language} generating={generating} error={configError} onChange={changeConfig} onGenerate={generateQueries} onReset={resetConfig} />
-        <OutreachEditor settings={outreach} language={language} generating={generatingOutreach} error={outreachError ? copy[outreachError] : ""} generatedFor={generatedFor?.name ?? ""} onChange={changeOutreach} />
+        <OutreachEditor settings={outreach} language={language} generating={generatingOutreach} error={outreachError ? copy[outreachError] : ""} generatedFor={generatedFor?.name ?? ""} open={outreachOpen} onToggle={setOutreachOpen} onChange={changeOutreach} />
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
             <p className="text-sm text-muted-foreground">{copy.serverKeys} {copy.searchPage(searchPage + 1, totalBatches)}</p>

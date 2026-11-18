@@ -8,9 +8,9 @@ import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "QA Job Search Workspace",
+  title: "Job Search Workspace",
   description:
-    "Track QA vacancies, compare them with your resume, and manage the most relevant opportunities in one place.",
+    "Find opportunities, compare them with your resume, and manage your job search in one place.",
   icons: {
     icon: "/site-logo.png",
     shortcut: "/site-logo.png",
