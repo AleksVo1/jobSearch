@@ -45,6 +45,16 @@ const CONFIG_STORAGE_KEY = "qa-leads-search-config-v1";
 const PAGE_STORAGE_KEY = "qa-leads-search-page-v2";
 const defaultConfig: LeadConfig = { icpPrompt: defaultIcpPrompt, queries: defaultLeadQueries };
 
+function gmailComposeUrl(recipient: string, subject: string, body: string) {
+  const url = new URL("https://mail.google.com/mail/u/inrixtest1st@gmail.com/");
+  url.searchParams.set("view", "cm");
+  url.searchParams.set("fs", "1");
+  url.searchParams.set("to", recipient);
+  url.searchParams.set("su", subject);
+  url.searchParams.set("body", body);
+  return url.toString();
+}
+
 export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }) {
   const router = useRouter();
   const { language } = useLanguage();
@@ -168,7 +178,7 @@ export function QaLeadsClient({ initialCompanies }: { initialCompanies: Lead[] }
               <tbody>
                 {companies.map((company) => <tr key={company.id} className="border-b last:border-0 align-top">
                   <td className="p-3"><a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">{company.name}</a><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{company.website}</p></td>
-                  <td className="p-3"><div className="flex gap-1">{company.email ? <Button size="icon-xs" variant="outline" render={<a href={`mailto:${company.email}?subject=${encodeURIComponent(copy.proposalSubject)}&body=${encodeURIComponent(copy.proposal)}`} aria-label={copy.email} />}><MailIcon /></Button> : null}{company.telegramUrl ? <Button size="icon-xs" variant="outline" render={<a href={`https://t.me/share/url?url=${encodeURIComponent(company.telegramUrl)}&text=${encodeURIComponent(copy.proposal)}`} target="_blank" rel="noreferrer" aria-label={copy.telegram} />}><MessageCircleIcon /></Button> : null}{company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company.linkedinUrl!)} aria-label={copy.linkedin}><CopyIcon /></Button> : null}</div></td>
+                  <td className="p-3"><div className="flex gap-1">{company.email ? <Button size="icon-xs" variant="outline" render={<a href={gmailComposeUrl(company.email, copy.proposalSubject, copy.proposal)} target="_blank" rel="noopener noreferrer" aria-label={copy.email} />}><MailIcon /></Button> : null}{company.telegramUrl ? <Button size="icon-xs" variant="outline" render={<a href={`https://t.me/share/url?url=${encodeURIComponent(company.telegramUrl)}&text=${encodeURIComponent(copy.proposal)}`} target="_blank" rel="noreferrer" aria-label={copy.telegram} />}><MessageCircleIcon /></Button> : null}{company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company.linkedinUrl!)} aria-label={copy.linkedin}><CopyIcon /></Button> : null}</div></td>
                   <td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">{company.description ?? "—"}</td>
                   <td className="max-w-xs p-3 text-xs leading-5"><p className="font-medium">{company.qualification === "matched" ? copy.matched : copy.review}</p>{company.matchEvidence ? <p className="mt-1 text-muted-foreground">{copy.matchEvidence}: “{company.matchEvidence}”</p> : null}{company.regionEvidence ? <p className="mt-1 text-muted-foreground">{copy.regionEvidence}: “{company.regionEvidence}”</p> : null}</td>
                   <td className="p-3"><select aria-label={copy.status} disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className="h-8 rounded-md border bg-background px-2 text-xs">{Object.entries(copy.statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
