@@ -12,7 +12,7 @@ import { useLanguage, type AppLanguage } from "@/components/providers/language-p
 import { qaLeadsCopy } from "@/components/qa-leads/copy";
 import { QaLeadConfigEditor } from "@/components/qa-leads/qa-lead-config-editor";
 import { OutreachEditor } from "@/components/qa-leads/outreach-editor";
-import { defaultIcpPrompt, defaultLeadQueries, leadConfigSchema, leadDraftSchema, type LeadConfig } from "@/features/qa-leads/config";
+import { defaultIcpPrompt, defaultLeadQueries, previousDefaultIcpPrompt, leadConfigSchema, leadDraftSchema, type LeadConfig } from "@/features/qa-leads/config";
 import { GOOGLE_RESULTS_PER_PAGE, MAX_GOOGLE_PAGES, RESULTS_PER_RUN } from "@/features/qa-leads/search-batches";
 import { emptyOutreachSettings, gmailComposeUrl, outreachSettingsSchema, type OutreachSettings } from "@/features/qa-leads/outreach";
 import { COMPANY_LEAD_PAGE_SIZE } from "@/features/qa-leads/lead-pagination";
@@ -87,12 +87,13 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
   const totalBatches = config.queries.length * MAX_GOOGLE_PAGES * GOOGLE_RESULTS_PER_PAGE / RESULTS_PER_RUN;
   const [generating, setGenerating] = useState(false);
   const [configError, setConfigError] = useState("");
+  const [configNotice, setConfigNotice] = useState("");
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       try {
         const saved = JSON.parse(window.localStorage.getItem(CONFIG_STORAGE_KEY) ?? "null");
         const parsed = leadDraftSchema.safeParse(saved);
-        const oldDefaultProfile = parsed.success && parsed.data.icpPrompt.includes("Do not infer whether a studio has an internal QA team.");
+        const oldDefaultProfile = parsed.success && (parsed.data.icpPrompt.includes("Do not infer whether a studio has an internal QA team.") || parsed.data.icpPrompt === previousDefaultIcpPrompt);
         if (oldDefaultProfile) window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(defaultConfig));
         else if (parsed.success) setConfig(parsed.data);
         const savedOutreach = outreachSettingsSchema.safeParse(JSON.parse(window.localStorage.getItem(OUTREACH_STORAGE_KEY) ?? "null"));
@@ -105,7 +106,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
     return () => window.cancelAnimationFrame(frame);
   }, []);
   function changeConfig(next: LeadConfig) {
-    setConfig(next); setConfigError("");
+    setConfig(next); setConfigError(""); setConfigNotice("");
     setRunSummary(null); setRunError(false);
     window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next));
     setSearchPage(0); window.localStorage.setItem(PAGE_STORAGE_KEY, "0");
@@ -145,13 +146,15 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
   }
   async function generateQueries() {
     if (config.icpPrompt.trim().length < 20 || config.icpPrompt.length > 1800) { setConfigError(copy.configError); return; }
-    setGenerating(true); setConfigError("");
+    setGenerating(true); setConfigError(""); setConfigNotice("");
     try {
       const response = await fetch("/api/qa-leads/queries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ icpPrompt: config.icpPrompt }) });
       if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
-      if (!response.ok) throw new Error(copy.generateError);
-      const payload = await response.json() as { queries: string[] };
+      const payload = await response.json() as { queries?: string[]; fallback?: boolean; reason?: string };
+      if (!response.ok) { setConfigError(copy.generateErrorFor(payload.reason ?? "unavailable")); return; }
+      if (!payload.queries || !leadConfigSchema.safeParse({ ...config, queries: payload.queries }).success) throw new Error("Invalid generated queries");
       changeConfig({ ...config, queries: payload.queries });
+      if (payload.fallback) setConfigNotice(copy.fallbackQueries);
     } catch { setConfigError(copy.generateError); }
     finally { setGenerating(false); }
   }
@@ -223,7 +226,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
     <>
       <div className="space-y-6">
         <PageIntro title={copy.title} description={copy.description} />
-        <QaLeadConfigEditor config={config} language={language} generating={generating} error={configError} onChange={changeConfig} onGenerate={generateQueries} onReset={resetConfig} />
+        <QaLeadConfigEditor config={config} language={language} generating={generating} error={configError} notice={configNotice} onChange={changeConfig} onGenerate={generateQueries} onReset={resetConfig} />
         <OutreachEditor settings={outreach} language={language} generating={generatingOutreach} error={outreachError ? copy[outreachError] : ""} generatedFor={generatedFor?.name ?? ""} open={outreachOpen} onToggle={setOutreachOpen} onChange={changeOutreach} />
         {draftOpened ? <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-foreground">{copy.draftOpenedNotice}</p> : null}
         <div className="space-y-3">

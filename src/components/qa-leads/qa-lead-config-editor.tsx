@@ -5,11 +5,12 @@ import { qaLeadsCopy } from "@/components/qa-leads/copy";
 import type { AppLanguage } from "@/components/providers/language-provider";
 import type { LeadConfig } from "@/features/qa-leads/config";
 
-export function QaLeadConfigEditor({ config, language, generating, error, onChange, onGenerate, onReset }: {
+export function QaLeadConfigEditor({ config, language, generating, error, notice, onChange, onGenerate, onReset }: {
   config: LeadConfig;
   language: AppLanguage;
   generating: boolean;
   error: string;
+  notice: string;
   onChange: (config: LeadConfig) => void;
   onGenerate: () => void;
   onReset: () => void;
@@ -26,6 +27,7 @@ export function QaLeadConfigEditor({ config, language, generating, error, onChan
       </label>
       <p className="text-xs text-muted-foreground">{copy.configHint}</p>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+      {notice ? <p role="status" className="text-sm text-muted-foreground">{notice}</p> : null}
       <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={generating} onClick={onGenerate}>{generating ? copy.generating : copy.generateQueries}</Button><Button variant="ghost" onClick={onReset}>{copy.resetConfig}</Button></div>
     </div>
   </details>;
