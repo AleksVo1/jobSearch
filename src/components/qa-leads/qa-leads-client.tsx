@@ -77,6 +77,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
   const [config, setConfig] = useState<LeadConfig>(defaultConfig);
   const [outreach, setOutreach] = useState<OutreachSettings>(emptyOutreachSettings);
   const [outreachOpen, setOutreachOpen] = useState(false);
+  const [draftOpened, setDraftOpened] = useState(false);
   const [outreachError, setOutreachError] = useState<"resumeRequired" | "outreachGenerateError" | "anotherCompanyDraft" | "outreachRequired" | null>(null);
   const [generatingOutreach, setGeneratingOutreach] = useState(false);
   const [generatedFor, setGeneratedFor] = useState<{ id: string; name: string } | null>(null);
@@ -112,7 +113,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
   function resetConfig() { changeConfig(defaultConfig); }
   function changeOutreach(next: OutreachSettings) {
     if (next.subject !== outreach.subject || next.message !== outreach.message) setGeneratedFor(null);
-    setOutreach(next); setOutreachError(null);
+    setOutreach(next); setOutreachError(null); setDraftOpened(false);
     window.localStorage.setItem(OUTREACH_STORAGE_KEY, JSON.stringify(next));
   }
   async function generateOutreach(company: Lead) {
@@ -125,7 +126,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
       if (!response.ok) throw new Error("Generation failed");
       const draft = await response.json() as { subject: string; message: string };
       const next = { ...outreach, subject: draft.subject, message: draft.message };
-      setOutreach(next); window.localStorage.setItem(OUTREACH_STORAGE_KEY, JSON.stringify(next));
+      setOutreach(next); setDraftOpened(false); window.localStorage.setItem(OUTREACH_STORAGE_KEY, JSON.stringify(next));
       setGeneratedFor({ id: company.id, name: company.name });
     } catch { setOutreachError("outreachGenerateError"); }
     finally { setGeneratingOutreach(false); }
@@ -135,6 +136,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
     if (generatedFor && generatedFor.id !== company.id) { setOutreachOpen(true); setOutreachError("anotherCompanyDraft"); return; }
     if (!outreachSettingsSchema.safeParse(outreach).success || !outreach.gmailAccount || !outreach.subject.trim() || !outreach.message.trim()) { setOutreachOpen(true); setOutreachError("outreachRequired"); return; }
     window.open(gmailComposeUrl(outreach.gmailAccount, company.email, outreach.subject, outreach.message), "_blank", "noopener,noreferrer");
+    setDraftOpened(true);
   }
   function messageReadyFor(company: Lead) {
     if (generatedFor && generatedFor.id !== company.id) { setOutreachOpen(true); setOutreachError("anotherCompanyDraft"); return false; }
@@ -223,6 +225,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
         <PageIntro title={copy.title} description={copy.description} />
         <QaLeadConfigEditor config={config} language={language} generating={generating} error={configError} onChange={changeConfig} onGenerate={generateQueries} onReset={resetConfig} />
         <OutreachEditor settings={outreach} language={language} generating={generatingOutreach} error={outreachError ? copy[outreachError] : ""} generatedFor={generatedFor?.name ?? ""} open={outreachOpen} onToggle={setOutreachOpen} onChange={changeOutreach} />
+        {draftOpened ? <p role="status" className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm text-foreground">{copy.draftOpenedNotice}</p> : null}
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
             <p className="text-sm text-muted-foreground">{copy.serverKeys} {copy.searchPage(searchPage + 1, totalBatches)}</p>
@@ -244,7 +247,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
                 {companies.map((company) => <tr key={company.id} className="border-b last:border-0 align-top">
                   <td className="p-3"><a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">{company.name}</a><p className="mt-1 max-w-52 truncate text-xs text-muted-foreground">{company.website}</p></td>
                   <td className="p-3"><div className="flex gap-1">
-                    {company.email ? <Button size="icon-xs" variant="outline" onClick={() => openGmail(company)} aria-label={copy.email}><MailIcon /></Button> : null}
+                    {company.email ? <Button size="sm" variant="outline" onClick={() => openGmail(company)} title={copy.email}><MailIcon />{copy.gmailDraftButton}</Button> : null}
                     {company.telegramUrl ? <Button size="icon-xs" variant="outline" onClick={() => openTelegram(company)} aria-label={copy.telegram}><MessageCircleIcon /></Button> : null}
                     {company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company)} aria-label={copy.linkedin}><CopyIcon /></Button> : null}
                     <Button size="icon-xs" variant="outline" disabled={generatingOutreach} onClick={() => generateOutreach(company)} aria-label={`${copy.generateMessage}: ${company.name}`}><SparklesIcon /></Button>
