@@ -31,6 +31,10 @@ import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+function isNewVacancy(discoveredAt: Date) {
+  return Date.now() - discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
+}
+
 export default async function VacancyDetailsPage({
   params,
 }: {
@@ -50,7 +54,7 @@ export default async function VacancyDetailsPage({
   }
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
-  const isNew = Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
+  const isNew = isNewVacancy(vacancy.discoveredAt);
 
   async function hideAction() {
     "use server";

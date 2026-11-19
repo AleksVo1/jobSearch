@@ -224,8 +224,11 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   }, [search]);
 
   useEffect(() => {
-    setIsAddFormOpen(window.localStorage.getItem("qa-add-form-open") === "true");
-    setIsQuestionsOpen(window.localStorage.getItem("qa-questions-open") !== "false");
+    const timer = window.setTimeout(() => {
+      setIsAddFormOpen(window.localStorage.getItem("qa-add-form-open") === "true");
+      setIsQuestionsOpen(window.localStorage.getItem("qa-questions-open") !== "false");
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   function toggleAddForm() {

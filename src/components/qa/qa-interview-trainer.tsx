@@ -32,6 +32,7 @@ type TrainerQuestion = {
 
 type TrainerProgress = { known: string[]; repeat: string[] };
 type TrainerOption = { id: string; text: string; correct: boolean };
+type DistractorsByQuestion = Record<string, string[]>;
 
 const progressStorageKey = "qa-interview-trainer-progress-v1";
 
@@ -53,6 +54,10 @@ function readProgress(): TrainerProgress {
 function compactOption(value: string) {
   const normalized = value.replace(/\s+/g, " ").trim();
   return normalized.length > 300 ? `${normalized.slice(0, 297).trimEnd()}…` : normalized;
+}
+
+function pickRandomQuestion(questions: TrainerQuestion[]) {
+  return questions[Math.floor(Math.random() * questions.length)] ?? null;
 }
 
 export function buildTrainerOptions(question: TrainerQuestion, generatedDistractors?: string[]): TrainerOption[] {
@@ -95,28 +100,15 @@ export function QaInterviewTrainer() {
   const [selectedOptionIds, setSelectedOptionIds] = useState<string[]>([]);
   const [result, setResult] = useState<"correct" | "incorrect" | null>(null);
   const [showFullAnswer, setShowFullAnswer] = useState(false);
-  const [distractors, setDistractors] = useState<string[] | null>(null);
-  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [distractorsByQuestion, setDistractorsByQuestion] = useState<DistractorsByQuestion>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<TrainerProgress>({ known: [], repeat: [] });
 
-  useEffect(() => setProgress(readProgress()), []);
-
   useEffect(() => {
-    if (!questions.length) return;
-    const availableIds = new Set(questions.map((item) => item.id));
-    setProgress((previous) => {
-      const next = {
-        known: previous.known.filter((id) => availableIds.has(id)),
-        repeat: previous.repeat.filter((id) => availableIds.has(id)),
-      };
-      if (next.known.length !== previous.known.length || next.repeat.length !== previous.repeat.length) {
-        window.localStorage.setItem(progressStorageKey, JSON.stringify(next));
-      }
-      return next;
-    });
-  }, [questions]);
+    const timer = window.setTimeout(() => setProgress(readProgress()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -131,7 +123,19 @@ export function QaInterviewTrainer() {
         const payload = await response.json() as { questions?: TrainerQuestion[]; error?: string };
         if (!response.ok) throw new Error(payload.error ?? "Не вдалося завантажити питання.");
         if (active) {
-          setQuestions((payload.questions ?? []).filter((item) => item.answer));
+          const nextQuestions = (payload.questions ?? []).filter((item) => item.answer);
+          const availableIds = new Set(nextQuestions.map((item) => item.id));
+          setQuestions(nextQuestions);
+          setProgress((previous) => {
+            const next = {
+              known: previous.known.filter((id) => availableIds.has(id)),
+              repeat: previous.repeat.filter((id) => availableIds.has(id)),
+            };
+            if (next.known.length !== previous.known.length || next.repeat.length !== previous.repeat.length) {
+              window.localStorage.setItem(progressStorageKey, JSON.stringify(next));
+            }
+            return next;
+          });
           setCurrentId(null);
           setSelectedOptionIds([]);
           setResult(null);
@@ -153,52 +157,43 @@ export function QaInterviewTrainer() {
     : questions.filter((item) => !progress.known.includes(item.id) && !progress.repeat.includes(item.id));
   const current = sessionQuestions.find((item) => item.id === currentId) ?? sessionQuestions[0];
   const currentPosition = current ? sessionQuestions.findIndex((item) => item.id === current.id) + 1 : 0;
+  const distractors = current ? distractorsByQuestion[current.id] : null;
+  const optionsLoading = Boolean(current && !distractors);
   const options = current && distractors ? buildTrainerOptions(current, distractors) : [];
 
   useEffect(() => {
-    setSelectedOptionIds([]);
-    setResult(null);
-    setShowFullAnswer(false);
-  }, [current?.id]);
-
-  useEffect(() => {
-    if (!current) {
-      setDistractors(null);
-      return;
-    }
+    if (!current) return;
+    let active = true;
     const cacheKey = `qa-trainer-distractors-${current.id}`;
     try {
       const cached = JSON.parse(window.localStorage.getItem(cacheKey) ?? "null");
       if (Array.isArray(cached) && cached.length === 3 && cached.every((item) => typeof item === "string")) {
-        setDistractors(cached);
-        setOptionsLoading(false);
-        return;
+        queueMicrotask(() => {
+          if (active) setDistractorsByQuestion((previous) => ({ ...previous, [current.id]: cached }));
+        });
+        return () => { active = false; };
       }
     } catch {
       window.localStorage.removeItem(cacheKey);
     }
-    let active = true;
-    setDistractors(null);
-    setOptionsLoading(true);
     fetch(`/api/qa-knowledge-base/questions/${current.id}/quiz-options`)
       .then(async (response) => ({ response, payload: await response.json() as { distractors?: string[] } }))
       .then(({ response, payload }) => {
         if (!response.ok || !Array.isArray(payload.distractors) || payload.distractors.length !== 3) throw new Error("Invalid distractors");
         if (active) {
           window.localStorage.setItem(cacheKey, JSON.stringify(payload.distractors));
-          setDistractors(payload.distractors);
+          setDistractorsByQuestion((previous) => ({ ...previous, [current.id]: payload.distractors! }));
         }
       })
       .catch(() => {
-        if (active) setDistractors(buildTrainerOptions(current).filter((option) => !option.correct).map((option) => option.text));
-      })
-      .finally(() => { if (active) setOptionsLoading(false); });
+        if (active) setDistractorsByQuestion((previous) => ({ ...previous, [current.id]: buildTrainerOptions(current).filter((option) => !option.correct).map((option) => option.text) }));
+      });
     return () => { active = false; };
-  }, [current?.id]);
+  }, [current]);
 
   function nextQuestion(excludeId?: string) {
     const candidates = sessionQuestions.filter((item) => item.id !== (excludeId ?? current?.id));
-    const next = candidates[Math.floor(Math.random() * candidates.length)] ?? null;
+    const next = pickRandomQuestion(candidates);
     setCurrentId(next?.id ?? null);
     setSelectedOptionIds([]);
     setResult(null);

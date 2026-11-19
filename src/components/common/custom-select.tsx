@@ -40,12 +40,6 @@ export function CustomSelect({
   const selectedOption = options.find((option) => option.value === selectedValue) ?? options[0];
 
   React.useEffect(() => {
-    if (!isControlled) {
-      setInternalValue(fallbackValue);
-    }
-  }, [fallbackValue, isControlled]);
-
-  React.useEffect(() => {
     if (!open) {
       return;
     }
