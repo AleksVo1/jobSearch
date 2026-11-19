@@ -991,6 +991,7 @@ export const companies = pgTable(
   "companies",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    ownerKey: text("owner_key").notNull().default("default"),
     name: text("name").notNull(),
     website: text("website").notNull(),
     email: text("email"),
@@ -1008,7 +1009,7 @@ export const companies = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("companies_website_uq").on(table.website),
-    index("companies_status_updated_idx").on(table.status, table.updatedAt),
+    uniqueIndex("companies_owner_website_uq").on(table.ownerKey, table.website),
+    index("companies_owner_status_updated_idx").on(table.ownerKey, table.status, table.updatedAt),
   ]
 );

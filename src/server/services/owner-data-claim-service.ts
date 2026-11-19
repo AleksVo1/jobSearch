@@ -8,6 +8,7 @@ const OWNER_TABLES = [
   "applications",
   "ats_checks",
   "cover_letters",
+  "companies",
   "english_mistake_bank",
   "english_speaking_sessions",
   "english_user_progress",

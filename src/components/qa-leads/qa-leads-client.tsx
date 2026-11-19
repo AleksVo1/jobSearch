@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { Popover } from "@base-ui/react/popover";
-import { CopyIcon, ExternalLinkIcon, InfoIcon, MailIcon, MessageCircleIcon, PlayIcon, SparklesIcon, Trash2Icon } from "lucide-react";
+import { CopyIcon, InfoIcon, MailIcon, MessageCircleIcon, PlayIcon, SparklesIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -16,7 +16,7 @@ import { defaultIcpPrompt, defaultLeadQueries, previousDefaultIcpPrompt, leadCon
 import { GOOGLE_RESULTS_PER_PAGE, MAX_GOOGLE_PAGES, RESULTS_PER_RUN } from "@/features/qa-leads/search-batches";
 import { emptyOutreachSettings, gmailComposeUrl, outreachSettingsSchema, type OutreachSettings } from "@/features/qa-leads/outreach";
 import { COMPANY_LEAD_PAGE_SIZE } from "@/features/qa-leads/lead-pagination";
-import type { CompanyLeadStatus } from "@/server/services/company-lead-service";
+import type { CompanyLeadStats, CompanyLeadStatus } from "@/server/services/company-lead-service";
 
 type Lead = { id: string; name: string; website: string; email: string | null; linkedinUrl: string | null; telegramUrl: string | null; description: string | null; qualification: string; matchEvidence: string | null; regionEvidence: string | null; status: CompanyLeadStatus; extractedAt: string | Date | null };
 type RunSummary = { found: number; created: number; updated: number; matched: number; review: number; rejected: number; skipped: number; failed: number; aiUnavailable: number; searchFailed: boolean; reasons: Record<string, number> };
@@ -27,6 +27,7 @@ const statusTone: Record<CompanyLeadStatus, string> = {
   replied: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
   not_interested: "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
 };
+const statusDot: Record<CompanyLeadStatus, string> = { new: "bg-sky-500", contacted: "bg-amber-500", replied: "bg-emerald-500", not_interested: "bg-slate-500" };
 
 function reasonLabel(reason: string, copy: LeadCopy) {
   const status = reason.match(/\((\d{3})\)/)?.[1] ?? null;
@@ -60,18 +61,28 @@ function RunFeedback({ summary, copy }: { summary: RunSummary; copy: LeadCopy })
   </section>;
 }
 
+function CompanyStats({ stats, copy }: { stats: CompanyLeadStats; copy: LeadCopy }) {
+  return <aside className="h-fit rounded-xl border bg-card p-4 xl:sticky xl:top-6">
+    <h2 className="font-heading text-sm font-medium">{copy.statsTitle}</h2>
+    <p className="mt-1 text-3xl font-semibold tracking-tight">{stats.total}</p>
+    <p className="text-xs text-muted-foreground">{copy.statsTotal}</p>
+    <dl className="mt-4 space-y-2 text-sm">{(Object.entries(copy.statuses) as [CompanyLeadStatus, string][]).map(([status, label]) => <div key={status} className="flex items-center justify-between gap-3"><dt><span className={`mr-2 inline-block size-2 rounded-full ${statusDot[status]}`} />{label}</dt><dd className="font-medium tabular-nums">{stats[status]}</dd></div>)}</dl>
+  </aside>;
+}
+
 const CONFIG_STORAGE_KEY = "qa-leads-search-config-v1";
 const PAGE_STORAGE_KEY = "qa-leads-search-page-v2";
 const OUTREACH_STORAGE_KEY = "qa-leads-outreach-v2";
 const defaultConfig: LeadConfig = { icpPrompt: defaultIcpPrompt, queries: defaultLeadQueries };
 
-export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompanies: Lead[]; initialTotal: number }) {
+export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: { initialCompanies: Lead[]; initialTotal: number; initialStats: CompanyLeadStats }) {
   const router = useRouter();
   const { language } = useLanguage();
   const copy = qaLeadsCopy[language];
   const [companies, setCompanies] = useState(initialCompanies);
   const [companyPage, setCompanyPage] = useState(1);
   const [companyTotal, setCompanyTotal] = useState(initialTotal);
+  const [companyStats, setCompanyStats] = useState(initialStats);
   const [loadingCompanies, setLoadingCompanies] = useState(false);
   const pageCount = Math.max(1, Math.ceil(companyTotal / COMPANY_LEAD_PAGE_SIZE));
   const [config, setConfig] = useState<LeadConfig>(defaultConfig);
@@ -170,8 +181,8 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
       const response = await fetch(`/api/qa-leads?page=${page}`);
       if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
       if (!response.ok) throw new Error("Could not load companies");
-      const payload = await response.json() as { companies: Lead[]; total: number };
-      setCompanies(payload.companies); setCompanyTotal(payload.total); setCompanyPage(page);
+      const payload = await response.json() as { companies: Lead[]; total: number; stats: CompanyLeadStats };
+      setCompanies(payload.companies); setCompanyTotal(payload.total); setCompanyStats(payload.stats); setCompanyPage(page);
     } catch { setStatusError(copy.loadCompaniesError); }
     finally { setLoadingCompanies(false); }
   }
@@ -241,6 +252,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
           {runError ? <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">{copy.runError}</p> : null}
           {searchPage >= totalBatches ? <p className="text-sm text-muted-foreground">{copy.searchComplete}</p> : null}
           {statusError ? <p role="alert" className="text-sm text-destructive">{statusError}</p> : null}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_14rem]">
           <div className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full min-w-[950px] text-sm">
               <thead className="border-b bg-muted/40 text-left text-muted-foreground">
@@ -258,11 +270,13 @@ export function QaLeadsClient({ initialCompanies, initialTotal }: { initialCompa
                   <td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">{company.description ?? "—"}</td>
                   <td className="max-w-xs p-3 text-xs leading-5"><p className="font-medium">{company.qualification === "matched" ? copy.matched : copy.review}</p>{company.matchEvidence ? <p className="mt-1 text-muted-foreground">{copy.matchEvidence}: “{company.matchEvidence}”</p> : null}{company.regionEvidence ? <p className="mt-1 text-muted-foreground">{copy.regionEvidence}: “{company.regionEvidence}”</p> : null}</td>
                   <td className="p-3"><select aria-label={copy.status} disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className={`h-8 rounded-full border px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 ${statusTone[company.status]}`}>{Object.entries(copy.statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
-                  <td className="p-3"><div className="flex items-center gap-1"><Button size="sm" variant="ghost" render={<a href={company.website} target="_blank" rel="noreferrer" />}><ExternalLinkIcon />{copy.site}</Button><Button size="sm" variant="destructive" disabled={deleting === company.id} onClick={() => { setDeleteTarget(company); setDeleteError(false); }} aria-label={`${copy.delete}: ${company.name}`}><Trash2Icon />{copy.delete}</Button></div></td>
+                  <td className="p-3"><Button size="sm" variant="destructive" disabled={deleting === company.id} onClick={() => { setDeleteTarget(company); setDeleteError(false); }} aria-label={`${copy.delete}: ${company.name}`}><Trash2Icon />{copy.delete}</Button></td>
                 </tr>)}
                 {!companies.length ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">{copy.empty}</td></tr> : null}
               </tbody>
             </table>
+          </div>
+          <CompanyStats stats={companyStats} copy={copy} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
             <p>{copy.companyPagination(companyPage, pageCount, companyTotal)}</p>

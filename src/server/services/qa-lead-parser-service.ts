@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { getQaLeadGeminiEnv, getQaLeadParserEnv } from "@/env";
 import { z } from "zod";
 import { isIP } from "node:net";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { defaultIcpPrompt, defaultLeadQueries, type LeadConfig } from "@/features/qa-leads/config";
 import { getLeadSearchBatch, GOOGLE_RESULTS_PER_PAGE, RESULTS_PER_RUN } from "@/features/qa-leads/search-batches";
 
@@ -254,7 +254,7 @@ function errorCategory(error: unknown) {
   return "page_or_database_error";
 }
 
-export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: number } = {}) {
+export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: number; ownerKey: string }) {
   const { SERPAPI_KEY } = getQaLeadParserEnv();
   const queries = input.queries ?? defaultLeadQueries;
   const icpPrompt = input.icpPrompt ?? defaultIcpPrompt;
@@ -295,10 +295,11 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: numb
         const lead = await parseSearchResult({ ...item, link: resolved! }, query, icpPrompt);
         if (!lead.lead) { summary.skipped += 1; record(lead.reason); return; }
         if (lead.aiError) { summary.aiUnavailable += 1; record(errorCategory(lead.aiError)); }
-        const inserted = await getDb().insert(companies).values(lead.lead).onConflictDoNothing({ target: companies.website }).returning({ id: companies.id });
+        const values = { ...lead.lead, ownerKey: input.ownerKey };
+        const inserted = await getDb().insert(companies).values(values).onConflictDoNothing({ target: [companies.ownerKey, companies.website] }).returning({ id: companies.id });
         if (inserted.length) summary.created += 1;
         else {
-          await getDb().update(companies).set({ name: lead.lead.name, email: lead.lead.email, linkedinUrl: lead.lead.linkedinUrl, telegramUrl: lead.lead.telegramUrl, description: lead.lead.description, qualification: lead.lead.qualification, matchEvidence: lead.lead.matchEvidence, regionEvidence: lead.lead.regionEvidence, sourceQuery: lead.lead.sourceQuery, sourceUrl: lead.lead.sourceUrl, extractedAt: lead.lead.extractedAt, updatedAt: new Date() }).where(eq(companies.website, lead.lead.website));
+          await getDb().update(companies).set({ name: lead.lead.name, email: lead.lead.email, linkedinUrl: lead.lead.linkedinUrl, telegramUrl: lead.lead.telegramUrl, description: lead.lead.description, qualification: lead.lead.qualification, matchEvidence: lead.lead.matchEvidence, regionEvidence: lead.lead.regionEvidence, sourceQuery: lead.lead.sourceQuery, sourceUrl: lead.lead.sourceUrl, extractedAt: lead.lead.extractedAt, updatedAt: new Date() }).where(and(eq(companies.ownerKey, input.ownerKey), eq(companies.website, lead.lead.website)));
           summary.updated += 1;
         }
         summary.stored += 1;
