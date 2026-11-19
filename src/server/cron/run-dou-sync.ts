@@ -14,8 +14,11 @@ export interface DouSyncOptions {
   triggerType?: string;
 }
 
+const DOU_SYNC_TIME_BUDGET_MS = 120_000;
+
 export async function runDouSync(options: DouSyncOptions = {}) {
   const run = await createParserRun("dou", options.triggerType ?? "manual");
+  const deadline = Date.now() + DOU_SYNC_TIME_BUDGET_MS;
 
   const stats = {
     fetchedCount: 0,
@@ -29,8 +32,13 @@ export async function runDouSync(options: DouSyncOptions = {}) {
   try {
     const response = await searchDouVacancies();
     stats.fetchedCount += response.jobs.length;
+    let timeBudgetExceeded = false;
 
     for (const job of response.jobs) {
+      if (Date.now() >= deadline) {
+        timeBudgetExceeded = true;
+        break;
+      }
       const vacancy = mapDouVacancy(job);
       stats.acceptedCount += 1;
 
@@ -44,18 +52,22 @@ export async function runDouSync(options: DouSyncOptions = {}) {
       }
     }
 
-    stats.errorCount += response.errors.length;
-    if (response.errors.length) await logParserError(run.id, {
-      source: "dou", code: "dou_detail_error", message: `Could not load ${response.errors.length} vacancy descriptions`,
-      details: { urls: response.errors }, retryable: true,
+    stats.errorCount += response.errors.length + Number(timeBudgetExceeded);
+    if (response.errors.length || timeBudgetExceeded) await logParserError(run.id, {
+      source: "dou",
+      code: timeBudgetExceeded ? "dou_time_budget" : "dou_detail_error",
+      message: timeBudgetExceeded
+        ? "DOU sync stopped after the 120-second time budget"
+        : `Could not load ${response.errors.length} vacancy descriptions`,
+      details: { urls: response.errors, timeBudgetExceeded }, retryable: true,
     });
-    const status = response.hasMore || response.errors.length ? "partial" as const : "success" as const;
+    const status = response.hasMore || response.errors.length || timeBudgetExceeded ? "partial" as const : "success" as const;
     await completeParserRun(run.id, {
       status,
       ...stats,
       details: {
         source: "dou_listings_qa",
-        pages: response.pages, hasMore: response.hasMore,
+        pages: response.pages, hasMore: response.hasMore, timeBudgetExceeded,
       },
     });
 
