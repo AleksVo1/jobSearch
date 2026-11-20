@@ -8,6 +8,7 @@ import type { AtsCheckResult } from "@/features/ats/types";
 import type { ResumeBuilderAiSuggestions } from "@/features/resume-builder/ai";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { getVacancyKeywordSkillGroup, hasResumeSkill } from "@/features/resume-builder/vacancy-keywords";
 import { createSaveQueue } from "@/features/resume-builder/save-queue";
 import { cn } from "@/lib/utils";
 import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
@@ -41,11 +42,13 @@ export function ResumeBuilderWorkspace({
   templateId,
   resume,
   title,
+  vacancyKeywords,
 }: {
   documentId: string;
   templateId: "ats-classic" | "modern-two-column";
   resume: ResumeBuilderData;
   title: string;
+  vacancyKeywords: string[];
 }) {
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("edit");
   const [selectedTemplateId, setSelectedTemplateId] =
@@ -75,6 +78,7 @@ export function ResumeBuilderWorkspace({
   const [previewDraft, setPreviewDraft] = React.useState(resume);
   const [previewTemplateId, setPreviewTemplateId] =
     React.useState<"ats-classic" | "modern-two-column">(templateId);
+  const [pendingVacancyKeywords, setPendingVacancyKeywords] = React.useState(vacancyKeywords);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
     const messages: string[] = [];
@@ -496,6 +500,24 @@ export function ResumeBuilderWorkspace({
             documentId={documentId}
             resume={draft}
             validationMessages={validationMessages}
+            vacancyKeywords={pendingVacancyKeywords}
+            onAddVacancyKeyword={(keyword) => {
+              const group = getVacancyKeywordSkillGroup(keyword);
+              setDraft((current) => {
+                if (hasResumeSkill(current.skills, keyword)) return current;
+
+                return {
+                  ...current,
+                  skills: {
+                    ...current.skills,
+                    [group]: mergeUniqueStrings(current.skills[group], [keyword]),
+                  },
+                };
+              });
+              setPendingVacancyKeywords((current) => current.filter((item) => item !== keyword));
+              setIsDirty(true);
+              setSaveLabel(`Added verified skill to ${group}`);
+            }}
             onChange={(next) => {
               setDraft(next);
               setIsDirty(true);

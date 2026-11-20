@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { getVacancyKeywordSkillGroup, hasResumeSkill } from "@/features/resume-builder/vacancy-keywords";
 import { ListEditor } from "./list-editor";
 import { BulletAiEditor } from "./bullet-ai-editor";
 import { hasQuantifiedEvidence, startsWithActionVerb } from "@/features/ats/qa-keywords";
@@ -84,11 +85,15 @@ export function ResumeBuilderEditorPanel({
   resume,
   documentId,
   validationMessages,
+  vacancyKeywords,
+  onAddVacancyKeyword,
   onChange,
 }: {
   documentId: string;
   resume: ResumeBuilderData;
   validationMessages: string[];
+  vacancyKeywords: string[];
+  onAddVacancyKeyword: (keyword: string) => void;
   onChange: (next: ResumeBuilderData) => void;
 }) {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -182,6 +187,36 @@ export function ResumeBuilderEditorPanel({
             ))}
           </ul>
         </div>
+      ) : null}
+
+      {vacancyKeywords.length > 0 ? (
+        <Card className="border-blue-200 bg-blue-50/70">
+          <CardHeader>
+            <CardTitle className="text-base text-slate-900">Vacancy keywords to verify</CardTitle>
+            <CardDescription>
+              Add a keyword only when it reflects your real experience. The suggested Skills group is selected automatically.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {vacancyKeywords.map((keyword) => {
+              const group = getVacancyKeywordSkillGroup(keyword);
+              const alreadyAdded = hasResumeSkill(resume.skills, keyword);
+
+              return (
+                <Button
+                  key={keyword}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={alreadyAdded}
+                  onClick={() => onAddVacancyKeyword(keyword)}
+                >
+                  {alreadyAdded ? `${keyword} already added` : `Add ${keyword} to ${group}`}
+                </Button>
+              );
+            })}
+          </CardContent>
+        </Card>
       ) : null}
 
       <CardSection

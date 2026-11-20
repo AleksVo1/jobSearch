@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import { useTransition } from "react";
+import Link from "next/link";
 import { FileSearch2Icon, LoaderCircleIcon } from "lucide-react";
 
 import type { ResumeMatchResult } from "@/features/ai/resume-match";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -179,12 +181,28 @@ export function ResumeMatchBlock({
               <Card size="sm">
                 <CardHeader>
                   <CardTitle>Keywords to add if true</CardTitle>
+                  <CardDescription>
+                    Open the builder to add only the keywords you can confirm from real experience.
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
                   {result.tailoredResume.keywordsToAddIfTrue.length > 0 ? (
-                    result.tailoredResume.keywordsToAddIfTrue.map((item) => (
-                      <p key={item}>• {item}</p>
-                    ))
+                    <>
+                      <div className="flex flex-wrap gap-2">
+                        {result.tailoredResume.keywordsToAddIfTrue.map((item) => (
+                          <Badge key={item} variant="outline">{item}</Badge>
+                        ))}
+                      </div>
+                      <Link
+                        href={{
+                          pathname: "/resume-builder",
+                          query: { keyword: result.tailoredResume.keywordsToAddIfTrue },
+                        }}
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        Verify and add in Resume Builder
+                      </Link>
+                    </>
                   ) : (
                     <p className="text-muted-foreground">
                       No extra vacancy keywords to verify right now.
