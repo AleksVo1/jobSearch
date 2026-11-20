@@ -8,7 +8,7 @@ import {
   startOfWeek,
   eachDayOfInterval,
 } from "date-fns";
-import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, MoreHorizontalIcon } from "lucide-react";
 
 import { ApplicationPipelineDiagnostics } from "@/components/applications/application-pipeline-diagnostics";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
@@ -196,7 +196,7 @@ export default async function ApplicationsPage({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageIntro title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
 
       <section className="grid grid-cols-3 gap-2 xl:grid-cols-6">
@@ -208,9 +208,9 @@ export default async function ApplicationsPage({
         <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Avg. response</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
-      <section className="grid gap-4 xl:grid-cols-3">
-        <Card>
-          <CardHeader className="gap-3">
+      <section className="grid gap-3 xl:grid-cols-3">
+        <Card size="sm">
+          <CardHeader className="gap-2">
             <div className="flex items-start justify-between gap-3">
               <Link
                 href={buildUrl({ nextWeekOffset: weekOffset - 1 })}
@@ -233,7 +233,7 @@ export default async function ApplicationsPage({
               <CardDescription>{weeklyActivity.label}</CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="flex items-end gap-3">
+          <CardContent className="flex items-end gap-2">
             {weeklyActivity.days.map((item) => (
               <div key={item.fullLabel} className="flex flex-1 flex-col items-center gap-2">
                 <div className="flex h-40 w-full items-end rounded-2xl bg-slate-100 p-2">
@@ -252,11 +252,11 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card size="sm">
           <CardHeader>
             <CardTitle>Application Outcomes</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3">
             <div className="group relative">
               <div className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 hidden -translate-x-1/2 rounded-lg bg-slate-950 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block" id="outcome-tooltip">
                 Hover a segment to see the status
@@ -277,7 +277,7 @@ export default async function ApplicationsPage({
             </div>
             <div className="grid gap-2 text-sm">
               {outcomeEntries.map((item) => (
-                <div key={item.key} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2">
+                <div key={item.key} className="flex items-center justify-between rounded-xl bg-slate-50 px-2.5 py-1.5">
                   <div className="flex items-center gap-2">
                     <span className={`block size-2.5 rounded-full ${item.className}`} />
                     <span>{item.label}</span>
@@ -299,7 +299,7 @@ export default async function ApplicationsPage({
         workFormat={workFormat}
       />
 
-      <Card>
+      <Card size="sm">
         <CardHeader>
           <div>
             <CardTitle>Applications Table</CardTitle>
@@ -309,23 +309,23 @@ export default async function ApplicationsPage({
         <CardContent>
           {filtered.length > 0 ? (
             <>
-              <div className="mb-4 flex justify-end">
+              <div className="mb-3 flex justify-end">
                 <ManualApplicationButton />
               </div>
               <div className="overflow-hidden rounded-2xl border border-slate-200">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full border-collapse text-sm">
+                  <table className="min-w-full border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 text-left text-slate-900">
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Job Title</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Company</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Source</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Resume Match</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Application Date</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Response Status</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Response Date</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Notes</th>
-                        <th className="border-b border-slate-200 px-3 py-3 font-semibold">Actions</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Job Title</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Company</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Source</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Resume Match</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Application Date</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Response Status</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Response Date</th>
+                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Notes</th>
+                        <th className="border-b border-slate-200 px-2 py-2 text-center font-semibold">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -333,7 +333,7 @@ export default async function ApplicationsPage({
                         const match = matches.get(item.vacancyId);
                         return (
                           <tr key={item.id} className="align-top">
-                            <td className="border-b border-r border-slate-200 px-3 py-3 font-medium text-slate-900">
+                            <td className="max-w-52 border-b border-r border-slate-200 px-2 py-2 font-medium text-slate-900">
                               <a
                                 href={item.vacancy.vacancyUrl.startsWith("https://manual.local/") ? `/applications/${item.id}` : item.vacancy.vacancyUrl}
                                 target="_blank"
@@ -343,28 +343,34 @@ export default async function ApplicationsPage({
                                 {item.vacancy.title}
                               </a>
                             </td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.vacancy.companyName}</td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3"><ApplicationStatusBadge status={item.responseStatus} /></td>
-                            <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
-                            <td className="max-w-[240px] border-b border-r border-slate-200 px-3 py-3 text-slate-600">{item.notes?.trim() || "—"}</td>
-                            <td className="border-b border-slate-200 px-3 py-3">
-                              <div className="flex flex-wrap gap-2">
-                                <Link href={`/applications/${item.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Workspace</Link>
-                                <ApplicationActionButton
-                                  vacancyId={item.vacancyId}
-                                  editLabel="Edit"
-                                  application={{
-                                    vacancyId: item.vacancyId,
-                                    applicationDate: item.applicationDate.toISOString(),
-                                    responseStatus: item.responseStatus,
-                                    responseDate: item.responseDate?.toISOString() ?? null,
-                                    notes: item.notes,
-                                  }}
-                                />
-                              </div>
+                            <td className="max-w-36 truncate border-b border-r border-slate-200 px-2 py-2 text-slate-600">{item.vacancy.companyName}</td>
+                            <td className="border-b border-r border-slate-200 px-2 py-2 text-slate-600">{formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</td>
+                            <td className="border-b border-r border-slate-200 px-2 py-2 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
+                            <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
+                            <td className="border-b border-r border-slate-200 px-2 py-2"><ApplicationStatusBadge status={item.responseStatus} /></td>
+                            <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
+                            <td className="max-w-44 truncate border-b border-r border-slate-200 px-2 py-2 text-slate-600" title={item.notes?.trim() || undefined}>{item.notes?.trim() || "—"}</td>
+                            <td className="border-b border-slate-200 px-2 py-2 text-center">
+                              <details className="relative inline-block text-left">
+                                <summary className={`${buttonVariants({ variant: "outline", size: "icon-xs" })} list-none [&::-webkit-details-marker]:hidden`} aria-label="Actions">
+                                  <MoreHorizontalIcon />
+                                </summary>
+                                <div className="absolute right-0 z-20 mt-1 flex min-w-32 flex-col gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                                  <Link href={`/applications/${item.id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "justify-start" })}>Workspace</Link>
+                                  <ApplicationActionButton
+                                    vacancyId={item.vacancyId}
+                                    editLabel="Edit"
+                                    className="justify-start"
+                                    application={{
+                                      vacancyId: item.vacancyId,
+                                      applicationDate: item.applicationDate.toISOString(),
+                                      responseStatus: item.responseStatus,
+                                      responseDate: item.responseDate?.toISOString() ?? null,
+                                      notes: item.notes,
+                                    }}
+                                  />
+                                </div>
+                              </details>
                             </td>
                           </tr>
                         );

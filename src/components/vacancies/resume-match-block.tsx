@@ -140,7 +140,7 @@ export function ResumeMatchBlock({
                 <CardHeader>
                   <CardTitle>Strong matches</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-2 text-sm">
+                <CardContent className="max-h-48 space-y-2 overflow-y-auto pr-1 text-sm overscroll-contain">
                   {result.strongMatches.length > 0 ? (
                     result.strongMatches.map((item) => <p key={item}>• {item}</p>)
                   ) : (

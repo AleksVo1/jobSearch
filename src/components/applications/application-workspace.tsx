@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/providers/language-provider";
 import { ApplicationActionButton } from "./application-action-button";
-import { Button } from "@/components/ui/button";
+import { ArrowLeftIcon } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { getApplicationWorkspace } from "@/server/services/application-workspace-service";
 import type { ApplicationMilestoneStage } from "@/features/applications/pipeline";
@@ -26,7 +27,7 @@ export function ApplicationWorkspace({ applicationId }: { applicationId: string 
   useEffect(() => { void load(); }, [load]);
   const milestoneLabel = (value: string) => value === "screening" ? t("Скринінг відбувся", "Screening completed") : value === "technical" ? t("Технічна співбесіда відбулася", "Technical interview completed") : t("Офер отримано", "Offer received");
   async function milestone() { setSaving(true); setError(null); try { const key = JSON.stringify([applicationId, stage, occurredAt]); if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() }; const response = await fetch(`/api/applications/${applicationId}/milestones?language=${language}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ requestId: request.current.id, stage, occurredAt: new Date(occurredAt).toISOString(), confirmed: true, language }) }); const payload = await response.json(); if (!response.ok) throw Error(payload.error || "Unavailable"); setConfirmed(false); await load(); } catch (error) { setError({ language, text: error instanceof Error ? error.message : "Unavailable" }); } finally { setSaving(false); } }
-  return <div className="space-y-5" data-native-i18n data-testid="application-workspace"><Link href="/applications" className="text-sm font-medium text-blue-700 underline">{t("До всіх відгуків", "All applications")}</Link>
+  return <div className="space-y-5" data-native-i18n data-testid="application-workspace"><Link href="/applications" className={buttonVariants({ variant: "outline", size: "sm" })}><ArrowLeftIcon data-icon="inline-start" />{t("До всіх відгуків", "All applications")}</Link>
     {(loading || !data && error?.language !== language) && <p role="status">{t("Завантаження картки…", "Loading workspace…")}</p>}
     {error?.language === language && <div role="alert" className="space-y-2 rounded-xl bg-red-50 p-4 text-sm text-red-800"><p>{error.text}</p><Button variant="outline" onClick={() => { setLoading(true); void load(); }}>{t("Повторити завантаження", "Reload")}</Button></div>}
     {data && <><header className="space-y-3 rounded-2xl border bg-white p-5"><h1 className="text-2xl font-semibold">{data.vacancy.title} · {data.vacancy.companyName}</h1><p className="text-sm">{t("Поточний статус", "Current status")}: {t(...statuses[data.application.responseStatus])}</p><ApplicationActionButton vacancyId={data.application.vacancyId} application={data.application} triggerLabel={t("Редагувати відгук", "Edit application")} onChanged={kind => kind === "removed" ? router.push("/applications") : void load()} /><p className="text-xs leading-6 text-slate-500">{t("Поточний статус редагується окремо від історії завершених етапів. План підготовки оновиться після зміни статусу.", "Current status is edited separately from completed-stage history. Preparation updates when the status changes.")}</p></header>
