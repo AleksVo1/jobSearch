@@ -206,7 +206,8 @@ export default async function ApplicationsPage({
       </section>
 
       <section className="contents">
-        <Card size="sm" className="xl:order-5 xl:col-start-2 xl:self-start">
+        <aside className="grid gap-3 xl:order-5 xl:col-start-2 xl:row-span-2 xl:self-start xl:sticky xl:top-24">
+        <Card size="sm">
           <CardHeader className="gap-2">
             <div className="flex items-start justify-between gap-3">
               <Link
@@ -248,7 +249,7 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
 
-        <Card size="sm" className="xl:order-6 xl:col-start-2 xl:self-start">
+        <Card size="sm">
           <CardHeader>
             <CardTitle>Application Outcomes</CardTitle>
           </CardHeader>
@@ -284,6 +285,7 @@ export default async function ApplicationsPage({
             </div>
           </CardContent>
         </Card>
+        </aside>
 
         <div className="xl:order-7 xl:col-span-2">
           <ApplicationPipelineDiagnostics />

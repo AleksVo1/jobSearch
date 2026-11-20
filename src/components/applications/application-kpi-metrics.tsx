@@ -1,7 +1,6 @@
 "use client";
 
 import { useLanguage } from "@/components/providers/language-provider";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function ApplicationKpiMetrics({
   applicationsSent,
@@ -34,12 +33,10 @@ export function ApplicationKpiMetrics({
   return (
     <>
       {labels.map((label, index) => (
-        <Card key={label} size="sm">
-          <CardHeader className="px-3 pb-0.5 pt-3">
-            <CardTitle className="text-xs text-muted-foreground">{label}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-3 pb-3 text-lg font-medium">{values[index]}</CardContent>
-        </Card>
+        <div key={label} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+          <p className="truncate text-[0.65rem] font-medium uppercase tracking-[0.08em] text-slate-500">{label}</p>
+          <p className="mt-0.5 text-base font-semibold leading-none text-slate-900">{values[index]}</p>
+        </div>
       ))}
     </>
   );
