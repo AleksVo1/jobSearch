@@ -904,7 +904,9 @@ type LanguageContextValue = {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<AppLanguage>("uk");
+  // Server-rendered route text is English. Start with the same value so DOM
+  // translation cannot race React hydration; restore the saved language after it.
+  const [language, setLanguageState] = useState<AppLanguage>("en");
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STORAGE_KEY);

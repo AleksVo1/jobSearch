@@ -24,12 +24,12 @@ export const dynamic = "force-dynamic";
 
 const AUTOMATIC_SYNC_TIMES = getAutomaticSyncTimes();
 
-function formatSourceStateLabel(state: string) {
+function formatSourceStateLabel(state: string, latestRunStatus: string | null) {
   switch (state) {
     case "healthy":
       return "Active";
     case "warning":
-      return "Setup Required";
+      return latestRunStatus === "partial" ? "Partial sync" : "Setup Required";
     case "error":
       return "Failed";
     case "idle":
@@ -143,7 +143,7 @@ export default async function SettingsPage({
                 <div className="space-y-2">
                   <div className="flex flex-wrap gap-2">
                     <Badge>{source.name}</Badge>
-                    <Badge variant={source.state === "error" ? "destructive" : "outline"}>{source.latestRunStatus === "running" ? "Syncing…" : formatSourceStateLabel(source.state)}</Badge>
+                    <Badge variant={source.state === "error" ? "destructive" : "outline"}>{source.latestRunStatus === "running" ? "Syncing…" : formatSourceStateLabel(source.state, source.latestRunStatus)}</Badge>
                     <Badge variant={source.configured ? "secondary" : "outline"}>{formatSetupLabel(source.configured)}</Badge>
                   </div>
                   <div className="text-sm text-muted-foreground">{source.description}</div>
