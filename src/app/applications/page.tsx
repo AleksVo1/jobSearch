@@ -196,10 +196,10 @@ export default async function ApplicationsPage({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <PageIntro title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <PageIntro className="xl:order-1 xl:col-span-2" title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
 
-      <section className="grid grid-cols-3 gap-2 xl:grid-cols-6">
+      <section className="grid grid-cols-3 gap-2 xl:order-2 xl:col-span-2 xl:grid-cols-6">
         <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Sent</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.applicationsSent}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Replies</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.repliesReceived}</CardContent></Card>
         <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Response rate</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.responseRate === null ? "—" : `${kpis.responseRate}%`}</CardContent></Card>
@@ -208,8 +208,8 @@ export default async function ApplicationsPage({
         <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Avg. response</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
       </section>
 
-      <section className="grid gap-3 xl:grid-cols-3">
-        <Card size="sm">
+      <section className="contents">
+        <Card size="sm" className="xl:order-5 xl:col-start-2 xl:self-start">
           <CardHeader className="gap-2">
             <div className="flex items-start justify-between gap-3">
               <Link
@@ -252,7 +252,7 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
 
-        <Card size="sm">
+        <Card size="sm" className="xl:order-6 xl:col-start-2 xl:self-start">
           <CardHeader>
             <CardTitle>Application Outcomes</CardTitle>
           </CardHeader>
@@ -289,17 +289,21 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
 
-        <ApplicationPipelineDiagnostics />
+        <div className="xl:order-7 xl:col-span-2">
+          <ApplicationPipelineDiagnostics />
+        </div>
       </section>
 
-      <ApplicationsFilters
-        search={search}
-        status={status}
-        source={source}
-        workFormat={workFormat}
-      />
+      <div className="xl:order-3 xl:col-span-2">
+        <ApplicationsFilters
+          search={search}
+          status={status}
+          source={source}
+          workFormat={workFormat}
+        />
+      </div>
 
-      <Card size="sm">
+      <Card size="sm" className="xl:order-4 xl:row-span-2">
         <CardHeader>
           <div>
             <CardTitle>Applications Table</CardTitle>
