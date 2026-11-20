@@ -55,7 +55,7 @@ function buildSummary(status: AtsCheckResult["status"], issuesCount: number) {
   }
 }
 
-function flattenResumeText(data: ResumeBuilderData) {
+export function flattenResumeBuilderText(data: ResumeBuilderData) {
   return [
     data.personalInfo.firstName,
     data.personalInfo.lastName,
@@ -92,7 +92,7 @@ export function runAtsCheckForResumeBuilder(input: {
   templateId?: ResumeBuilderTemplateId;
 }) {
   const data = resumeBuilderDataSchema.parse(input.data);
-  const text = flattenResumeText(data);
+  const text = flattenResumeBuilderText(data);
   const normalized = text.toLowerCase();
 
   const emailFound = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(

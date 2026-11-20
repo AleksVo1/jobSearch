@@ -20,7 +20,7 @@ import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
-import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
+import { getActiveResumeMatchSource, getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import { getApplicationForVacancy } from "@/server/services/application-service";
 import {
   getVacancyLibraryState,
@@ -41,12 +41,13 @@ export default async function VacancyDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [vacancy, cachedResumeMatch, cachedCoverLetter, libraryState, application] = await Promise.all([
+  const [vacancy, cachedResumeMatch, cachedCoverLetter, libraryState, application, activeResumeSource] = await Promise.all([
     getVacancyById(id),
     getCachedResumeMatchForVacancy(id),
     getCachedCoverLetterForVacancy(id),
     getVacancyLibraryState(id),
     getApplicationForVacancy(id),
+    getActiveResumeMatchSource(),
   ]);
 
   if (!vacancy) {
@@ -231,7 +232,7 @@ export default async function VacancyDetailsPage({
           </div>
         </section>
 
-        <ResumeMatchBlock vacancyId={vacancy.id} initialResult={cachedResumeMatch} />
+        <ResumeMatchBlock vacancyId={vacancy.id} initialResult={cachedResumeMatch} initialSource={activeResumeSource} />
         <CoverLetterBlock vacancyId={vacancy.id} initialLetter={cachedCoverLetter} />
     </div>
   );

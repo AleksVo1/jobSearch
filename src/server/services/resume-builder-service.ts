@@ -258,20 +258,37 @@ export async function getOrCreateLatestResumeBuilderDraft(
       .orderBy(desc(resumeBuilderDocuments.updatedAt))
       .limit(1);
 
-    if (!documentRow) {
+    const activeDocumentRow = documentRow
+      ? null
+      : (
+          await db
+            .select()
+            .from(resumeBuilderDocuments)
+            .where(
+              and(
+                eq(resumeBuilderDocuments.ownerKey, ownerKey),
+                eq(resumeBuilderDocuments.status, "active")
+              )
+            )
+            .orderBy(desc(resumeBuilderDocuments.updatedAt))
+            .limit(1)
+        )[0];
+    const selectedDocumentRow = documentRow ?? activeDocumentRow;
+
+    if (!selectedDocumentRow) {
       return createResumeBuilderDraft({ ownerKey });
     }
 
-    const [versionRow] = documentRow.activeVersionId
+    const [versionRow] = selectedDocumentRow.activeVersionId
       ? await db
           .select()
           .from(resumeBuilderVersions)
-          .where(eq(resumeBuilderVersions.id, documentRow.activeVersionId))
+          .where(eq(resumeBuilderVersions.id, selectedDocumentRow.activeVersionId))
           .limit(1)
       : [];
 
     return resumeBuilderDocumentRecordSchema.parse({
-      document: mapDocumentSummary(documentRow),
+      document: mapDocumentSummary(selectedDocumentRow),
       activeVersion: versionRow ? mapVersion(versionRow) : null,
     });
   } catch (error) {
@@ -281,6 +298,15 @@ export async function getOrCreateLatestResumeBuilderDraft(
 
     throw error;
   }
+}
+
+export async function getActiveResumeBuilderDocument(ownerKey?: string) {
+  const documents = await listResumeBuilderDocuments(ownerKey);
+  const activeDocument = documents.find((document) => document.status === "active");
+
+  return activeDocument
+    ? getResumeBuilderDocumentById(activeDocument.id, ownerKey)
+    : null;
 }
 
 export async function saveResumeBuilderDraft(input: {

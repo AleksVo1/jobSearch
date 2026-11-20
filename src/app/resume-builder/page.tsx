@@ -25,6 +25,7 @@ export default async function ResumeBuilderPage({ searchParams }: { searchParams
       title={draft.document.title}
       resume={draft.activeVersion?.data ?? emptyResumeBuilderData}
       vacancyKeywords={normalizeVacancyKeywords(keyword)}
+      isComparisonSource={draft.document.status === "active"}
     />
   );
 }

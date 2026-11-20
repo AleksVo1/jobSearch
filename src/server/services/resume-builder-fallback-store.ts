@@ -128,7 +128,15 @@ export function getOrCreateFallbackResumeBuilderDraft(ownerKey = DEFAULT_OWNER_K
     (document) => document.status === "draft"
   );
 
-  return latest ? getDocumentRecord(latest.id) : createDocumentRecord({ ownerKey });
+  const active = latest
+    ? null
+    : listFallbackResumeBuilderDocuments(ownerKey).find(
+        (document) => document.status === "active"
+      );
+
+  return latest || active
+    ? getDocumentRecord((latest ?? active)!.id)
+    : createDocumentRecord({ ownerKey });
 }
 
 export function saveFallbackResumeBuilderDraft(input: {

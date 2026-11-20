@@ -6,9 +6,11 @@ import Link from "next/link";
 import { FileSearch2Icon, LoaderCircleIcon } from "lucide-react";
 
 import type { ResumeMatchResult } from "@/features/ai/resume-match";
+import type { ResumeMatchSource } from "@/server/services/resume-match-service";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button";
+import { useLanguage } from "@/components/providers/language-provider";
 import {
   Card,
   CardContent,
@@ -31,12 +33,16 @@ function recommendationLabel(value: ResumeMatchResult["recommendation"]) {
 export function ResumeMatchBlock({
   vacancyId,
   initialResult,
+  initialSource,
 }: {
   vacancyId: string;
   initialResult: ResumeMatchResult | null;
+  initialSource: ResumeMatchSource | null;
 }) {
+  const { t } = useLanguage();
   const [isPending, startTransition] = useTransition();
   const [result, setResult] = React.useState(initialResult);
+  const [source, setSource] = React.useState(initialSource);
   const [error, setError] = React.useState<string | null>(null);
 
   const handleCompare = () => {
@@ -53,7 +59,7 @@ export function ResumeMatchBlock({
         });
 
         const payload = (await response.json().catch(() => null)) as
-          | { error?: string; result?: ResumeMatchResult }
+          | { error?: string; result?: ResumeMatchResult; source?: ResumeMatchSource }
           | null;
 
         if (!response.ok || !payload?.result) {
@@ -61,6 +67,7 @@ export function ResumeMatchBlock({
         }
 
         setResult(payload.result);
+        setSource(payload.source ?? null);
       } catch (requestError) {
         setError(
           requestError instanceof Error
@@ -78,8 +85,15 @@ export function ResumeMatchBlock({
           <div className="space-y-1">
             <CardTitle className="text-xl">Compare with active resume</CardTitle>
             <CardDescription>
-              Generate an AI-based fit check using the active PDF resume and this vacancy.
+              {t("Compare the selected resume with this vacancy. The source is shown below the result.")}
             </CardDescription>
+            {source ? (
+              <p className="text-sm text-slate-600">
+                {t("Comparison source")}: {source.kind === "builder" ? t("Resume Builder draft") : t("Uploaded file")} · {source.title}
+              </p>
+            ) : (
+              <p className="text-sm text-amber-800">{t("No resume source is selected for comparison.")}</p>
+            )}
           </div>
           <Button onClick={handleCompare} disabled={isPending}>
             {isPending ? (
@@ -180,9 +194,9 @@ export function ResumeMatchBlock({
 
               <Card size="sm">
                 <CardHeader>
-                  <CardTitle>Keywords to add if true</CardTitle>
+                  <CardTitle>{t("Keywords to add if true")}</CardTitle>
                   <CardDescription>
-                    Open the builder to add only the keywords you can confirm from real experience.
+                    {t("Open the builder to add only the keywords you can confirm from real experience.")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2 text-sm">
@@ -196,11 +210,14 @@ export function ResumeMatchBlock({
                       <Link
                         href={{
                           pathname: "/resume-builder",
-                          query: { keyword: result.tailoredResume.keywordsToAddIfTrue },
+                          query: {
+                            ...(source?.kind === "builder" ? { documentId: source.id } : {}),
+                            keyword: result.tailoredResume.keywordsToAddIfTrue,
+                          },
                         }}
                         className={buttonVariants({ variant: "outline", size: "sm" })}
                       >
-                        Verify and add in Resume Builder
+                        {t("Verify and add in Resume Builder")}
                       </Link>
                     </>
                   ) : (

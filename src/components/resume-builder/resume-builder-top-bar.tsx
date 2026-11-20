@@ -18,6 +18,8 @@ export function ResumeBuilderTopBar({
   isSaving,
   isExporting,
   isChecking,
+  isComparisonSource,
+  isActivatingForComparison,
   saveLabel,
   density,
   onTemplateChange,
@@ -26,12 +28,15 @@ export function ResumeBuilderTopBar({
   onPreview,
   onDownload,
   onRunAtsCheck,
+  onActivateForComparison,
 }: {
   title: string;
   templateId: "ats-classic" | "modern-two-column";
   isSaving: boolean;
   isExporting: boolean;
   isChecking: boolean;
+  isComparisonSource: boolean;
+  isActivatingForComparison: boolean;
   saveLabel: string;
   density: "comfortable" | "compact";
   onTemplateChange: (templateId: "ats-classic" | "modern-two-column") => void;
@@ -40,6 +45,7 @@ export function ResumeBuilderTopBar({
   onPreview: () => void;
   onDownload: () => void;
   onRunAtsCheck: () => void;
+  onActivateForComparison: () => void;
 }) {
   const { t } = useLanguage();
   const displayTitle =
@@ -72,6 +78,9 @@ export function ResumeBuilderTopBar({
             <Button variant="outline" type="button" onClick={onRunAtsCheck} disabled={isChecking}>
               <CheckCircle2Icon data-icon="inline-start" />
               {isChecking ? t("Checking...") : t("Run ATS Check")}
+            </Button>
+            <Button variant={isComparisonSource ? "secondary" : "outline"} type="button" onClick={onActivateForComparison} disabled={isActivatingForComparison || isComparisonSource}>
+              {isActivatingForComparison ? t("Selecting...") : isComparisonSource ? t("Used for vacancy comparisons") : t("Use for vacancy comparisons")}
             </Button>
             <Button variant="outline" type="button" onClick={onPreview}>
               <EyeIcon data-icon="inline-start" />

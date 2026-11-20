@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/components/providers/language-provider";
 
 const textareaClassName =
   "flex min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -96,6 +97,7 @@ export function ResumeBuilderEditorPanel({
   onAddVacancyKeyword: (keyword: string) => void;
   onChange: (next: ResumeBuilderData) => void;
 }) {
+  const { t } = useLanguage();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [photoMessage, setPhotoMessage] = React.useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false);
@@ -192,9 +194,9 @@ export function ResumeBuilderEditorPanel({
       {vacancyKeywords.length > 0 ? (
         <Card className="border-blue-200 bg-blue-50/70">
           <CardHeader>
-            <CardTitle className="text-base text-slate-900">Vacancy keywords to verify</CardTitle>
+            <CardTitle className="text-base text-slate-900">{t("Vacancy keywords to verify")}</CardTitle>
             <CardDescription>
-              Add a keyword only when it reflects your real experience. The suggested Skills group is selected automatically.
+              {t("Add a keyword only when it reflects your real experience. The suggested Skills group is selected automatically.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
@@ -211,7 +213,9 @@ export function ResumeBuilderEditorPanel({
                   disabled={alreadyAdded}
                   onClick={() => onAddVacancyKeyword(keyword)}
                 >
-                  {alreadyAdded ? `${keyword} already added` : `Add ${keyword} to ${group}`}
+                  {alreadyAdded
+                    ? `${keyword} ${t("already added")}`
+                    : `${t("Add")} ${keyword} ${t("to")} ${t(group)}`}
                 </Button>
               );
             })}

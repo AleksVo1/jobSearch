@@ -43,12 +43,14 @@ export function ResumeBuilderWorkspace({
   resume,
   title,
   vacancyKeywords,
+  isComparisonSource,
 }: {
   documentId: string;
   templateId: "ats-classic" | "modern-two-column";
   resume: ResumeBuilderData;
   title: string;
   vacancyKeywords: string[];
+  isComparisonSource: boolean;
 }) {
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("edit");
   const [selectedTemplateId, setSelectedTemplateId] =
@@ -65,6 +67,8 @@ export function ResumeBuilderWorkspace({
   const [isExporting, setIsExporting] = React.useState(false);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isGeneratingAi, setIsGeneratingAi] = React.useState(false);
+  const [isActivatingForComparison, setIsActivatingForComparison] = React.useState(false);
+  const [isActiveForComparison, setIsActiveForComparison] = React.useState(isComparisonSource);
   const [isDirty, setIsDirty] = React.useState(false);
   const [aiSuggestionRevision, setAiSuggestionRevision] = React.useState(0);
   const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
@@ -163,15 +167,42 @@ export function ResumeBuilderWorkspace({
         setIsDirty(false);
         setSaveLabel("Draft saved");
       }
+      return true;
     } catch (error) {
       setSaveLabel(
         error instanceof Error ? error.message : "Draft save failed"
       );
+      return false;
     } finally {
       pendingSaves.current -= 1;
       setIsSaving(pendingSaves.current > 0);
     }
   }, [documentId, draft, selectedTemplateId, title, saveQueue, snapshot]);
+
+  const activateForComparison = React.useCallback(async () => {
+    setIsActivatingForComparison(true);
+    const saved = await saveDraft();
+
+    if (!saved) {
+      setIsActivatingForComparison(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/resume-builder/${documentId}/set-active`, {
+        method: "POST",
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(payload?.error ?? "Could not select this resume for comparisons.");
+
+      setIsActiveForComparison(true);
+      setSaveLabel("Selected for vacancy comparisons");
+    } catch (error) {
+      setSaveLabel(error instanceof Error ? error.message : "Could not select this resume for comparisons.");
+    } finally {
+      setIsActivatingForComparison(false);
+    }
+  }, [documentId, saveDraft]);
 
   React.useEffect(() => {
     if (!isDirty) {
@@ -431,6 +462,8 @@ export function ResumeBuilderWorkspace({
         isSaving={isSaving}
         isExporting={isExporting}
         isChecking={isChecking}
+        isComparisonSource={isActiveForComparison}
+        isActivatingForComparison={isActivatingForComparison}
         saveLabel={saveLabel}
         density={draft.layout.density}
         onTemplateChange={(nextTemplateId) => {
@@ -459,6 +492,7 @@ export function ResumeBuilderWorkspace({
         onPreview={openPreview}
         onDownload={() => void handleDownloadPdf()}
         onRunAtsCheck={() => void handleRunAtsCheck()}
+        onActivateForComparison={() => void activateForComparison()}
       />
 
       <ResumeBuilderImportPanel
