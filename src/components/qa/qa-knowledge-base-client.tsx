@@ -13,7 +13,7 @@ import {
   SparklesIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Fragment } from "react";
 import { createPortal } from "react-dom";
 
@@ -207,6 +207,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const [processingSummary, setProcessingSummary] = useState<ProcessingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [isLoadingMore, startLoadMore] = useTransition();
   const [actionMenu, setActionMenu] = useState<ActionMenu | null>(null);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
   const [openQuestionData, setOpenQuestionData] = useState<QaQuestionDetail | null>(null);
@@ -811,9 +812,11 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                   <Button
                     variant="outline"
                     className="rounded-xl"
-                    onClick={() => setVisibleCount((current) => current + PAGE_SIZE)}
+                    disabled={isLoadingMore}
+                    onClick={() => startLoadMore(() => setVisibleCount((current) => current + PAGE_SIZE))}
                   >
-                    Load more
+                    {isLoadingMore ? <LoaderCircleIcon className="animate-spin" /> : null}
+                    {isLoadingMore ? "Loading..." : "Load more"}
                   </Button>
                 </div>
               ) : null}

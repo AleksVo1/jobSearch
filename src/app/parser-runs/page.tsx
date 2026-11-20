@@ -1,9 +1,8 @@
 import { formatDistanceToNow } from "date-fns";
-import Link from "next/link";
 import { ChevronDownIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { LoadMoreLink } from "@/components/common/load-more-link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   listRecentParserErrors,
@@ -136,12 +135,7 @@ export default async function ParserRunsPage({
             )}
             {hasMoreRuns ? (
               <div className="flex justify-center pt-1">
-                <Link
-                  href="/parser-runs?runs=all"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  Load More
-                </Link>
+                <LoadMoreLink href="/parser-runs?runs=all" label="Load More" />
               </div>
             ) : null}
           </CardContent>

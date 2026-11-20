@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { revalidatePath } from "next/cache";
 
+import { LoadMoreLink } from "@/components/common/load-more-link";
 import { NotificationCard } from "@/components/notifications/notification-card";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { hideNotification, listNotifications, markNotificationRead } from "@/server/services/notification-service";
 
@@ -54,7 +53,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
         {hasMore ? (
           <div className="flex justify-center pt-2">
-            <Link href={buildUrl(visibleLimit + 10)} className={buttonVariants({ variant: "outline" })}>Load more</Link>
+            <LoadMoreLink href={buildUrl(visibleLimit + 10)} />
           </div>
         ) : null}
       </section>

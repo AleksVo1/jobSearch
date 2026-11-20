@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { revalidatePath } from "next/cache";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
+import { LoadMoreLink } from "@/components/common/load-more-link";
 import { PageIntro } from "@/components/common/page-intro";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   listApplicationsByVacancyIds,
@@ -88,7 +87,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
           </Card>
         )}
 
-        {hasMore ? <div className="flex justify-center pt-2"><Link href={buildUrl(visibleLimit + 10)} className={buttonVariants({ variant: "outline" })}>Load more</Link></div> : null}
+        {hasMore ? <div className="flex justify-center pt-2"><LoadMoreLink href={buildUrl(visibleLimit + 10)} /></div> : null}
       </section>
     </div>
   );

@@ -13,9 +13,11 @@ import { ArrowLeftIcon, ArrowRightIcon, MoreHorizontalIcon } from "lucide-react"
 import { ApplicationPipelineDiagnostics } from "@/components/applications/application-pipeline-diagnostics";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
+import { ApplicationKpiMetrics } from "@/components/applications/application-kpi-metrics";
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadMoreLink } from "@/components/common/load-more-link";
 import { PageIntro } from "@/components/common/page-intro";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,8 +52,8 @@ function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {
   const offers = items.filter((item) => item.responseStatus === "offer").length;
   const responseRate = eligible.length > 0 ? Math.round((repliesReceived / eligible.length) * 100) : null;
 
-  const responseTimes = items
-    .filter((item) => item.responseDate)
+  const responseTimes = eligible
+    .filter((item) => item.responseStatus !== "no_response" && item.responseDate)
     .map((item) => differenceInCalendarDays(item.responseDate!, item.applicationDate))
     .filter((value) => Number.isFinite(value) && value >= 0);
 
@@ -200,12 +202,7 @@ export default async function ApplicationsPage({
       <PageIntro className="xl:order-1 xl:col-span-2" title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
 
       <section className="grid grid-cols-3 gap-2 xl:order-2 xl:col-span-2 xl:grid-cols-6">
-        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Sent</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.applicationsSent}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Replies</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.repliesReceived}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Response rate</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.responseRate === null ? "—" : `${kpis.responseRate}%`}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Interviews</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.interviews}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Offers</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.offers}</CardContent></Card>
-        <Card size="sm"><CardHeader className="px-3 pb-0.5 pt-3"><CardTitle className="text-xs text-muted-foreground">Avg. response</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-lg font-medium">{kpis.averageResponseTime ? `${kpis.averageResponseTime}d` : "—"}</CardContent></Card>
+        <ApplicationKpiMetrics {...kpis} />
       </section>
 
       <section className="contents">
@@ -233,19 +230,18 @@ export default async function ApplicationsPage({
               <CardDescription>{weeklyActivity.label}</CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="flex items-end gap-2">
+          <CardContent className="grid grid-cols-7 gap-1.5">
             {weeklyActivity.days.map((item) => (
-              <div key={item.fullLabel} className="flex flex-1 flex-col items-center gap-2">
-                <div className="flex h-40 w-full items-end rounded-2xl bg-slate-100 p-2">
+              <div key={item.fullLabel} className="flex min-w-0 flex-col items-center gap-1.5">
+                <div className="flex h-20 w-full items-end rounded-md bg-slate-100 p-1">
                   <div
-                    className="w-full rounded-xl bg-slate-900"
+                    className="w-full rounded-sm bg-slate-900"
                     style={{ height: `${item.isFuture ? 0 : Math.max((item.count / maxWeekly) * 100, item.count > 0 ? 12 : 0)}%` }}
                   />
                 </div>
-                <div className="text-center text-xs text-slate-600">
+                <div className="text-center text-[0.65rem] leading-4 text-slate-600">
                   <div className="font-medium text-slate-900">{item.isFuture ? "—" : item.count}</div>
                   <div>{item.shortLabel}</div>
-                  <div>{item.fullLabel}</div>
                 </div>
               </div>
             ))}
@@ -275,12 +271,12 @@ export default async function ApplicationsPage({
               ))}
               </div>
             </div>
-            <div className="grid gap-2 text-sm">
+            <div className="grid grid-cols-2 gap-1.5 text-xs">
               {outcomeEntries.map((item) => (
-                <div key={item.key} className="flex items-center justify-between rounded-xl bg-slate-50 px-2.5 py-1.5">
-                  <div className="flex items-center gap-2">
-                    <span className={`block size-2.5 rounded-full ${item.className}`} />
-                    <span>{item.label}</span>
+                <div key={item.key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className={`block size-2 shrink-0 rounded-full ${item.className}`} />
+                    <span className="truncate">{item.label}</span>
                   </div>
                   <span className="font-medium text-slate-900">{item.count}</span>
                 </div>
@@ -385,12 +381,7 @@ export default async function ApplicationsPage({
               </div>
               {hasMore ? (
                 <div className="flex justify-center pt-4">
-                  <Link
-                    href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })}
-                    className={buttonVariants({ variant: "outline" })}
-                  >
-                    Load more
-                  </Link>
+                  <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} />
                 </div>
               ) : null}
             </>
