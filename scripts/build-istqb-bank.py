@@ -26,9 +26,22 @@ def pdf_text(path: Path) -> str:
 
 
 def clean(value: str) -> str:
-    value = re.sub(r'\s+', ' ', value)
-    value = re.sub(r'\s+([,.;:!?])', r'\1', value)
-    return value.strip()
+    value = value.replace('\r', '')
+    value = re.sub(r'Виконання\s+1\s+Виконання\s+2\s+Виконання\s+3', 'Виконання 1\nВиконання 2\nВиконання 3', value)
+    lines = [re.sub(r'[ \t]+', ' ', line).strip() for line in value.split('\n')]
+    output = []
+    for line in lines:
+        if not line:
+            if output and output[-1] != '':
+                output.append('')
+            continue
+        is_structured = bool(re.match(r'^(?:Виконання\s+\d+|TC\d+\b|AC\d+\b|Тести\s+повторюються|Які\s+з\s+наведених|[ivx]+\.|\d+\.)', line, flags=re.I))
+        if not output or output[-1] == '' or is_structured:
+            output.append(line)
+        else:
+            output[-1] = f'{output[-1]} {line}'
+    result = '\n'.join(output).strip()
+    return re.sub(r'[ \t]+([,.;:!?])', r'\1', result)
 
 
 def parse_questions(text: str):

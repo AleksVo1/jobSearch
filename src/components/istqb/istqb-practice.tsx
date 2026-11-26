@@ -106,14 +106,14 @@ export function IstqbPractice() {
     return <Card key={key} className={compact ? "border-border/80" : "border-border shadow-sm"}>
       <CardHeader className="space-y-3 pb-3">
         <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">Набір {question.exam}</Badge><Badge variant="outline">Питання {question.id}</Badge><span className="text-xs text-muted-foreground">{question.correct.length > 1 ? "Оберіть усі правильні варіанти" : "Оберіть одну відповідь"}</span></div>
-        <CardTitle className="text-base font-semibold leading-6">{question.prompt}</CardTitle>
+        <CardTitle className="whitespace-pre-line text-base font-semibold leading-6">{question.prompt}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         {question.options.map((option) => {
           const selectedOption = selected.includes(option.id);
           const answerOption = question.correct.includes(option.id);
           const stateClass = isChecked && answerOption ? "border-emerald-500 bg-emerald-50 text-emerald-950" : isChecked && selectedOption ? "border-red-400 bg-red-50 text-red-950" : selectedOption ? "border-primary bg-accent text-accent-foreground" : "border-border bg-card hover:bg-muted/60";
-          return <button key={option.id} type="button" disabled={timeExpired} onClick={() => selectAnswer(question, option.id)} className={`flex w-full items-start gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${stateClass}`}><span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold uppercase">{option.id}</span><span>{option.text}</span></button>;
+          return <button key={option.id} type="button" disabled={timeExpired} onClick={() => selectAnswer(question, option.id)} className={`flex w-full items-start gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${stateClass}`}><span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold uppercase">{option.id}</span><span className="whitespace-pre-line">{option.text}</span></button>;
         })}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><Button size="sm" onClick={() => setChecked((previous) => ({ ...previous, [key]: true }))} disabled={!selected.length || timeExpired}>Перевірити</Button>{isChecked ? <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${isCorrect ? "text-emerald-700" : "text-red-700"}`}>{isCorrect ? <CheckCircle2Icon className="size-4" /> : <XCircleIcon className="size-4" />}{isCorrect ? "Правильно" : `Правильна відповідь: ${question.correct.join(", ")}`}</span> : null}</div>
       </CardContent>
