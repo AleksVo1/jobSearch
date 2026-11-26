@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BellIcon,
+  BookOpenCheckIcon,
   CompassIcon,
   BriefcaseBusinessIcon,
   DatabaseIcon,
@@ -57,6 +58,7 @@ const careerNav = [
   { title: "QA Knowledge Base", href: "/qa-knowledge-base", icon: GraduationCapIcon },
   { title: "SQL Trainer", href: "/sql-trainer", icon: DatabaseIcon },
   { title: "English Learning", href: "/english-learning", icon: LanguagesIcon },
+  { title: "ISTQB CTFL", href: "/istqb", icon: BookOpenCheckIcon },
 ];
 
 const systemNav = [
@@ -107,7 +109,7 @@ export function AppSidebar() {
 
   const localizedSections = [
     { label: t("nav.mainMenu"), items: [...primaryNav, ...jobManagementNav].map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title === "Hidden Jobs" ? "hiddenJobs" : item.title === "Job Search" ? "qaLeads" : item.title.toLowerCase()}`) })) },
-    { label: t("nav.profileData"), items: careerNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : "sqlTrainer"}`) })) },
+  { label: t("nav.profileData"), items: careerNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : item.title === "ISTQB CTFL" ? "istqbCtfl" : "sqlTrainer"}`) })) },
     { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
   ];
 

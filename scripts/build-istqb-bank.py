@@ -1,0 +1,86 @@
+import json
+import re
+from pathlib import Path
+
+from pypdf import PdfReader
+
+DOWNLOADS = Path('/Users/admin/Downloads')
+OUT = Path('/Users/admin/Documents/Codex/Job search/src/features/istqb/data/questions.json')
+
+FILES = {
+    'A': ('ISTQB CTFL 4.0 - Sample Exam  set A _v1.7-1.0 UKR.pdf', 'ISTQB CTFL 4.0 - Sample Exam  Answers Set A v1.7-1.0 UKR.pdf', '1.7'),
+    'B': ('ISTQB_CTFL_v4.0_Sample-Exam-B-Questions_v1.7_UA.pdf', 'ISTQB_CTFL_v4.0_Sample-Exam-B-Answers_v1.7_UA.pdf', '1.7'),
+    'C': ('ISTQB_CTFL_v4.0_Sample-Exam-C-Questions_v1.6 - UA.pdf', 'ISTQB_CTFL_v4.0_Sample-Exam-C-Answers_v1.6-UA.pdf', '1.6'),
+    'D': ('ISTQB_CTFL_v4.0_Sample-Exam-D-Questions_v1.5 -UA.pdf', 'ISTQB_CTFL_v4.0_Sample-Exam-D-Answers_v1.5-UA.pdf', '1.5'),
+}
+
+HEADING = re.compile(r'(?m)^\s*Питання\s+(?:№|#)\s*([A-Za-zА-Яа-я]?\d+)\s*\(1 бал\)')
+OPTION = re.compile(r'(?m)^\s*([a-eA-Е])\)\s+')
+ANSWER = re.compile(r'(?m)^\s*([A-Za-zА-Яа-я]?\d+)\s+([a-eA-Е](?:\s*,\s*[a-eA-Е])?)\s+FL-[\d.]+\s+K\d\s+1(?:\s|$)')
+LABELS = {'а': 'a', 'б': 'b', 'в': 'c', 'г': 'd', 'д': 'e'}
+ANSWER_ANY = re.compile(r'(?<![\w])([A-Za-zА-Яа-я]?\d+)\s+([a-eА-Е](?:\s*,\s*[a-eА-Е])?)\s+FL-[\d.]+\s+K\d\s+1(?:\s|$)')
+
+
+def pdf_text(path: Path) -> str:
+    return '\n'.join((page.extract_text() or '') for page in PdfReader(str(path)).pages)
+
+
+def clean(value: str) -> str:
+    value = re.sub(r'\s+', ' ', value)
+    value = re.sub(r'\s+([,.;:!?])', r'\1', value)
+    return value.strip()
+
+
+def parse_questions(text: str):
+    matches = list(HEADING.finditer(text))
+    result = []
+    seen = set()
+    for index, match in enumerate(matches):
+        number = match.group(1).upper()
+        if number in seen:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        block = text[match.end():end]
+        block = re.sub(r'Версія .*?Сторінка .*?\n', '\n', block, flags=re.S)
+        options = list(OPTION.finditer(block))
+        if len(options) < 2:
+            continue
+        prompt = clean(block[:options[0].start()])
+        prompt = re.sub(r'(?:Виберіть|Оберіть).*$', '', prompt, flags=re.I).strip()
+        parsed_options = []
+        for option_index, option in enumerate(options):
+            option_end = options[option_index + 1].start() if option_index + 1 < len(options) else len(block)
+            value = clean(block[option.end():option_end])
+            value = re.sub(r'(?:Виберіть|Оберіть).*$', '', value, flags=re.I).strip()
+            value = re.sub(r'© International Software Testing Qualifications Board.*$', '', value, flags=re.I).strip()
+            if value:
+                label = LABELS.get(option.group(1).lower(), option.group(1).lower())
+                parsed_options.append({'id': label, 'text': value})
+        if prompt and len(parsed_options) >= 2:
+            result.append({'id': number, 'prompt': prompt, 'options': parsed_options})
+            seen.add(number)
+    return result
+
+
+def parse_answers(text: str):
+    answers = {}
+    for match in ANSWER_ANY.finditer(text):
+        number = match.group(1).upper()
+        if number not in answers:
+            answers[number] = [LABELS.get(label.strip().lower(), label.strip().lower()) for label in match.group(2).split(',')]
+    return answers
+
+
+all_sets = []
+for exam, (questions_file, answers_file, version) in FILES.items():
+    questions = parse_questions(pdf_text(DOWNLOADS / questions_file))
+    answers = parse_answers(pdf_text(DOWNLOADS / answers_file))
+    for question in questions:
+        question['correct'] = answers.get(question['id'], [])
+        question['exam'] = exam
+        question['version'] = version
+    all_sets.append({'exam': exam, 'version': version, 'questions': questions})
+
+OUT.parent.mkdir(parents=True, exist_ok=True)
+OUT.write_text(json.dumps(all_sets, ensure_ascii=False, indent=2) + '\n')
+print(json.dumps({item['exam']: {'questions': len(item['questions']), 'answered': sum(bool(q['correct']) for q in item['questions'])} for item in all_sets}, ensure_ascii=False))

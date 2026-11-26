@@ -22,6 +22,7 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
     : pathname.startsWith("/qa-knowledge-base") ? "nav.qaKnowledgeBase"
     : pathname.startsWith("/sql-trainer") ? "nav.sqlTrainer"
     : pathname.startsWith("/english-learning") ? "nav.englishLearning"
+    : pathname.startsWith("/istqb") ? "nav.istqbCtfl"
     : pathname.startsWith("/sources") ? "nav.jobSources"
     : pathname.startsWith("/settings") ? "nav.settings"
     : pathname.startsWith("/account") ? "nav.account"
