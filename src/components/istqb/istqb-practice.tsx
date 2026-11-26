@@ -116,6 +116,7 @@ export function IstqbPractice() {
           return <button key={option.id} type="button" disabled={timeExpired} onClick={() => selectAnswer(question, option.id)} className={`flex w-full items-start gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${stateClass}`}><span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold uppercase">{option.id}</span><span className="whitespace-pre-line">{option.text}</span></button>;
         })}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><Button size="sm" onClick={() => setChecked((previous) => ({ ...previous, [key]: true }))} disabled={!selected.length || timeExpired}>Перевірити</Button>{isChecked ? <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${isCorrect ? "text-emerald-700" : "text-red-700"}`}>{isCorrect ? <CheckCircle2Icon className="size-4" /> : <XCircleIcon className="size-4" />}{isCorrect ? "Правильно" : `Правильна відповідь: ${question.correct.join(", ")}`}</span> : null}</div>
+        {isChecked ? <div className="rounded-lg border border-primary/20 bg-accent/40 p-3 text-sm leading-6"><p className="mb-1 font-semibold text-foreground">Чому це правильна відповідь</p><p className="whitespace-pre-line text-muted-foreground">{question.explanation}</p></div> : null}
       </CardContent>
     </Card>;
   }

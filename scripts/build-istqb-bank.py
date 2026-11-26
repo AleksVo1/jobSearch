@@ -87,12 +87,55 @@ def parse_answers(text: str):
     return answers
 
 
+def parse_explanations(text: str, questions):
+    markers = list(re.finditer(r'(?m)^\s*(A?\d+)\s+([a-eА-Е](?:\s*,\s*[a-eА-Е])?)\s+(?!\s*FL-)', text))
+    explanations = {}
+    label_chars = {'a': 'aAаА', 'b': 'bBбБ', 'c': 'cCвВ', 'd': 'dDгГ', 'e': 'eEдД'}
+    for question in questions:
+        question_id = question['id']
+        correct = set(question.get('correct', []))
+        start = None
+        for marker in markers:
+            if marker.group(1).upper() == question_id and {LABELS.get(item.strip().lower(), item.strip().lower()) for item in marker.group(2).split(',')} == correct:
+                start = marker.start()
+                break
+        if start is None:
+            continue
+        end = len(text)
+        for marker in markers:
+            if marker.start() > start:
+                end = marker.start()
+                break
+        block = text[start:end]
+        bodies = []
+        for label in correct:
+            chars = label_chars.get(label, label)
+            pattern = re.compile(rf'(?mi)(?:^|\s)[{chars}]\s*[.)]\s*(.*?)(?=\s+[a-eА-Е]\s*[.)]\s*|\bFL-|\Z)', re.S)
+            match = pattern.search(block)
+            if match:
+                body = clean(match.group(1))
+                if body:
+                    bodies.append(body)
+        if bodies:
+            explanations[question_id] = '\n\n'.join(bodies)
+        else:
+            fallback = re.sub(r'^\s*A?\d+\s+[a-eА-Е](?:\s*,\s*[a-eА-Е])?\s+', '', block)
+            fallback = re.sub(r'\bFL-[\d.]+\s+K\d\s+1.*$', '', fallback, flags=re.S)
+            fallback = clean(fallback)
+            if fallback:
+                explanations[question_id] = fallback
+    return explanations
+
+
 all_sets = []
 for exam, (questions_file, answers_file, version) in FILES.items():
     questions = parse_questions(pdf_text(DOWNLOADS / questions_file))
-    answers = parse_answers(pdf_text(DOWNLOADS / answers_file))
+    answer_text = pdf_text(DOWNLOADS / answers_file)
+    answers = parse_answers(answer_text)
+    explanations = parse_explanations(answer_text, [{**question, 'correct': answers.get(question['id'], [])} for question in questions])
     for question in questions:
         question['correct'] = answers.get(question['id'], [])
+        question['explanation'] = explanations.get(question['id'], 'Пояснення дивіться у відповідному офіційному документі з відповідями.')
         question['exam'] = exam
         question['version'] = version
     all_sets.append({'exam': exam, 'version': version, 'questions': questions})
