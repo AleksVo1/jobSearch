@@ -1,4 +1,5 @@
 import json
+import html
 import re
 from pathlib import Path
 
@@ -26,7 +27,10 @@ def pdf_text(path: Path) -> str:
 
 
 def clean(value: str) -> str:
-    value = value.replace('\r', '')
+    value = html.unescape(value).replace('\r', '')
+    value = re.sub(r'©\s*International\s+Software\s+Testing\s+Qualifications\s+Board.*?(?=Зразковий\s+іспит)', '', value, flags=re.I | re.S)
+    value = re.sub(r'Зразковий\s+іспит\s*[–-]\s*питання', '', value, flags=re.I)
+    value = re.sub(r'Сертифікований\s+тестувальник,?\s*базовий\s+рівень\.?\s*Збірник\s+зразків\s+іспитів,?\s*набір\s+[A-DА-Я]\s*', '', value, flags=re.I)
     value = re.sub(r'Виконання\s+1\s+Виконання\s+2\s+Виконання\s+3', 'Виконання 1\nВиконання 2\nВиконання 3', value)
     lines = [re.sub(r'[ \t]+', ' ', line).strip() for line in value.split('\n')]
     output = []
@@ -59,13 +63,12 @@ def parse_questions(text: str):
         if len(options) < 2:
             continue
         prompt = clean(block[:options[0].start()])
-        prompt = re.sub(r'(?:Виберіть|Оберіть).*$', '', prompt, flags=re.I).strip()
+        prompt = re.sub(r'(?:Виберіть|Оберіть)\b.*', '', prompt, flags=re.I | re.S).strip()
         parsed_options = []
         for option_index, option in enumerate(options):
             option_end = options[option_index + 1].start() if option_index + 1 < len(options) else len(block)
             value = clean(block[option.end():option_end])
-            value = re.sub(r'(?:Виберіть|Оберіть).*$', '', value, flags=re.I).strip()
-            value = re.sub(r'© International Software Testing Qualifications Board.*$', '', value, flags=re.I).strip()
+            value = re.sub(r'(?:Виберіть|Оберіть)\b.*', '', value, flags=re.I | re.S).strip()
             if value:
                 label = LABELS.get(option.group(1).lower(), option.group(1).lower())
                 parsed_options.append({'id': label, 'text': value})
