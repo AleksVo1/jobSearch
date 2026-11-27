@@ -19,7 +19,7 @@ import { COMPANY_LEAD_PAGE_SIZE } from "@/features/qa-leads/lead-pagination";
 import type { CompanyLeadStats, CompanyLeadStatus } from "@/server/services/company-lead-service";
 
 type Lead = { id: string; name: string; website: string; email: string | null; linkedinUrl: string | null; telegramUrl: string | null; description: string | null; qualification: string; matchEvidence: string | null; regionEvidence: string | null; status: CompanyLeadStatus; extractedAt: string | Date | null };
-type RunSummary = { found: number; created: number; updated: number; matched: number; review: number; rejected: number; skipped: number; failed: number; aiUnavailable: number; searchFailed: boolean; reasons: Record<string, number> };
+type RunSummary = { employerCount?: number; nextCursor?: string | null; found: number; created: number; updated: number; matched: number; review: number; rejected: number; skipped: number; failed: number; aiUnavailable: number; searchFailed: boolean; reasons: Record<string, number> };
 type LeadCopy = (typeof qaLeadsCopy)[AppLanguage];
 const statusTone: Record<CompanyLeadStatus, string> = {
   new: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
@@ -54,6 +54,7 @@ function RunFeedback({ summary, copy }: { summary: RunSummary; copy: LeadCopy })
         </Popover.Portal>
       </Popover.Root> : null}
     </div>
+    {summary.employerCount !== undefined ? <p className="mt-2 text-muted-foreground">{copy.vacancyEmployerCount(summary.employerCount)}</p> : null}
     <p className="mt-2 text-foreground">{copy.runResult(summary.found, summary.created ?? 0, summary.updated ?? 0)}</p>
     <p className="mt-1 text-muted-foreground">{copy.qualificationResult(summary.matched, summary.review)}</p>
     {details ? <p className="mt-1 text-muted-foreground">{details}</p> : null}
@@ -72,6 +73,7 @@ function CompanyStats({ stats, copy }: { stats: CompanyLeadStats; copy: LeadCopy
 
 const CONFIG_STORAGE_KEY = "qa-leads-search-config-v1";
 const PAGE_STORAGE_KEY = "qa-leads-search-page-v2";
+const EMPLOYER_CURSOR_STORAGE_KEY = "qa-leads-employer-cursor-v1";
 const OUTREACH_STORAGE_KEY = "qa-leads-outreach-v2";
 const defaultConfig: LeadConfig = { icpPrompt: defaultIcpPrompt, queries: defaultLeadQueries };
 
@@ -93,6 +95,7 @@ export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: 
   const [generatingOutreach, setGeneratingOutreach] = useState(false);
   const [generatedFor, setGeneratedFor] = useState<{ id: string; name: string } | null>(null);
   const [searchPage, setSearchPage] = useState(0);
+  const [employerCursor, setEmployerCursor] = useState<string | null>("");
   const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
   const [runError, setRunError] = useState(false);
   const totalBatches = config.queries.length * MAX_GOOGLE_PAGES * GOOGLE_RESULTS_PER_PAGE / RESULTS_PER_RUN;
@@ -107,6 +110,11 @@ export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: 
         const oldDefaultProfile = parsed.success && (parsed.data.icpPrompt.includes("Do not infer whether a studio has an internal QA team.") || parsed.data.icpPrompt === previousDefaultIcpPrompt);
         if (oldDefaultProfile) window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(defaultConfig));
         else if (parsed.success) setConfig(parsed.data);
+        const profile = parsed.success && !oldDefaultProfile ? parsed.data.icpPrompt.trim() : defaultIcpPrompt;
+        const employerProgress = JSON.parse(window.localStorage.getItem(EMPLOYER_CURSOR_STORAGE_KEY) ?? "null");
+        if (employerProgress?.profile === profile && (typeof employerProgress.cursor === "string" || employerProgress.cursor === null)) {
+          setEmployerCursor(employerProgress.cursor);
+        }
         const savedOutreach = outreachSettingsSchema.safeParse(JSON.parse(window.localStorage.getItem(OUTREACH_STORAGE_KEY) ?? "null"));
         if (savedOutreach.success) setOutreach(savedOutreach.data);
         const savedPage = Number(window.localStorage.getItem(PAGE_STORAGE_KEY));
@@ -121,6 +129,11 @@ export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: 
     setRunSummary(null); setRunError(false);
     window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(next));
     setSearchPage(0); window.localStorage.setItem(PAGE_STORAGE_KEY, "0");
+    if (next.icpPrompt !== config.icpPrompt) resetEmployerSearch();
+  }
+  function resetEmployerSearch() {
+    setEmployerCursor("");
+    window.localStorage.removeItem(EMPLOYER_CURSOR_STORAGE_KEY);
   }
   function resetConfig() { changeConfig(defaultConfig); }
   function changeOutreach(next: OutreachSettings) {
@@ -211,19 +224,27 @@ export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: 
     } catch { setStatusError(copy.statusError); }
     finally { setSaving(null); }
   }
-  async function runParser() {
-    if (searchPage >= totalBatches) return;
-    const parsed = leadConfigSchema.safeParse({ ...config, queries: config.queries.map((query) => query.trim()) });
+  async function runParser(fromVacancies = false) {
+    if (fromVacancies ? employerCursor === null : searchPage >= totalBatches) return;
+    const parsed = fromVacancies
+      ? leadConfigSchema.pick({ icpPrompt: true }).safeParse({ icpPrompt: config.icpPrompt })
+      : leadConfigSchema.safeParse({ ...config, queries: config.queries.map((query) => query.trim()) });
     if (!parsed.success) { setConfigError(copy.configError); return; }
     setRunning(true); setRunSummary(null); setRunError(false);
     try {
-      const response = await fetch("/api/qa-leads/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...parsed.data, page: searchPage }) });
+      const body = fromVacancies ? { ...parsed.data, cursor: employerCursor } : { ...parsed.data, page: searchPage };
+      const response = await fetch("/api/qa-leads/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (response.status === 401) { router.replace("/qa-leads/unlock"); return; }
       const payload = await response.json() as RunSummary;
       if (!response.ok) throw new Error(copy.runError);
       setRunSummary(payload);
       await loadCompanies(1);
-      if (!payload.searchFailed) {
+      if (payload.searchFailed) return;
+      if (fromVacancies) {
+        const cursor = payload.nextCursor ?? null;
+        setEmployerCursor(cursor);
+        window.localStorage.setItem(EMPLOYER_CURSOR_STORAGE_KEY, JSON.stringify({ profile: parsed.data.icpPrompt, cursor }));
+      } else {
         const nextPage = searchPage + 1;
         setSearchPage(nextPage);
         window.localStorage.setItem(PAGE_STORAGE_KEY, String(nextPage));
@@ -245,11 +266,15 @@ export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: 
             <p className="text-sm text-muted-foreground">{copy.serverKeys} {copy.searchPage(searchPage + 1, totalBatches)}</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" disabled={running || searchPage === 0} onClick={() => { setSearchPage(0); setRunSummary(null); setRunError(false); window.localStorage.setItem(PAGE_STORAGE_KEY, "0"); }}>{copy.restartSearch}</Button>
-              <Button disabled={running || searchPage >= totalBatches} onClick={runParser}><PlayIcon />{running ? copy.running : copy.run}</Button>
+              <Button disabled={running || searchPage >= totalBatches} onClick={() => runParser()}><PlayIcon />{running ? copy.running : copy.run}</Button>
+              {employerCursor === null
+                ? <Button variant="outline" disabled={running} onClick={resetEmployerSearch}>{copy.restartVacancyEmployers}</Button>
+                : <Button variant="outline" disabled={running} onClick={() => runParser(true)}>{copy.runVacancyEmployers}</Button>}
             </div>
           </div>
           {runSummary ? <RunFeedback summary={runSummary} copy={copy} /> : null}
           {runError ? <p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">{copy.runError}</p> : null}
+          {employerCursor === null ? <p className="text-sm text-muted-foreground">{copy.vacancyEmployersComplete}</p> : null}
           {searchPage >= totalBatches ? <p className="text-sm text-muted-foreground">{copy.searchComplete}</p> : null}
           {statusError ? <p role="alert" className="text-sm text-destructive">{statusError}</p> : null}
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_14rem]">
@@ -267,8 +292,19 @@ export function QaLeadsClient({ initialCompanies, initialTotal, initialStats }: 
                     {company.linkedinUrl ? <Button size="icon-xs" variant="outline" onClick={() => copyAndOpen(company)} aria-label={copy.linkedin}><CopyIcon /></Button> : null}
                     <Button size="icon-xs" variant="outline" disabled={generatingOutreach} onClick={() => generateOutreach(company)} aria-label={`${copy.generateMessage}: ${company.name}`}><SparklesIcon /></Button>
                   </div></td>
-                  <td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">{company.description ?? "—"}</td>
-                  <td className="max-w-xs p-3 text-xs leading-5"><p className="font-medium">{company.qualification === "matched" ? copy.matched : copy.review}</p>{company.matchEvidence ? <p className="mt-1 text-muted-foreground">{copy.matchEvidence}: “{company.matchEvidence}”</p> : null}{company.regionEvidence ? <p className="mt-1 text-muted-foreground">{copy.regionEvidence}: “{company.regionEvidence}”</p> : null}</td>
+                  <td className="max-w-xs p-3 text-xs leading-5 text-muted-foreground">
+                    <div className="line-clamp-3 wrap-anywhere" title={company.description ?? undefined}>{company.description ?? "—"}</div>
+                  </td>
+                  <td className="max-w-xs p-3 text-xs leading-5">
+                    <div
+                      className="line-clamp-3 wrap-anywhere"
+                      title={[company.qualification === "matched" ? copy.matched : copy.review, company.matchEvidence, company.regionEvidence].filter(Boolean).join("\n")}
+                    >
+                      <span className="block truncate font-medium">{company.qualification === "matched" ? copy.matched : copy.review}</span>
+                      {company.matchEvidence ? <span className="block truncate text-muted-foreground">{copy.matchEvidence}: “{company.matchEvidence}”</span> : null}
+                      {company.regionEvidence ? <span className="block truncate text-muted-foreground">{copy.regionEvidence}: “{company.regionEvidence}”</span> : null}
+                    </div>
+                  </td>
                   <td className="p-3"><select aria-label={copy.status} disabled={saving === company.id} value={company.status} onChange={(event) => updateStatus(company.id, event.target.value as CompanyLeadStatus)} className={`h-8 rounded-full border px-3 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50 ${statusTone[company.status]}`}>{Object.entries(copy.statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td>
                   <td className="p-3"><Button size="sm" variant="destructive" disabled={deleting === company.id} onClick={() => { setDeleteTarget(company); setDeleteError(false); }} aria-label={`${copy.delete}: ${company.name}`}><Trash2Icon />{copy.delete}</Button></td>
                 </tr>)}

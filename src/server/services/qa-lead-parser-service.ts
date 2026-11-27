@@ -3,7 +3,8 @@ import { getDb } from "@/lib/db";
 import { getQaLeadGeminiEnv, getQaLeadParserEnv } from "@/env";
 import { z } from "zod";
 import { isIP } from "node:net";
-import { and, eq } from "drizzle-orm";
+import { fetchPublicCompanyHtml } from "@/server/services/company-website-fetch";
+import { listVacancyEmployers } from "@/server/services/vacancy-employer-service";
 import { defaultIcpPrompt, defaultLeadQueries, type LeadConfig } from "@/features/qa-leads/config";
 import { getLeadSearchBatch, GOOGLE_RESULTS_PER_PAGE, RESULTS_PER_RUN } from "@/features/qa-leads/search-batches";
 
@@ -38,6 +39,7 @@ const excludedHosts = new Set([
   "clutch.co", "goodfirms.co", "linkedin.com", "facebook.com", "instagram.com",
   "medium.com", "dev.to", "dou.ua", "ain.ua", "forbes.com", "wikipedia.org",
   "upwork.com", "sortlist.com", "designrush.com", "themanifest.com",
+  "djinni.co", "robota.ua", "rabota.ua", "work.ua", "indeed.com", "glassdoor.com",
   "google.com", "google.com.ua", "bing.com", "yahoo.com", "duckduckgo.com", "youtube.com",
 ]);
 const excludedPaths = /\/(?:blog|articles?|news|posts?|insights|resources|guides|reviews|rankings|top-\d+)(?:\/|$)/i;
@@ -61,7 +63,7 @@ function normalizeHttpUrl(value: string | null | undefined) {
   if (!value) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port) return null;
     url.hash = "";
     return url.toString().replace(/\/$/, "");
   } catch {
@@ -84,7 +86,8 @@ async function resolveSearchResult(item: SearchResult) {
   if (item.link) {
     try {
       const url = new URL(item.link);
-      if (/^google\.[a-z.]+$/.test(url.hostname.replace(/^www\./, "")) && url.pathname === "/goto") {
+      if (["www.google.com", "google.com", "www.google.com.ua", "google.com.ua"].includes(url.hostname)
+        && !url.port && !url.username && !url.password && url.protocol === "https:" && url.pathname === "/goto") {
         const response = await fetch(url, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(5_000) });
         const location = response.headers.get("location");
         if (response.status >= 300 && response.status < 400 && location) {
@@ -138,22 +141,12 @@ function firstEmail(value: string) {
   return value.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
 }
 
-async function fetchText(url: string, timeoutMs = REQUEST_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { "user-agent": "Company-Research/1.0 (+contact via website)" },
-      redirect: "follow",
-    });
-    if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return null;
-    return { html: await response.text(), finalUrl: response.url };
-  } finally { clearTimeout(timer); }
+function fetchText(url: string, timeoutMs = REQUEST_TIMEOUT_MS) {
+  return fetchPublicCompanyHtml(url, timeoutMs);
 }
 
 async function findCompanyWithGemini(text: string, candidates: { emails: string[]; linkedinUrls: string[]; telegramUrls: string[] }, title: string, icpPrompt: string) {
-  const { GEMINI_API_KEY, GEMINI_MODEL } = getQaLeadParserEnv();
+  const { GEMINI_API_KEY, GEMINI_MODEL } = getQaLeadGeminiEnv();
   const schema = {
     type: "OBJECT",
     properties: {
@@ -193,13 +186,41 @@ function verifiedQuote(value: string | null | undefined, text: string) {
   return quote && text.toLocaleLowerCase().includes(quote.toLocaleLowerCase()) ? quote : null;
 }
 
-async function parseSearchResult(item: SearchResult, query: string, icpPrompt: string) {
+function matchesEmployerName(value: string, name: string) {
+  const words = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const shortName = words(name).replace(/^(?:тов|тзов|llc|ltd) | (?:inc|llc|ltd|gmbh|limited)$/g, "");
+  return shortName.length >= 2 && ` ${words(value)} `.includes(` ${shortName} `);
+}
+
+type WebsiteEmployer = { name: string; vacancyUrl: string; source: string };
+
+async function readDouEmployerWebsite(employer: WebsiteEmployer) {
+  if (employer.source !== "dou") return null;
+  const profile = /^https:\/\/jobs\.dou\.ua\/companies\/([a-z\d-]+)\/vacancies\/\d+\//i.exec(employer.vacancyUrl);
+  if (!profile) return null;
+  const page = await fetchText(`https://jobs.dou.ua/companies/${profile[1]}/`, 4_000).catch(() => null);
+  if (!page || new URL(page.finalUrl).origin !== "https://jobs.dou.ua") return null;
+  const title = cleanText(page.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+  if (!matchesEmployerName(title, employer.name)) return null;
+  const site = page.html.match(/<div\s+class=["']site["'][^>]*>\s*<a\b[^>]*href=["']([^"']+)["']/i)?.[1];
+  return companyWebsite(site);
+}
+
+async function parseSearchResult(item: SearchResult, query: string, icpPrompt: string, employer?: WebsiteEmployer) {
   const sourceWebsite = companyWebsite(item.link);
   if (!sourceWebsite) return { reason: "not_company_site" as const };
   const page = await fetchText(sourceWebsite);
   if (!page) return { reason: "page_unavailable" as const };
   const website = companyWebsite(page.finalUrl);
   if (!website) return { reason: "redirected_to_non_company" as const };
+  if (employer) {
+    const title = cleanText(page.html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+    const siteMeta = Array.from(page.html.matchAll(/<meta\b[^>]+>/gi)).find(([tag]) => /\bproperty=["']og:site_name["']/i.test(tag))?.[0];
+    const siteName = siteMeta?.match(/\bcontent=["']([^"']+)["']/i)?.[1] ?? "";
+    if (!matchesEmployerName(title, employer.name) && !matchesEmployerName(siteName, employer.name)) {
+      return { reason: "employer_unverified" as const };
+    }
+  }
   let text = cleanText(page.html);
   if (!text) return { reason: "page_empty" as const };
   const hasServiceClue = serviceTerms.test(text.slice(0, 12000)) && agencyTerms.test(text.slice(0, 12000));
@@ -222,13 +243,18 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
   let aiError: string | null = null;
   try { extracted = await findCompanyWithGemini(text, { emails, linkedinUrls, telegramUrls }, item.title ?? "", icpPrompt); }
   catch (error) { aiError = error instanceof Error ? error.message : "Gemini failed"; }
+  if (employer && aiError) throw new Error(aiError.startsWith("Gemini") ? aiError : "Gemini verification failed");
   if (!extracted && !hasServiceClue) return { reason: "unverified_company" as const };
   const matchEvidence = verifiedQuote(extracted?.matchEvidence, text);
   if (!hasServiceClue && !matchEvidence) return { reason: "no_company_services" as const };
   const regionEvidence = verifiedQuote(extracted?.regionEvidence, text);
   const qualification = extracted?.verdict === "match" && matchEvidence ? "matched" : "review";
   if (extracted?.verdict === "reject" && verifiedQuote(extracted.rejectionEvidence, text)) return { reason: "icp_rejected" as const };
-  const name = verifiedQuote(extracted?.name, text) || new URL(website).hostname;
+  const modelName = verifiedQuote(extracted?.name, text);
+  if (employer && (qualification !== "matched" || (/ukrain|україн/i.test(icpPrompt) && !regionEvidence))) {
+    return { reason: "profile_unverified" as const };
+  }
+  const name = employer?.name ?? (modelName || new URL(website).hostname);
   return { lead: {
     name,
     website,
@@ -240,7 +266,7 @@ async function parseSearchResult(item: SearchResult, query: string, icpPrompt: s
     matchEvidence,
     regionEvidence,
     sourceQuery: query,
-    sourceUrl: resolveSearchLink(item.link) ?? website,
+    sourceUrl: employer?.vacancyUrl ?? resolveSearchLink(item.link) ?? website,
     extractedAt: new Date(),
   }, aiError };
 }
@@ -254,25 +280,115 @@ function errorCategory(error: unknown) {
   return "page_or_database_error";
 }
 
-export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: number; ownerKey: string }) {
+function createSummary() {
+  return { parserVersion: 5, queries: 0, found: 0, stored: 0, created: 0, updated: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, searchFailed: false, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
+}
+
+type RunSummary = ReturnType<typeof createSummary>;
+type LeadValues = NonNullable<Awaited<ReturnType<typeof parseSearchResult>>["lead"]>;
+
+function recordReason(summary: RunSummary, reason: string) {
+  summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1;
+}
+
+async function storeLead(lead: LeadValues, ownerKey: string, summary: RunSummary) {
+  const db = getDb();
+  const values = { ...lead, ownerKey };
+  const target = [companies.ownerKey, companies.website];
+  const inserted = await db.insert(companies).values(values).onConflictDoNothing({ target }).returning({ id: companies.id });
+  if (inserted.length) summary.created += 1;
+  else {
+    await db.insert(companies).values(values).onConflictDoUpdate({ target, set: { ...lead, updatedAt: new Date() } });
+    summary.updated += 1;
+  }
+  summary.stored += 1;
+  if (lead.qualification === "matched") summary.matched += 1;
+  else summary.review += 1;
+}
+
+async function searchGoogle(query: string, num: number, start = 0) {
   const { SERPAPI_KEY } = getQaLeadParserEnv();
+  const url = new URL("https://serpapi.com/search.json");
+  url.search = new URLSearchParams({ engine: "google", q: query, num: String(num), api_key: SERPAPI_KEY, gl: "ua", hl: "uk", start: String(start) }).toString();
+  const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) throw new Error(`SerpApi request failed (${response.status}).`);
+  const payload = await response.json() as { organic_results?: SearchResult[]; search_information?: { organic_results_state?: string } };
+  if (Array.isArray(payload.organic_results)) return payload.organic_results;
+  if (payload.search_information?.organic_results_state === "Fully empty") return [];
+  throw new Error("SerpApi returned no organic results.");
+}
+
+export async function runVacancyEmployerSearch(input: { cursor: string; icpPrompt: string; ownerKey: string }) {
+  const { employers, nextCursor } = await listVacancyEmployers(input.cursor);
+  const summary = createSummary();
+  const seen = new Set<string>();
+  const processEmployer = async (employer: WebsiteEmployer) => {
+    try {
+      const directWebsite = await readDouEmployerWebsite(employer);
+      const query = `"${employer.name.replace(/["\r\n]/g, " ").trim()}" official company website -site:dou.ua -site:djinni.co -site:robota.ua`;
+      const candidates: SearchResult[] = directWebsite ? [{ link: directWebsite, title: employer.name }] : [];
+      const requestedSites = new Set<string>();
+      let reason: string = "employer_site_not_found";
+      let searchLoaded = false;
+      while (requestedSites.size < 3) {
+        const result = candidates.shift();
+        if (!result) {
+          if (searchLoaded) break;
+          searchLoaded = true;
+          summary.queries += 1;
+          candidates.push(...await searchGoogle(query, 4));
+          continue;
+        }
+        const website = companyWebsite(await resolveSearchResult(result));
+        if (!website || requestedSites.has(website)) continue;
+        requestedSites.add(website);
+        summary.found += 1;
+        const parsed = await parseSearchResult({ ...result, link: website }, "vacancy_employers", input.icpPrompt, employer)
+          .catch((error: unknown) => {
+            if (error instanceof Error && error.message.startsWith("Gemini")) throw error;
+            summary.failed += 1;
+            recordReason(summary, errorCategory(error));
+            return null;
+          });
+        if (!parsed) continue;
+        if (parsed.lead) {
+          if (!seen.has(parsed.lead.website)) {
+            seen.add(parsed.lead.website);
+            await storeLead(parsed.lead, input.ownerKey, summary);
+          }
+          return;
+        }
+        reason = parsed.reason;
+        if (reason === "icp_rejected" || reason === "profile_unverified") break;
+      }
+      summary.skipped += 1;
+      recordReason(summary, reason);
+    } catch (error) {
+      summary.failed += 1;
+      if (error instanceof Error && error.message.startsWith("Gemini")) summary.aiUnavailable += 1;
+      recordReason(summary, errorCategory(error));
+    }
+  };
+
+  for (let index = 0; index < employers.length; index += 2) {
+    await Promise.all(employers.slice(index, index + 2).map(processEmployer));
+  }
+  summary.searchFailed = employers.length > 0 && summary.failed >= employers.length && summary.stored === 0 && summary.skipped === 0;
+  return { ...summary, employerCount: employers.length, nextCursor: summary.searchFailed ? input.cursor : nextCursor };
+}
+
+export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: number; ownerKey: string }) {
   const queries = input.queries ?? defaultLeadQueries;
   const icpPrompt = input.icpPrompt ?? defaultIcpPrompt;
   const { queryIndex, googlePage, resultOffset } = getLeadSearchBatch(input.page ?? 0, queries.length);
   const seen = new Set<string>();
-  const summary = { parserVersion: 4, queries: 1, found: 0, stored: 0, created: 0, updated: 0, matched: 0, review: 0, rejected: 0, skipped: 0, failed: 0, searchFailed: false, aiUnavailable: 0, reasons: {} as Record<string, number>, rejectedSamples: [] as string[] };
-  const record = (reason: string) => { summary.reasons[reason] = (summary.reasons[reason] ?? 0) + 1; };
+  const summary = createSummary();
+  summary.queries = 1;
+  const record = (reason: string) => recordReason(summary, reason);
   const query = queries[queryIndex];
-  const searchUrl = new URL("https://serpapi.com/search.json");
-  searchUrl.searchParams.set("engine", "google"); searchUrl.searchParams.set("q", query); searchUrl.searchParams.set("num", String(GOOGLE_RESULTS_PER_PAGE)); searchUrl.searchParams.set("api_key", SERPAPI_KEY);
-  searchUrl.searchParams.set("gl", "ua"); searchUrl.searchParams.set("hl", "uk");
-  searchUrl.searchParams.set("start", String(googlePage * GOOGLE_RESULTS_PER_PAGE));
   try {
-    const response = await fetch(searchUrl, { signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error(`SerpApi request failed (${response.status}).`);
-    const payload = await response.json() as { organic_results?: SearchResult[] };
-    if (!Array.isArray(payload.organic_results)) throw new Error("SerpApi returned no organic results.");
-    const results = payload.organic_results.slice(resultOffset, resultOffset + RESULTS_PER_RUN);
+    const results = (await searchGoogle(query, GOOGLE_RESULTS_PER_PAGE, googlePage * GOOGLE_RESULTS_PER_PAGE))
+      .slice(resultOffset, resultOffset + RESULTS_PER_RUN);
     const processItem = async (item: SearchResult) => {
       const resolved = await resolveSearchResult(item);
       const normalized = companyWebsite(resolved);
@@ -295,16 +411,7 @@ export async function runQaLeadParser(input: Partial<LeadConfig> & { page?: numb
         const lead = await parseSearchResult({ ...item, link: resolved! }, query, icpPrompt);
         if (!lead.lead) { summary.skipped += 1; record(lead.reason); return; }
         if (lead.aiError) { summary.aiUnavailable += 1; record(errorCategory(lead.aiError)); }
-        const values = { ...lead.lead, ownerKey: input.ownerKey };
-        const inserted = await getDb().insert(companies).values(values).onConflictDoNothing({ target: [companies.ownerKey, companies.website] }).returning({ id: companies.id });
-        if (inserted.length) summary.created += 1;
-        else {
-          await getDb().update(companies).set({ name: lead.lead.name, email: lead.lead.email, linkedinUrl: lead.lead.linkedinUrl, telegramUrl: lead.lead.telegramUrl, description: lead.lead.description, qualification: lead.lead.qualification, matchEvidence: lead.lead.matchEvidence, regionEvidence: lead.lead.regionEvidence, sourceQuery: lead.lead.sourceQuery, sourceUrl: lead.lead.sourceUrl, extractedAt: lead.lead.extractedAt, updatedAt: new Date() }).where(and(eq(companies.ownerKey, input.ownerKey), eq(companies.website, lead.lead.website)));
-          summary.updated += 1;
-        }
-        summary.stored += 1;
-        if (lead.lead.qualification === "matched") summary.matched += 1;
-        else summary.review += 1;
+        await storeLead(lead.lead, input.ownerKey, summary);
       } catch (error) { summary.failed += 1; record(errorCategory(error)); }
     };
     for (let offset = 0; offset < results.length; offset += 2) {
