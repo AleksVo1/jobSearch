@@ -75,13 +75,13 @@ const sourceDefinitions: SourceDefinition[] = [
     cronPath: "/api/cron/djinni",
   },
   {
-    source: "jooble",
-    name: "Jooble",
-    description: "Aggregator source used to discover additional opportunities.",
+    source: "robota",
+    name: "robota.ua",
+    description: "QA vacancies from robota.ua with full job descriptions.",
     mode: "api",
     priority: 3,
     enabledByDefault: true,
-    cronPath: "/api/cron/jooble",
+    cronPath: "/api/cron/robota",
   },
 ];
 
@@ -104,8 +104,7 @@ function isSupportedSource(source: string): source is VacancySource {
 
 function isSourceConfigured(source: VacancySource) {
   switch (source) {
-    case "jooble":
-      return Boolean(process.env.JOOBLE_API_KEY?.trim());
+    case "robota":
     case "dou":
     case "djinni":
       return true;
@@ -171,7 +170,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         lastRunAt: latestRun?.startedAt ?? null,
         lastSuccessAt: lastSuccessRun?.finishedAt ?? lastSuccessRun?.startedAt ?? null,
         lastErrorAt: latestError?.occurredAt ?? null,
-        latestErrorMessage: latestError?.message ?? null,
+        latestErrorMessage: latestError?.parserRunId === latestRun?.id ? latestError?.message ?? null : null,
         state: deriveSourceState({
           mode: definition.mode,
           configured,

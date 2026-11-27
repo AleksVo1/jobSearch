@@ -30,8 +30,8 @@ function formatFacetLabel(value: string) {
       return "DOU";
     case "djinni":
       return "Djinni";
-    case "jooble":
-      return "Jooble";
+    case "robota":
+      return "robota.ua";
     case "unknown":
       return "Not specified";
     case "mixed":

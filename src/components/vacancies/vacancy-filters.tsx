@@ -39,8 +39,8 @@ function formatOption(option: string) {
       return "DOU";
     case "djinni":
       return "Djinni";
-    case "jooble":
-      return "Jooble";
+    case "robota":
+      return "robota.ua";
     default:
       return option
         .split("_")

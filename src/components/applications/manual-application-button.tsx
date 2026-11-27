@@ -12,7 +12,7 @@ import {
   getApplicationStatusLabel,
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
-import { vacancySources, workFormats, type VacancySource, type WorkFormat } from "@/features/vacancies/types";
+import { formatVacancySource, manualVacancySources, workFormats, type ManualVacancySource, type WorkFormat } from "@/features/vacancies/types";
 
 function toDateInputValue(value: Date) {
   return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -26,7 +26,7 @@ const initialState = () => ({
   title: "",
   companyName: "",
   vacancyUrl: "",
-  source: "jooble" as VacancySource,
+  source: "manual" as ManualVacancySource,
   workFormat: "unknown" as WorkFormat,
   description: "",
   applicationDate: toDateInputValue(new Date()),
@@ -34,17 +34,6 @@ const initialState = () => ({
   responseDate: "",
   notes: "",
 });
-
-function formatSourceLabel(source: VacancySource) {
-  switch (source) {
-    case "djinni":
-      return "Djinni";
-    case "dou":
-      return "DOU";
-    case "jooble":
-      return "Jooble";
-  }
-}
 
 function formatWorkFormat(value: WorkFormat) {
   switch (value) {
@@ -59,9 +48,9 @@ function formatWorkFormat(value: WorkFormat) {
   }
 }
 
-const sourceOptions = vacancySources.map((source) => ({
+const sourceOptions = manualVacancySources.map((source) => ({
   value: source,
-  label: formatSourceLabel(source),
+  label: formatVacancySource(source),
 }));
 
 const workFormatOptions = workFormats.map((workFormat) => ({
@@ -188,7 +177,7 @@ export function ManualApplicationButton() {
               onValueChange={(value) =>
                 setFormState((current) => ({
                   ...current,
-                  source: value as VacancySource,
+                  source: value as ManualVacancySource,
                 }))
               }
               options={sourceOptions}

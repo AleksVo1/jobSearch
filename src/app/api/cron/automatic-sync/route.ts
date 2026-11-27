@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCronEnv } from "@/env";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
-import { runJoobleSync } from "@/server/cron/run-jooble-sync";
+import { runRobotaSync } from "@/server/cron/run-robota-sync";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
   getAutomaticSyncTimes,
@@ -38,14 +38,14 @@ export async function GET(request: NextRequest) {
   const results = await Promise.allSettled([
     runDouSync({ triggerType: "cron" }),
     runDjinniSync({ triggerType: "cron" }),
-    runJoobleSync({ triggerType: "cron" }),
+    runRobotaSync({ triggerType: "cron" }),
   ]);
 
-  const items = ["dou", "djinni", "jooble"].map((source, index) => {
+  const items = ["dou", "djinni", "robota"].map((source, index) => {
     const result = results[index];
 
     if (result?.status === "fulfilled") {
-      return { source, status: "success", result: result.value };
+      return { source, status: result.value.status, result: result.value };
     }
 
     return {
@@ -55,13 +55,15 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const hasFailures = items.some((item) => item.status === "failed");
+  const hasIncompleteSources = items.some((item) => item.status !== "success");
 
   return NextResponse.json(
     {
-      status: hasFailures ? "partial" : "success",
+      status: hasIncompleteSources ? "partial" : "success",
       items,
     },
-    { status: hasFailures ? 207 : 200 }
+    { status: hasIncompleteSources ? 207 : 200 }
   );
 }
+
+export const maxDuration = 300;

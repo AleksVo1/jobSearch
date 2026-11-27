@@ -217,7 +217,7 @@ export function calculateQaRelevance(
 export function normalizeVacancy(raw: RawVacancy): Vacancy {
   const title = cleanText(raw.title) || "Untitled vacancy";
   const companyName = cleanText(raw.companyName) || "Unknown company";
-  const description = cleanText(raw.description);
+  const description = raw.description?.trim() ?? "";
   const vacancyUrl = cleanText(raw.vacancyUrl);
   const qaType = inferQaType(title, description);
   const experienceLevel = inferExperienceLevel(title, description);

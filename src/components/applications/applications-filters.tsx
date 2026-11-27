@@ -28,7 +28,7 @@ const sourceOptions: CustomSelectOption[] = [
   { value: "manual", label: "Manually added" },
   { value: "djinni", label: "Djinni" },
   { value: "dou", label: "DOU" },
-  { value: "jooble", label: "Jooble" },
+  { value: "robota", label: "robota.ua" },
 ];
 
 const workFormatOptions: CustomSelectOption[] = [

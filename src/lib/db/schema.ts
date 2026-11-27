@@ -15,9 +15,14 @@ import {
 import { sql } from "drizzle-orm";
 
 export const vacancySourceEnum = pgEnum("vacancy_source", [
+  // Keep historical values readable for existing application records.
   "jooble",
+  "arbeitnow",
   "dou",
+  "greenhouse",
   "djinni",
+  "robota",
+  "manual",
 ]);
 
 export const qaTypeEnum = pgEnum("qa_type", [

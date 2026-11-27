@@ -16,6 +16,7 @@ import { ApplicationActionButton } from "@/components/applications/application-a
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatVacancySource } from "@/features/vacancies/types";
 import { cn } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
@@ -76,7 +77,7 @@ export default async function VacancyDetailsPage({
       <Card className="bg-white">
         <CardHeader className="gap-4">
           <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">{vacancy.source}</Badge>
+            <Badge variant="secondary">{formatVacancySource(vacancy.source)}</Badge>
             {isNew ? <Badge>Нова</Badge> : null}
             {application ? <Badge variant="secondary">{`Відгук надіслано · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
             <Badge variant="secondary">{vacancy.qaType}</Badge>

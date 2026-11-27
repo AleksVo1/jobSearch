@@ -1,7 +1,9 @@
+import { vacancyDescriptionToText } from "@/lib/vacancy-description";
+
 import type { DouVacancyPayload } from "@/server/connectors/dou/mapper";
 
 const DOU_QA_RSS_URL = "https://jobs.dou.ua/vacancies/feeds/?category=QA";
-const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_TIMEOUT_MS = 6_000;
 
 export interface DouFeedResponse {
   jobs: DouVacancyPayload[];
@@ -31,26 +33,42 @@ function decodeXmlEntities(value: string) {
 
 function extractTagValue(block: string, tagName: string) {
   const match = block.match(new RegExp(`<${tagName}>([\\s\\S]*?)</${tagName}>`, "i"));
-  return match ? decodeXmlEntities(match[1].trim()) : undefined;
+  const value = match?.[1].trim();
+  if (value?.startsWith("<![CDATA[") && value.endsWith("]]>")) return value.slice(9, -3);
+  return value ? decodeXmlEntities(value) : undefined;
 }
 
-function parseDouRss(xml: string): DouVacancyPayload[] {
+export function parseDouRss(xml: string): DouVacancyPayload[] {
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)];
 
   return items.map((match) => {
     const item = match[1];
 
+    const link = canonicalDouVacancyUrl(extractTagValue(item, "link"));
+    const description = vacancyDescriptionToText(extractTagValue(item, "description") ?? "");
+
     return {
       title: extractTagValue(item, "title"),
-      link: extractTagValue(item, "link"),
-      description: extractTagValue(item, "description"),
+      link,
+      description,
       pubDate: extractTagValue(item, "pubDate"),
-      guid: extractTagValue(item, "guid"),
+      guid: link,
     };
-  });
+  }).filter((job) => job.link && job.title && job.description);
 }
 
-export { searchDouListings as searchDouVacancies } from "./listings-client";
+export function canonicalDouVacancyUrl(value: string | undefined) {
+  try {
+    const url = new URL(value ?? "");
+    if (url.protocol !== "https:" || url.hostname !== "jobs.dou.ua" || !/\/vacancies\/\d+\/?$/.test(url.pathname)) return undefined;
+    url.search = "";
+    url.hash = "";
+    url.pathname = url.pathname.replace(/\/?$/, "/");
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function searchDouRssVacancies(): Promise<DouFeedResponse> {
   const controller = new AbortController();
@@ -67,20 +85,18 @@ export async function searchDouRssVacancies(): Promise<DouFeedResponse> {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
       throw new DouApiError(
         `DOU request failed with status ${response.status}`,
         "dou_http_error",
-        response.status,
-        errorText
+        response.status
       );
     }
 
     const xml = await response.text();
 
-    return {
-      jobs: parseDouRss(xml),
-    };
+    const jobs = parseDouRss(xml);
+    if (!jobs.length) throw new DouApiError("DOU RSS response contains no valid vacancies", "dou_rss_structure_error");
+    return { jobs };
   } catch (error) {
     if (error instanceof DouApiError) {
       throw error;

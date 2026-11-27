@@ -5,6 +5,7 @@ import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } fro
 import {
   vacancySources,
   type ExperienceLevel,
+  type ManualVacancySource,
   type QaType,
   type VacancySource,
   type WorkFormat,
@@ -41,13 +42,13 @@ export async function createManualVacancy(input: {
   title: string;
   companyName: string;
   vacancyUrl?: string | null;
-  source?: VacancySource;
+  source?: ManualVacancySource;
   workFormat?: WorkFormat;
   description?: string | null;
 }) {
   const db = getDb();
   const now = new Date();
-  const source = input.source ?? "jooble";
+  const source = input.source ?? "manual";
   const title = input.title.trim();
   const companyName = input.companyName.trim();
   const description = input.description?.trim() || "Manually added application.";
@@ -122,7 +123,7 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   if (filters.workFormat && filters.workFormat !== "all") {
     conditions.push(eq(vacancies.workFormat, filters.workFormat));
   }
-  if (filters.source && filters.source !== "all") {
+  if (filters.source && isSupportedSource(filters.source)) {
     conditions.push(eq(vacancies.source, filters.source));
   }
   if (filters.onlyRelevant ?? true) {
@@ -146,10 +147,7 @@ export async function getVacancyById(id: string) {
   const db = getDb();
   try {
     const [vacancy] = await db.select().from(vacancies).where(eq(vacancies.id, id)).limit(1);
-    if (!vacancy || !isSupportedSource(String(vacancy.source))) {
-      return null;
-    }
-    return vacancy;
+    return vacancy ?? null;
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
       return null;

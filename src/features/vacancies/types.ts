@@ -1,4 +1,7 @@
-export const vacancySources = ["jooble", "dou", "djinni"] as const;
+export const vacancySources = ["dou", "djinni", "robota"] as const;
+
+export const manualVacancySources = ["manual", ...vacancySources] as const;
+export type ManualVacancySource = (typeof manualVacancySources)[number];
 
 export const qaTypes = ["manual", "automation", "mixed", "unknown"] as const;
 
@@ -14,6 +17,16 @@ export const experienceLevels = [
 export const workFormats = ["remote", "hybrid", "office", "unknown"] as const;
 
 export type VacancySource = (typeof vacancySources)[number];
+
+export function formatVacancySource(source: string) {
+  switch (source) {
+    case "dou": return "DOU";
+    case "djinni": return "Djinni";
+    case "robota": return "robota.ua";
+    case "manual": return "Manually added";
+    default: return "Archived source";
+  }
+}
 export type QaType = (typeof qaTypes)[number];
 export type ExperienceLevel = (typeof experienceLevels)[number];
 export type WorkFormat = (typeof workFormats)[number];

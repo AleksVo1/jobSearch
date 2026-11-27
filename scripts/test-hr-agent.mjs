@@ -74,7 +74,11 @@ const groundingSource = readFileSync(new URL(groundingFile, import.meta.url), "u
 const functionStart = groundingSource.indexOf("function buildSourceEntries");
 const functionEnd = groundingSource.indexOf("export const coverLetterInstructions");
 const sourceFunctions = groundingSource.slice(functionStart, functionEnd);
-vm.runInNewContext(ts.transpileModule(sourceFunctions, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: sourcesModule, exports: sourcesModule.exports });
+const descriptionModule = { exports: {} };
+const descriptionSource = readFileSync(new URL("../src/lib/vacancy-description.ts", import.meta.url), "utf8");
+const sourceCompiler = { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 };
+vm.runInNewContext(ts.transpileModule(descriptionSource, { compilerOptions: sourceCompiler }).outputText, { module: descriptionModule, exports: descriptionModule.exports });
+vm.runInNewContext(ts.transpileModule(sourceFunctions, { compilerOptions: sourceCompiler }).outputText, { module: sourcesModule, exports: sourcesModule.exports, vacancyDescriptionToText: descriptionModule.exports.vacancyDescriptionToText });
 mocks["@/features/ai/cover-letter-grounding"] = sourcesModule.exports;
 const promptPolicyModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../src/features/ai/prompt-policy.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, { module: promptPolicyModule, exports: promptPolicyModule.exports });
@@ -115,7 +119,7 @@ assert.throws(() => validateHrAgentDraft({ text: "Selenium expert", evidence: [b
 assert.throws(() => validateHrAgentDraft({ text: "SQL", evidence: ["invented source"] }, builderData.summary));
 
 const context = await getHrAgentContext();
-const originalPayload = vacancy.sourcePayload;vacancy.sourcePayload={kind:"manual_application"};assert.equal((await getHrAgentContext()).vacancies[0].source,"manual","A manually entered job must not be presented as a Jooble import");vacancy.sourcePayload=originalPayload;
+const originalPayload = vacancy.sourcePayload;vacancy.sourcePayload={kind:"manual_application"};assert.equal((await getHrAgentContext()).vacancies[0].source,"manual","A manually entered job retains its manual source");vacancy.sourcePayload=originalPayload;
 assert.equal(context.resume.builderDocumentId, "builder");
 assert.equal(context.builderResumes.length, 2);
 assert.equal(context.builderResumes[1].title, "Automation draft");

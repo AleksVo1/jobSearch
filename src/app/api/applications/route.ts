@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { applicationResponseStatuses } from "@/features/applications/constants";
-import { vacancySources, workFormats } from "@/features/vacancies/types";
+import { manualVacancySources, workFormats } from "@/features/vacancies/types";
 import {
   removeApplication,
   upsertApplication,
@@ -15,7 +15,7 @@ const manualVacancySchema = z.object({
   title: z.string().trim().min(1).max(200),
   companyName: z.string().trim().min(1).max(200),
   vacancyUrl: z.string().url().optional().or(z.literal("")).nullable(),
-  source: z.enum(vacancySources).optional(),
+  source: z.enum(manualVacancySources).optional(),
   workFormat: z.enum(workFormats).optional(),
   description: z.string().trim().max(4000).optional().or(z.literal("")).nullable(),
 });

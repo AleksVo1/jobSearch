@@ -9,10 +9,6 @@ const databaseEnvSchema = z
     message: "DATABASE_URL or POSTGRES_URL is required",
   });
 
-const joobleEnvSchema = z.object({
-  JOOBLE_API_KEY: z.string().min(1, "JOOBLE_API_KEY is required"),
-});
-
 const cronEnvSchema = z.object({
   CRON_SECRET: z.string().min(1, "CRON_SECRET is required"),
 });
@@ -68,10 +64,6 @@ function normalizeOpenAiModel(model?: string) {
 export function getDatabaseEnv() {
   const env = databaseEnvSchema.parse(process.env);
   return { DATABASE_URL: env.DATABASE_URL ?? env.POSTGRES_URL! };
-}
-
-export function getJoobleEnv() {
-  return joobleEnvSchema.parse(process.env);
 }
 
 export function getCronEnv() {

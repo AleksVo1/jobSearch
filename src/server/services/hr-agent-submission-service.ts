@@ -102,7 +102,7 @@ export async function captureHrSubmission(input: CaptureSubmissionInput) {
       if (existing) vacancyId = existing.id;
       else {
         const externalId = `manual-hr-${contentHash}`;
-        const [created] = await tx.insert(vacancies).values({ source: "jooble", externalId, title: loaded.vacancy.title, companyName: loaded.vacancy.companyName, description: loaded.vacancy.description, vacancyUrl: loaded.vacancy.url ?? `https://manual.local/vacancies/${externalId}`, sourcePayload: { kind: "manual_application" }, qaType: "unknown", experienceLevel: "unknown", workFormat: "unknown", technologies: [], relevanceScore: 0, isRelevant: false, contentHash }).returning({ id: vacancies.id });
+        const [created] = await tx.insert(vacancies).values({ source: "manual", externalId, title: loaded.vacancy.title, companyName: loaded.vacancy.companyName, description: loaded.vacancy.description, vacancyUrl: loaded.vacancy.url ?? `https://manual.local/vacancies/${externalId}`, sourcePayload: { kind: "manual_application" }, qaType: "unknown", experienceLevel: "unknown", workFormat: "unknown", technologies: [], relevanceScore: 0, isRelevant: false, contentHash }).returning({ id: vacancies.id });
         vacancyId = created.id;
       }
     }

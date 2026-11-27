@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { and, eq, or, sql } from "drizzle-orm";
 
 import type { Vacancy } from "@/features/vacancies/types";
@@ -44,9 +46,17 @@ function mapVacancyToInsert(vacancy: Vacancy) {
 
 export async function persistVacancy(
   vacancy: Vacancy,
-  options: { precomputeMatch?: boolean } = {}
+  options: { precomputeMatch?: boolean; skipUnchanged?: boolean } = {}
 ): Promise<VacancyPersistenceResult> {
   const db = getDb();
+
+  const linkSource = (vacancyId: string) => db.insert(vacancySourceLinks).values({
+    vacancyId,
+    source: vacancy.source,
+    externalId: vacancy.externalId,
+    sourceUrl: vacancy.vacancyUrl,
+    originalSourceUrl: vacancy.originalSourceUrl,
+  }).onConflictDoNothing();
 
   const [existingBySource] = await db
     .select()
@@ -62,21 +72,20 @@ export async function persistVacancy(
     .limit(1);
 
   if (existingBySource) {
+    const { updatedAt, ...fields } = mapVacancyToInsert(vacancy);
+    if (options.skipUnchanged && Object.keys(fields).every((field) => {
+      const key = field as keyof typeof fields;
+      return isDeepStrictEqual(fields[key], existingBySource[key]);
+    })) {
+      await linkSource(existingBySource.id);
+      return { action: "duplicate", vacancyId: existingBySource.id };
+    }
     await db
       .update(vacancies)
-      .set(mapVacancyToInsert(vacancy))
+      .set({ ...fields, updatedAt })
       .where(eq(vacancies.id, existingBySource.id));
 
-    await db
-      .insert(vacancySourceLinks)
-      .values({
-        vacancyId: existingBySource.id,
-        source: vacancy.source,
-        externalId: vacancy.externalId,
-        sourceUrl: vacancy.vacancyUrl,
-        originalSourceUrl: vacancy.originalSourceUrl,
-      })
-      .onConflictDoNothing();
+    await linkSource(existingBySource.id);
 
     return {
       action: "updated",
@@ -91,16 +100,7 @@ export async function persistVacancy(
     .limit(1);
 
   if (existingByHash) {
-    await db
-      .insert(vacancySourceLinks)
-      .values({
-        vacancyId: existingByHash.id,
-        source: vacancy.source,
-        externalId: vacancy.externalId,
-        sourceUrl: vacancy.vacancyUrl,
-        originalSourceUrl: vacancy.originalSourceUrl,
-      })
-      .onConflictDoNothing();
+    await linkSource(existingByHash.id);
 
     return {
       action: "duplicate",
@@ -111,15 +111,20 @@ export async function persistVacancy(
   const [created] = await db
     .insert(vacancies)
     .values(mapVacancyToInsert(vacancy))
+    .onConflictDoNothing()
     .returning();
 
-  await db.insert(vacancySourceLinks).values({
-    vacancyId: created.id,
-    source: vacancy.source,
-    externalId: vacancy.externalId,
-    sourceUrl: vacancy.vacancyUrl,
-    originalSourceUrl: vacancy.originalSourceUrl,
-  });
+  if (!created) {
+    const [concurrent] = await db.select({ id: vacancies.id }).from(vacancies).where(or(
+      and(eq(vacancies.source, vacancy.source), eq(vacancies.externalId, vacancy.externalId)),
+      eq(vacancies.contentHash, vacancy.contentHash)
+    )).limit(1);
+    if (!concurrent) throw new Error("Could not resolve a concurrent vacancy insert");
+    await linkSource(concurrent.id);
+    return { action: "duplicate", vacancyId: concurrent.id };
+  }
+
+  await linkSource(created.id);
 
   if (vacancy.isRelevant) {
     await createNotificationForVacancy({

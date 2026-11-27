@@ -1,116 +1,98 @@
-import {
-  DouApiError,
-  searchDouVacancies,
-} from "@/server/connectors/dou/client";
+import { and, eq, ne, notLike } from "drizzle-orm";
+
+import { getDb } from "@/lib/db";
+import { vacancies } from "@/lib/db/schema";
+import { canonicalDouVacancyUrl, DouApiError, searchDouRssVacancies } from "@/server/connectors/dou/client";
+import { searchDouListings } from "@/server/connectors/dou/listings-client";
 import { mapDouVacancy } from "@/server/connectors/dou/mapper";
-import {
-  completeParserRun,
-  createParserRun,
-  logParserError,
-} from "@/server/services/parser-run-service";
+import { completeParserRun, createParserRun, logParserError } from "@/server/services/parser-run-service";
 import { persistVacancy } from "@/server/services/vacancy-persistence";
 
-export interface DouSyncOptions {
-  triggerType?: string;
+const FETCH_BUDGET_MS = 42_000;
+const RUN_BUDGET_MS = 110_000;
+
+async function getKnownDouUrls() {
+  const rows = await getDb()
+    .select({ url: vacancies.vacancyUrl })
+    .from(vacancies)
+    .where(and(eq(vacancies.source, "dou"), ne(vacancies.description, ""), notLike(vacancies.externalId, "manual-%")));
+  return new Set(rows.flatMap(({ url }) => {
+    const canonical = canonicalDouVacancyUrl(url);
+    return canonical ? [canonical] : [];
+  }));
 }
 
-const DOU_SYNC_TIME_BUDGET_MS = 120_000;
-
-export async function runDouSync(options: DouSyncOptions = {}) {
+export async function runDouSync(options: { triggerType?: string } = {}) {
+  const startedAt = Date.now();
   const run = await createParserRun("dou", options.triggerType ?? "manual");
-  const deadline = Date.now() + DOU_SYNC_TIME_BUDGET_MS;
-
-  const stats = {
-    fetchedCount: 0,
-    acceptedCount: 0,
-    createdCount: 0,
-    updatedCount: 0,
-    duplicateCount: 0,
-    errorCount: 0,
-  };
+  const stats = { fetchedCount: 0, acceptedCount: 0, createdCount: 0, updatedCount: 0, duplicateCount: 0, errorCount: 0 };
 
   try {
-    const response = await searchDouVacancies();
-    stats.fetchedCount += response.jobs.length;
-    let timeBudgetExceeded = false;
+    const [feed, knownUrls] = await Promise.all([
+      searchDouRssVacancies().then((result) => result.jobs, () => []),
+      getKnownDouUrls(),
+    ]);
 
-    for (const job of response.jobs) {
-      if (Date.now() >= deadline) {
-        timeBudgetExceeded = true;
+    const response = await searchDouListings(knownUrls, feed, startedAt + FETCH_BUDGET_MS).catch((error: unknown) => {
+      if (!feed.length) throw error;
+      return {
+        jobs: feed, discoveredCount: feed.length, unchangedCount: 0, hasMore: true, deferred: 0, pages: 0, errors: [],
+        paginationError: error instanceof Error ? error.message : "DOU listings unavailable",
+      };
+    });
+    stats.fetchedCount = response.discoveredCount;
+    stats.duplicateCount = response.unchangedCount;
+    stats.acceptedCount = response.unchangedCount;
+
+    let deferredWrites = 0;
+    for (const [index, job] of response.jobs.entries()) {
+      if (Date.now() >= startedAt + RUN_BUDGET_MS) {
+        deferredWrites = response.jobs.length - index;
         break;
       }
-      const vacancy = mapDouVacancy(job);
-      stats.acceptedCount += 1;
-
-      const result = await persistVacancy(vacancy, { precomputeMatch: false });
-      if (result.action === "created") {
-        stats.createdCount += 1;
-      } else if (result.action === "updated") {
-        stats.updatedCount += 1;
-      } else {
-        stats.duplicateCount += 1;
-      }
+      stats.acceptedCount++;
+      const result = await persistVacancy(mapDouVacancy(job), { precomputeMatch: false, skipUnchanged: true });
+      if (result.action === "created") stats.createdCount++;
+      else if (result.action === "updated") stats.updatedCount++;
+      else stats.duplicateCount++;
     }
 
-    stats.errorCount += response.errors.length + Number(timeBudgetExceeded);
-    if (response.errors.length || timeBudgetExceeded) await logParserError(run.id, {
-      source: "dou",
-      code: timeBudgetExceeded ? "dou_time_budget" : "dou_detail_error",
-      message: timeBudgetExceeded
-        ? "DOU sync stopped after the 120-second time budget"
-        : `Could not load ${response.errors.length} vacancy descriptions`,
-      details: { urls: response.errors, timeBudgetExceeded }, retryable: true,
-    });
-    const status = response.hasMore || response.errors.length || timeBudgetExceeded ? "partial" as const : "success" as const;
+    if (!stats.acceptedCount && response.errors.length) {
+      throw new DouApiError("Could not load any DOU vacancy descriptions", "dou_detail_error", undefined, { urls: response.errors });
+    }
+    stats.errorCount = response.errors.length + Number(Boolean(response.paginationError));
+    if (stats.errorCount > 0) {
+      await logParserError(run.id, {
+        source: "dou",
+        code: response.paginationError ? "dou_listing_partial" : "dou_detail_error",
+        message: response.paginationError ?? `Could not load ${response.errors.length} vacancy descriptions`,
+        details: { urls: response.errors },
+        retryable: true,
+      });
+    }
+
+    const status = response.hasMore || stats.errorCount || deferredWrites ? "partial" : "success";
     await completeParserRun(run.id, {
-      status,
-      ...stats,
+      status, ...stats,
       details: {
-        source: "dou_listings_qa",
-        pages: response.pages, hasMore: response.hasMore, timeBudgetExceeded,
+        source: response.pages ? "dou_listings_qa" : "dou_rss_qa",
+        rssCount: feed.length,
+        pages: response.pages,
+        hasMore: response.hasMore,
+        deferred: response.deferred + deferredWrites,
       },
     });
-
-    return {
-      runId: run.id,
-      status,
-      ...stats,
-    };
+    return { runId: run.id, status, ...stats };
   } catch (error) {
-    const normalizedError =
-      error instanceof DouApiError
-        ? error
-        : new DouApiError(
-            error instanceof Error ? error.message : "Unknown parser error",
-            "dou_unexpected_error"
-          );
-
-    stats.errorCount += 1;
-
+    const message = error instanceof Error ? error.message : "Unknown DOU sync error";
+    const code = error instanceof DouApiError ? error.code : "dou_unexpected_error";
+    stats.errorCount++;
     await logParserError(run.id, {
-      source: "dou",
-      code: normalizedError.code,
-      message: normalizedError.message,
-      details:
-        normalizedError.details && typeof normalizedError.details === "object"
-          ? (normalizedError.details as Record<string, unknown>)
-          : normalizedError.details
-            ? { details: String(normalizedError.details) }
-            : undefined,
-      retryable:
-        normalizedError.code === "dou_timeout" ||
-        normalizedError.code === "dou_network_error",
+      source: "dou", code, message,
+      details: error instanceof DouApiError && error.details ? { providerDetails: error.details } : undefined,
+      retryable: ["dou_timeout", "dou_network_error", "dou_detail_error"].includes(code),
     });
-
-    await completeParserRun(run.id, {
-      status: "failed",
-      ...stats,
-      details: {
-        source: "dou_rss_qa",
-        errorCode: normalizedError.code,
-      },
-    });
-
-    throw normalizedError;
+    await completeParserRun(run.id, { status: "failed", ...stats, details: { errorCode: code } });
+    throw error;
   }
 }

@@ -25,6 +25,7 @@ import {
   applicationStatusMeta,
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
+import { formatVacancySource } from "@/features/vacancies/types";
 import { listApplications } from "@/server/services/application-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 
@@ -32,16 +33,7 @@ export const dynamic = "force-dynamic";
 
 function formatSource(source: string, manual = false) {
   if (manual) return "Manually added";
-  switch (source) {
-    case "djinni":
-      return "Djinni";
-    case "dou":
-      return "DOU";
-    case "jooble":
-      return "Jooble";
-    default:
-      return source;
-  }
+  return formatVacancySource(source);
 }
 
 function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {

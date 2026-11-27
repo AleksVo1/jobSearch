@@ -14,24 +14,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApplicationButtonState } from "@/components/applications/application-action-button";
+import { formatVacancySource } from "@/features/vacancies/types";
 import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
-
-function formatSourceLabel(source: string) {
-  switch (source) {
-    case "dou":
-      return "DOU";
-    case "djinni":
-      return "Djinni";
-    case "jooble":
-      return "Jooble";
-    default:
-      return source;
-  }
-}
 
 function formatBadgeValue(value: string) {
   switch (value) {
@@ -168,7 +156,7 @@ function VacancyCardBase({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2.5">
             <div className="flex flex-wrap gap-1.5">
-              <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatSourceLabel(vacancy.source)}</Badge>
+              <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatVacancySource(vacancy.source)}</Badge>
               {isNew ? <Badge className="rounded-full bg-emerald-600 text-white hover:bg-emerald-600">New</Badge> : null}
               {application ? (
                 <Badge className="rounded-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">

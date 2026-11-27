@@ -13,9 +13,10 @@ import {
   getAutomaticSyncTimes,
   isAutomaticSyncConfigured,
 } from "@/server/cron/automatic-sync-schedule";
+import { formatVacancySource } from "@/features/vacancies/types";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
-import { runJoobleSync } from "@/server/cron/run-jooble-sync";
+import { runRobotaSync } from "@/server/cron/run-robota-sync";
 import { listRecentParserRuns, listSourceStatuses } from "@/server/services/source-monitoring-service";
 
 export const maxDuration = 300;
@@ -61,14 +62,15 @@ export default async function SettingsPage({
     "use server";
 
     const source = formData.get("source");
-    if (typeof source !== "string" || !["dou", "djinni", "jooble"].includes(source)) {
+    if (typeof source !== "string" || !["dou", "djinni", "robota"].includes(source)) {
       redirect("/settings?status=error&message=Source+not+specified");
     }
 
+    const sourceName = formatVacancySource(source);
+    let result;
     try {
-      if (source === "jooble") await runJoobleSync({ triggerType: "manual" });
-      if (source === "dou") await runDouSync({ triggerType: "manual" });
-      if (source === "djinni") await runDjinniSync({ triggerType: "manual" });
+      const options = { triggerType: "manual" };
+      result = await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
 
       revalidatePath("/settings");
       revalidatePath("/hidden");
@@ -78,10 +80,11 @@ export default async function SettingsPage({
       revalidatePath("/vacancies");
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Manual sync failed";
-      redirect(`/settings?status=error&message=${encodeURIComponent(`${source}: ${errorMessage}`)}`);
+      redirect(`/settings?status=error&message=${encodeURIComponent(`${sourceName}: ${errorMessage}`)}`);
     }
 
-    redirect(`/settings?status=success&message=${encodeURIComponent(`${source} updated`)}`);
+    const message = result.status === "partial" ? `${sourceName} partially updated. See sync history for details.` : `${sourceName} updated`;
+    redirect(`/settings?status=${result.status}&message=${encodeURIComponent(message)}`);
   }
 
   return (
@@ -93,7 +96,7 @@ export default async function SettingsPage({
       />
 
       {message ? (
-        <Card className={status === "error" ? "ring-1 ring-red-200" : "ring-1 ring-emerald-200"}>
+        <Card className={status === "error" ? "ring-1 ring-red-200" : status === "partial" ? "ring-1 ring-amber-200" : "ring-1 ring-emerald-200"}>
           <CardContent className="py-4 text-sm">{message}</CardContent>
         </Card>
       ) : null}
