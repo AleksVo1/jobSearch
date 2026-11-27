@@ -4,7 +4,7 @@ export const dynamic = "force-static";
 
 export const metadata = {
   title: "ISTQB CTFL | Job Search Workspace",
-  description: "Повний банк україномовних питань ISTQB CTFL з офіційних зразків A-D.",
+  description: "Симуляція іспиту ISTQB CTFL і банк україномовних питань із зразків A–D.",
 };
 
 export default function IstqbPage() {
