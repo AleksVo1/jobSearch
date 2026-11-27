@@ -14,7 +14,7 @@ import {
 } from "@/server/services/ai-output-service";
 import { generateResumeMatch } from "@/server/services/openai-service";
 import {
-  ensureResumeExtractedText,
+  ensureResumeWithExtractedText,
   getActiveResume,
 } from "@/server/services/resume-service";
 import { getActiveResumeBuilderDocument } from "@/server/services/resume-builder-service";
@@ -62,7 +62,7 @@ function buildResumeMatchInputHash(input: {
     .digest("hex");
 }
 
-async function resolveActiveResumeMatchSource(): Promise<ResolvedResumeMatchSource | null> {
+async function resolveActiveResumeMatchSource({ extract = true } = {}): Promise<ResolvedResumeMatchSource | null> {
   const builder = await getActiveResumeBuilderDocument();
 
   if (builder?.activeVersion) {
@@ -82,19 +82,22 @@ async function resolveActiveResumeMatchSource(): Promise<ResolvedResumeMatchSour
   const resume = await getActiveResume();
   if (!resume) return null;
 
-  return {
-    kind: "uploaded",
-    id: resume.id,
-    title: resume.fileName,
-    updatedAt: resume.updatedAt,
-    text: (await ensureResumeExtractedText(resume)).trim(),
-    storedResumeId: resume.id,
-  };
+  return resolveUploadedResumeMatchSource(resume, extract);
 }
 
-export async function getActiveResumeMatchSource(): Promise<ResumeMatchSource | null> {
-  const source = await resolveActiveResumeMatchSource();
-  return source ? { kind: source.kind, id: source.id, title: source.title } : null;
+async function resolveUploadedResumeMatchSource(
+  resume: NonNullable<Awaited<ReturnType<typeof getActiveResume>>>,
+  extract = true
+): Promise<ResolvedResumeMatchSource> {
+  const document = extract ? await ensureResumeWithExtractedText(resume) : resume;
+  return {
+    kind: "uploaded",
+    id: document.id,
+    title: document.fileName,
+    updatedAt: document.updatedAt,
+    text: document.extractedText?.trim() ?? "",
+    storedResumeId: document.id,
+  };
 }
 
 function parseStoredResumeMatch(value: unknown) {
@@ -110,14 +113,7 @@ export async function getResumeMatchForVacancyUsingResume(
   vacancyId: string,
   resume: NonNullable<Awaited<ReturnType<typeof getActiveResume>>>
 ) {
-  const source: ResolvedResumeMatchSource = {
-    kind: "uploaded",
-    id: resume.id,
-    title: resume.fileName,
-    updatedAt: resume.updatedAt,
-    text: (await ensureResumeExtractedText(resume)).trim(),
-    storedResumeId: resume.id,
-  };
+  const source = await resolveUploadedResumeMatchSource(resume);
 
   return getResumeMatchForVacancyUsingSource(vacancyId, source);
 }
@@ -185,22 +181,19 @@ export async function getResumeMatchForVacancy(vacancyId: string) {
   return getResumeMatchForVacancyUsingSource(vacancyId, source);
 }
 
-export async function getCachedResumeMatchForVacancy(vacancyId: string) {
-  const vacancy = await getVacancyById(vacancyId);
-  const source = await resolveActiveResumeMatchSource();
-
-  if (!vacancy || !source?.text) {
-    return null;
+export async function getCachedResumeMatchForVacancy(vacancy: typeof vacancies.$inferSelect) {
+  const resolved = await resolveActiveResumeMatchSource({ extract: false });
+  const source = resolved
+    ? { kind: resolved.kind, id: resolved.id, title: resolved.title }
+    : null;
+  if (!resolved?.text) {
+    return { source, result: null };
   }
 
-  const inputHash = buildResumeMatchInputHash({
-    vacancy,
-    source,
-  });
-
+  const inputHash = buildResumeMatchInputHash({ vacancy, source: resolved });
   const cached = await getAiOutputByHash("resume_match", inputHash);
 
-  return parseStoredResumeMatch(cached?.output);
+  return { source, result: parseStoredResumeMatch(cached?.output) };
 }
 
 export async function listCachedResumeMatchesForVacancies(

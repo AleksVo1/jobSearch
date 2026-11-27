@@ -3,17 +3,21 @@
 import * as React from "react";
 import { LanguagesIcon, LoaderCircleIcon } from "lucide-react";
 
+import { useLanguage } from "@/components/providers/language-provider";
+import { formatVacancyDescription } from "@/lib/vacancy-description";
 import type { VacancyTranslationResult } from "@/features/ai/vacancy-translation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function VacancyDescriptionCard({
   vacancyId,
-  descriptionHtml,
+  description,
 }: {
   vacancyId: string;
-  descriptionHtml: string;
+  description: string;
 }) {
+  const { t } = useLanguage();
+  const blocks = React.useMemo(() => formatVacancyDescription(description), [description]);
   const [isPending, setIsPending] = React.useState(false);
   const [translation, setTranslation] = React.useState<VacancyTranslationResult | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -80,10 +84,22 @@ export function VacancyDescriptionCard({
           </div>
         ) : null}
 
-        <div
-          className="prose prose-slate max-w-none text-sm leading-7"
-          dangerouslySetInnerHTML={{ __html: descriptionHtml }}
-        />
+        <div className="space-y-3 text-sm leading-relaxed wrap-anywhere">
+          {blocks.length === 0 ? <p>{t("No description provided.")}</p> : null}
+          {blocks.map((block, index) => {
+            if (block.kind === "list") {
+              return (
+                <ul key={index} className="list-disc space-y-1 pl-5 marker:text-muted-foreground">
+                  {block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+                </ul>
+              );
+            }
+            if (block.kind === "heading") {
+              return <h3 key={index} className="pt-1 text-base font-semibold">{block.text}</h3>;
+            }
+            return <p key={index}>{block.text}</p>;
+          })}
+        </div>
 
         {translation ? (
           <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-4">

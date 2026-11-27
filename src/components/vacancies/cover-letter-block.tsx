@@ -203,37 +203,6 @@ export function CoverLetterBlock({
 
         {letter ? (
           <>
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Subject</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm font-medium">
-                  {letter.result.subject}
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Key focus points</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {letter.result.keyPoints.map((item) => (
-                    <p key={item}>• {item}</p>
-                  ))}
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Summary</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                {letter.result.summary}
-              </CardContent>
-            </Card>
-
             <Card size="sm">
               <CardHeader className="flex flex-row items-center justify-between gap-3">
                 <CardTitle>Letter</CardTitle>
@@ -254,6 +223,7 @@ export function CoverLetterBlock({
                 </Button>
               </CardHeader>
               <CardContent className="space-y-4">
+                <p className="text-sm font-medium">{letter.result.subject}</p>
                 <div className="rounded-lg border bg-white px-4 py-4 text-sm leading-7 whitespace-pre-wrap">
                   {letter.result.content}
                 </div>
@@ -277,7 +247,7 @@ export function CoverLetterBlock({
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-amber-200 bg-white/70 px-4 py-5 text-sm text-muted-foreground">
-            Generate a vacancy-specific draft with a professional subject, evidence-based focus points, and a ready-to-copy cover letter.
+            Draft a short reply based on your resume and the vacancy requirements.
           </div>
         )}
       </CardContent>

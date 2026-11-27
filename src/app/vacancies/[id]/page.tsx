@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
@@ -20,11 +21,11 @@ import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
-import { getActiveResumeMatchSource, getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
+import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import { getApplicationForVacancy } from "@/server/services/application-service";
 import {
-  getVacancyLibraryState,
   hideVacancy,
+  isVacancyHidden,
   unhideVacancy,
 } from "@/server/services/vacancy-library-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
@@ -41,18 +42,15 @@ export default async function VacancyDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [vacancy, cachedResumeMatch, cachedCoverLetter, libraryState, application, activeResumeSource] = await Promise.all([
-    getVacancyById(id),
-    getCachedResumeMatchForVacancy(id),
-    getCachedCoverLetterForVacancy(id),
-    getVacancyLibraryState(id),
-    getApplicationForVacancy(id),
-    getActiveResumeMatchSource(),
-  ]);
-
+  const vacancy = await getVacancyById(id);
   if (!vacancy) {
     notFound();
   }
+
+  const [isHidden, application] = await Promise.all([
+    isVacancyHidden(id),
+    getApplicationForVacancy(id),
+  ]);
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = isNewVacancy(vacancy.discoveredAt);
@@ -75,165 +73,155 @@ export default async function VacancyDetailsPage({
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-        <Card className="bg-white">
-          <CardHeader className="gap-4">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">{vacancy.source}</Badge>
-              {isNew ? <Badge>Нова</Badge> : null}
-              {application ? <Badge variant="secondary">{`Відгук надіслано · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
-              <Badge variant="secondary">{vacancy.qaType}</Badge>
-              <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
-              <Badge variant="secondary">{vacancy.workFormat}</Badge>
-            </div>
-            <CardTitle className="text-2xl">{vacancy.title}</CardTitle>
-            <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <Building2Icon className="size-4" />
-                {vacancy.companyName}
-              </span>
-              {vacancy.locationNormalized && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPinIcon className="size-4" />
-                  {vacancy.locationNormalized}
-                </span>
-              )}
-              {publishedAt && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock3Icon className="size-4" />
-                  {format(publishedAt, "PPP p")}
-                </span>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <a
-              href={vacancy.vacancyUrl}
-              target="_blank"
-              rel="noreferrer"
-              className={cn(
-                buttonVariants({ variant: "secondary" }),
-                "bg-white text-slate-950 hover:bg-white/90"
-              )}
-            >
-              Apply on Original Site
-              <ArrowUpRightIcon data-icon="inline-end" />
-            </a>
-            <ApplicationActionButton
-              vacancyId={vacancy.id}
-              tone="inverted"
-              application={application ? {
-                vacancyId: application.vacancyId,
-                applicationDate: application.applicationDate.toISOString(),
-                responseStatus: application.responseStatus,
-                responseDate: application.responseDate?.toISOString() ?? null,
-                notes: application.notes,
-              } : null}
-            />
-            {libraryState.isHidden ? (
-              <form action={unhideAction}>
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  className="text-white hover:bg-white/15 hover:text-white"
-                >
-                  <EyeIcon data-icon="inline-start" />
-                  Unhide
-                </Button>
-              </form>
-            ) : (
-              <form action={hideAction}>
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  className="text-white hover:bg-white/15 hover:text-white"
-                >
-                  <EyeOffIcon data-icon="inline-start" />
-                  Not a fit
-                </Button>
-              </form>
-            )}
-            <Link
-              href="/vacancies"
-              className={cn(
-                buttonVariants({ variant: "outline" }),
-                "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-              )}
-            >
-              Back to Job Feed
-            </Link>
-          </CardContent>
-        </Card>
-
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <VacancyDescriptionCard
-            vacancyId={vacancy.id}
-            descriptionHtml={vacancy.description || "<p>No description provided.</p>"}
-          />
-
-          <div className="grid gap-4 self-start">
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Match with active resume</CardTitle>
-              </CardHeader>
-              <CardContent className="text-3xl font-semibold">
-                {cachedResumeMatch ? `${cachedResumeMatch.matchPercentage}/100` : "—"}
-              </CardContent>
-            </Card>
-
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Technologies</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                {vacancy.technologies.length > 0 ? (
-                  vacancy.technologies.map((technology) => (
-                    <Badge key={technology} variant="outline">
-                      {technology}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    No technologies extracted yet.
-                  </span>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Vacancy details</CardTitle>
-              </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">Relevant</span>
-                    <Badge variant={vacancy.isRelevant ? "default" : "outline"}>
-                      {String(vacancy.isRelevant)}
-                    </Badge>
-                  </div>
-                  {!cachedResumeMatch && (
-                    <p className="text-muted-foreground">
-                      Upload and activate a resume to see the resume match score.
-                    </p>
-                  )}
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-muted-foreground">Employment</span>
-                    <span>{vacancy.employmentType ?? "Not specified"}</span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-muted-foreground">Salary</span>
-                  <span>
-                    {vacancy.salaryCurrency && vacancy.salaryMin
-                      ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
-                      : "Not specified"}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
+      <Card className="bg-white">
+        <CardHeader className="gap-4">
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">{vacancy.source}</Badge>
+            {isNew ? <Badge>Нова</Badge> : null}
+            {application ? <Badge variant="secondary">{`Відгук надіслано · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
+            <Badge variant="secondary">{vacancy.qaType}</Badge>
+            <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
+            <Badge variant="secondary">{vacancy.workFormat}</Badge>
           </div>
-        </section>
+          <CardTitle className="text-2xl">{vacancy.title}</CardTitle>
+          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Building2Icon className="size-4" />
+              {vacancy.companyName}
+            </span>
+            {vacancy.locationNormalized && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPinIcon className="size-4" />
+                {vacancy.locationNormalized}
+              </span>
+            )}
+            {publishedAt && (
+              <span className="inline-flex items-center gap-1.5">
+                <Clock3Icon className="size-4" />
+                {format(publishedAt, "PPP p")}
+              </span>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-3">
+          <a
+            href={vacancy.vacancyUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              buttonVariants({ variant: "secondary" }),
+              "bg-white text-slate-950 hover:bg-white/90"
+            )}
+          >
+            Apply on Original Site
+            <ArrowUpRightIcon data-icon="inline-end" />
+          </a>
+          <ApplicationActionButton
+            vacancyId={vacancy.id}
+            application={application ? {
+              vacancyId: application.vacancyId,
+              applicationDate: application.applicationDate.toISOString(),
+              responseStatus: application.responseStatus,
+              responseDate: application.responseDate?.toISOString() ?? null,
+              notes: application.notes,
+            } : null}
+          />
+          {isHidden ? (
+            <form action={unhideAction}>
+              <Button
+                type="submit"
+                variant="outline"
+              >
+                <EyeIcon data-icon="inline-start" />
+                Unhide
+              </Button>
+            </form>
+          ) : (
+            <form action={hideAction}>
+              <Button
+                type="submit"
+                variant="outline"
+              >
+                <EyeOffIcon data-icon="inline-start" />
+                Not a fit
+              </Button>
+            </form>
+          )}
+          <Link
+            href="/vacancies"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            Back to Job Feed
+          </Link>
+        </CardContent>
+      </Card>
 
-        <ResumeMatchBlock vacancyId={vacancy.id} initialResult={cachedResumeMatch} initialSource={activeResumeSource} />
-        <CoverLetterBlock vacancyId={vacancy.id} initialLetter={cachedCoverLetter} />
+      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <VacancyDescriptionCard
+          vacancyId={vacancy.id}
+          description={vacancy.description}
+        />
+
+        <div className="grid gap-4 self-start">
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Technologies</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {vacancy.technologies.length > 0 ? (
+                vacancy.technologies.map((technology) => (
+                  <Badge key={technology} variant="outline">
+                    {technology}
+                  </Badge>
+                ))
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  No technologies extracted yet.
+                </span>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card size="sm">
+            <CardHeader>
+              <CardTitle>Vacancy details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">Employment</span>
+                <span>{vacancy.employmentType ?? "Not specified"}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-muted-foreground">Salary</span>
+                <span>
+                  {vacancy.salaryCurrency && vacancy.salaryMin
+                    ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
+                    : "Not specified"}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <Suspense fallback={<Card aria-busy="true"><CardContent>Loading resume comparison…</CardContent></Card>}>
+        <VacancyResumeMatch vacancy={vacancy} />
+      </Suspense>
+      <Suspense fallback={<Card aria-busy="true"><CardContent>Loading cover letter…</CardContent></Card>}>
+        <VacancyCoverLetter vacancy={vacancy} />
+      </Suspense>
     </div>
   );
+}
+
+type Vacancy = NonNullable<Awaited<ReturnType<typeof getVacancyById>>>;
+
+async function VacancyResumeMatch({ vacancy }: { vacancy: Vacancy }) {
+  const { result, source } = await getCachedResumeMatchForVacancy(vacancy);
+  return <ResumeMatchBlock key={vacancy.id} vacancyId={vacancy.id} initialResult={result} initialSource={source} />;
+}
+
+async function VacancyCoverLetter({ vacancy }: { vacancy: Vacancy }) {
+  const letter = await getCachedCoverLetterForVacancy(vacancy);
+  return <CoverLetterBlock key={vacancy.id} vacancyId={vacancy.id} initialLetter={letter} />;
 }

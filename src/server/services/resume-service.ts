@@ -139,11 +139,11 @@ export async function updateResumeExtractedText(
   }
 }
 
-export async function ensureResumeExtractedText(
+export async function ensureResumeWithExtractedText(
   resume: typeof resumes.$inferSelect
 ) {
   if (resume.extractedText?.trim()) {
-    return resume.extractedText;
+    return { ...resume, extractedText: resume.extractedText };
   }
 
   const response = await fetch(resume.fileUrl);
@@ -158,7 +158,10 @@ export async function ensureResumeExtractedText(
     resume.fileType
   );
 
-  await updateResumeExtractedText(resume.id, extractedText);
+  const updated = await updateResumeExtractedText(resume.id, extractedText);
+  return { ...(updated ?? resume), extractedText };
+}
 
-  return extractedText;
+export async function ensureResumeExtractedText(resume: typeof resumes.$inferSelect) {
+  return (await ensureResumeWithExtractedText(resume)).extractedText;
 }

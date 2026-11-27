@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { type CoverLetterResult, coverLetterResultSchema } from "@/features/ai/cover-letter";
 import { validateCoverLetterPresentation } from "@/features/ai/cover-letter-grounding";
 import { getDb } from "@/lib/db";
+import { vacancyDescriptionToText } from "@/lib/vacancy-description";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { coverLetters, vacancies } from "@/lib/db/schema";
 import {
@@ -18,12 +19,11 @@ import {
 } from "@/server/services/resume-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
-const COVER_LETTER_PROMPT_VERSION = "cover_letter_v10_prompt_contract";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v11_application_reply";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;
   resumeId: string;
-  resumeUpdatedAt: Date;
   resumeText: string;
   language: "en";
   promptVersion?: string;
@@ -40,7 +40,6 @@ function buildCoverLetterInputHash(input: {
         companyName: input.vacancy.companyName,
         vacancyDescription: input.vacancy.description,
         resumeId: input.resumeId,
-        resumeUpdatedAt: input.resumeUpdatedAt.toISOString(),
         resumeText: input.resumeText,
         language: input.language,
       })
@@ -173,21 +172,22 @@ export async function getCoverLetterForVacancy(
     throw new Error("Upload and activate a resume before generating a cover letter.");
   }
 
-  const resumeText = await ensureResumeExtractedText(activeResume);
-  if (vacancy.description.trim().length < 80) {
+  if (vacancyDescriptionToText(vacancy.description).length < 80) {
     throw new Error("The vacancy description is too short to write a specific reply. Add the full description first.");
   }
+  const resumeText = await ensureResumeExtractedText(activeResume);
   const inputHash = buildCoverLetterInputHash({
     vacancy,
     resumeId: activeResume.id,
-    resumeUpdatedAt: activeResume.updatedAt,
     resumeText,
     language: "en",
   });
 
   if (!options.force) {
-    const cachedRecord = await getCoverLetterRecordByHash(inputHash);
-    const cachedAiOutput = await getAiOutputByHash("cover_letter", inputHash);
+    const [cachedRecord, cachedAiOutput] = await Promise.all([
+      getCoverLetterRecordByHash(inputHash),
+      getAiOutputByHash("cover_letter", inputHash),
+    ]);
     const cachedResult = parseStoredCoverLetter(cachedAiOutput?.output);
 
     if (cachedRecord && cachedResult) {
@@ -240,24 +240,17 @@ export async function getCoverLetterForVacancy(
   };
 }
 
-export async function getCachedCoverLetterForVacancy(vacancyId: string) {
-  const vacancy = await getVacancyById(vacancyId);
+export async function getCachedCoverLetterForVacancy(vacancy: typeof vacancies.$inferSelect) {
   const activeResume = await getActiveResume();
 
-  if (!vacancy || !activeResume) {
-    return null;
-  }
-
-  const resumeText = await ensureResumeExtractedText(activeResume);
-
-  if (!resumeText) {
+  const resumeText = activeResume?.extractedText;
+  if (!activeResume || !resumeText?.trim()) {
     return null;
   }
 
   const inputHash = buildCoverLetterInputHash({
     vacancy,
     resumeId: activeResume.id,
-    resumeUpdatedAt: activeResume.updatedAt,
     resumeText,
     language: "en",
   });

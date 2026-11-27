@@ -1,3 +1,4 @@
+import { vacancyDescriptionToText } from "@/lib/vacancy-description";
 import type { DjinniVacancyPayload } from "@/server/connectors/djinni/mapper";
 
 const DJINNI_BASE_URL = "https://djinni.co/jobs/";
@@ -30,24 +31,6 @@ export class DjinniHtmlError extends Error {
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function decodeHtml(value: string) {
-  return value
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'");
-}
-
-function stripHtml(value: string | undefined) {
-  if (!value) {
-    return undefined;
-  }
-
-  return decodeHtml(value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
 }
 
 function normalizeLocation(
@@ -138,9 +121,9 @@ export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
         typeof (item.hiringOrganization as { name?: unknown }).name === "string"
           ? String((item.hiringOrganization as { name: string }).name)
           : undefined,
-      description: stripHtml(
-        typeof item.description === "string" ? item.description : undefined
-      ),
+      description: typeof item.description === "string"
+        ? vacancyDescriptionToText(item.description)
+        : undefined,
       location: normalizeLocation(
         item.jobLocation ??
           item.applicantLocationRequirements ??

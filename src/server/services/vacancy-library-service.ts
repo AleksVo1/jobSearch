@@ -81,10 +81,20 @@ export async function listHiddenVacancyIds(ownerKey?: string) {
   }
 }
 
-export async function getVacancyLibraryState(vacancyId: string, ownerKey?: string) {
+export async function isVacancyHidden(vacancyId: string, ownerKey?: string) {
   ownerKey = await resolveOwnerKey(ownerKey);
-  const [savedIds, hiddenIds] = await Promise.all([listSavedVacancyIds(ownerKey), listHiddenVacancyIds(ownerKey)]);
-  return { isSaved: savedIds.includes(vacancyId), isHidden: hiddenIds.includes(vacancyId) };
+  const db = getDb();
+  try {
+    const [record] = await db
+      .select({ vacancyId: hiddenVacancies.vacancyId })
+      .from(hiddenVacancies)
+      .where(and(eq(hiddenVacancies.ownerKey, ownerKey), eq(hiddenVacancies.vacancyId, vacancyId)))
+      .limit(1);
+    return Boolean(record);
+  } catch (error) {
+    if (isMissingTableError(error)) return false;
+    throw error;
+  }
 }
 
 export async function listSavedVacancies(ownerKey?: string) {

@@ -115,157 +115,106 @@ export function ResumeMatchBlock({
 
         {result ? (
           <>
-            <div className="grid gap-4 md:grid-cols-[160px_minmax(0,1fr)]">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Match</CardTitle>
-                </CardHeader>
-                <CardContent className="text-3xl font-semibold">
-                  {result.matchPercentage}%
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Recommendation</CardTitle>
-                </CardHeader>
-                <CardContent className="flex items-center gap-2">
-                  <Badge>{recommendationLabel(result.recommendation)}</Badge>
-                </CardContent>
-              </Card>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-card px-4 py-3">
+              <div className="flex items-baseline gap-2">
+                <span className="text-sm text-muted-foreground">{t("Match")}</span>
+                <strong className="text-2xl">{result.matchPercentage}%</strong>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">{t("Recommendation")}</span>
+                <Badge>{t(recommendationLabel(result.recommendation))}</Badge>
+              </div>
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-3">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Strong matches</CardTitle>
-                </CardHeader>
-                <CardContent className="max-h-48 space-y-2 overflow-y-auto pr-1 text-sm overscroll-contain">
+            <Card size="sm">
+              <CardContent className="grid gap-4 text-sm leading-relaxed">
+                <div>
+                  <h3 className="mb-2 font-semibold">{t("Strong matches")}</h3>
                   {result.strongMatches.length > 0 ? (
-                    result.strongMatches.map((item) => <p key={item}>• {item}</p>)
+                    <ul className="list-disc space-y-1 pl-5 wrap-anywhere">
+                      {result.strongMatches.map((item) => <li key={item}>{item}</li>)}
+                    </ul>
                   ) : (
-                    <p className="text-muted-foreground">No strong matches identified yet.</p>
+                    <p className="text-muted-foreground">{t("No strong matches identified yet.")}</p>
                   )}
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Possible gaps</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
+                </div>
+                <div className="border-t pt-3">
+                  <h3 className="mb-2 font-semibold">{t("Possible gaps")}</h3>
                   {result.possibleGaps.length > 0 ? (
-                    result.possibleGaps.map((item) => <p key={item}>• {item}</p>)
+                    <ul className="list-disc space-y-1 pl-5 wrap-anywhere">
+                      {result.possibleGaps.map((item) => <li key={item}>{item}</li>)}
+                    </ul>
                   ) : (
-                    <p className="text-muted-foreground">No significant gaps identified.</p>
+                    <p className="text-muted-foreground">{t("No significant gaps identified.")}</p>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+                {result.usefulResumeSkills.length > 0 ? (
+                  <div className="border-t pt-3">
+                    <h3 className="mb-2 font-semibold">{t("Useful resume skills")}</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {result.usefulResumeSkills.map((item) => (
+                        <Badge key={item} variant="outline">{item}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
 
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Useful resume skills</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                  {result.usefulResumeSkills.length > 0 ? (
-                    result.usefulResumeSkills.map((item) => (
-                      <Badge key={item} variant="outline">
-                        {item}
-                      </Badge>
-                    ))
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No skills extracted yet.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Tailored summary</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm text-slate-700">
-                  {result.tailoredResume.summary}
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>{t("Keywords to add if true")}</CardTitle>
-                  <CardDescription>
-                    {t("Open the builder to add only the keywords you can confirm from real experience.")}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {result.tailoredResume.keywordsToAddIfTrue.length > 0 ? (
-                    <>
-                      <div className="flex flex-wrap gap-2">
-                        {result.tailoredResume.keywordsToAddIfTrue.map((item) => (
-                          <Badge key={item} variant="outline">{item}</Badge>
-                        ))}
-                      </div>
-                      <Link
-                        href={{
-                          pathname: "/resume-builder",
-                          query: {
-                            ...(source?.kind === "builder" ? { documentId: source.id } : {}),
-                            keyword: result.tailoredResume.keywordsToAddIfTrue,
-                          },
-                        }}
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
-                      >
-                        {t("Verify and add in Resume Builder")}
-                      </Link>
-                    </>
-                  ) : (
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>{t("Resume adaptation")}</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 text-sm leading-relaxed">
+                <div>
+                  <h3 className="mb-1 font-semibold">{t("Tailored summary")}</h3>
+                  <p className="wrap-anywhere">{result.tailoredResume.summary}</p>
+                </div>
+                {result.tailoredResume.experiencePointsToHighlight.length > 0 ? (
+                  <div>
+                    <h3 className="mb-1 font-semibold">{t("Experience to emphasize")}</h3>
+                    <ul className="list-disc space-y-1 pl-5 wrap-anywhere">
+                      {result.tailoredResume.experiencePointsToHighlight.map((item) => <li key={item}>{item}</li>)}
+                    </ul>
+                  </div>
+                ) : null}
+                {result.tailoredResume.skillsToHighlight.length > 0 ? (
+                  <div>
+                    <h3 className="mb-2 font-semibold">{t("Skills to highlight")}</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {result.tailoredResume.skillsToHighlight.map((item) => (
+                        <Badge key={item} variant="outline">{item}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {result.tailoredResume.keywordsToAddIfTrue.length > 0 ? (
+                  <div className="space-y-2 border-t pt-3">
+                    <h3 className="font-semibold">{t("Keywords to add if true")}</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {result.tailoredResume.keywordsToAddIfTrue.map((item) => (
+                        <Badge key={item} variant="outline">{item}</Badge>
+                      ))}
+                    </div>
                     <p className="text-muted-foreground">
-                      No extra vacancy keywords to verify right now.
+                      {t("Open the builder to add only the keywords you can confirm from real experience.")}
                     </p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Skills to highlight</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                  {result.tailoredResume.skillsToHighlight.length > 0 ? (
-                    result.tailoredResume.skillsToHighlight.map((item) => (
-                      <Badge key={item} variant="outline">
-                        {item}
-                      </Badge>
-                    ))
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No priority skills identified yet.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle>Experience to emphasize</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  {result.tailoredResume.experiencePointsToHighlight.length > 0 ? (
-                    result.tailoredResume.experiencePointsToHighlight.map((item) => (
-                      <p key={item}>• {item}</p>
-                    ))
-                  ) : (
-                    <p className="text-muted-foreground">
-                      No clear experience highlights extracted yet.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+                    <Link
+                      href={{
+                        pathname: "/resume-builder",
+                        query: {
+                          ...(source?.kind === "builder" ? { documentId: source.id } : {}),
+                          keyword: result.tailoredResume.keywordsToAddIfTrue,
+                        },
+                      }}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      {t("Verify and add in Resume Builder")}
+                    </Link>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
           </>
         ) : (
           <div className="rounded-lg border border-dashed border-sky-200 bg-white/70 px-4 py-5 text-sm text-muted-foreground">

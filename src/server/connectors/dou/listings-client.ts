@@ -1,3 +1,5 @@
+import { vacancyDescriptionToText } from "@/lib/vacancy-description";
+
 import { DouApiError } from "./client";
 import type { DouVacancyPayload } from "./mapper";
 
@@ -88,7 +90,7 @@ export async function searchDouListings() {
         const description = html.match(/<div class="b-typo vacancy-section">([\s\S]*?)<\/div>/)?.[1];
         if (!description) throw new Error("Full vacancy description missing");
         const date = html.match(/<div class="date">([\s\S]*?)<\/div>/)?.[1];
-        complete.push({ ...job, description: text(description), pubDate: douDate(date ?? "") ?? job.pubDate });
+        complete.push({ ...job, description: vacancyDescriptionToText(description), pubDate: douDate(date ?? "") ?? job.pubDate });
       } catch {
         errors.push(job.link!);
       }
