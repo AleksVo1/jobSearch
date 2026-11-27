@@ -43,3 +43,40 @@ test("ignores script contents and emits text instead of HTML", () => {
     ],
   );
 });
+
+test("reconstructs list items without bullets in a stored English vacancy", () => {
+  const description = "Your expertise: Experience in testing more than 5+ years Experience in REST API testing "
+    + "Knowledge of SQL Would be a plus Experience with Playwright Basic Experience with CI / CD "
+    + "We offer*: Flexible working format A competitive salary";
+  assert.deepEqual(formatVacancyDescription(description), [
+    { kind: "heading", text: "Your expertise:" },
+    { kind: "list", items: ["Experience in testing more than 5+ years", "Experience in REST API testing", "Knowledge of SQL"] },
+    { kind: "heading", text: "Would be a plus" },
+    { kind: "list", items: ["Experience with Playwright", "Basic Experience with CI / CD"] },
+    { kind: "heading", text: "We offer*:" },
+    { kind: "list", items: ["Flexible working format", "A competitive salary"] },
+  ]);
+});
+
+test("reconstructs headings without colons and bullet-free lists in Ukrainian", () => {
+  const description = "У цій ролі ти будеш Відповідати за мануальне тестування Активно брати участь у Scrum "
+    + "Наш метч, якщо ти Маєш 2+ роки досвіду роботи Маєш практичний досвід тестування API "
+    + "Що ми пропонуємо Компенсація занять спортом Допомога на відновлення";
+  assert.deepEqual(formatVacancyDescription(description), [
+    { kind: "heading", text: "У цій ролі ти будеш" },
+    { kind: "list", items: ["Відповідати за мануальне тестування", "Активно брати участь у Scrum"] },
+    { kind: "heading", text: "Наш метч, якщо ти" },
+    { kind: "list", items: ["Маєш 2+ роки досвіду роботи", "Маєш практичний досвід тестування API"] },
+    { kind: "heading", text: "Що ми пропонуємо" },
+    { kind: "list", items: ["Компенсація занять спортом", "Допомога на відновлення"] },
+  ]);
+});
+
+test("keeps prose intact when splitting it into readable paragraphs", () => {
+  const sentence = "We are building an application for customers who use our tools in several markets around the world.";
+  const text = Array(9).fill(sentence).join(" ");
+  const blocks = formatVacancyDescription(text);
+  assert(blocks.length > 1);
+  assert(blocks.every((block) => block.kind === "paragraph" && block.text.length <= 420));
+  assert.equal(blocks.map((block) => block.text).join(" "), text);
+});
