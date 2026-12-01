@@ -1,6 +1,6 @@
 export const vacancySources = ["dou", "djinni", "robota"] as const;
 
-export const manualVacancySources = ["manual", ...vacancySources] as const;
+export const manualVacancySources = ["manual", ...vacancySources, "linkedin"] as const;
 export type ManualVacancySource = (typeof manualVacancySources)[number];
 
 export const qaTypes = ["manual", "automation", "mixed", "unknown"] as const;
@@ -23,6 +23,7 @@ export function formatVacancySource(source: string) {
     case "dou": return "DOU";
     case "djinni": return "Djinni";
     case "robota": return "robota.ua";
+    case "linkedin": return "LinkedIn";
     case "manual": return "Manually added";
     default: return "Archived source";
   }

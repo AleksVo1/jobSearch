@@ -43,7 +43,7 @@ export async function upsertTrackedApplication(tx: ApplicationHistoryTransaction
   if (!existing) {
     const [created] = await tx.insert(applications).values({ ownerKey, vacancyId: input.vacancyId, applicationDate: input.applicationDate, responseStatus: input.responseStatus, responseDate: input.responseDate ?? null, notes: input.notes?.trim() || null, updatedAt: new Date() }).onConflictDoNothing().returning();
     if (created) {
-      await tx.insert(applicationPipelineEvents).values({ ownerKey, applicationId: created.id, kind: "created", stage: input.responseStatus === "no_response" ? "applied" : null, fromStatus: null, toStatus: input.responseStatus, occurredAt: input.applicationDate });
+      await tx.insert(applicationPipelineEvents).values({ ownerKey, applicationId: created.id, kind: "created", stage: "applied", fromStatus: null, toStatus: input.responseStatus, occurredAt: input.applicationDate });
       return created;
     }
     [existing] = await find();

@@ -22,6 +22,7 @@ export const vacancySourceEnum = pgEnum("vacancy_source", [
   "greenhouse",
   "djinni",
   "robota",
+  "linkedin",
   "manual",
 ]);
 

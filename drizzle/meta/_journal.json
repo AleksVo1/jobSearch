@@ -148,6 +148,13 @@
       "when": 1795794000000,
       "tag": "0020_robota_and_manual_vacancy_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796124297429,
+      "tag": "0021_linkedin_vacancy_source",
+      "breakpoints": true
     }
   ]
 }

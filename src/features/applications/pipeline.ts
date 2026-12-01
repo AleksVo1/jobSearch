@@ -36,8 +36,21 @@ export function buildApplicationPipelineDiagnostics(apps: ApplicationPipelineInp
     const current = byApplication.get(event.applicationId) ?? [];
     current.push(event); byApplication.set(event.applicationId, current);
   }
-  const full = active.filter(app => (byApplication.get(app.id) ?? []).some(event => event.kind === "created" && event.stage === "applied" && event.toStatus === "no_response"));
-  const reached = (app: ApplicationPipelineInput, stage: ApplicationMilestoneStage, after = new Date(app.applicationDate).getTime()) => (byApplication.get(app.id) ?? []).filter(event => event.kind === "milestone" && event.stage === stage && Date.parse(event.occurredAt) >= after).sort((a,b) => Date.parse(a.occurredAt)-Date.parse(b.occurredAt))[0];
+  // A created event proves the application was submitted even when it was
+  // entered with a later response status. Older records without history stay excluded.
+  const full = active.filter(app => (byApplication.get(app.id) ?? []).some(event => event.kind === "created"));
+  const reached = (app: ApplicationPipelineInput, stage: ApplicationMilestoneStage, after = new Date(app.applicationDate).getTime()) => {
+    const statuses: Record<ApplicationMilestoneStage, ApplicationResponseStatus[]> = {
+      screening: ["screening", "interview_scheduled", "test_task"],
+      technical: ["interview_scheduled"],
+      offer: ["offer"],
+    };
+    return (byApplication.get(app.id) ?? []).filter(event => {
+      if (Date.parse(event.occurredAt) < after) return false;
+      if (event.kind === "milestone" && event.stage === stage) return true;
+      return (event.kind === "created" || event.kind === "status") && statuses[stage].includes(event.toStatus!);
+    }).sort((a,b) => Date.parse(a.occurredAt)-Date.parse(b.occurredAt))[0];
+  };
   const count = (items: ApplicationPipelineInput[], stage: ApplicationMilestoneStage) => items.filter(app => reached(app, stage)).length;
   const screeningCount = count(full, "screening");
   const technicalCount = count(full, "technical");
