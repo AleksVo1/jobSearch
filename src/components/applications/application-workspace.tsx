@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import type { getApplicationWorkspace } from "@/server/services/application-workspace-service";
 import type { ApplicationMilestoneStage } from "@/features/applications/pipeline";
 type Workspace = Awaited<ReturnType<typeof getApplicationWorkspace>>;
-const statuses: Record<string, [string, string]> = { no_response: ["Без відповіді", "No response"], recruiter_replied: ["Рекрутер відповів", "Recruiter replied"], screening: ["Скринінг", "Screening"], interview_scheduled: ["Співбесіду заплановано", "Interview scheduled"], test_task: ["Тестове завдання", "Test task"], offer: ["Офер", "Offer"], rejected: ["Відмова", "Rejected"], withdrawn: ["Відкликано", "Withdrawn"] };
+const statuses: Record<string, [string, string]> = { no_response: ["Без відповіді", "No response"], recruiter_replied: ["Інше оновлення", "Other update"], screening: ["Скринінг", "Screening"], interview_scheduled: ["Співбесіду заплановано", "Interview scheduled"], test_task: ["Тестове завдання", "Test task"], offer: ["Офер", "Offer"], rejected: ["Відмова", "Rejected"], withdrawn: ["Відкликано", "Withdrawn"] };
 function localDate() { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); }
 export function ApplicationWorkspace({ applicationId }: { applicationId: string }) {
   const { language } = useLanguage(); const router = useRouter(); const t = (uk: string, en: string) => language === "en" ? en : uk;

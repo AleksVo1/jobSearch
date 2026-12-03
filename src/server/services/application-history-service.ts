@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { applicationResponseStatuses, type ApplicationResponseStatus } from "@/features/applications/constants";
 import { applicationMilestoneInputSchema, buildApplicationPipelineDiagnostics, type ApplicationMilestoneInput, type ApplicationPipelineEvent } from "@/features/applications/pipeline";
@@ -64,6 +64,22 @@ export async function listApplicationPipelineEvents(applicationId: string, owner
   await ensureApplicationHistorySchema();
   const rows = await getDb().select().from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), eq(applicationPipelineEvents.applicationId, applicationId))).orderBy(asc(applicationPipelineEvents.occurredAt), asc(applicationPipelineEvents.recordedAt));
   return rows.map(mapEvent);
+}
+export async function countApplicationTechnicalInterviews(applicationIds: string[], ownerKey?: string) {
+  if (!applicationIds.length) return 0;
+  ownerKey = await resolveOwnerKey(ownerKey);
+  await ensureApplicationHistorySchema();
+  const db = getDb();
+  const [trackedApplications, interviewEvents] = await Promise.all([
+    db.select({ id: applications.id, responseStatus: applications.responseStatus }).from(applications).where(and(eq(applications.ownerKey, ownerKey), inArray(applications.id, applicationIds))),
+    db.select({ applicationId: applicationPipelineEvents.applicationId }).from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), inArray(applicationPipelineEvents.applicationId, applicationIds), eq(applicationPipelineEvents.kind, "milestone"), eq(applicationPipelineEvents.stage, "technical"))),
+  ]);
+  const eventCounts = new Map<string, number>();
+  for (const event of interviewEvents) eventCounts.set(event.applicationId, (eventCounts.get(event.applicationId) ?? 0) + 1);
+  return trackedApplications.reduce((total, application) => {
+    const completed = eventCounts.get(application.id) ?? 0;
+    return total + (completed || (application.responseStatus === "interview_scheduled" ? 1 : 0));
+  }, 0);
 }
 export async function recordApplicationMilestone(applicationId: string, raw: ApplicationMilestoneInput, ownerKey?: string) {
   ownerKey = await resolveOwnerKey(ownerKey);

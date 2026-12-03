@@ -28,6 +28,7 @@ import {
 import { formatVacancySource } from "@/features/vacancies/types";
 import { listApplications } from "@/server/services/application-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
+import { countApplicationTechnicalInterviews } from "@/server/services/application-history-service";
 
 export const dynamic = "force-dynamic";
 
@@ -36,11 +37,10 @@ function formatSource(source: string, manual = false) {
   return formatVacancySource(source);
 }
 
-function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {
+function buildKpis(items: Awaited<ReturnType<typeof listApplications>>, interviews: number) {
   const applicationsSent = items.length;
   const eligible = items.filter(item => item.responseStatus !== "withdrawn");
   const repliesReceived = eligible.filter((item) => item.responseStatus !== "no_response").length;
-  const interviews = items.filter((item) => item.responseStatus === "interview_scheduled").length;
   const offers = items.filter((item) => item.responseStatus === "offer").length;
   const responseRate = eligible.length > 0 ? Math.round((repliesReceived / eligible.length) * 100) : null;
 
@@ -163,10 +163,11 @@ export default async function ApplicationsPage({
   const matches = await listCachedResumeMatchesForVacancies(filtered.map((item) => item.vacancy));
   const visibleApplications = filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
-  const kpis = buildKpis(filtered);
+  const interviews = await countApplicationTechnicalInterviews(filtered.map((item) => item.id));
+  const kpis = buildKpis(filtered, interviews);
   const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
   const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
-  const outcomeEntries = Object.entries(applicationStatusMeta).map(([key, meta]) => ({
+  const outcomeEntries = Object.entries(applicationStatusMeta).filter(([key]) => key !== "recruiter_replied").map(([key, meta]) => ({
     key: key as ApplicationResponseStatus,
     label: meta.label,
     className: meta.chartClassName,
@@ -269,7 +270,7 @@ export default async function ApplicationsPage({
                 <div key={item.key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className={`block size-2 shrink-0 rounded-full ${item.className}`} />
-                    <span className="truncate">{item.label}</span>
+                    <span className="line-clamp-2">{item.label}</span>
                   </div>
                   <span className="font-medium text-slate-900">{item.count}</span>
                 </div>

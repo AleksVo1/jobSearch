@@ -17,7 +17,7 @@ const filterControlClassName =
 
 const statusOptions: CustomSelectOption[] = [
   { value: "all", label: "All statuses" },
-  ...Object.entries(applicationStatusMeta).map(([value, meta]) => ({
+  ...Object.entries(applicationStatusMeta).filter(([value]) => value !== "recruiter_replied").map(([value, meta]) => ({
     value,
     label: meta.label,
   })),

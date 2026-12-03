@@ -8,7 +8,7 @@ import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 import { CustomSelect } from "@/components/common/custom-select";
 import { Button } from "@/components/ui/button";
 import {
-  applicationResponseStatuses,
+  selectableApplicationResponseStatuses,
   getApplicationStatusLabel,
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
@@ -58,7 +58,7 @@ const workFormatOptions = workFormats.map((workFormat) => ({
   label: formatWorkFormat(workFormat),
 }));
 
-const responseStatusOptions = applicationResponseStatuses.map((status) => ({
+const responseStatusOptions = selectableApplicationResponseStatuses.map((status) => ({
   value: status,
   label: getApplicationStatusLabel(status),
 }));

@@ -626,7 +626,7 @@ const additionalPageTranslations: Record<string, string> = {
   "Replies Received": "Отримані відповіді",
   Screenings: "Скринінги",
   "No response yet": "Відповіді ще немає",
-  "Recruiter replied": "Рекрутер відповів",
+  "Other update": "Інше оновлення",
   "Interview scheduled": "Співбесіду заплановано",
   "Test task": "Тестове завдання",
   Offer: "Пропозиція",

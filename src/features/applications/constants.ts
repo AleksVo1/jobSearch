@@ -9,6 +9,16 @@ export const applicationResponseStatuses = [
   "withdrawn",
 ] as const;
 
+export const selectableApplicationResponseStatuses = [
+  "no_response",
+  "screening",
+  "interview_scheduled",
+  "test_task",
+  "offer",
+  "rejected",
+  "withdrawn",
+] as const;
+
 export type ApplicationResponseStatus =
   (typeof applicationResponseStatuses)[number];
 
@@ -26,7 +36,7 @@ export const applicationStatusMeta: Record<
     chartClassName: "bg-slate-400",
   },
   recruiter_replied: {
-    label: "Recruiter replied",
+    label: "Other update",
     badgeClassName: "bg-sky-100 text-sky-700",
     chartClassName: "bg-sky-500",
   },

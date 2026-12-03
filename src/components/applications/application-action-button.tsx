@@ -9,7 +9,7 @@ import { BriefcaseBusinessIcon, LoaderCircleIcon, PencilLineIcon, Trash2Icon } f
 import { CustomSelect } from "@/components/common/custom-select";
 import { Button } from "@/components/ui/button";
 import {
-  applicationResponseStatuses,
+  selectableApplicationResponseStatuses,
   getApplicationStatusLabel,
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
@@ -40,7 +40,7 @@ function buildInitialFormState(application?: ApplicationButtonState | null) {
   };
 }
 
-const statusOptions = applicationResponseStatuses.map((status) => ({
+const statusOptions = selectableApplicationResponseStatuses.map((status) => ({
   value: status,
   label: getApplicationStatusLabel(status),
 }));
