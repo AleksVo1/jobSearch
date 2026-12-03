@@ -15,12 +15,7 @@ import {
   listAppliedVacancyIds,
   listApplicationsByVacancyIds,
 } from "@/server/services/application-service";
-import {
-  hideVacancy,
-  listHiddenVacancyIds,
-  unhideVacancy,
-} from "@/server/services/vacancy-library-service";
-import { revalidatePath } from "next/cache";
+import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -84,26 +79,6 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
     return `/vacancies?${query.toString()}#vacancy-list`;
   };
 
-  async function hideAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await hideVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/hidden");
-    revalidatePath(`/vacancies/${id}`);
-  }
-
-  async function unhideAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await unhideVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/hidden");
-    revalidatePath(`/vacancies/${id}`);
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
@@ -144,8 +119,6 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
                   />
                 }
                 isHidden={hiddenIds.includes(vacancy.id)}
-                hideAction={hideAction}
-                unhideAction={unhideAction}
               />
             );
           }) : (

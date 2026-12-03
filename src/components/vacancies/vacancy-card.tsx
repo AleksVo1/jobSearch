@@ -1,22 +1,23 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
   Building2Icon,
   Clock3Icon,
-  EyeIcon,
-  EyeOffIcon,
   MapPinIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApplicationButtonState } from "@/components/applications/application-action-button";
 import { formatVacancySource } from "@/features/vacancies/types";
 import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
+import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -76,8 +77,6 @@ export function VacancyCardWithActions({
   application,
   applicationAction,
   isHidden = false,
-  hideAction,
-  unhideAction,
   relatedStatus,
 }: {
   vacancy: VacancyRecord;
@@ -85,37 +84,27 @@ export function VacancyCardWithActions({
   application?: ApplicationButtonState | null;
   applicationAction?: ReactNode;
   isHidden?: boolean;
-  hideAction?: (formData: FormData) => Promise<void>;
-  unhideAction?: (formData: FormData) => Promise<void>;
   relatedStatus?: { applied: boolean; hidden: boolean };
 }) {
+  const [visible, setVisible] = useState(true);
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+  if (!visible) return null;
+
   const actions = (
     <>
       {applicationAction}
 
-      {isHidden ? (
-        <form action={unhideAction}>
-          <input type="hidden" name="id" value={vacancy.id} />
-          <Button type="submit" variant="ghost" size="sm" aria-label="Unhide vacancy">
-            <EyeIcon data-icon="inline-start" />
-            Unhide
-          </Button>
-        </form>
-      ) : (
-        hideAction && (
-          <form action={hideAction}>
-            <input type="hidden" name="id" value={vacancy.id} />
-            <Button type="submit" variant="ghost" size="sm" aria-label="Hide vacancy">
-              <EyeOffIcon data-icon="inline-start" />
-              Hide
-            </Button>
-          </form>
-        )
-      )}
+      <VacancyVisibilityButton
+        vacancyId={vacancy.id}
+        initiallyHidden={isHidden}
+        onOptimisticChange={() => { setVisibilityError(null); setVisible(false); }}
+        onFailure={message => { setVisible(true); setVisibilityError(message); }}
+      />
     </>
   );
 
-  return (
+  return <div className="space-y-2">
+    {visibilityError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{visibilityError}</p>}
     <VacancyCardBase
       vacancy={vacancy}
       score={score}
@@ -123,7 +112,7 @@ export function VacancyCardWithActions({
       application={application}
       relatedStatus={relatedStatus}
     />
-  );
+  </div>;
 }
 
 function VacancyCardBase({

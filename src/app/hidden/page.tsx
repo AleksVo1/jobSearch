@@ -1,4 +1,3 @@
-import { revalidatePath } from "next/cache";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { LoadMoreLink } from "@/components/common/load-more-link";
@@ -8,7 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import {
   listApplicationsByVacancyIds,
 } from "@/server/services/application-service";
-import { hideVacancy, listHiddenVacancies, unhideVacancy } from "@/server/services/vacancy-library-service";
+import { listHiddenVacancies } from "@/server/services/vacancy-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -23,25 +22,6 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
   const applicationsMap = await listApplicationsByVacancyIds(items.map((item) => item.id));
 
   const buildUrl = (nextLimit: number) => `/hidden?limit=${nextLimit}`;
-
-  async function hideAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await hideVacancy(id);
-    revalidatePath("/hidden");
-    revalidatePath(`/vacancies/${id}`);
-  }
-
-  async function unhideAction(formData: FormData) {
-    "use server";
-    const id = formData.get("id");
-    if (typeof id !== "string") return;
-    await unhideVacancy(id);
-    revalidatePath("/hidden");
-    revalidatePath("/vacancies");
-    revalidatePath(`/vacancies/${id}`);
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -74,8 +54,6 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
                 />
               }
               isHidden
-              hideAction={hideAction}
-              unhideAction={unhideAction}
             />
           );
         }) : (

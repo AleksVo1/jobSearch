@@ -1,34 +1,28 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
   Building2Icon,
   Clock3Icon,
-  EyeIcon,
-  EyeOffIcon,
   MapPinIcon,
 } from "lucide-react";
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatVacancySource } from "@/features/vacancies/types";
 import { cn } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
+import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
 import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import { getApplicationForVacancy } from "@/server/services/application-service";
-import {
-  hideVacancy,
-  isVacancyHidden,
-  unhideVacancy,
-} from "@/server/services/vacancy-library-service";
+import { isVacancyHidden } from "@/server/services/vacancy-library-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -55,22 +49,6 @@ export default async function VacancyDetailsPage({
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = isNewVacancy(vacancy.discoveredAt);
-
-  async function hideAction() {
-    "use server";
-    await hideVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/hidden");
-    revalidatePath(`/vacancies/${id}`);
-  }
-
-  async function unhideAction() {
-    "use server";
-    await unhideVacancy(id);
-    revalidatePath("/vacancies");
-    revalidatePath("/hidden");
-    revalidatePath(`/vacancies/${id}`);
-  }
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -127,27 +105,7 @@ export default async function VacancyDetailsPage({
               notes: application.notes,
             } : null}
           />
-          {isHidden ? (
-            <form action={unhideAction}>
-              <Button
-                type="submit"
-                variant="outline"
-              >
-                <EyeIcon data-icon="inline-start" />
-                Unhide
-              </Button>
-            </form>
-          ) : (
-            <form action={hideAction}>
-              <Button
-                type="submit"
-                variant="outline"
-              >
-                <EyeOffIcon data-icon="inline-start" />
-                Not a fit
-              </Button>
-            </form>
-          )}
+          <VacancyVisibilityButton vacancyId={id} initiallyHidden={isHidden} hideLabel="Not a fit" variant="outline" />
           <Link
             href="/vacancies"
             className={buttonVariants({ variant: "outline" })}
