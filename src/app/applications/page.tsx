@@ -28,7 +28,7 @@ import {
 import { formatVacancySource } from "@/features/vacancies/types";
 import { listApplications } from "@/server/services/application-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
-import { countApplicationTechnicalInterviews } from "@/server/services/application-history-service";
+import { getApplicationProgressCounts } from "@/server/services/application-history-service";
 
 export const dynamic = "force-dynamic";
 
@@ -163,17 +163,22 @@ export default async function ApplicationsPage({
   const matches = await listCachedResumeMatchesForVacancies(filtered.map((item) => item.vacancy));
   const visibleApplications = filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
-  const interviews = await countApplicationTechnicalInterviews(filtered.map((item) => item.id));
-  const kpis = buildKpis(filtered, interviews);
+  const progress = await getApplicationProgressCounts(filtered.map((item) => item.id));
+  const kpis = buildKpis(filtered, progress.interviews);
   const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
   const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
   const outcomeEntries = Object.entries(applicationStatusMeta).filter(([key]) => key !== "recruiter_replied").map(([key, meta]) => ({
     key: key as ApplicationResponseStatus,
     label: meta.label,
     className: meta.chartClassName,
-    count: filtered.filter((item) => item.responseStatus === key).length,
-  }));
-  const totalOutcomes = outcomeEntries.reduce((sum, item) => sum + item.count, 0);
+    count: key === "screening"
+      ? progress.screenings
+      : key === "interview_scheduled"
+        ? progress.interviewInvitations
+        : key === "test_task"
+          ? progress.testTasks
+          : filtered.filter((item) => item.responseStatus === key).length,
+  })).concat({ key: "completed_interviews" as ApplicationResponseStatus, label: "Completed interviews", className: "bg-fuchsia-700", count: progress.interviews });
 
   if (allApplications.length === 0) {
     return (
@@ -247,24 +252,6 @@ export default async function ApplicationsPage({
             <CardTitle>Application Outcomes</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="group relative">
-              <div className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 hidden -translate-x-1/2 rounded-lg bg-slate-950 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block" id="outcome-tooltip">
-                Hover a segment to see the status
-              </div>
-              <div className="flex h-4 overflow-hidden rounded-full bg-slate-100">
-              {outcomeEntries.map((item) => (
-                <div key={item.key} className="group/segment relative" style={{ width: `${totalOutcomes > 0 ? (item.count / totalOutcomes) * 100 : 0}%` }}>
-                  <div
-                    className={`${item.className} h-4 w-full cursor-pointer`}
-                    aria-label={item.label}
-                  />
-                  <div className="pointer-events-none absolute left-1/2 top-full z-30 mt-2 hidden -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1.5 text-xs text-white shadow-lg group-hover/segment:block">
-                    {item.label}
-                  </div>
-                </div>
-              ))}
-              </div>
-            </div>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               {outcomeEntries.map((item) => (
                 <div key={item.key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5">

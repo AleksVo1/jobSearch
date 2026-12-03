@@ -19,8 +19,8 @@ export function ApplicationKpiMetrics({
 }) {
   const { language } = useLanguage();
   const labels = language === "uk"
-    ? ["Надіслано", "Відповіді", "Конверсія", "Співбесіди", "Офери", "Середній час відповіді"]
-    : ["Sent", "Replies", "Response rate", "Interviews", "Offers", "Avg. response time"];
+    ? ["Надіслано", "Відповіді", "Конверсія", "Проведені співбесіди", "Офери", "Середній час відповіді"]
+    : ["Sent", "Replies", "Response rate", "Completed interviews", "Offers", "Avg. response time"];
   const values = [
     applicationsSent,
     repliesReceived,

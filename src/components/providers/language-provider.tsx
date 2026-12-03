@@ -628,6 +628,7 @@ const additionalPageTranslations: Record<string, string> = {
   "No response yet": "Відповіді ще немає",
   "Other update": "Інше оновлення",
   "Interview scheduled": "Співбесіду заплановано",
+  "Completed interviews": "Проведені співбесіди",
   "Test task": "Тестове завдання",
   Offer: "Пропозиція",
   Rejected: "Відхилено",

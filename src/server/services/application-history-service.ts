@@ -19,7 +19,7 @@ export async function ensureApplicationHistorySchema() {
       "owner_key" text DEFAULT 'default' NOT NULL,
       "application_id" uuid NOT NULL REFERENCES "applications"("id") ON DELETE cascade,
       "kind" text NOT NULL CHECK ("kind" IN ('created','status','baseline','milestone')),
-      "stage" text CHECK ("stage" IN ('applied','screening','technical','offer')),
+      "stage" text CHECK ("stage" IN ('applied','screening','technical','test_task','offer')),
       "from_status" text,
       "to_status" text,
       "request_id" uuid,
@@ -65,21 +65,29 @@ export async function listApplicationPipelineEvents(applicationId: string, owner
   const rows = await getDb().select().from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), eq(applicationPipelineEvents.applicationId, applicationId))).orderBy(asc(applicationPipelineEvents.occurredAt), asc(applicationPipelineEvents.recordedAt));
   return rows.map(mapEvent);
 }
-export async function countApplicationTechnicalInterviews(applicationIds: string[], ownerKey?: string) {
-  if (!applicationIds.length) return 0;
+export async function getApplicationProgressCounts(applicationIds: string[], ownerKey?: string) {
+  if (!applicationIds.length) return { screenings: 0, interviews: 0, interviewInvitations: 0, testTasks: 0 };
   ownerKey = await resolveOwnerKey(ownerKey);
   await ensureApplicationHistorySchema();
   const db = getDb();
-  const [trackedApplications, interviewEvents] = await Promise.all([
+  const [trackedApplications, events] = await Promise.all([
     db.select({ id: applications.id, responseStatus: applications.responseStatus }).from(applications).where(and(eq(applications.ownerKey, ownerKey), inArray(applications.id, applicationIds))),
-    db.select({ applicationId: applicationPipelineEvents.applicationId }).from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), inArray(applicationPipelineEvents.applicationId, applicationIds), eq(applicationPipelineEvents.kind, "milestone"), eq(applicationPipelineEvents.stage, "technical"))),
+    db.select({ applicationId: applicationPipelineEvents.applicationId, kind: applicationPipelineEvents.kind, stage: applicationPipelineEvents.stage, toStatus: applicationPipelineEvents.toStatus }).from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), inArray(applicationPipelineEvents.applicationId, applicationIds))),
   ]);
-  const eventCounts = new Map<string, number>();
-  for (const event of interviewEvents) eventCounts.set(event.applicationId, (eventCounts.get(event.applicationId) ?? 0) + 1);
-  return trackedApplications.reduce((total, application) => {
-    const completed = eventCounts.get(application.id) ?? 0;
-    return total + (completed || (application.responseStatus === "interview_scheduled" ? 1 : 0));
-  }, 0);
+  const eventsByApplication = new Map<string, typeof events>();
+  for (const event of events) eventsByApplication.set(event.applicationId, [...(eventsByApplication.get(event.applicationId) ?? []), event]);
+  return trackedApplications.reduce((counts, application) => {
+    const history = eventsByApplication.get(application.id) ?? [];
+    const hasReached = (status: string) => application.responseStatus === status || history.some(event => (event.kind === "created" || event.kind === "status") && event.toStatus === status);
+    const screeningEvents = history.filter(event => event.kind === "milestone" && event.stage === "screening").length;
+    const technicalEvents = history.filter(event => event.kind === "milestone" && event.stage === "technical").length;
+    const testTaskEvents = history.filter(event => event.kind === "milestone" && event.stage === "test_task").length;
+    counts.screenings += screeningEvents || (hasReached("screening") || hasReached("interview_scheduled") || hasReached("test_task") ? 1 : 0);
+    counts.interviews += technicalEvents;
+    counts.interviewInvitations += hasReached("interview_scheduled") ? 1 : 0;
+    counts.testTasks += testTaskEvents || (hasReached("test_task") ? 1 : 0);
+    return counts;
+  }, { screenings: 0, interviews: 0, interviewInvitations: 0, testTasks: 0 });
 }
 export async function recordApplicationMilestone(applicationId: string, raw: ApplicationMilestoneInput, ownerKey?: string) {
   ownerKey = await resolveOwnerKey(ownerKey);

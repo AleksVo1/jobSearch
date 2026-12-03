@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ApplicationResponseStatus } from "./constants";
 
-export const applicationMilestoneStages = ["screening", "technical", "offer"] as const;
+export const applicationMilestoneStages = ["screening", "technical", "test_task", "offer"] as const;
 export type ApplicationMilestoneStage = typeof applicationMilestoneStages[number];
 export const applicationMilestoneInputSchema = z.object({
   requestId: z.string().uuid(), stage: z.enum(applicationMilestoneStages), occurredAt: z.string().datetime(), confirmed: z.literal(true), language: z.enum(["uk", "en"]).default("uk"),
@@ -43,6 +43,7 @@ export function buildApplicationPipelineDiagnostics(apps: ApplicationPipelineInp
     const statuses: Record<ApplicationMilestoneStage, ApplicationResponseStatus[]> = {
       screening: ["screening", "interview_scheduled", "test_task"],
       technical: ["interview_scheduled"],
+      test_task: ["test_task"],
       offer: ["offer"],
     };
     return (byApplication.get(app.id) ?? []).filter(event => {
@@ -61,8 +62,8 @@ export function buildApplicationPipelineDiagnostics(apps: ApplicationPipelineInp
   const maturedRate = rate(maturedScreenings,matured.length);
   return {
     generatedAt: now.toISOString(), totals: { applications: apps.length, eligible: full.length, legacyExcluded: active.length-full.length, withdrawnExcluded: apps.length-notWithdrawn.length, invalidDatesExcluded: notWithdrawn.length-active.length },
-    observed: { screening: count(active,"screening"), technical: count(active,"technical"), offer: count(active,"offer") },
-    cohortObserved: { screening: screeningCount, technical: technicalCount, offer: count(full,"offer") },
+    observed: { screening: count(active,"screening"), technical: count(active,"technical"), test_task: count(active,"test_task"), offer: count(active,"offer") },
+    cohortObserved: { screening: screeningCount, technical: technicalCount, test_task: count(full,"test_task"), offer: count(full,"offer") },
     transitions: [{ id:"applied_screening",fromCount:full.length,toCount:screeningCount,rate:rate(screeningCount,full.length) },{ id:"screening_technical",fromCount:screeningCount,toCount:technicalAfterScreening,rate:rate(technicalAfterScreening,screeningCount) },{ id:"technical_offer",fromCount:technicalCount,toCount:offersAfterTechnical,rate:rate(offersAfterTechnical,technicalCount) }],
     matured: { applications:matured.length,screenings:maturedScreenings,rate:maturedRate },
     advice: matured.length>=15 && maturedScreenings / matured.length < 0.05 ? "low_screening" : full.length<15 ? "more_history" : "review_transitions",
