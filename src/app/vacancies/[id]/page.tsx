@@ -5,7 +5,7 @@ import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
   Building2Icon,
-  Clock3Icon,
+  CalendarDaysIcon,
   MapPinIcon,
 } from "lucide-react";
 
@@ -19,6 +19,7 @@ import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
 import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
 import { ResumeMatchBlock } from "@/components/vacancies/resume-match-block";
+import { VacancyDetailLayout } from "@/components/vacancies/vacancy-detail-layout";
 import { getCachedCoverLetterForVacancy } from "@/server/services/cover-letter-service";
 import { getCachedResumeMatchForVacancy } from "@/server/services/resume-match-service";
 import { getApplicationForVacancy } from "@/server/services/application-service";
@@ -29,6 +30,23 @@ const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function isNewVacancy(discoveredAt: Date) {
   return Date.now() - discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
+}
+
+function formatVacancyFact(value: string | null | undefined) {
+  if (!value || value === "unknown") return null;
+  return value.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+}
+
+function formatSalary(minValue: string | null, maxValue: string | null, currency: string | null) {
+  const min = minValue ? Number(minValue) : null;
+  const max = maxValue ? Number(maxValue) : null;
+  const lower = min && min > 0 ? min : max && max > 0 ? max : null;
+  const upper = max && max > 0 ? max : lower;
+  if (!lower || !upper) return "Не вказано";
+  const fmt = (value: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
+  const symbol = currency?.toUpperCase() === "USD" ? "$" : currency?.toUpperCase() === "EUR" ? "€" : currency?.toUpperCase() === "UAH" ? "₴" : "";
+  const range = lower === upper ? fmt(lower) : `${fmt(lower)}–${fmt(upper)}`;
+  return symbol ? `${symbol}${range}` : `${range}${currency ? ` ${currency.toUpperCase()}` : ""}`;
 }
 
 export default async function VacancyDetailsPage({
@@ -49,126 +67,72 @@ export default async function VacancyDetailsPage({
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = isNewVacancy(vacancy.discoveredAt);
+  const applicationLabel = application
+    ? `✓ Є відгук · ${format(application.applicationDate, "dd MMM")}`
+    : "Позначити як відгук";
+  const qaType = formatVacancyFact(vacancy.qaType);
+  const experience = formatVacancyFact(vacancy.experienceLevel);
+  const workFormat = formatVacancyFact(vacancy.workFormat);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
+      <Link href="/vacancies" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950">← Назад до вакансій</Link>
+
       <Card className="bg-white">
-        <CardHeader className="gap-4">
-          <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">{formatVacancySource(vacancy.source)}</Badge>
-            {isNew ? <Badge>Нова</Badge> : null}
-            {application ? <Badge variant="secondary">{`Відгук надіслано · ${format(application.applicationDate, "dd MMM yyyy")}`}</Badge> : null}
-            <Badge variant="secondary">{vacancy.qaType}</Badge>
-            <Badge variant="secondary">{vacancy.experienceLevel}</Badge>
-            <Badge variant="secondary">{vacancy.workFormat}</Badge>
+        <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="mr-1 text-2xl leading-tight">{vacancy.title}</CardTitle>
+              <Badge variant="secondary">{formatVacancySource(vacancy.source)}</Badge>
+              {isNew && <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Нова</Badge>}
+              {qaType && <Badge variant="outline">{qaType}</Badge>}
+              {experience && <Badge variant="outline">{experience}</Badge>}
+              {workFormat && <Badge variant="outline">{workFormat}</Badge>}
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><Building2Icon className="size-4" />{vacancy.companyName}</span>
+              {vacancy.locationNormalized && <span className="inline-flex items-center gap-1.5"><MapPinIcon className="size-4" />{vacancy.locationNormalized}</span>}
+              {publishedAt && <span className="inline-flex items-center gap-1.5"><CalendarDaysIcon className="size-4" />{format(publishedAt, "dd MMM yyyy")}</span>}
+            </div>
           </div>
-          <CardTitle className="text-2xl">{vacancy.title}</CardTitle>
-          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Building2Icon className="size-4" />
-              {vacancy.companyName}
-            </span>
-            {vacancy.locationNormalized && (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPinIcon className="size-4" />
-                {vacancy.locationNormalized}
-              </span>
-            )}
-            {publishedAt && (
-              <span className="inline-flex items-center gap-1.5">
-                <Clock3Icon className="size-4" />
-                {format(publishedAt, "PPP p")}
-              </span>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
-          <a
-            href={vacancy.vacancyUrl}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(
-              buttonVariants({ variant: "secondary" }),
-              "bg-white text-slate-950 hover:bg-white/90"
-            )}
-          >
-            Apply on Original Site
-            <ArrowUpRightIcon data-icon="inline-end" />
-          </a>
-          <ApplicationActionButton
-            vacancyId={vacancy.id}
-            application={application ? {
+          <div className="grid shrink-0 grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:justify-end">
+            <a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants(), "col-span-2 h-11 w-full lg:col-span-1 lg:w-auto")}>
+              Відгукнутися на сайті <ArrowUpRightIcon data-icon="inline-end" />
+            </a>
+            <ApplicationActionButton vacancyId={vacancy.id} application={application ? {
               vacancyId: application.vacancyId,
               applicationDate: application.applicationDate.toISOString(),
               responseStatus: application.responseStatus,
               responseDate: application.responseDate?.toISOString() ?? null,
               notes: application.notes,
-            } : null}
-          />
-          <VacancyVisibilityButton vacancyId={id} initiallyHidden={isHidden} hideLabel="Not a fit" variant="outline" />
-          <Link
-            href="/vacancies"
-            className={buttonVariants({ variant: "outline" })}
-          >
-            Back to Job Feed
-          </Link>
-        </CardContent>
+            } : null} triggerLabel={applicationLabel} className="h-11 w-full lg:w-auto" />
+            <VacancyVisibilityButton vacancyId={id} initiallyHidden={isHidden} hideLabel="Не підходить" variant="outline" className="h-11 w-full lg:w-auto" />
+          </div>
+        </div>
       </Card>
 
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <VacancyDescriptionCard
-          vacancyId={vacancy.id}
-          description={vacancy.description}
-        />
-
-        <div className="grid gap-4 self-start">
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Technologies</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {vacancy.technologies.length > 0 ? (
-                vacancy.technologies.map((technology) => (
-                  <Badge key={technology} variant="outline">
-                    {technology}
-                  </Badge>
-                ))
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  No technologies extracted yet.
-                </span>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>Vacancy details</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Employment</span>
-                <span>{vacancy.employmentType ?? "Not specified"}</span>
+      <VacancyDetailLayout
+        description={<VacancyDescriptionCard vacancyId={vacancy.id} description={vacancy.description} />}
+        details={
+          <Card>
+            <CardHeader className="pb-3"><CardTitle>Деталі та технології</CardTitle></CardHeader>
+            <CardContent className="grid gap-4">
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Формат</span><span>{workFormat ?? "Не вказано"}</span></div>
+                <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Джерело</span><span>{formatVacancySource(vacancy.source)}</span></div>
+                <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Зарплата</span><span className="text-right">{formatSalary(vacancy.salaryMin, vacancy.salaryMax, vacancy.salaryCurrency)}</span></div>
+                {vacancy.employmentType && <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Зайнятість</span><span>{vacancy.employmentType}</span></div>}
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-muted-foreground">Salary</span>
-                <span>
-                  {vacancy.salaryCurrency && vacancy.salaryMin
-                    ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
-                    : "Not specified"}
-                </span>
+              <div className="border-t pt-3">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Технології</p>
+                <div className="flex flex-wrap gap-2">{vacancy.technologies.length ? vacancy.technologies.map((technology) => <Badge key={technology} variant="outline">{technology}</Badge>) : <span className="text-sm text-muted-foreground">Технології не визначені</span>}</div>
               </div>
             </CardContent>
           </Card>
-        </div>
-      </section>
-
-      <Suspense fallback={<Card aria-busy="true"><CardContent>Loading resume comparison…</CardContent></Card>}>
-        <VacancyResumeMatch vacancy={vacancy} />
-      </Suspense>
-      <Suspense fallback={<Card aria-busy="true"><CardContent>Loading cover letter…</CardContent></Card>}>
-        <VacancyCoverLetter vacancy={vacancy} />
-      </Suspense>
+        }
+        comparison={<Suspense fallback={<Card aria-busy="true"><CardContent>Завантаження порівняння резюме…</CardContent></Card>}><VacancyResumeMatch vacancy={vacancy} /></Suspense>}
+        coverLetter={<Suspense fallback={<Card aria-busy="true"><CardContent>Завантаження супровідного листа…</CardContent></Card>}><VacancyCoverLetter vacancy={vacancy} /></Suspense>}
+      />
     </div>
   );
 }

@@ -58,38 +58,38 @@ export function VacancyDescriptionCard({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <CardTitle>Description</CardTitle>
+        <CardTitle>Опис вакансії</CardTitle>
         <Button
           type="button"
           variant="outline"
-          size="icon-sm"
+          size="sm"
           onClick={() => {
             void handleTranslate();
           }}
           disabled={isPending}
-          aria-label={translation ? "Translate description again" : "Translate description to Ukrainian"}
-          title={translation ? "Translate again" : "Translate to Ukrainian"}
+          aria-label={translation ? "Перекласти опис ще раз" : "Перекласти опис українською"}
         >
           {isPending ? (
             <LoaderCircleIcon className="animate-spin" />
           ) : (
-            <LanguagesIcon />
+            <LanguagesIcon data-icon="inline-start" />
           )}
+          {isPending ? "Перекладаю…" : translation ? "Перекласти ще раз" : "Перекласти"}
         </Button>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {error ? (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
           </div>
         ) : null}
 
-        <div className="space-y-3 text-sm leading-relaxed wrap-anywhere">
+        <div className="space-y-2 text-sm leading-relaxed wrap-anywhere">
           {blocks.length === 0 ? <p>{t("No description provided.")}</p> : null}
           {blocks.map((block, index) => {
             if (block.kind === "list") {
               return (
-                <ul key={index} className="list-disc space-y-1 pl-5 marker:text-muted-foreground">
+                <ul key={index} className="list-disc space-y-1.5 pl-5 marker:text-muted-foreground">
                   {block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
                 </ul>
               );
