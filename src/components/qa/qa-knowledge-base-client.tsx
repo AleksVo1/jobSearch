@@ -232,14 +232,6 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
     return () => window.clearTimeout(timer);
   }, []);
 
-  function toggleAddForm() {
-    setIsAddFormOpen((current) => {
-      const next = !current;
-      window.localStorage.setItem("qa-add-form-open", String(next));
-      return next;
-    });
-  }
-
   function toggleQuestions() {
     setIsQuestionsOpen((current) => {
       const next = !current;
@@ -507,30 +499,25 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const hasMore = questions.length > visibleCount;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="grid gap-4 xl:grid-cols-[1.4fr_0.8fr]">
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <Card className="bg-white">
-          <CardHeader className="gap-4">
+          <CardHeader className="gap-3 p-0">
             <div className="flex flex-wrap gap-2">
               <Badge variant="secondary">База знань QA</Badge>
               <Badge variant="outline">AI лише для нових питань</Badge>
             </div>
             <div>
               <CardTitle className="text-2xl">База знань QA</CardTitle>
-              <CardDescription className="mt-2 max-w-2xl">
+              <CardDescription className="mt-1 max-w-2xl">
                 Додавайте питання списком. Відповіді генеруються лише для нових записів, а результат зберігається для всіх користувачів.
               </CardDescription>
             </div>
           </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
+          <CardContent className="flex flex-wrap gap-2 p-0 pt-3">
             <Button
               onClick={() => {
-                if (!text.trim()) {
-                  if (!isAddFormOpen) toggleAddForm();
-                  document.getElementById("qa-bulk-import-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-                  return;
-                }
-                void handleBulkAdd();
+                setIsAddFormOpen(true);
               }}
               disabled={submitting}
               className="rounded-xl"
@@ -550,28 +537,24 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
           </CardContent>
         </Card>
 
-        <section className="grid grid-cols-2 gap-3">
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">Усього</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.all}</CardContent></Card>
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">З відповідями</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.answered}</CardContent></Card>
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">Очікують</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.pending}</CardContent></Card>
-          <Card size="sm"><CardHeader className="px-3 pb-1 pt-3"><CardTitle className="text-sm text-muted-foreground">Помилки</CardTitle></CardHeader><CardContent className="px-3 pb-3 text-2xl font-semibold">{counts.failed}</CardContent></Card>
-        </section>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {[['Усього', counts.all], ['З відповідями', counts.answered], ['Очікують', counts.pending], ['Помилки', counts.failed]].map(([label, value]) => <div key={String(label)} className="flex items-center justify-between gap-3 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-sm"><span className="text-muted-foreground">{label}</span><strong className="text-base text-slate-950">{value}</strong></div>)}
+        </div>
       </section>
 
       <QaInterviewTrainer />
 
-      <Card id="qa-bulk-import-card" className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
+      <Sheet open={isAddFormOpen} onOpenChange={setIsAddFormOpen}>
+        <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white">
+        <Card id="qa-bulk-import-card" className="border-0 shadow-none">
         <CardHeader className="flex-row items-center justify-between gap-4 py-4">
           <div>
             <CardTitle className="text-base">Додати питання</CardTitle>
             <CardDescription className="mt-1">Масовий імпорт із перевіркою дублів.</CardDescription>
           </div>
-          <Button type="button" variant="outline" onClick={toggleAddForm} className="shrink-0 rounded-xl">
-            {isAddFormOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
-            {isAddFormOpen ? "Сховати" : "Додати питання"}
-          </Button>
+          <Button type="button" variant="outline" onClick={() => setIsAddFormOpen(false)} className="shrink-0 rounded-xl">Закрити</Button>
         </CardHeader>
-        {isAddFormOpen ? <CardContent className="grid gap-3 pt-0">
+        <CardContent className="grid gap-3 pt-0">
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -619,8 +602,10 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
             </div>
           ) : null}
           {error ? <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
-        </CardContent> : null}
+        </CardContent>
       </Card>
+        </SheetContent>
+      </Sheet>
 
       <Card id="qa-questions-list" className="overflow-visible scroll-mt-6">
         <CardHeader className="flex-row items-center justify-between gap-4 overflow-visible py-4">
@@ -630,9 +615,8 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
               <CardDescription>Filter by category, level, and question or answer text. {questions.length ? `Знайдено: ${questions.length}.` : ""}</CardDescription>
             </div>
           </div>
-          <Button type="button" variant="outline" onClick={toggleQuestions} className="shrink-0 rounded-xl">
+          <Button type="button" size="icon-sm" variant="outline" aria-label={isQuestionsOpen ? "Hide questions" : "Show questions"} onClick={toggleQuestions} className="shrink-0 rounded-xl">
             {isQuestionsOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
-            {isQuestionsOpen ? "Сховати" : "Показати"}
           </Button>
         </CardHeader>
         {isQuestionsOpen ? <>
@@ -662,7 +646,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
             <>
               <div className="overflow-hidden rounded-2xl border border-slate-200">
                 <div className="overflow-x-auto">
-                  <table className="min-w-full border-collapse text-sm">
+                  <table className="hidden min-w-full border-collapse text-sm md:table">
                     <thead>
                       <tr className="bg-slate-50 text-left text-slate-900">
                         <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Question</th>
@@ -685,14 +669,6 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                                   <div className="mt-1 text-xs text-rose-600">{item.latestAiError}</div>
                                 ) : null}
                                 <div className="mt-2 flex flex-wrap gap-2">
-                                  <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                                    {qaLanguageLabels[item.language]}
-                                  </Badge>
-                                  {item.answer?.model ? (
-                                    <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                                      {item.answer.model}
-                                    </Badge>
-                                  ) : null}
                                 </div>
                               </td>
                               <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
@@ -817,6 +793,21 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                     </tbody>
                   </table>
                 </div>
+              </div>
+              <div className="grid gap-2 md:hidden">
+                {visibleQuestions.map((item) => (
+                  <div key={`mobile-${item.id}`} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                    <div className="font-medium leading-5 text-slate-900">{item.question}</div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-wrap gap-1.5 text-xs">
+                        <Badge variant="outline" className="rounded-full">{qaCategoryLabels[item.category]}</Badge>
+                        <Badge variant="outline" className="rounded-full">{qaLevelLabels[item.level]}</Badge>
+                        <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>{qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}</Badge>
+                      </div>
+                      <Button size="icon-sm" variant="outline" className="shrink-0 rounded-xl" aria-label="Question actions" onClick={() => void handleOpenQuestion(item.id)}><MoreHorizontalIcon /></Button>
+                    </div>
+                  </div>
+                ))}
               </div>
               {hasMore ? (
                 <div className="flex justify-center pt-4">
