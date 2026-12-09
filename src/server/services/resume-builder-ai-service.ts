@@ -11,7 +11,7 @@ export async function getResumeBuilderAiSuggestions(input: {
   builderData: ResumeBuilderData;
   templateId?: ResumeBuilderTemplateId;
 }) {
-  const promptVersion = "resume_builder_ai_suggestions_v5";
+  const promptVersion = "resume_builder_ai_suggestions_v6";
   const atsCheck =
     runAtsCheckForResumeBuilder({
       documentId: input.documentId,

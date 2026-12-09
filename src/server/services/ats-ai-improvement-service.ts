@@ -19,7 +19,7 @@ function buildInputHash(input: {
     .update(
       JSON.stringify({
         type: "resume_ats_improvements",
-        promptVersion: "resume_ats_improvements_v2",
+        promptVersion: "resume_ats_improvements_v3",
         resumeId: input.resumeId,
         resumeUpdatedAt: input.resumeUpdatedAt.toISOString(),
         resumeText: input.resumeText,
@@ -73,7 +73,7 @@ export async function getResumeAtsImprovements(
     resumeId: resume.id,
     inputHash,
     model: generated.model,
-    promptVersion: "resume_ats_improvements_v2",
+    promptVersion: "resume_ats_improvements_v3",
     rawText: generated.rawText,
     output: generated.result as unknown as Record<string, unknown>,
   });

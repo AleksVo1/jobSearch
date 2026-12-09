@@ -5,9 +5,9 @@ import type {
   AtsCheckStatus,
 } from "@/features/ats/types";
 
-export const ATS_ANALYSIS_VERSION = "ats_analysis_v7";
+export const ATS_ANALYSIS_VERSION = "ats_analysis_v8";
 
-interface AtsAnalysisSignals {
+export interface AtsAnalysisSignals {
   source: "uploaded" | "builder";
   fileFormatSupported: boolean;
   fileSizeOk: boolean;
@@ -41,6 +41,19 @@ interface AtsAnalysisSignals {
   evidencedSkillCount: number;
   firstPersonCount: number;
   buzzwordCount: number;
+  // v8 strict recruiter & ATS parser signals (optional for backward compatibility)
+  emailProfessional?: boolean;
+  hyphenatedBreakCount?: number;
+  usesDotNumericDates?: boolean;
+  chronologyOrdered?: boolean;
+  concurrentActiveRolesCount?: number;
+  maxConcurrentRolesCount?: number;
+  employmentTypeInTitleCount?: number;
+  typoOrPunctuationIssueCount?: number;
+  unverifiedCoreSkillsCount?: number;
+  unverifiedCoreSkills?: string[];
+  titlePositioningConflict?: boolean;
+  totalSkillsListed?: number;
 }
 
 const CATEGORY_META: Record<
@@ -49,10 +62,10 @@ const CATEGORY_META: Record<
 > = {
   parseability: { label: "Читабельність ATS", weight: 10 },
   contact: { label: "Контактна інформація", weight: 5 },
-  structure: { label: "Структура резюме", weight: 15 },
+  structure: { label: "Структура та хронологія", weight: 20 },
   content: { label: "Якість змісту", weight: 20 },
-  impact: { label: "Вплив і досягнення", weight: 25 },
-  optimization: { label: "Ключові слова", weight: 25 },
+  impact: { label: "Вплив і досягнення", weight: 20 },
+  optimization: { label: "Ключові слова та позиціонування", weight: 25 },
 };
 
 function clamp(value: number) {
@@ -106,7 +119,7 @@ function statusScore(status: AtsCheckStatus) {
     return 100;
   }
 
-  return status === "warning" ? 55 : 0;
+  return status === "warning" ? 45 : 0;
 }
 
 function smoothCheckScore(check: AtsCheckItem, signals: AtsAnalysisSignals) {
@@ -115,15 +128,17 @@ function smoothCheckScore(check: AtsCheckItem, signals: AtsAnalysisSignals) {
   }
 
   if (signals.bulletCount > 0 && check.id === "quantified_impact") {
-    // Half of all experience bullets with verifiable scope/results is the target.
-    return Math.min(100, Math.floor((signals.quantifiedBulletCount / signals.bulletCount) / 0.5 * 100));
+    return Math.min(
+      100,
+      Math.floor(((signals.quantifiedBulletCount / signals.bulletCount) / 0.5) * 100)
+    );
   }
 
   return statusScore(check.status);
 }
 
 export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
-  const estimatedPages = Math.max(1, Math.ceil(signals.wordCount / 550));
+  const estimatedPages = Math.max(1, Math.ceil(signals.wordCount / 520));
   const bulletsPerRole =
     signals.rolesCount > 0 ? signals.bulletCount / signals.rolesCount : 0;
   const quantifiedRatio =
@@ -138,6 +153,24 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
     signals.keywordUniverseSize > 0
       ? signals.keywordCount / signals.keywordUniverseSize
       : 0;
+
+  const emailProfessional = signals.emailProfessional ?? true;
+  const hyphenatedBreakCount = signals.hyphenatedBreakCount ?? 0;
+  const usesDotNumericDates = signals.usesDotNumericDates ?? false;
+  const chronologyOrdered = signals.chronologyOrdered ?? true;
+  const concurrentActiveRolesCount = signals.concurrentActiveRolesCount ?? 0;
+  const maxConcurrentRolesCount = signals.maxConcurrentRolesCount ?? 0;
+  const employmentTypeInTitleCount = signals.employmentTypeInTitleCount ?? 0;
+  const typoOrPunctuationIssueCount = signals.typoOrPunctuationIssueCount ?? 0;
+  const unverifiedCoreSkillsCount = signals.unverifiedCoreSkillsCount ?? 0;
+  const unverifiedCoreSkills = signals.unverifiedCoreSkills ?? [];
+  const titlePositioningConflict = signals.titlePositioningConflict ?? false;
+  const totalSkillsListed = signals.totalSkillsListed ?? 0;
+
+  const hasOveremploymentRisk =
+    concurrentActiveRolesCount >= 2 || maxConcurrentRolesCount >= 3;
+  const severeOveremploymentRisk =
+    concurrentActiveRolesCount >= 3 || maxConcurrentRolesCount >= 4;
 
   const checks: AtsCheckItem[] = [
     booleanCheck({
@@ -171,10 +204,16 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       id: "clean_text_extraction",
       category: "parseability",
       label: "Clean text extraction",
-      passed: signals.cleanExtraction,
-      passMessage: "No significant broken-character or spacing issues were detected.",
-      failMessage: "The extracted text contains parsing noise or broken characters.",
-      recommendation: "Remove decorative fonts, text boxes, and unusual bullet symbols.",
+      passed: signals.cleanExtraction && hyphenatedBreakCount === 0,
+      passMessage: "No broken characters or mid-word hyphenation splits were detected.",
+      failMessage:
+        hyphenatedBreakCount > 0
+          ? `Detected ${hyphenatedBreakCount} mid-word hyphenated line break(s) that can split keywords in ATS parsers.`
+          : "The extracted text contains parsing noise or broken characters.",
+      recommendation:
+        hyphenatedBreakCount > 0
+          ? "Disable automatic hyphenation when exporting PDF so keywords are not split across lines."
+          : "Remove decorative fonts, text boxes, and unusual bullet symbols.",
       warning: true,
     }),
     booleanCheck({
@@ -184,7 +223,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       passed: signals.singleColumnLikely,
       passMessage: "The content is likely to be read in the expected order.",
       failMessage: "The document shows signs of columns or layout-driven reading order.",
-      recommendation: "Use ATS Classic for applications through automated systems.",
+      recommendation: "Use single-column ATS Classic layout, including for Certifications.",
       warning: true,
     }),
     booleanCheck({
@@ -200,10 +239,15 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       id: "email",
       category: "contact",
       label: "Email address",
-      passed: signals.emailFound,
-      passMessage: "A valid email address is present.",
-      failMessage: "A valid email address was not detected.",
-      recommendation: "Add a professional email address in the header.",
+      passed: signals.emailFound && emailProfessional,
+      passMessage: "A valid, professional email address is present.",
+      failMessage: !signals.emailFound
+        ? "A valid email address was not detected."
+        : "The email address looks informal or risky for corporate filters.",
+      recommendation: !signals.emailFound
+        ? "Add a professional email address in the header."
+        : "Use a clean firstname.lastname@gmail.com address instead of informal handles.",
+      warning: signals.emailFound && !emailProfessional,
     }),
     booleanCheck({
       id: "phone",
@@ -231,7 +275,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       passed: signals.professionalLinkFound,
       passMessage: "A LinkedIn, GitHub, or portfolio link is present.",
       failMessage: "No professional profile link was detected.",
-      recommendation: "Add LinkedIn, GitHub, or a relevant portfolio URL.",
+      recommendation: "Add clickable LinkedIn, GitHub, or portfolio links.",
       warning: true,
     }),
     booleanCheck({
@@ -283,20 +327,52 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
     booleanCheck({
       id: "complete_chronology",
       category: "structure",
-      label: "Complete chronology",
-      passed: signals.chronologyComplete,
-      passMessage: "Employment chronology includes readable dates.",
-      failMessage: "Employment dates appear incomplete or missing.",
-      recommendation: "Use one date format, for example Jan 2023 - Present.",
+      label: "Complete & ordered chronology",
+      passed: signals.chronologyComplete && chronologyOrdered,
+      passMessage: "Employment chronology is complete and in reverse-chronological order.",
+      failMessage: !signals.chronologyComplete
+        ? "Employment dates appear incomplete or missing."
+        : "Roles are not strictly ordered from newest to oldest.",
+      recommendation:
+        "Order roles in strict reverse chronological order and move freelance/crowdtesting to a separate block.",
     }),
     booleanCheck({
       id: "consistent_dates",
       category: "structure",
-      label: "Consistent date format",
-      passed: signals.datesConsistent,
-      passMessage: "Dates use a consistent format.",
-      failMessage: "Multiple date formats were detected.",
-      recommendation: "Use the same month/year format throughout the resume.",
+      label: "ATS-safe date format",
+      passed: signals.datesConsistent && !usesDotNumericDates,
+      passMessage: "Dates use a consistent ATS-friendly month/year format.",
+      failMessage: usesDotNumericDates
+        ? "Dot-numeric dates (MM.YYYY) can be misparsed by Western ATS platforms."
+        : "Multiple date formats were detected.",
+      recommendation: "Use `Mon YYYY – Mon YYYY` (e.g. `Jun 2026 – Present`) throughout.",
+      warning: true,
+    }),
+    createCheck({
+      id: "concurrent_roles_risk",
+      category: "structure",
+      label: "Overlapping roles check",
+      status: severeOveremploymentRisk
+        ? "fail"
+        : hasOveremploymentRisk
+          ? "warning"
+          : "pass",
+      message: !hasOveremploymentRisk
+        ? "No suspicious simultaneous full-time/contract overlaps were detected."
+        : `Detected ${concurrentActiveRolesCount} active current role(s) and up to ${maxConcurrentRolesCount} overlapping roles simultaneously.`,
+      recommendation: !hasOveremploymentRisk
+        ? undefined
+        : "Keep one primary active role in Work Experience and separate freelance/consulting into its own section to avoid overemployment red flags.",
+    }),
+    booleanCheck({
+      id: "clean_role_titles",
+      category: "structure",
+      label: "Clean ATS job titles",
+      passed: employmentTypeInTitleCount === 0,
+      passMessage: "Role titles do not mix employment-type slashes into ATS title fields.",
+      failMessage: `${employmentTypeInTitleCount} role title(s) include "/ Full time" or "/ Part time", which can break ATS title normalization.`,
+      recommendation:
+        "Keep job titles clean (e.g. `Senior QA Engineer`) and omit `/ Full time` or `/ Part time` from the title string.",
       warning: true,
     }),
     createCheck({
@@ -336,12 +412,12 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
         signals.wordCount < 120
           ? "The resume has too little text to show sufficient evidence."
           : estimatedPages > 2
-            ? `The resume is estimated at ${estimatedPages} pages.`
+            ? `The resume is estimated at ${estimatedPages} pages (${signals.wordCount} words), exceeding the 1-2 page standard.`
             : "Resume length is within the common 1-2 page target.",
       recommendation:
         signals.wordCount >= 220 && estimatedPages <= 2
           ? undefined
-          : "Aim for enough evidence to support the role while keeping the resume near 1-2 pages.",
+          : "Trim repetitive bullets and older irrelevant roles so the resume fits cleanly on 1-2 pages.",
     }),
     createCheck({
       id: "bullets_per_role",
@@ -350,7 +426,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       status:
         signals.rolesCount === 0
           ? "fail"
-          : bulletsPerRole >= 3
+          : bulletsPerRole >= 2.5
             ? "pass"
             : bulletsPerRole >= 1
               ? "warning"
@@ -358,13 +434,13 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       message:
         signals.rolesCount === 0
           ? "No roles are available to evaluate."
-          : bulletsPerRole >= 3
+          : bulletsPerRole >= 2.5
             ? "Relevant roles contain enough evidence bullets."
             : "Some roles need more concrete responsibility or achievement bullets.",
       recommendation:
-        bulletsPerRole >= 3
+        bulletsPerRole >= 2.5
           ? undefined
-          : "Use 3-5 concise bullets for each recent, relevant role.",
+          : "Use 3-5 concise bullets for recent roles and 1-2 bullets for older roles.",
     }),
     createCheck({
       id: "bullet_readability",
@@ -407,6 +483,17 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       recommendation: "Замініть дубльовані фрази на унікальні задачі та результати для кожного проєкту.",
       warning: true,
     }),
+    booleanCheck({
+      id: "typos_and_punctuation",
+      category: "content",
+      label: "Уважність до деталей (описки та пунктуація)",
+      passed: typoOrPunctuationIssueCount === 0,
+      passMessage: "Описок, подвійної пунктуації та проблем із крапками не виявлено.",
+      failMessage: `Виявлено ${typoOrPunctuationIssueCount} тип(ів) описок або проблем із пунктуацією — критично для QA-ролей.`,
+      recommendation:
+        "Виправте подвійну пунктуацію (,,), регістр (iOS замість IOS), описки в назвах та уніфікуйте крапки в кінці булітів.",
+      warning: true,
+    }),
     createCheck({
       id: "action_verbs",
       category: "impact",
@@ -439,10 +526,14 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       id: "specific_evidence",
       category: "impact",
       label: "Specific evidence",
-      passed: signals.evidencedSkillCount >= 2,
-      passMessage: "Skills are supported by evidence in experience content.",
-      failMessage: "Few skills are demonstrated inside work experience.",
-      recommendation: "Connect important tools and skills to actions in experience bullets.",
+      passed: signals.evidencedSkillCount >= 4 && unverifiedCoreSkillsCount <= 1,
+      passMessage: "Core tools and skills are backed by concrete experience bullets.",
+      failMessage:
+        unverifiedCoreSkillsCount > 1
+          ? `${unverifiedCoreSkillsCount} claimed technical tool(s) (${unverifiedCoreSkills.slice(0, 4).join(", ")}) are not evidenced in Work Experience.`
+          : "Few skills are demonstrated inside work experience.",
+      recommendation:
+        "Back every key tool listed in Summary/Skills with at least one concrete bullet in Work Experience, or remove unverified tools.",
       warning: true,
     }),
     booleanCheck({
@@ -458,11 +549,16 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
     booleanCheck({
       id: "target_title",
       category: "optimization",
-      label: "Target job title",
-      passed: signals.targetTitleFound,
-      passMessage: "A clear target or current job title is present.",
-      failMessage: "A clear target job title was not detected.",
-      recommendation: "Add a truthful role title near the candidate name.",
+      label: "Target job title & positioning",
+      passed: signals.targetTitleFound && !titlePositioningConflict,
+      passMessage: "A clear, consistent target job title is present.",
+      failMessage: !signals.targetTitleFound
+        ? "A clear target job title was not detected."
+        : "Job title ('Manual QA') conflicts with automation and Tech Lead experience in the resume.",
+      recommendation: !signals.targetTitleFound
+        ? "Add a truthful role title near the candidate name."
+        : "Align the headline with your actual profile (e.g. `Senior QA Engineer (Manual & AI-Assisted Automation)`).",
+      warning: signals.targetTitleFound && titlePositioningConflict,
     }),
     createCheck({
       id: "keyword_breadth",
@@ -475,14 +571,36 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
           ? undefined
           : "Add missing skills only when they accurately reflect your experience.",
     }),
-    booleanCheck({
+    createCheck({
       id: "skills_in_context",
       category: "optimization",
       label: "Keywords in context",
-      passed: signals.evidencedSkillCount >= 3,
-      passMessage: "Important skills also appear in experience context.",
-      failMessage: "Most keywords appear only in the skills list.",
-      recommendation: "Reference key tools and methods naturally in relevant experience bullets.",
+      status:
+        unverifiedCoreSkillsCount >= 3
+          ? "fail"
+          : signals.evidencedSkillCount >= 4 && unverifiedCoreSkillsCount <= 1
+            ? "pass"
+            : "warning",
+      message:
+        unverifiedCoreSkillsCount > 1
+          ? `${unverifiedCoreSkillsCount} core tool(s) appear in Skills/Summary without experience evidence (${unverifiedCoreSkills.slice(0, 4).join(", ")}).`
+          : signals.evidencedSkillCount >= 4
+            ? "Important skills also appear in experience context."
+            : "Most keywords appear only in the skills list.",
+      recommendation:
+        unverifiedCoreSkillsCount <= 1 && signals.evidencedSkillCount >= 4
+          ? undefined
+          : "Reference every key automation/API/CI tool naturally in experience bullets or trim unverified items from Skills.",
+    }),
+    booleanCheck({
+      id: "focused_skills_list",
+      category: "optimization",
+      label: "Focused skills list",
+      passed: totalSkillsListed === 0 || totalSkillsListed <= 45,
+      passMessage: "Skills section is focused and scannable.",
+      failMessage: `Skills section lists ${totalSkillsListed} items, which dilutes keyword signal and reads like keyword stuffing.`,
+      recommendation:
+        "Trim redundant trackers and generic soft skills down to 25-40 high-signal hard skills.",
       warning: true,
     }),
     booleanCheck({
@@ -535,12 +653,28 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
   };
 }
 
-export function calculateAnalysisScore(analysis: AtsAnalysis) {
-  const weightedScore =
-    analysis.categories.reduce(
-      (total, category) => total + category.score * (category.weight / 100),
-      0
-    );
+const CRITICAL_CAP_CHECK_IDS = new Set([
+  "concurrent_roles_risk",
+  "complete_chronology",
+  "skills_in_context",
+]);
 
-  return clamp(weightedScore);
+export function calculateAnalysisScore(analysis: AtsAnalysis) {
+  const weightedScore = analysis.categories.reduce(
+    (total, category) => total + category.score * (category.weight / 100),
+    0
+  );
+
+  const failedChecks = analysis.checks.filter((check) => check.status === "fail");
+  const failPenalty = Math.min(20, failedChecks.length * 4);
+  const hasCriticalBlocker = failedChecks.some((check) =>
+    CRITICAL_CAP_CHECK_IDS.has(check.id)
+  );
+
+  let finalScore = weightedScore - failPenalty;
+  if (hasCriticalBlocker) {
+    finalScore = Math.min(finalScore, 68);
+  }
+
+  return clamp(finalScore);
 }

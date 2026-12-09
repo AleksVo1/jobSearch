@@ -15,6 +15,15 @@ import {
   QA_KEYWORDS,
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
+import {
+  analyzeRoleChronology,
+  countHyphenatedLineBreaks,
+  detectEmploymentTypeInTitles,
+  detectTypoAndPunctuationIssues,
+  findUnverifiedCoreSkills,
+  hasTitlePositioningConflict,
+  isProfessionalEmail,
+} from "@/features/ats/audit-heuristics";
 import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { atsChecks, resumes } from "@/lib/db/schema";
@@ -28,7 +37,7 @@ import {
   getResumeById,
 } from "@/server/services/resume-service";
 
-const ATS_CHECK_VERSION = "v11";
+const ATS_CHECK_VERSION = "v12";
 
 const MAJOR_SECTION_LINE_EXPRESSION =
   /^(summary|profile|about|skills|tech stack|tools|work experience|professional experience|experience|employment|education|projects|certifications|languages|contact)\s*:?\s*$/i;
@@ -416,6 +425,35 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     bulletInspection: buildBulletInspection(bulletLines),
   };
 
+  const detectedEmail = parsedDataPreview.profile?.email ?? null;
+  const emailProfessional = isProfessionalEmail(detectedEmail);
+  const hyphenatedBreakCount = countHyphenatedLineBreaks(extractedText);
+  const timelineRoles = (parsedDataPreview.profile?.timeline ?? []).map((item) => {
+    const parts = item.period.split(/\s*(?:-|–|—|to)\s*/i);
+    return {
+      startDate: parts[0]?.trim() ?? "",
+      endDate: parts[1]?.trim() ?? "",
+      isCurrent: /present|current/i.test(parts[1] ?? ""),
+      title: item.title ?? undefined,
+      company: item.company ?? undefined,
+    };
+  });
+  const chronologyAudit = analyzeRoleChronology(timelineRoles);
+  const employmentTypeInTitleCount = detectEmploymentTypeInTitles(experienceLines);
+  const typoAudit = detectTypoAndPunctuationIssues(text, bulletLines);
+  const skillsSectionEnd = lines.findIndex(
+    (line, idx) => idx > 0 && EXPERIENCE_HEADING_EXPRESSION.test(line)
+  );
+  const claimedSkillsText = lines
+    .slice(0, skillsSectionEnd > 0 ? skillsSectionEnd : Math.min(lines.length, 30))
+    .join(" ");
+  const unverifiedCoreSkills = findUnverifiedCoreSkills(
+    claimedSkillsText,
+    experienceText
+  );
+  const headlineLine = lines.slice(0, 4).join(" ");
+  const titlePositioningConflict = hasTitlePositioningConflict(headlineLine, text);
+
   const analysis = buildAtsAnalysis({
     source: "uploaded",
     fileFormatSupported: ["pdf", "docx", "txt"].includes(resume.fileType),
@@ -458,6 +496,17 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     evidencedSkillCount,
     firstPersonCount,
     buzzwordCount,
+    emailProfessional,
+    hyphenatedBreakCount,
+    usesDotNumericDates: chronologyAudit.usesDotNumericDates,
+    chronologyOrdered: chronologyAudit.isReverseChronological,
+    concurrentActiveRolesCount: chronologyAudit.concurrentActiveCount,
+    maxConcurrentRolesCount: chronologyAudit.maxConcurrentCount,
+    employmentTypeInTitleCount,
+    typoOrPunctuationIssueCount: typoAudit.count,
+    unverifiedCoreSkillsCount: unverifiedCoreSkills.length,
+    unverifiedCoreSkills,
+    titlePositioningConflict,
   });
   parsedDataPreview.analysis = analysis;
 
@@ -608,6 +657,127 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
           howToFix:
             "Спробуйте експортувати резюме ще раз у текстовий PDF або DOCX без складної візуальної верстки.",
           example: "Використайте стандартний одноколонковий шаблон без іконок і декоративних колонок.",
+        }
+      )
+    );
+  }
+
+  if (
+    chronologyAudit.concurrentActiveCount >= 2 ||
+    chronologyAudit.maxConcurrentCount >= 3
+  ) {
+    issuesWithFixes.push(
+      createIssue(
+        {
+          code: "concurrent_roles_overlap",
+          severity:
+            chronologyAudit.concurrentActiveCount >= 3 ||
+            chronologyAudit.maxConcurrentCount >= 4
+              ? "critical"
+              : "high",
+          title: "Кілька паралельних робіт одночасно (ризик overemployment)",
+          description: `Виявлено ${chronologyAudit.concurrentActiveCount} активні поточні ролі та до ${chronologyAudit.maxConcurrentCount} одночасних перетинів.`,
+          impact: "Рекрутери часто відсіюють резюме з кількома активними фултайм/контракт ролями через ризик конфлікту інтересів.",
+        },
+        {
+          title: "Розділіть основну роботу та фріланс",
+          howToFix: "Залиште в Work Experience одну активну роль Present, а фріланс і crowdtesting винесіть в окремий блок.",
+          example: null,
+        }
+      )
+    );
+  }
+
+  if (!chronologyAudit.isReverseChronological) {
+    issuesWithFixes.push(
+      createIssue(
+        {
+          code: "chronology_out_of_order",
+          severity: "high",
+          title: "Порушено зворотний хронологічний порядок ролей",
+          description: "Деякі позиції у Work Experience розташовані не за спаданням дати завершення.",
+          impact: "Погіршує читання кар'єрного шляху в ATS і на скринінгу.",
+        },
+        {
+          title: "Відсортуйте ролі від новіших до старіших",
+          howToFix: "Розташуйте досвід у суворому зворотному хронологічному порядку.",
+          example: null,
+        }
+      )
+    );
+  }
+
+  if (!emailProfessional) {
+    issuesWithFixes.push(
+      createIssue(
+        {
+          code: "unprofessional_email",
+          severity: "high",
+          title: "Непрофесійна email-адреса",
+          description: "Email містить неформальний фрагмент, що може знизити довіру або потрапити під спам-фільтри.",
+          impact: "Негативне перше враження на етапі скринінгу.",
+        },
+        {
+          title: "Замініть email на нейтральний",
+          howToFix: "Використайте формат firstname.lastname@gmail.com.",
+          example: "oleksandr.volkhin@gmail.com",
+        }
+      )
+    );
+  }
+
+  if (unverifiedCoreSkills.length >= 2) {
+    issuesWithFixes.push(
+      createIssue(
+        {
+          code: "unverified_core_skills",
+          severity: "high",
+          title: "Ключові інструменти в Skills не підтверджені в досвіді",
+          description: `Інструменти (${unverifiedCoreSkills.slice(0, 5).join(", ")}) вказані в Summary/Skills, але відсутні в Work Experience.`,
+          impact: "Сприймається ATS і техрекрутерами як keyword stuffing без реального підтвердження.",
+        },
+        {
+          title: "Додайте контекст у досвід або приберіть непідтверджені інструменти",
+          howToFix: "Опишіть реальне використання цих технологій у булітах або видаліть їх із Skills.",
+          example: null,
+        }
+      )
+    );
+  }
+
+  if (hyphenatedBreakCount > 0) {
+    issuesWithFixes.push(
+      createIssue(
+        {
+          code: "hyphenated_word_breaks",
+          severity: "medium",
+          title: "Жорсткі переноси слів із дефісами в PDF",
+          description: `Знайдено ${hyphenatedBreakCount} перенос(ів) слів через дефіс, що розривають ключові слова при парсингу.`,
+          impact: "ATS може не проіндексувати розірвані слова.",
+        },
+        {
+          title: "Вимкніть автоматичні переноси при експорті PDF",
+          howToFix: "Експортуйте PDF без hyphenation (у Resume Builder це вже виправлено).",
+          example: null,
+        }
+      )
+    );
+  }
+
+  if (typoAudit.count > 0) {
+    issuesWithFixes.push(
+      createIssue(
+        {
+          code: "typos_and_punctuation",
+          severity: "high",
+          title: "Описки або непослідовна пунктуація",
+          description: typoAudit.samples.join("; ") + ".",
+          impact: "Для QA-резюме описки знижують довіру до уважності кандидата.",
+        },
+        {
+          title: "Виправте описки та пунктуацію",
+          howToFix: "Приберіть подвійні коми, виправте регістр iOS та уніфікуйте крапки в кінці булітів.",
+          example: null,
         }
       )
     );

@@ -18,6 +18,14 @@ import {
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
 import {
+  analyzeRoleChronology,
+  detectEmploymentTypeInTitles,
+  detectTypoAndPunctuationIssues,
+  findUnverifiedCoreSkills,
+  hasTitlePositioningConflict,
+  isProfessionalEmail,
+} from "@/features/ats/audit-heuristics";
+import {
   buildAtsAnalysis,
   calculateAnalysisScore,
 } from "@/server/services/ats-analysis-engine";
@@ -167,6 +175,40 @@ export function runAtsCheckForResumeBuilder(input: {
 
       return /^\d{4}$/.test(date) ? "year" : "other";
     });
+  const emailProfessional = isProfessionalEmail(data.personalInfo.email);
+  const chronologyAudit = analyzeRoleChronology(
+    data.workExperience.map((item) => ({
+      startDate: item.startDate,
+      endDate: item.endDate,
+      isCurrent: item.isCurrent,
+      title: item.position,
+      company: item.company,
+    }))
+  );
+  const employmentTypeInTitleCount = detectEmploymentTypeInTitles(
+    data.workExperience.map((item) => item.position)
+  );
+  const typoAudit = detectTypoAndPunctuationIssues(text, bullets);
+  const claimedSkillsText = [
+    data.summary,
+    ...Object.values(data.skills).flat(),
+  ].join(" ");
+  const experienceEvidenceText = data.workExperience
+    .flatMap((item) => [item.position, ...item.bullets, ...item.technologies])
+    .join(" ");
+  const unverifiedCoreSkills = findUnverifiedCoreSkills(
+    claimedSkillsText,
+    experienceEvidenceText
+  );
+  const titlePositioningConflict = hasTitlePositioningConflict(
+    data.personalInfo.jobTitle,
+    text
+  );
+  const totalSkillsListed = Object.values(data.skills).reduce(
+    (sum, list) => sum + list.length,
+    0
+  );
+
   const analysis = buildAtsAnalysis({
     source: "builder",
     fileFormatSupported: true,
@@ -204,6 +246,18 @@ export function runAtsCheckForResumeBuilder(input: {
     evidencedSkillCount: skillsInExperience,
     firstPersonCount,
     buzzwordCount,
+    emailProfessional,
+    hyphenatedBreakCount: 0,
+    usesDotNumericDates: chronologyAudit.usesDotNumericDates,
+    chronologyOrdered: chronologyAudit.isReverseChronological,
+    concurrentActiveRolesCount: chronologyAudit.concurrentActiveCount,
+    maxConcurrentRolesCount: chronologyAudit.maxConcurrentCount,
+    employmentTypeInTitleCount,
+    typoOrPunctuationIssueCount: typoAudit.count,
+    unverifiedCoreSkillsCount: unverifiedCoreSkills.length,
+    unverifiedCoreSkills,
+    titlePositioningConflict,
+    totalSkillsListed,
   });
 
   const issuesWithFixes = [
@@ -438,6 +492,148 @@ export function runAtsCheckForResumeBuilder(input: {
           example: "2020 - 2024",
         }
       ),
+    (chronologyAudit.concurrentActiveCount >= 2 ||
+      chronologyAudit.maxConcurrentCount >= 3) &&
+      createIssue(
+        {
+          code: "concurrent_roles_overlap",
+          severity:
+            chronologyAudit.concurrentActiveCount >= 3 ||
+            chronologyAudit.maxConcurrentCount >= 4
+              ? "critical"
+              : "high",
+          title: "Перетин паралельних робіт (ризик overemployment)",
+          description: `Знайдено ${chronologyAudit.concurrentActiveCount} активні поточні ролі та до ${chronologyAudit.maxConcurrentCount} одночасних перетинів у досвіді.`,
+          impact:
+            "Для рекрутерів кілька активних Full-time/Contract робіт одночасно — головний стоп-фактор через ризик конфлікту інтересів і недоступності.",
+        },
+        {
+          title: "Розділіть основну роботу та фріланс/консалтинг",
+          howToFix:
+            "Залиште в Work Experience одну актуальну роль Present, а фріланс або разові проєкти винесіть в окрему секцію або закрийте завершені контракти датами.",
+          example: "Work Experience: Jun 2026 – Present | Freelance: окрема секція",
+        }
+      ),
+    !chronologyAudit.isReverseChronological &&
+      createIssue(
+        {
+          code: "chronology_out_of_order",
+          severity: "high",
+          title: "Порушено зворотний хронологічний порядок",
+          description: "Одна або кілька ролей у Work Experience стоять не в порядку від новіших до старіших.",
+          impact: "ATS і рекрутери очікують сувору зворотну хронологію за датою завершення ролі.",
+        },
+        {
+          title: "Відсортуйте ролі від найновішої до найстарішої",
+          howToFix: "Розташуйте досвід за спаданням дати завершення (Present — зверху).",
+          example: "Jun 2026 – Present → Sep 2024 – Jul 2026 → Sep 2024 – Dec 2025",
+        }
+      ),
+    !emailProfessional &&
+      createIssue(
+        {
+          code: "unprofessional_email",
+          severity: "high",
+          title: "Неформальна email-адреса",
+          description: "Поточний email містить неформальний фрагмент, що може викликати недовіру або спрацювати на спам-фільтрах.",
+          impact: "Перше враження рекрутера погіршується ще до читання досвіду.",
+        },
+        {
+          title: "Використайте нейтральний професійний email",
+          howToFix: "Замініть адресу на формат firstname.lastname@gmail.com.",
+          example: "oleksandr.volkhin@gmail.com",
+        }
+      ),
+    titlePositioningConflict &&
+      createIssue(
+        {
+          code: "title_positioning_conflict",
+          severity: "high",
+          title: "Конфлікт заголовка посади та реального профілю",
+          description: "У заголовку вказано Manual QA, хоча досвід містить автоматизацію та роль QA Tech Lead.",
+          impact: "ATS-фільтри на автоматизацію або Senior Full-Stack QA можуть відсіяти резюме.",
+        },
+        {
+          title: "Узгодьте заголовок із цільовою роллю",
+          howToFix: "Оновіть тайтл так, щоб він відображав і мануальний, і automation/AI досвід.",
+          example: "Senior QA Engineer (Manual & AI-Assisted Automation)",
+        }
+      ),
+    unverifiedCoreSkills.length >= 2 &&
+      createIssue(
+        {
+          code: "unverified_core_skills",
+          severity: "high",
+          title: "Інструменти в Skills не підтверджені в досвіді",
+          description: `Заявлені в Summary/Skills інструменти (${unverifiedCoreSkills.slice(0, 5).join(", ")}) жодного разу не згадуються у Work Experience.`,
+          impact: "ATS і техрекрутери сприймають непідтверджені технології як keyword stuffing.",
+        },
+        {
+          title: "Підтвердіть інструменти в досвіді або приберіть зайві",
+          howToFix: "Додайте конкретні буліти з використанням цих інструментів у досвіді чи проєктах, або видаліть їх із Skills.",
+          example: null,
+        }
+      ),
+    chronologyAudit.usesDotNumericDates &&
+      createIssue(
+        {
+          code: "dot_numeric_dates",
+          severity: "medium",
+          title: "Формат дат MM.YYYY погіршує парсинг ATS",
+          description: "Використання дат із крапкою (наприклад 06.2026) погано розпізнається західними ATS-парсерами.",
+          impact: "ATS може некоректно порахувати тривалість комерційного стажу.",
+        },
+        {
+          title: "Перейдіть на формат Mon YYYY – Mon YYYY",
+          howToFix: "Замініть числові дати з крапкою на стандартний текстовий місяць і рік.",
+          example: "Jun 2026 – Present",
+        }
+      ),
+    employmentTypeInTitleCount > 0 &&
+      createIssue(
+        {
+          code: "employment_type_in_title",
+          severity: "medium",
+          title: "Тип зайнятості (/ Full time, / Part time) у назві посади",
+          description: "Символ «/» та тип зайнятості всередині поля Position заважають ATS нормалізувати назву ролі.",
+          impact: "Знижується точність співставлення тайтлу з вакансіями.",
+        },
+        {
+          title: "Очистьте назви посад",
+          howToFix: "Пишіть чистий тайтл (Senior QA Engineer) без `/ Full time` чи `/ Part time`.",
+          example: "Senior QA Engineer",
+        }
+      ),
+    typoAudit.count > 0 &&
+      createIssue(
+        {
+          code: "typos_and_punctuation",
+          severity: "high",
+          title: "Описки або непослідовна пунктуація",
+          description: typoAudit.samples.join("; ") + ".",
+          impact: "Для QA-інженера будь-які описки прямо суперечать уважності до деталей.",
+        },
+        {
+          title: "Виправте описки та пунктуацію",
+          howToFix: "Приберіть подвійні коми, виправте регістр iOS та уніфікуйте крапки в кінці булітів.",
+          example: null,
+        }
+      ),
+    totalSkillsListed > 45 &&
+      createIssue(
+        {
+          code: "bloated_skills_list",
+          severity: "medium",
+          title: "Перевантажена секція Skills",
+          description: `У секції Skills вказано ${totalSkillsListed} пунктів — це розмиває фокус резюме.`,
+          impact: "Рекрутеру важко швидко виділити ваш ключовий стек.",
+        },
+        {
+          title: "Скоротіть Skills до 25–40 ключових хард-скілів",
+          howToFix: "Приберіть загальні софт-скіли та зайві таск-трекери, залиште релевантні інструменти.",
+          example: null,
+        }
+      ),
     keywordHits.length < 5 &&
       createIssue(
         {
@@ -520,7 +716,7 @@ export function runAtsCheckForResumeBuilder(input: {
       .createHash("sha256")
       .update(
         JSON.stringify({
-          atsCheckVersion: "builder_v7",
+          atsCheckVersion: "builder_v8",
           documentId: input.documentId,
           templateId: input.templateId ?? "ats-classic",
           data,
