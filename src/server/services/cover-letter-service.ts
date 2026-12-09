@@ -19,7 +19,7 @@ import {
 } from "@/server/services/resume-service";
 import { getVacancyById } from "@/server/services/vacancy-query-service";
 
-const COVER_LETTER_PROMPT_VERSION = "cover_letter_v12_job_description_first";
+const COVER_LETTER_PROMPT_VERSION = "cover_letter_v13_job_description_no_trackers";
 
 function buildCoverLetterInputHash(input: {
   vacancy: typeof vacancies.$inferSelect;
