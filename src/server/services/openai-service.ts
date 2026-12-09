@@ -8,6 +8,7 @@ import {
   getAiEnv,
 } from "@/env";
 import { withPromptPolicy } from "@/features/ai/prompt-policy";
+import { vacancyDescriptionToText } from "@/lib/vacancy-description";
 import {
   createBoundedTtlCache,
   hashAiCacheKey,
@@ -367,6 +368,8 @@ export async function generateCoverLetter(input: {
           role: "user",
           content: JSON.stringify({
             ...sources,
+          job: `=== JOB ===\n${vacancyDescriptionToText(input.vacancyDescription)}`,
+          profile: `=== MY PROFILE ===\n${input.resumeText}`,
             vacancyTitle: input.vacancyTitle,
             companyName: input.companyName,
             variationHint: input.variationHint,
