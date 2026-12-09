@@ -82,12 +82,10 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
-        title="Relevant vacancies"
-        description="Filter vacancies from connected sources by QA direction, experience, work format, and publication source."
-        meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> relevant</span><span className="text-border">•</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{appliedIds.length}</strong> applications tracked</span></>}
+        title="Релевантні вакансії"
+        description="Переглядайте нові вакансії, порівнюйте їх із резюме та зберігайте цікаві можливості."
+        meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> релевантних</span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> приховано</span></>}
       />
-
-      <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div id="vacancy-list" className="grid scroll-mt-24 gap-3">
@@ -138,22 +136,23 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           ) : null}
         </div>
 
-        <div className="grid gap-4 self-start xl:sticky xl:top-24">
+        <aside className="grid content-start gap-4 self-start xl:sticky xl:top-24">
+          <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} />
           <Card size="sm">
-            <CardHeader><CardTitle>Vacancy sources</CardTitle><CardDescription>Sources represented in the current feed.</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardTitle>Джерела</CardTitle><CardDescription>Кількість вакансій у базі.</CardDescription></CardHeader>
             <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
 
           <Card size="sm">
-            <CardHeader><CardTitle>QA direction</CardTitle><CardDescription>Directions represented in the current feed.</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardTitle>Напрям QA</CardTitle><CardDescription>Розподіл за напрямами тестування.</CardDescription></CardHeader>
             <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
 
           <Card size="sm">
-            <CardHeader><CardTitle>Work Format</CardTitle><CardDescription>Remote, hybrid, and on-site opportunities.</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardTitle>Формат роботи</CardTitle><CardDescription>Віддалено, офіс або гібрид.</CardDescription></CardHeader>
             <CardContent className="divide-y divide-border">{facets.workFormats.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
           </Card>
-        </div>
+        </aside>
       </section>
     </div>
   );

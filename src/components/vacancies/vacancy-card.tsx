@@ -12,7 +12,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApplicationButtonState } from "@/components/applications/application-action-button";
 import { formatVacancySource } from "@/features/vacancies/types";
 import { cn } from "@/lib/utils";
@@ -57,6 +57,39 @@ function getMatchQuality(score: number) {
 
 function isNewVacancy(vacancy: VacancyRecord) {
   return Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
+}
+
+function formatSalary(vacancy: VacancyRecord) {
+  const payload = vacancy.sourcePayload && typeof vacancy.sourcePayload === "object"
+    ? vacancy.sourcePayload as Record<string, unknown>
+    : {};
+  const rawSalary = typeof payload.salary === "string" ? payload.salary.trim() : "";
+  const toAmount = (value: unknown) => {
+    if (typeof value !== "string" && typeof value !== "number") return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  };
+  let min = toAmount(vacancy.salaryMin);
+  let max = toAmount(vacancy.salaryMax);
+  let currency = vacancy.salaryCurrency?.toUpperCase() ?? (vacancy.source === "robota" ? "UAH" : "");
+
+  if (!min) min = toAmount(payload.salaryFrom) ?? toAmount(payload.salary);
+  if (!max) max = toAmount(payload.salaryTo) ?? toAmount(payload.salary);
+
+  if ((!min && !max) && rawSalary) {
+    const amounts = rawSalary.match(/\d[\d\s,.]*/g)?.map((value) => Number(value.replace(/[\s,]/g, ""))).filter((value) => Number.isFinite(value) && value > 0) ?? [];
+    min = amounts[0] ?? null;
+    max = amounts[1] ?? min;
+    currency = /\bUSD\b|\$/i.test(rawSalary) ? "USD" : /\bEUR\b|€/i.test(rawSalary) ? "EUR" : /\bUAH\b|грн|₴/i.test(rawSalary) ? "UAH" : /\bGBP\b|£/i.test(rawSalary) ? "GBP" : currency;
+  }
+
+  if (!min && !max) return rawSalary || "Зарплату не вказано";
+  const formatAmount = (amount: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
+  const symbol = currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "UAH" ? "₴" : currency === "GBP" ? "£" : "";
+  const lower = min ?? max!;
+  const upper = max ?? min!;
+  const range = lower !== upper ? `${formatAmount(lower)}–${formatAmount(upper)}` : formatAmount(lower);
+  return symbol ? `${symbol}${range}` : `${range}${currency ? ` ${currency}` : ""}`;
 }
 
 export function VacancyCard({
@@ -132,73 +165,52 @@ function VacancyCardBase({
   const matchQuality = hasResumeMatch ? getMatchQuality(score) : null;
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = isNewVacancy(vacancy);
-  const salaryText = vacancy.salaryCurrency && vacancy.salaryMin
-    ? `${vacancy.salaryMin}-${vacancy.salaryMax ?? vacancy.salaryMin} ${vacancy.salaryCurrency}`
-    : "Salary not specified";
+  const salaryText = formatSalary(vacancy);
   const descriptionPreview = vacancy.description
     ? vacancy.description.replace(/\s+/g, " ").trim().slice(0, 150)
     : "No description provided yet.";
 
   return (
-    <Card className="overflow-hidden border border-slate-200 bg-white shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md">
-      <CardHeader className="gap-3 pb-2">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap gap-1.5">
-              <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatVacancySource(vacancy.source)}</Badge>
-              {isNew ? <Badge className="rounded-full bg-emerald-600 text-white hover:bg-emerald-600">New</Badge> : null}
-              {application ? (
-                <Badge className="rounded-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-                  {`Applied · ${format(new Date(application.applicationDate), "dd MMM yyyy")}`}
-                </Badge>
-              ) : null}
-              {relatedStatus?.applied ? <Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Можливий дублікат: вже відгукнулися</Badge> : null}
-              {relatedStatus?.hidden ? <Badge className="rounded-full bg-amber-100 text-amber-900 hover:bg-amber-100">Можливий дублікат: приховано</Badge> : null}
-              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.qaType)}</Badge>
-              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
-              <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.workFormat)}</Badge>
-            </div>
-            <CardTitle className="text-lg leading-tight text-slate-950">
-              <Link href={`/vacancies/${vacancy.id}`} className="hover:underline">{vacancy.title}</Link>
-            </CardTitle>
-            <div className="grid gap-x-4 gap-y-1 text-sm text-slate-600 sm:grid-cols-2 xl:grid-cols-3">
-              <div className="inline-flex items-center gap-2"><Building2Icon className="size-4 text-slate-500" /><span>{vacancy.companyName}</span></div>
-              <div className="inline-flex items-center gap-2"><MapPinIcon className="size-4 text-slate-500" /><span>{vacancy.locationNormalized ?? "Location not specified"}</span></div>
-              <div className="inline-flex items-center gap-2"><Clock3Icon className="size-4 text-slate-500" /><span>{publishedAt ? format(publishedAt, "dd MMM yyyy") : "Date not specified"}</span></div>
-            </div>
-          </div>
-
-          {matchQuality ? (
-            <div className={cn("inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold", matchQuality.className)}>
-              <span>{matchQuality.label}</span>
-              <span>{score}%</span>
-            </div>
-          ) : null}
+    <Card className="overflow-hidden border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+      <CardHeader className="gap-2 px-4 pb-2 pt-4 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <CardTitle className="min-w-0 flex-1 text-base leading-snug text-slate-950 sm:text-lg"><Link href={`/vacancies/${vacancy.id}`} className="hover:underline">{vacancy.title}</Link></CardTitle>
+          {hasResumeMatch && <div className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", matchQuality?.className)}>{matchQuality?.label} · {score}%</div>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatVacancySource(vacancy.source)}</Badge>
+          {isNew && <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Нова</Badge>}
+          {application && <Badge className="rounded-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">Відгук · {format(new Date(application.applicationDate), "dd MMM yyyy")}</Badge>}
+          {relatedStatus?.applied && <Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Можливий дублікат: відгук</Badge>}
+          {relatedStatus?.hidden && <Badge className="rounded-full bg-amber-100 text-amber-900 hover:bg-amber-100">Дублікат приховано</Badge>}
+          <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.qaType)}</Badge>
+          <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
+          <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.workFormat)}</Badge>
         </div>
       </CardHeader>
-
-      <CardContent className="space-y-3 pt-0">
-        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-          <div className="text-sm font-medium text-slate-800">{salaryText}</div>
-          <p className="mt-2 text-sm leading-5 text-slate-600">
-            {descriptionPreview}
-            {vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 150 ? "..." : ""}
-          </p>
-        </div>
-      </CardContent>
-
-      <CardFooter className="justify-end pt-0">
-        <div className="flex flex-wrap items-center justify-end gap-2">
+      <CardContent className="px-4 pb-4 pt-0 sm:px-5">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+              <span className="inline-flex items-center gap-1.5"><Building2Icon className="size-3.5" />{vacancy.companyName}</span><span>·</span>
+              <span className="inline-flex items-center gap-1.5"><MapPinIcon className="size-3.5" />{vacancy.locationNormalized ?? "Локацію не вказано"}</span><span>·</span>
+              <span className="inline-flex items-center gap-1.5"><Clock3Icon className="size-3.5" />{publishedAt ? format(publishedAt, "dd MMM") : "Дату не вказано"}</span>
+            </div>
+            <p className="text-sm leading-5 text-slate-700">{descriptionPreview}{vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 150 ? "…" : ""}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
+            <span className="mr-auto whitespace-nowrap text-sm font-semibold text-slate-900 md:mr-2">{salaryText}</span>
           {actions}
-          <Link href={`/vacancies/${vacancy.id}`} aria-label="Open vacancy details" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            View Details
+          <Link href={`/vacancies/${vacancy.id}`} aria-label="Деталі вакансії" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Деталі
           </Link>
-          <a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" aria-label="Open vacancy" className={buttonVariants({ size: "sm" })}>
-            Open Vacancy
+          <a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" aria-label="Відкрити вакансію" className={buttonVariants({ size: "sm" })}>
+            Відкрити
             <ArrowUpRightIcon data-icon="inline-end" />
           </a>
+          </div>
         </div>
-      </CardFooter>
+      </CardContent>
     </Card>
   );
 }

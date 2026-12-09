@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/providers/language-provider";
@@ -23,6 +24,7 @@ export function VacancyVisibilityButton({
   onFailure?: (message: string) => void;
 }) {
   const { language } = useLanguage();
+  const router = useRouter();
   const [hidden, setHidden] = useState(initiallyHidden);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function VacancyVisibilityButton({
       });
       const payload = await response.json().catch(() => null) as { error?: string } | null;
       if (!response.ok) throw new Error(language === "uk" ? "Не вдалося оновити стан вакансії." : payload?.error || "Could not update vacancy visibility.");
+      router.refresh();
     } catch (cause) {
       setHidden(hidden);
       const message = language === "uk" ? "Не вдалося оновити стан вакансії. Спробуйте ще раз." : cause instanceof Error ? cause.message : "Could not update vacancy visibility.";
