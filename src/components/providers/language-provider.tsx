@@ -108,6 +108,7 @@ const pageTranslations: Record<string, string> = {
   "Sync Djinni": "Синхронізувати Djinni",
   "Sync robota.ua": "Синхронізувати robota.ua",
   "Create an ATS-friendly resume, preview it instantly, and export the version you need for job applications.": "Створюйте резюме, зручне для ATS, одразу переглядайте результат і завантажуйте потрібну версію для відгуку.",
+  "Build, preview, and export an ATS-ready resume.": "Створюйте, переглядайте та завантажуйте ATS-сумісне резюме.",
   "DRAFT LOADED": "ЧЕРНЕТКУ ЗАВАНТАЖЕНО",
   "Choose the columns or calculated values returned by a query.": "Вибирайте стовпці або обчислені значення, які повертає запит.",
   "Filter individual rows before grouping or aggregation.": "Фільтруйте окремі рядки перед групуванням або агрегацією.",

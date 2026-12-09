@@ -55,38 +55,38 @@ export function ResumeBuilderTopBar({
 
   return (
     <Card className="bg-white">
-      <CardContent className="flex flex-col gap-5 py-4">
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+      <CardContent className="flex flex-col gap-3 py-3">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-              <FileTextIcon className="size-5 text-amber-700" />
+            <div className="flex items-center gap-2 text-base font-semibold text-slate-900">
+              <FileTextIcon className="size-4 text-amber-700" />
               <span className="truncate">{displayTitle}</span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {t("Create an ATS-friendly resume, preview it instantly, and export the version you need for job applications.")}
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
+              {t("Build, preview, and export an ATS-ready resume.")}
             </p>
-            <p className="mt-2 text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+            <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">
               {t(saveLabel)}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2 xl:justify-end">
-            <Button variant="outline" type="button" onClick={onSave} disabled={isSaving}>
+          <div className="flex flex-wrap gap-1.5 xl:justify-end">
+            <Button size="sm" variant="outline" type="button" onClick={onSave} disabled={isSaving}>
               <SaveIcon data-icon="inline-start" />
               {isSaving ? t("Saving...") : t("Save Draft")}
             </Button>
-            <Button variant="outline" type="button" onClick={onRunAtsCheck} disabled={isChecking}>
+            <Button size="sm" variant="outline" type="button" onClick={onRunAtsCheck} disabled={isChecking}>
               <CheckCircle2Icon data-icon="inline-start" />
               {isChecking ? t("Checking...") : t("Run ATS Check")}
             </Button>
-            <Button variant={isComparisonSource ? "secondary" : "outline"} type="button" onClick={onActivateForComparison} disabled={isActivatingForComparison || isComparisonSource}>
+            <Button size="sm" variant={isComparisonSource ? "secondary" : "outline"} type="button" onClick={onActivateForComparison} disabled={isActivatingForComparison || isComparisonSource}>
               {isActivatingForComparison ? t("Selecting...") : isComparisonSource ? t("Used for vacancy comparisons") : t("Use for vacancy comparisons")}
             </Button>
-            <Button variant="outline" type="button" onClick={onPreview}>
+            <Button size="sm" variant="outline" type="button" onClick={onPreview}>
               <EyeIcon data-icon="inline-start" />
               {t("Preview PDF")}
             </Button>
-            <Button type="button" onClick={onDownload} disabled={isExporting}>
+            <Button size="sm" type="button" onClick={onDownload} disabled={isExporting}>
               <DownloadIcon data-icon="inline-start" />
               {isExporting ? t("Preparing PDF...") : t("Download PDF")}
             </Button>
