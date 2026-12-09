@@ -15,6 +15,7 @@ import {
   ListChecksIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
+  Trash2Icon,
   UserRoundIcon,
 } from "lucide-react";
 
@@ -30,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/providers/language-provider";
 
 const textareaClassName =
-  "flex min-h-28 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex min-h-14 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function bulletHints(bullet: string) {
   const words = bullet.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0;
@@ -41,6 +42,7 @@ function bulletHints(bullet: string) {
 }
 
 function CardSection({
+  id,
   title,
   description,
   icon: Icon,
@@ -48,6 +50,7 @@ function CardSection({
   onToggle,
   children,
 }: {
+  id?: string;
   title: string;
   description: string;
   icon: ComponentType<{ className?: string }>;
@@ -56,7 +59,7 @@ function CardSection({
   children: ReactNode;
 }) {
   return (
-    <Card className="border-none bg-white/80 ring-1 ring-slate-200/80">
+    <Card id={id} className="border-none bg-white/80 ring-1 ring-slate-200/80">
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -224,6 +227,7 @@ export function ResumeBuilderEditorPanel({
       ) : null}
 
       <CardSection
+        id="resume-section-personal-info"
         title="Personal Information"
         description="Keep contact fields readable. Links appear only in the PDF header."
         icon={UserRoundIcon}
@@ -430,6 +434,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-summary"
         title="Professional Summary"
         description="Write a short overview of your QA experience, tools, domains, and strongest achievements."
         icon={ScrollTextIcon}
@@ -439,7 +444,7 @@ export function ResumeBuilderEditorPanel({
         }
       >
         <textarea
-          className={textareaClassName}
+          className={`${textareaClassName} min-h-24`}
           value={resume.summary}
           placeholder="Manual QA Engineer with experience in web testing, API testing, bug reporting, regression testing, and collaboration with development teams."
           onChange={(event) =>
@@ -452,6 +457,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-skills"
         title="Skills"
         description="Group your skills by category, such as testing types, tools, programming languages, and methodologies."
         icon={ListChecksIcon}
@@ -483,6 +489,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-work-experience"
         title="Work Experience"
         description="Describe your role, responsibilities, tools used, and measurable results."
         icon={BriefcaseBusinessIcon}
@@ -522,7 +529,7 @@ export function ResumeBuilderEditorPanel({
         {resume.workExperience.map((item) => (
           <div
             key={item.id}
-            className={`space-y-3 rounded-xl border bg-slate-50 p-4 transition ${
+          className={`space-y-3 rounded-xl border bg-slate-50 p-3 transition ${
               dragOverExperienceId === item.id
                 ? "border-amber-400 ring-2 ring-amber-200"
                 : "border-slate-200"
@@ -591,6 +598,9 @@ export function ResumeBuilderEditorPanel({
                 <Button
                   type="button"
                   variant="ghost"
+                  size="icon-sm"
+                  aria-label="Remove experience"
+                  title="Remove experience"
                   onClick={() =>
                     onChange({
                       ...resume,
@@ -599,9 +609,7 @@ export function ResumeBuilderEditorPanel({
                       ),
                     })
                   }
-                >
-                  Remove
-                </Button>
+                ><Trash2Icon className="size-4 text-rose-600" /></Button>
               </div>
             </div>
             {experienceOpen[item.id] === false ? null : (
@@ -695,7 +703,7 @@ export function ResumeBuilderEditorPanel({
                 }
               />
                 </div>
-                <ListEditor className={textareaClassName} value={item.bullets} separator={"\n"} placeholder="One bullet per line"
+                <ListEditor className={`${textareaClassName} min-h-36`} value={item.bullets} separator={"\n"} placeholder="One bullet per line"
                   onChange={(bullets) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets } : experience) })} />
                 {item.bullets.length > 0 ? (
                   <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -715,6 +723,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-education"
         title="Education"
         description="Use clean institution and year fields for ATS readability."
         icon={GraduationCapIcon}
@@ -861,6 +870,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-languages"
         title="Languages"
         description="Add plain language + level pairs."
         icon={LanguagesIcon}
@@ -940,6 +950,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-certifications"
         title="Certifications"
         description="Certificate URL is optional, but valid links are shown in Modern Two Column PDF."
         icon={ShieldCheckIcon}
@@ -1062,6 +1073,7 @@ export function ResumeBuilderEditorPanel({
       </CardSection>
 
       <CardSection
+        id="resume-section-projects"
         title="Projects"
         description="Projects are optional and shown mainly in Modern Two Column."
         icon={FolderKanbanIcon}

@@ -1,10 +1,15 @@
+"use client";
+
+import * as React from "react";
 import {
   CheckCircle2Icon,
   DownloadIcon,
   EyeIcon,
   FileTextIcon,
+  MoreHorizontalIcon,
   PanelTopCloseIcon,
   SaveIcon,
+  UploadIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -29,6 +34,9 @@ export function ResumeBuilderTopBar({
   onDownload,
   onRunAtsCheck,
   onActivateForComparison,
+  activeTab,
+  onTabChange,
+  onImport,
 }: {
   title: string;
   templateId: "ats-classic" | "modern-two-column";
@@ -46,72 +54,78 @@ export function ResumeBuilderTopBar({
   onDownload: () => void;
   onRunAtsCheck: () => void;
   onActivateForComparison: () => void;
+  activeTab: "edit" | "preview" | "ats" | "ai";
+  onTabChange: (tab: "edit" | "preview" | "ats" | "ai") => void;
+  onImport: () => void;
 }) {
   const { t } = useLanguage();
+  const [menuOpen, setMenuOpen] = React.useState(false);
   const displayTitle =
     title === "Smoke ATS Resume" || title === "New ATS Resume"
       ? t("Resume Builder")
       : title;
 
   return (
-    <Card className="bg-white">
-      <CardContent className="flex flex-col gap-3 py-3">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+    <Card className="sticky top-0 z-30 bg-white/95 shadow-sm backdrop-blur">
+      <CardContent className="flex flex-col gap-2 p-2.5 sm:p-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-base font-semibold text-slate-900">
               <FileTextIcon className="size-4 text-amber-700" />
               <span className="truncate">{displayTitle}</span>
             </div>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
-              {t("Build, preview, and export an ATS-ready resume.")}
-            </p>
-            <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">
+            <p className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500 sm:block">
               {t(saveLabel)}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 xl:justify-end">
-            <Button size="sm" variant="outline" type="button" onClick={onSave} disabled={isSaving}>
-              <SaveIcon data-icon="inline-start" />
-              {isSaving ? t("Saving...") : t("Save Draft")}
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="outline" type="button" className="hidden sm:inline-flex" onClick={onImport}>
+              <UploadIcon data-icon="inline-start" />
+              Import PDF
             </Button>
-            <Button size="sm" variant="outline" type="button" onClick={onRunAtsCheck} disabled={isChecking}>
-              <CheckCircle2Icon data-icon="inline-start" />
-              {isChecking ? t("Checking...") : t("Run ATS Check")}
-            </Button>
-            <Button size="sm" variant={isComparisonSource ? "secondary" : "outline"} type="button" onClick={onActivateForComparison} disabled={isActivatingForComparison || isComparisonSource}>
-              {isActivatingForComparison ? t("Selecting...") : isComparisonSource ? t("Used for vacancy comparisons") : t("Use for vacancy comparisons")}
-            </Button>
-            <Button size="sm" variant="outline" type="button" onClick={onPreview}>
-              <EyeIcon data-icon="inline-start" />
-              {t("Preview PDF")}
-            </Button>
-            <Button size="sm" type="button" onClick={onDownload} disabled={isExporting}>
+            <Button size="sm" type="button" onClick={onDownload} disabled={isExporting} className="h-9 px-2.5 sm:px-3">
               <DownloadIcon data-icon="inline-start" />
-              {isExporting ? t("Preparing PDF...") : t("Download PDF")}
+              <span className="hidden sm:inline">{isExporting ? t("Preparing PDF...") : t("Download PDF")}</span>
             </Button>
+            <div className="relative">
+              <Button size="icon-sm" variant="outline" type="button" aria-label="More actions" onClick={() => setMenuOpen((open) => !open)}>
+                <MoreHorizontalIcon />
+              </Button>
+              {menuOpen ? <div className="absolute right-0 top-10 z-40 grid w-60 gap-1 rounded-xl border border-border bg-white p-1.5 shadow-xl">
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 sm:hidden" onClick={() => { setMenuOpen(false); onImport(); }}><UploadIcon className="mr-2 inline size-4" />Import PDF</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onSave(); }}><SaveIcon className="mr-2 inline size-4" />{isSaving ? t("Saving...") : t("Save Draft")}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onRunAtsCheck(); }}><CheckCircle2Icon className="mr-2 inline size-4" />{isChecking ? t("Checking...") : t("Run ATS Check")}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onActivateForComparison(); }} disabled={isActivatingForComparison || isComparisonSource}>{isComparisonSource ? "Used for comparisons" : "Use for comparisons"}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onPreview(); }}><EyeIcon className="mr-2 inline size-4" />{t("Preview PDF")}</button>
+              </div> : null}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Resume builder views">
+          {(["edit", "preview", "ats", "ai"] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={`h-9 rounded-md text-xs font-medium transition sm:text-sm ${activeTab === tab ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`} onClick={() => onTabChange(tab)}>{tab === "ats" ? "ATS" : tab === "ai" ? "AI" : tab[0].toUpperCase() + tab.slice(1)}</button>)}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
               {t("Template")}
             </span>
             <Button
-              type="button"
               size="sm"
+              type="button"
               variant={templateId === "ats-classic" ? "default" : "outline"}
               onClick={() => onTemplateChange("ats-classic")}
             >
               {t("ATS Classic")}
             </Button>
-            <Badge className="bg-emerald-100 text-emerald-900 hover:bg-emerald-100">
+            <Badge className="hidden bg-emerald-100 text-emerald-900 hover:bg-emerald-100 sm:inline-flex">
               Рекомендовано для ATS · простий макет
             </Badge>
             <Button
-              type="button"
               size="sm"
+              type="button"
               variant={templateId === "modern-two-column" ? "default" : "outline"}
               onClick={() => onTemplateChange("modern-two-column")}
             >
@@ -119,13 +133,13 @@ export function ResumeBuilderTopBar({
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
               {t("Resume density")}
             </span>
             <Button
-              type="button"
               size="sm"
+              type="button"
               variant={density === "comfortable" ? "default" : "outline"}
               onClick={() => onDensityChange("comfortable")}
             >

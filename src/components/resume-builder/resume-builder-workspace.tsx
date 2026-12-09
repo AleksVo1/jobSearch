@@ -18,14 +18,7 @@ import { ResumeBuilderImportPanel } from "@/components/resume-builder/resume-bui
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
 import { ResumeBuilderTopBar } from "@/components/resume-builder/resume-builder-top-bar";
 
-const tabs = [
-  { id: "edit", label: "Edit" },
-  { id: "preview", label: "Preview" },
-  { id: "ats", label: "ATS" },
-  { id: "ai", label: "AI" },
-] as const;
-
-type WorkspaceTab = (typeof tabs)[number]["id"];
+type WorkspaceTab = "edit" | "preview" | "ats" | "ai";
 
 function mergeUniqueStrings(current: string[], incoming: string[]) {
   return Array.from(
@@ -53,6 +46,7 @@ export function ResumeBuilderWorkspace({
   isComparisonSource: boolean;
 }) {
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("edit");
+  const [isImportOpen, setIsImportOpen] = React.useState(false);
   const [selectedTemplateId, setSelectedTemplateId] =
     React.useState<"ats-classic" | "modern-two-column">(templateId);
   const [draft, setDraft] = React.useState(resume);
@@ -493,42 +487,39 @@ export function ResumeBuilderWorkspace({
         onDownload={() => void handleDownloadPdf()}
         onRunAtsCheck={() => void handleRunAtsCheck()}
         onActivateForComparison={() => void activateForComparison()}
-      />
-
-      <ResumeBuilderImportPanel
-        documentId={documentId}
-        onApplied={(data) => {
-          setDraft(data);
-          setIsDirty(true);
-          setSaveLabel("Imported data applied");
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          if (tab === "preview") openPreview();
+          else setActiveTab(tab);
         }}
+        onImport={() => setIsImportOpen(true)}
       />
 
-      <div className="sticky top-14 z-20 mx-auto flex w-fit flex-wrap justify-center gap-1.5 rounded-xl border border-border bg-card/95 p-1.5 shadow-sm backdrop-blur">
-        {tabs.map((tab) => (
-          <Button
-            key={tab.id}
-            type="button"
-            variant={activeTab === tab.id ? "default" : "outline"}
-            className={cn(
-              "min-w-24",
-              activeTab === tab.id && "ring-2 ring-slate-900/20"
-            )}
-            onClick={() => {
-              if (tab.id === "preview") {
-                openPreview();
-                return;
-              }
-
-              setActiveTab(tab.id);
+      {isImportOpen ? <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Import PDF Resume" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsImportOpen(false); }}>
+        <div className="max-h-[90vh] w-full overflow-y-auto sm:max-w-2xl">
+          <div className="mb-2 flex justify-end"><Button size="sm" variant="secondary" type="button" onClick={() => setIsImportOpen(false)}>Close</Button></div>
+          <ResumeBuilderImportPanel
+            documentId={documentId}
+            onApplied={(data) => {
+              setDraft(data);
+              setIsDirty(true);
+              setSaveLabel("Imported data applied");
+              setIsImportOpen(false);
             }}
-          >
-            {tab.label}
-          </Button>
-        ))}
+          />
+        </div>
+      </div> : null}
+
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden" aria-label="Resume sections">
+        {["Personal Info", "Summary", "Skills", "Work Experience", "Education", "Languages", "Certifications", "Projects"].map((label) => <a key={label} href={`#resume-section-${label.toLowerCase().replaceAll(" ", "-")}`} className="shrink-0 rounded-full border border-border bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">{label}</a>)}
       </div>
 
-      <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside className="sticky top-20 hidden self-start rounded-xl border border-border bg-white lg:block">
+          <div className="border-b border-border px-4 py-3 text-sm font-semibold text-slate-900">Section Navigator</div>
+          <nav className="grid gap-1 p-2">{["Personal Info", "Summary", "Skills", "Work Experience", "Education", "Languages", "Certifications", "Projects"].map((label) => <a key={label} href={`#resume-section-${label.toLowerCase().replaceAll(" ", "-")}`} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900">{label}</a>)}</nav>
+        </aside>
+        <div className="min-w-0">
         <fieldset disabled={isExporting} className={cn("mx-auto w-full max-w-4xl", activeTab !== "edit" && "hidden")}>
           <ResumeBuilderEditorPanel
             documentId={documentId}
@@ -672,6 +663,7 @@ export function ResumeBuilderWorkspace({
             }}
           />
         </section>
+        </div>
       </div>
     </div>
   );
