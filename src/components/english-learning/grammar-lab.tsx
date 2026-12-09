@@ -401,7 +401,7 @@ export function GrammarLab({
       {!practiceOnly ? <section className="grid gap-4">
         <div>
           <h3 className="text-2xl font-semibold text-slate-950">{text.catalogTitle}</h3>
-          <p className="mt-1 max-w-3xl text-slate-600">{text.catalogDescription}</p>
+          <p className="mt-1 max-w-prose text-slate-600">{text.catalogDescription}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm">
           {(["all", "A2", "B1", "B1+", "B2", "C1"] as const).map((level) => (
@@ -504,7 +504,7 @@ export function GrammarLab({
             <Badge variant="outline" className="rounded-full">{practiceLabels[practiceMode]}</Badge>
           </div>
           <h3 className="mt-3 text-2xl font-semibold text-slate-950">{topic.title[language]}</h3>
-          <p className="mt-1 max-w-3xl text-slate-600">{topic.summary[language]}</p>
+          <p className="mt-1 max-w-prose text-slate-600">{topic.summary[language]}</p>
         </div>
         <Card size="sm">
           <CardContent className="p-4">

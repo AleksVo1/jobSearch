@@ -82,7 +82,7 @@ function QuestionBank({ onOpenExam }: { onOpenExam: () => void }) {
     return <Card key={key} className="border-border shadow-sm">
       <CardHeader className="space-y-3 pb-3">
         <div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">Набір {question.exam}</Badge><Badge variant="outline">Питання {question.id}</Badge><span className="text-xs text-muted-foreground">{question.correct.length > 1 ? "Оберіть усі правильні варіанти" : "Оберіть одну відповідь"}</span></div>
-        <CardTitle className="whitespace-pre-line text-base font-semibold leading-6">{question.prompt}</CardTitle>
+        <CardTitle className="max-w-prose whitespace-pre-line text-base font-semibold leading-6">{question.prompt}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         {question.options.map((option) => {
@@ -92,12 +92,12 @@ function QuestionBank({ onOpenExam }: { onOpenExam: () => void }) {
           return <button key={option.id} type="button" aria-pressed={selectedOption} onClick={() => selectAnswer(question, option.id)} className={`flex w-full items-start gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${stateClass}`}><span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold uppercase">{option.id}</span><span className="whitespace-pre-line">{option.text}</span></button>;
         })}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2"><Button size="sm" onClick={() => setChecked((previous) => ({ ...previous, [key]: true }))} disabled={!selected.length}>Перевірити</Button>{isChecked ? <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${isCorrect ? "text-emerald-700" : "text-red-700"}`}>{isCorrect ? <CheckCircle2Icon className="size-4" /> : <XCircleIcon className="size-4" />}{isCorrect ? "Правильно" : `Правильна відповідь: ${question.correct.join(", ")}`}</span> : null}</div>
-        {isChecked ? <div className="rounded-lg border border-primary/20 bg-accent/40 p-3 text-sm leading-6"><p className="mb-1 font-semibold text-foreground">Чому це правильна відповідь</p><p className="whitespace-pre-line text-muted-foreground">{question.explanation}</p></div> : null}
+        {isChecked ? <div className="rounded-lg border border-primary/20 bg-accent/40 p-3 text-sm leading-6"><p className="mb-1 font-semibold text-foreground">Чому це правильна відповідь</p><p className="max-w-prose whitespace-pre-line text-muted-foreground">{question.explanation}</p></div> : null}
       </CardContent>
     </Card>;
   }
 
-  return <div className="mx-auto w-full max-w-5xl space-y-5">
+  return <div className="mx-auto w-full max-w-3xl space-y-5">
     <Card className="gap-4 sm:p-2">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">

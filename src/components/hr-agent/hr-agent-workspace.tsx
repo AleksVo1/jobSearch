@@ -167,13 +167,13 @@ export function HrAgentWorkspace() {
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{t("Проаналізуйте вимоги вакансії та підготуйте аргументовану відповідь на основі підтвердженого досвіду.")}</p>
     </section>
     <section aria-label={t("Почніть із цих трьох кроків")} className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-slate-700">
-      <h2 className="mb-2 font-semibold">{t("Почніть із цих трьох кроків")}</h2>
-      <ol className="space-y-2"><li>{t("1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.")}</li><li>{t("2. Оберіть вакансію або вставте її повний опис у блоці 03.")}</li><li>{t("3. Відкрийте Рентген, перевірте резюме в аудиті, додайте кейс і підготуйте відповідь роботодавцю.")}</li></ol>
+      <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-blue-900">{t("Почніть із цих трьох кроків")}</h2>
+      <ol className="grid gap-2.5 md:grid-cols-3"><li className="rounded-xl bg-white/80 p-3 leading-5">{t("1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.")}</li><li className="rounded-xl bg-white/80 p-3 leading-5">{t("2. Оберіть вакансію або вставте її повний опис у блоці 03.")}</li><li className="rounded-xl bg-white/80 p-3 leading-5">{t("3. Відкрийте Рентген, перевірте резюме в аудиті, додайте кейс і підготуйте відповідь роботодавцю.")}</li></ol>
     </section>
     {loading || (contextSelection !== resumeBuilderDocumentId && !error) ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
-    <div className="grid gap-4 xl:grid-cols-3">
+    <div className="grid items-start gap-4 xl:grid-cols-3">
       <Card><CardHeader><CardTitle>01 · LinkedIn</CardTitle></CardHeader><CardContent className="space-y-4">
         <label className={fieldClass}>{t("Посилання на ваш профіль LinkedIn")}<Input type="url" placeholder="https://www.linkedin.com/in/your-name" value={linkedinUrl} maxLength={500} disabled={busy} onChange={e => { setLinkedinUrl(e.target.value); setLinkedinText(""); setLinkedinImport(null); setLinkedinLoading(false); setResult(null); }} /></label>
         <p className="text-sm leading-6 text-slate-600">{t("Скопіюйте адресу зі сторінки свого профілю. Після вставлення завантаження почнеться автоматично.")}</p>
@@ -235,11 +235,15 @@ export function HrAgentWorkspace() {
         <Link href="/vacancies" className="text-sm text-blue-700 hover:underline">{t("Переглянути всі вакансії →")}</Link>
       </CardContent></Card>
     </div>
-    <label className={fieldClass}>{t("Мова самопрезентації, листа та чернеток")}
-      <select value={draftLanguage} disabled={busy} onChange={event => { setDraftLanguage(event.target.value as HrAgentLanguage); setResult(null); }} className="h-10 w-full min-w-0 rounded-lg border bg-white px-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+      <div className="min-w-0 max-w-prose">
+        <label htmlFor="hr-draft-language" className="block text-sm font-medium text-slate-800">{t("Мова самопрезентації, листа та чернеток")}</label>
+        <p className="mt-0.5 text-xs leading-5 text-slate-500">{t("Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.")}</p>
+      </div>
+      <select id="hr-draft-language" value={draftLanguage} disabled={busy} onChange={event => { setDraftLanguage(event.target.value as HrAgentLanguage); setResult(null); }} className="h-10 w-full rounded-lg border bg-white px-3 text-sm sm:w-44">
         <option value="en">English</option><option value="uk">Українська</option>
-      </select><span className="font-normal text-slate-500">{t("Мова порад і кнопок не змінюється. Назви інструментів зберігаються в оригіналі.")}</span>
-    </label>
+      </select>
+    </div>
     <HrRecruitingWorkspace resume={context?.resume || null} selectedVacancyId={vacancyId || undefined} externalVacancyText={vacancyId ? undefined : externalText} draftLanguage={draftLanguage} aiConfigured={context?.ai?.configured === true} loading={loading || contextLanguage !== language || contextSelection !== resumeBuilderDocumentId} onRecorded={() => { void load(); }} />
     <details className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4">
       <summary className="cursor-pointer font-semibold text-slate-700">{t("Додаткові інструменти: LinkedIn, огляд навичок і самопрезентація")}</summary>

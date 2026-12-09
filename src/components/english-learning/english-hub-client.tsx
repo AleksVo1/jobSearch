@@ -90,7 +90,7 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
     <div className="flex flex-col gap-6" data-native-i18n>
       <PageIntro title={text.title} description={text.description} meta={<><Badge variant="outline">Grammar A2–C1</Badge><Badge variant="outline">Speaking + AI report</Badge></>} />
 
-      <nav className="grid gap-1 rounded-xl border border-border bg-card p-1 sm:grid-cols-3" aria-label="English learning sections">
+      <nav className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-border bg-card p-1" aria-label="English learning sections">
         {tabs.map((tab) => (
           <Link
             key={tab.id}
@@ -115,7 +115,7 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
 
 function DashboardTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"] }) {
   return (
-    <div className="grid gap-6">
+    <div className="grid max-w-5xl gap-6">
       <SectionHeader title={text.dashboardTitle} description={text.dashboardDescription} />
 
       <section className="grid gap-4 lg:grid-cols-2">

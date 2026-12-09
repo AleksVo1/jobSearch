@@ -523,7 +523,18 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
             </div>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
-            <Button onClick={handleBulkAdd} disabled={submitting || !text.trim()} className="rounded-xl">
+            <Button
+              onClick={() => {
+                if (!text.trim()) {
+                  if (!isAddFormOpen) toggleAddForm();
+                  document.getElementById("qa-bulk-import-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  return;
+                }
+                void handleBulkAdd();
+              }}
+              disabled={submitting}
+              className="rounded-xl"
+            >
               {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
               Додати питання
             </Button>
@@ -549,7 +560,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
 
       <QaInterviewTrainer />
 
-      <Card className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
+      <Card id="qa-bulk-import-card" className="overflow-visible border border-slate-200 bg-white/92 shadow-sm">
         <CardHeader className="flex-row items-center justify-between gap-4 py-4">
           <div>
             <CardTitle className="text-base">Додати питання</CardTitle>

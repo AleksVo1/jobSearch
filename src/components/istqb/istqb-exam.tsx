@@ -252,7 +252,7 @@ function SectionTitle({ children }: { children: string }) {
 function QuestionOptions({ question, selected, onAnswer }: { question: Question; selected: string[]; onAnswer: (option: string) => void }) {
   const required = question.correct.length;
   return <fieldset className="min-w-0 space-y-2.5">
-    <legend className="mb-3 whitespace-pre-wrap text-base font-medium leading-7 wrap-anywhere">{question.prompt}</legend>
+    <legend className="mb-3 max-w-prose whitespace-pre-wrap text-base font-medium leading-7 wrap-anywhere">{question.prompt}</legend>
     <p className="text-xs text-muted-foreground">
       {required > 1 ? `Оберіть ${required} відповіді · вибрано ${selected.length} / ${required}` : "Оберіть одну відповідь."}
     </p>

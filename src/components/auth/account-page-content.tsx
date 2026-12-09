@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDaysIcon, MailIcon, Settings2Icon, ShieldCheckIcon } from "lucide-react";
+import { ArrowRightIcon, CalendarDaysIcon, MailIcon, Settings2Icon, ShieldCheckIcon } from "lucide-react";
 
 import { signOutAction } from "@/app/auth/actions";
 import { useLanguage } from "@/components/providers/language-provider";
@@ -49,12 +49,12 @@ export function AccountPageContent({ email, createdAt }: { email: string | null;
     : null;
 
   return (
-    <div className="grid gap-5" data-native-i18n>
+    <div className="mx-auto grid w-full max-w-4xl gap-5" data-native-i18n>
       <section className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary">{text.eyebrow}</p>
           <h2 className="mt-1 text-3xl font-normal tracking-[-0.035em]">{text.title}</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{text.description}</p>
+          <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">{text.description}</p>
         </div>
         <form action={signOutAction}><Button variant="outline" type="submit">{text.signOut}</Button></form>
       </section>
@@ -71,9 +71,9 @@ export function AccountPageContent({ email, createdAt }: { email: string | null;
         <Card>
           <CardHeader><CardTitle>{text.shortcuts}</CardTitle><CardDescription>{text.shortcutDescription}</CardDescription></CardHeader>
           <CardContent className="grid gap-2">
-            <Link href="/resume" className={buttonVariants({ variant: "outline" })}>{text.resume}</Link>
-            <Link href="/applications" className={buttonVariants({ variant: "outline" })}>{text.applications}</Link>
-            <Link href="/settings" className={buttonVariants({ variant: "outline" })}><Settings2Icon />{text.settings}</Link>
+            <Link href="/resume" className={`${buttonVariants({ variant: "outline" })} justify-between`}><span>{text.resume}</span><ArrowRightIcon className="size-4 text-muted-foreground" /></Link>
+            <Link href="/applications" className={`${buttonVariants({ variant: "outline" })} justify-between`}><span>{text.applications}</span><ArrowRightIcon className="size-4 text-muted-foreground" /></Link>
+            <Link href="/settings" className={`${buttonVariants({ variant: "outline" })} justify-between`}><span className="inline-flex items-center gap-2"><Settings2Icon className="size-4" />{text.settings}</span><ArrowRightIcon className="size-4 text-muted-foreground" /></Link>
           </CardContent>
         </Card>
       </div>

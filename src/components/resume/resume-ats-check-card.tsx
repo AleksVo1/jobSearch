@@ -163,13 +163,13 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
   };
 
   return (
-    <Card className="min-w-0 bg-white">
-      <CardHeader className="gap-3 px-5 py-5">
-        <div className="space-y-2">
-          <CardTitle className="text-2xl">ATS Resume Check</CardTitle>
-          <CardDescription className="max-w-3xl text-sm leading-6 text-slate-600">
+    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5">
+      <section className="space-y-4 border-b border-border pb-5">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">ATS Resume Check</h1>
+          <p className="max-w-prose text-sm leading-6 text-slate-600">
             Upload your resume to check ATS readability, identify weak sections, and get improvement suggestions based only on your real experience.
-          </CardDescription>
+          </p>
         </div>
 
         <div className="grid w-full gap-3 rounded-2xl border border-white/70 bg-white/75 p-3 shadow-sm md:grid-cols-[minmax(0,1fr)_180px] md:items-center">
@@ -204,9 +204,9 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
             <Badge variant="outline">{formatBytes(resume.fileSizeBytes)}</Badge>
           </div>
         ) : null}
-      </CardHeader>
+      </section>
 
-      <CardContent className="grid gap-4 px-5 pb-5">
+      <div className="grid gap-4">
         {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
 
         <div className="flex flex-wrap gap-3">
@@ -294,11 +294,13 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
                 </div>
 
                 {matchResult ? (
-                  <div className="grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
+                  <div className="grid items-start gap-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
                     <div className="space-y-2"><p className="text-sm font-medium text-slate-900">Match</p><p className="text-4xl font-semibold text-slate-950">{matchResult.matchPercentage}%</p><Badge>{recommendationLabel(matchResult.recommendation)}</Badge><MatchReadiness percentage={matchResult.matchPercentage} /></div>
-                    <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Strong Matches</p>{matchResult.strongMatches.length > 0 ? matchResult.strongMatches.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No strong matches identified yet.</p>}</div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Missing Or Not Found</p>{matchResult.possibleGaps.length > 0 ? matchResult.possibleGaps.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No major gaps identified.</p>}</div></div>
-                    <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Tailored Summary</p><p>{matchResult.tailoredResume.summary}</p></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Keywords To Add If True</p>{matchResult.tailoredResume.keywordsToAddIfTrue.length > 0 ? matchResult.tailoredResume.keywordsToAddIfTrue.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No extra keywords to verify.</p>}</div></div>
-                    <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Skills To Highlight</p><div className="flex flex-wrap gap-2">{matchResult.tailoredResume.skillsToHighlight.length > 0 ? matchResult.tailoredResume.skillsToHighlight.map((item) => <Badge key={item} variant="outline">{item}</Badge>) : <p className="text-slate-500">No priority skills selected.</p>}</div></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Experience To Highlight</p>{matchResult.tailoredResume.experiencePointsToHighlight.length > 0 ? matchResult.tailoredResume.experiencePointsToHighlight.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No experience highlights selected.</p>}</div></div>
+                    <div className="min-w-0 space-y-4">
+                      <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Strong Matches</p>{matchResult.strongMatches.length > 0 ? matchResult.strongMatches.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No strong matches identified yet.</p>}</div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Missing Or Not Found</p>{matchResult.possibleGaps.length > 0 ? matchResult.possibleGaps.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No major gaps identified.</p>}</div></div>
+                      <div className="grid gap-4 border-t border-slate-200/80 pt-4 md:grid-cols-2"><div className="max-w-prose text-sm leading-6 text-slate-700"><p className="mb-2 font-medium text-slate-900">Tailored Summary</p><p>{matchResult.tailoredResume.summary}</p></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Keywords To Add If True</p>{matchResult.tailoredResume.keywordsToAddIfTrue.length > 0 ? matchResult.tailoredResume.keywordsToAddIfTrue.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No extra keywords to verify.</p>}</div></div>
+                      <div className="grid gap-4 border-t border-slate-200/80 pt-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Skills To Highlight</p><div className="flex flex-wrap gap-2">{matchResult.tailoredResume.skillsToHighlight.length > 0 ? matchResult.tailoredResume.skillsToHighlight.map((item) => <Badge key={item} variant="outline">{item}</Badge>) : <p className="text-slate-500">No priority skills selected.</p>}</div></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Experience To Highlight</p>{matchResult.tailoredResume.experiencePointsToHighlight.length > 0 ? matchResult.tailoredResume.experiencePointsToHighlight.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No experience highlights selected.</p>}</div></div>
+                    </div>
                   </div>
                 ) : null}
               </CardContent>
@@ -307,7 +309,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         ) : (
           <div className="rounded-2xl border border-dashed border-sky-200 bg-white/75 px-5 py-6 text-sm text-slate-600">Upload a resume and run ATS Check. This area will then show your score, issues, concrete fixes, AI improvements, and vacancy match insights.</div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

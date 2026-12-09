@@ -488,7 +488,7 @@ export function SpeakingStudio() {
               </div>
               <div>
                 <CardDescription>{text.question}</CardDescription>
-                <CardTitle className="mt-2 max-w-3xl text-2xl font-medium leading-8">{activeQuestions[questionIndex]}</CardTitle>
+                <CardTitle className="mt-2 max-w-prose text-2xl font-medium leading-8">{activeQuestions[questionIndex]}</CardTitle>
               </div>
               <div><Button type="button" size="sm" variant="outline" disabled={personalizing || state === "recording" || state === "paused"} onClick={() => void personalizeQuestions()}>{personalizing ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}{personalizing ? text.personalizing : text.personalize}</Button></div>
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2.5 text-sm text-indigo-950">

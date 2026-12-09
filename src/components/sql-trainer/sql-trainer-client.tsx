@@ -184,7 +184,7 @@ export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: st
                     <ChevronDownIcon className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                   </summary>
                   <div
-                    className="h-96 space-y-2 overflow-y-scroll overscroll-contain border-t border-slate-100 p-2 [scrollbar-gutter:stable]"
+                    className="max-h-72 space-y-2 overflow-y-auto overscroll-contain border-t border-slate-100 p-2 [scrollbar-gutter:stable]"
                     aria-label={`${sqlTrainerLevelLabels[level]} exercises`}
                     tabIndex={0}
                   >
@@ -225,11 +225,14 @@ export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: st
                 <Badge variant="outline" className="rounded-full border-slate-200">{exercise.id}</Badge>
               </div>
               <CardTitle>{exercise.title}</CardTitle>
-              <CardDescription className="text-sm leading-6 text-slate-700">{exercise.task}</CardDescription>
-              <div className="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <LightbulbIcon className="mt-0.5 size-4 shrink-0" />
-                <span>{exercise.hint}</span>
-              </div>
+              <CardDescription className="max-w-prose text-sm leading-6 text-slate-700">{exercise.task}</CardDescription>
+              <details className="max-w-prose rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-sm text-amber-950">
+                <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+                  <LightbulbIcon className="size-4 shrink-0 text-amber-700" />
+                  <span>Підказка до задачі</span>
+                </summary>
+                <p className="mt-2 leading-6 text-amber-900">{exercise.hint}</p>
+              </details>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-sm">
@@ -262,13 +265,28 @@ export function SqlTrainerClient({ initialExerciseId }: { initialExerciseId?: st
                 </Button>
               </div>
 
+              <details className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs text-slate-700">
+                <summary className="flex cursor-pointer list-none items-center gap-2 font-medium text-slate-900 [&::-webkit-details-marker]:hidden">
+                  <DatabaseIcon className="size-3.5 text-teal-700" />
+                  <span>Швидка схема таблиць БД ({sqlTrainerTables.length})</span>
+                </summary>
+                <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                  {sqlTrainerTables.map((table) => (
+                    <div key={table.name} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                      <code className="font-semibold text-slate-950">{table.name}</code>
+                      <p className="mt-1 leading-5 text-slate-600">{table.columns.map((c) => c.name).join(", ")}</p>
+                    </div>
+                  ))}
+                </div>
+              </details>
+
               {showAnswer ? (
                 <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
                   <div className="mb-2 text-sm font-semibold text-sky-900">Correct query</div>
                   <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-sm leading-6 text-sky-950">{exercise.expectedQuery}</pre>
                   <div className="mt-4 border-t border-sky-200 pt-3">
                     <div className="text-sm font-semibold text-sky-900">How it works</div>
-                    <p className="mt-1 text-sm leading-6 text-sky-900/80">{exercise.explanation}</p>
+                    <p className="mt-1 max-w-prose text-sm leading-6 text-sky-900/80">{exercise.explanation}</p>
                   </div>
                   <Button size="sm" variant="outline" className="mt-3 rounded-xl bg-white" onClick={() => { setQuery(exercise.expectedQuery); setResult(null); setError(null); }}>
                     Insert into editor

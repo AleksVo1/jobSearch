@@ -504,7 +504,7 @@ export function ResumeBuilderWorkspace({
         }}
       />
 
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="sticky top-14 z-20 mx-auto flex w-fit flex-wrap justify-center gap-1.5 rounded-xl border border-border bg-card/95 p-1.5 shadow-sm backdrop-blur">
         {tabs.map((tab) => (
           <Button
             key={tab.id}
@@ -529,7 +529,7 @@ export function ResumeBuilderWorkspace({
       </div>
 
       <div className="flex flex-col gap-6">
-        <fieldset disabled={isExporting} className={cn(activeTab !== "edit" && "hidden")}>
+        <fieldset disabled={isExporting} className={cn("mx-auto w-full max-w-4xl", activeTab !== "edit" && "hidden")}>
           <ResumeBuilderEditorPanel
             documentId={documentId}
             resume={draft}
@@ -568,11 +568,11 @@ export function ResumeBuilderWorkspace({
             atsWarning={atsTemplateWarning}
           />
         </section>
-        <section className={cn(activeTab !== "ats" && "hidden")}>
+        <section className={cn("mx-auto w-full max-w-5xl", activeTab !== "ats" && "hidden")}>
           {atsCheck && atsSnapshot !== snapshot ? <p role="status" className="mb-3 text-sm text-amber-800">Текст або шаблон змінено. Запустіть ATS-перевірку повторно.</p> : null}
           <ResumeBuilderAtsPanel result={atsSnapshot === snapshot ? atsCheck : null} isChecking={isChecking} />
         </section>
-        <section className={cn(activeTab !== "ai" && "hidden")}>
+        <section className={cn("mx-auto w-full max-w-5xl", activeTab !== "ai" && "hidden")}>
           <ResumeBuilderAiPanel
             key={`ai-suggestions-${aiSuggestionRevision}`}
             suggestions={aiSnapshot === snapshot ? aiSuggestions : null}
