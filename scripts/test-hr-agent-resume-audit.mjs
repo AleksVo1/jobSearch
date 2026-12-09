@@ -13,6 +13,8 @@ function load(path, extra = {}) {
 }
 const recruiting = load("../src/features/hr-agent/recruiting.ts");
 const textTools = load("../src/features/hr-agent/text.ts");
+const hrSkills = load("../src/features/hr-agent/hr-skills.ts");
+mocks["./hr-skills"] = hrSkills; mocks["@/features/hr-agent/hr-skills"] = hrSkills;
 mocks["./recruiting"] = recruiting; mocks["./text"] = textTools;
 const domain = load("../src/features/hr-agent/resume-audit.ts");
 const { auditSkills, auditSkillMention, inspectAuditBullet, parseAuditResume, buildHrResumeAudit, builderAuditText } = domain;

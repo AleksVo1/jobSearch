@@ -9,6 +9,8 @@ const uuid=n=>`${String(n).padStart(8,"0")}-1111-4111-8111-111111111111`;
 const types=load("../src/features/resume-builder/types.ts");mocks["@/features/resume-builder/types"]=types;
 const schemas=load("../src/features/resume-builder/schemas.ts");mocks["@/features/resume-builder/schemas"]=schemas;
 const recruiting=load("../src/features/hr-agent/recruiting.ts");mocks["./recruiting"]=recruiting;mocks["@/features/hr-agent/recruiting"]=recruiting;
+const hrSkills=load("../src/features/hr-agent/hr-skills.ts");mocks["./hr-skills"]=hrSkills;mocks["@/features/hr-agent/hr-skills"]=hrSkills;
+mocks["@/lib/auth/identity"]={resolveOwnerKey:async key=>key??"default",getCurrentIdentity:async()=>({authenticated:false,ownerKey:"default",anonymousOwnerKey:null,user:null})};
 const text=load("../src/features/hr-agent/text.ts");mocks["./text"]=text;
 const audit=load("../src/features/hr-agent/resume-audit.ts");mocks["@/features/hr-agent/resume-audit"]=audit;
 const domain=load("../src/features/hr-agent/submissions.ts");mocks["@/features/hr-agent/submissions"]=domain;

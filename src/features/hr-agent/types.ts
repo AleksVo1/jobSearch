@@ -1,4 +1,5 @@
 import type { AtsImprovement, AtsIssue, AtsStatus } from "@/features/ats/types";
+import type { HrActiveSkill, HrSeniorityLevel } from "@/features/hr-agent/hr-skills";
 
 export interface HrAgentVacancy {
   id: string;
@@ -75,5 +76,7 @@ export interface HrAgentResult {
   tailored: { summary: string; experienceBullets: string[]; coverLetter: string; elevatorPitch: string; draftIssues?: Partial<Record<"summary" | "coverLetter" | "elevatorPitch", string>> };
   funnel: HrAgentFunnel;
   ai: { available: boolean; model: string | null; reason: string | null; errorCode?: HrAgentAiError };
+  activeSkills?: HrActiveSkill[];
+  detectedSeniority?: HrSeniorityLevel;
   warnings: string[];
 }

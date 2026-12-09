@@ -1,7 +1,8 @@
 import { z } from "zod";
+import type { HrActiveSkill, HrSeniorityLevel } from "./hr-skills";
 
 export const HR_RECRUITING_REQUEST_MAX_BYTES = 128 * 1024;
-export const HR_RECRUITING_VERSION = "hr-recruiting-v3";
+export const HR_RECRUITING_VERSION = "hr-recruiting-v4";
 export const HR_PRIORITY_WEIGHTS = { must: 60, secondary: 30, nice: 10 } as const;
 const jobSelection = {
   selectedVacancyId: z.string().uuid().optional(),
@@ -104,6 +105,8 @@ export interface HrJobXray {
   hiddenPains: { hypothesis: string; evidence: string; verifyQuestion: string }[];
   criteria: { criterion: string; priority: "must" | "secondary" | "nice"; weight: number; evidence: string; candidateEvidence: string | null; candidateStatus: "supported" | "not_demonstrated" | "unknown" }[];
   positioning: { advice: string; vacancyEvidence: string; resumeEvidence: string }[];
+  activeSkills?: HrActiveSkill[];
+  detectedSeniority?: HrSeniorityLevel;
   warnings: string[];
 }
 export interface HrPrescreenAnswer {
@@ -118,6 +121,7 @@ export interface HrPrescreenAnswer {
   model: string | null;
   draftLanguage: "uk" | "en";
   inputHash: string;
+  activeSkills?: HrActiveSkill[];
 }
 
 export function distributeHrCriterionWeights(priorities: (keyof typeof HR_PRIORITY_WEIGHTS)[], weights: Record<keyof typeof HR_PRIORITY_WEIGHTS, number> = HR_PRIORITY_WEIGHTS) {

@@ -12,6 +12,8 @@ function load(path) {
 }
 const sql = load("../src/features/sql-trainer/exercises.ts");
 mocks["../sql-trainer/exercises"] = sql;
+const hrSkills = load("../src/features/hr-agent/hr-skills.ts");
+mocks["./hr-skills"] = hrSkills; mocks["@/features/hr-agent/hr-skills"] = hrSkills;
 const { buildHrInterviewPrep } = load("../src/features/hr-agent/interview-prep.ts");
 const realIds = new Set(sql.sqlTrainerExercises.map(item => item.id));
 const categories = new Set(["manual_qa", "api_testing", "web_testing", "mobile_testing", "documentation", "sql", "http_rest", "security_basics", "performance_basics", "automation_basics", "interview", "general"]);

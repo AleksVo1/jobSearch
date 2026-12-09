@@ -1,9 +1,10 @@
 import type { HrUserCase } from "./cases";
+import { routeHrSkills, type HrActiveSkill, type HrSeniorityLevel } from "./hr-skills";
 import { hrRequirementPriority, type HrSource } from "./recruiting";
 import { normalizeExperienceBullet } from "./text";
 import type { ResumeBuilderData } from "../resume-builder/types";
 
-export const HR_RESUME_AUDIT_VERSION = "hr-resume-audit-v1";
+export const HR_RESUME_AUDIT_VERSION = "hr-resume-audit-v2";
 // A bounded vocabulary, not a universal list of job requirements. Related API
 // evidence is exposed separately: API testing never proves a REST specialism.
 const vocabulary: [string, string[]][] = [
@@ -21,6 +22,16 @@ const vocabulary: [string, string[]][] = [
   ["Mobile testing", ["mobile testing", "mobile application testing", "mobile app testing", "тестування мобільних", "мобільне тестування"]],
   ["Test cases", ["test cases", "test case", "test-case", "тест-кейси", "тест-кейсів", "тестові сценарії"]],
   ["Bug reports", ["bug reports", "bug report", "bug reporting", "звітів про помилки", "звіти про помилки", "баг-репорти"]],
+  ["Swagger", ["Swagger", "OpenAPI"]], ["Selenide", ["Selenide"]], ["RestAssured", ["RestAssured", "Rest Assured"]],
+  ["TestNG", ["TestNG"]], ["JUnit", ["JUnit"]], ["Qase", ["Qase", "Qase.io"]],
+  ["GitHub Actions", ["GitHub Actions"]], ["GitLab CI", ["GitLab CI"]], ["k6", ["k6"]],
+  ["Firebase", ["Firebase"]], ["PostgreSQL", ["PostgreSQL", "Postgres"]], ["MySQL", ["MySQL"]],
+  ["Kubernetes", ["Kubernetes", "K8s"]], ["AI / LLM", ["LLM", "GenAI", "AI testing", "AI-assisted", "Codex", "MCP"]],
+  ["Exploratory testing", ["exploratory testing", "дослідницьке тестування", "дослідницького тестування"]],
+  ["Smoke testing", ["smoke testing", "smoke tests", "димове тестування"]],
+  ["UAT", ["UAT", "user acceptance testing"]],
+  ["Accessibility", ["accessibility", "a11y", "WCAG", "доступність"]],
+  ["Localization", ["localization", "l10n", "локалізація"]],
 ];
 const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function negatedBefore(text: string, offset: number) {
@@ -110,6 +121,8 @@ export interface HrResumeAudit {
   top: { targetTitle: string | null; titleFound: boolean | null; yearsEvidence: string | null; summary: string; summaryInWindow: boolean; preview: string[]; prioritySkills: { skill: string; inSummary: boolean }[]; firstBullets: { text: string; skills: string[] }[] };
   impact: { total: number; complete: number; quantified: number; ratio: number | null; bullets: AuditBullet[] };
   parser: { mode: "extracted_text" | "builder_structure"; headings: AuditSection[]; missingHeadings: AuditSection[]; suspiciousLines: { line: number; text: string }[]; corruptedCharacters: number; dateFormats: string[]; preview: string };
+  activeSkills?: HrActiveSkill[];
+  detectedSeniority?: HrSeniorityLevel;
   warnings: ("limited_vocabulary" | "unknown_sections" | "no_bullets" | "builder_layout" | "text_layout" | "case_bank_unavailable" | "case_bank_limit")[];
 }
 export function buildHrResumeAudit(input: { text: string; builderData?: ResumeBuilderData | null; language: "uk" | "en"; resume: HrResumeAudit["resume"]; vacancy: HrResumeAudit["vacancy"]; description: string; cases: HrUserCase[]; inputHash: string }): HrResumeAudit {
@@ -146,7 +159,8 @@ export function buildHrResumeAudit(input: { text: string; builderData?: ResumeBu
   const dateFormats = [ /\b(?:0?[1-9]|1[0-2])[/.](?:19|20)\d{2}\b/.test(dateText) && "MM/YYYY", /\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])\b/.test(dateText) && "YYYY-MM", /\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(?:19|20)\d{2}\b/i.test(dateText) && "Month YYYY", /(?:січ\p{L}*|лют\p{L}*|берез\p{L}*|квіт\p{L}*|трав\p{L}*|черв\p{L}*|лип\p{L}*|серп\p{L}*|верес\p{L}*|жовт\p{L}*|листопад\p{L}*|груд\p{L}*)\s+(?:19|20)\d{2}/iu.test(dateText) && "Місяць YYYY" ].filter((value): value is string => !!value);
   const withoutFullDates = dateText.replace(/\b(?:0?[1-9]|1[0-2])[/.](?:19|20)\d{2}\b|\b(?:19|20)\d{2}-(?:0[1-9]|1[0-2])\b|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|січ\p{L}*|лют\p{L}*|берез\p{L}*|квіт\p{L}*|трав\p{L}*|черв\p{L}*|лип\p{L}*|серп\p{L}*|верес\p{L}*|жовт\p{L}*|листопад\p{L}*|груд\p{L}*)\s+(?:19|20)\d{2}/giu, "");
   if (/\b(?:19|20)\d{2}\b/.test(withoutFullDates)) dateFormats.push("YYYY");
-  return { version: HR_RESUME_AUDIT_VERSION, generatedAt: new Date().toISOString(), inputHash: input.inputHash, language: input.language, resume: input.resume, vacancy: input.vacancy,
+  const routedSkills = routeHrSkills({ text: `${input.vacancy.title}\n${input.description}`, workflow: "resume_audit", language: input.language });
+  return { version: HR_RESUME_AUDIT_VERSION, generatedAt: new Date().toISOString(), inputHash: input.inputHash, language: input.language, resume: input.resume, vacancy: input.vacancy, activeSkills: routedSkills.activeSkills, detectedSeniority: routedSkills.seniority,
     skills, top: { targetTitle: validTitle ? title : null, titleFound: validTitle && summary ? (` ${normalized(summary)} `).includes(` ${normalized(title)} `) : null, yearsEvidence: summary.match(/\d+(?:[.,]\d+)?\s*\+?\s*(?:years?(?: of experience)?|рок(?:ів|и|у)?(?: досвіду)?)/iu)?.[0] ?? null, summary, summaryInWindow: summaryLines.length > 0 && summaryLines.some(line => topLines.some(top => top.line === line.line)), preview, prioritySkills: priority.map(item => ({ skill: item.skill, inSummary: auditSkillMention(summary, item.skill) })), firstBullets: firstBullets.map(text => ({ text, skills: priority.filter(item => auditSkillMention(text, item.skill)).map(item => item.skill) })) },
     impact: { total: allBullets.length, complete, quantified, ratio: allBullets.length ? Math.round(quantified / allBullets.length * 100) : null, bullets: allBullets },
     parser: { mode: input.builderData ? "builder_structure" : "extracted_text", headings: parsed.headings, missingHeadings: (["summary", "experience", "skills", "education"] as AuditSection[]).filter(name => !parsed.headings.includes(name)), suspiciousLines: input.builderData ? [] : input.text.split(/\r?\n/).flatMap((text, i) => /\S(?:\t+| {4,})\S/.test(text) ? [{ line: i + 1, text }] : []).slice(0, 10), corruptedCharacters: (input.text.match(/\uFFFD|[\u0000-\u0008\u000B\u000E-\u001F]/g) ?? []).length, dateFormats, preview: input.text },

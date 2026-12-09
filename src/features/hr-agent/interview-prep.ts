@@ -1,4 +1,5 @@
 import type { HrUserCase } from "./cases";
+import { routeHrSkills, type HrActiveSkill, type HrSeniorityLevel } from "./hr-skills";
 import { sqlTrainerExercises } from "../sql-trainer/exercises";
 
 export interface HrInterviewPrep {
@@ -8,9 +9,12 @@ export interface HrInterviewPrep {
   technicalQuestions: { question: string; jobEvidence: string }[];
   behavioralQuestions: { question: string; caseHints: { id: string; title: string; action: string; result: string }[] }[];
   checklist: string[];
+  activeSkills?: HrActiveSkill[];
+  detectedSeniority?: HrSeniorityLevel;
+  followUpProbes?: string[];
   warnings: string[];
 }
-const VERSION = "hr-interview-prep-v1";
+const VERSION = "hr-interview-prep-v2";
 type Text = [string, string];
 type Topic = { key: string; label: Text; pattern: RegExp; category: string; questions: Text[] };
 const topics: Topic[] = [
@@ -69,6 +73,27 @@ const topics: Topic[] = [
     ["Як узгодите пріоритети перевірок із розробниками та відповідальним за продукт?", "How would you align testing priorities with developers and the product owner?"],
     ["Що уточните, якщо відповідальність за наступний крок не визначена?", "What would you clarify when ownership of the next step is unclear?"],
     ["Як поясните різницю між фактом дефекту та припущенням про його причину?", "How would you explain the difference between an observed defect and a suspected cause?"],
+  ] },
+  { key: "performance", label: ["Продуктивність і навантаження", "Performance and load testing"], pattern: /\b(?:jmeter|k6|gatling|locust|load testing|performance testing|stress testing|latency|throughput)\b|навантажувальн|продуктивн\p{L}* тестув/iu, category: "general", questions: [
+    ["Як ви визначаєте профіль навантаження та цільові SLA перед запуском performance-тестів?", "How do you define a load profile and target SLAs before running performance tests?"],
+    ["Як відрізните деградацію бази даних від вузького місця на рівні API або інфраструктури?", "How do you distinguish a database bottleneck from an API or infrastructure bottleneck under load?"],
+    ["Які метрики (p95/p99, error rate, throughput) ви включаєте у звіт після навантажувального тестування?", "Which metrics (p95/p99, error rate, throughput) do you include in a load-testing report?"],
+    ["Чим відрізняються load, stress та soak тести і коли кожен із них доцільний?", "How do load, stress, and soak tests differ, and when is each one appropriate?"],
+    ["Як підготувати реалістичні тестові дані, щоб результати навантажувального тесту не спотворювалися кешем?", "How do you prepare realistic test data so load-test results are not skewed by caching?"],
+  ] },
+  { key: "ai_qa", label: ["AI-тестування та LLM", "AI-assisted QA and LLM testing"], pattern: /\b(?:llm|genai|generative ai|ai testing|ai-assisted|ai automation|rag|prompt|agentic|codex|mcp)\b|тестування ai|штучн\p{L}* інтелект/iu, category: "automation_basics", questions: [
+    ["Як ви перевіряєте якість AI/LLM-функціональності, якщо відповіді моделі недетерміновані?", "How do you test AI/LLM functionality when model outputs are non-deterministic?"],
+    ["Як ви використовуєте AI-інструменти в QA без ризику витоку конфіденційних даних чи вигаданих тест-кейсів?", "How do you use AI tools in QA without leaking sensitive data or introducing hallucinated test cases?"],
+    ["Які критерії (evals) ви закладете для перевірки регресії після оновлення промпту або моделі?", "What evaluation criteria (evals) would you define to catch regressions after a prompt or model change?"],
+    ["Як перевірити коректність обробки галюцинацій, таймаутів і fallback-сценаріїв у AI-фічі?", "How would you verify hallucination guardrails, timeouts, and fallback flows in an AI feature?"],
+    ["Які задачі QA доцільно прискорювати через AI, а де потрібна сувора ручна верифікація?", "Which QA tasks benefit most from AI acceleration, and where is strict human verification required?"],
+  ] },
+  { key: "security", label: ["Безпека та права доступу", "Security and access testing"], pattern: /\b(?:owasp|security testing|rbac|oauth|jwt|xss|csrf|sql injection|appsec|gdpr)\b|тестування безпек|прав\p{L}* доступ/iu, category: "general", questions: [
+    ["Як ви перевіряєте коректність прав доступу (RBAC) та ізоляцію даних між ролями чи акаунтами?", "How do you test role-based access control (RBAC) and data isolation across accounts?"],
+    ["Які базові перевірки безпеки вхідних даних та автентифікації ви проводите перед релізом?", "What baseline input-validation and authentication security checks do you run before release?"],
+    ["Як перевірити, що чутливі дані не потрапляють у логи, URL або клієнтську відповідь API?", "How do you verify that sensitive data does not leak into logs, URLs, or client API responses?"],
+    ["Як ви протестуєте завершення сесії, оновлення токенів та захист від повторного використання запиту?", "How would you test session expiration, token refresh, and replay protection?"],
+    ["Як оцінити пріоритет і задокументувати виявлену вразливість для розробників?", "How do you assess severity and report a discovered security issue to developers?"],
   ] },
 ];
 function evidenceFor(text: string, pattern: RegExp) {
@@ -147,5 +172,6 @@ export function buildHrInterviewPrep(input: { description: string; title: string
   ];
   if (!behavioralQuestions.some(item => item.caseHints.length)) checklist.push(t(["Додайте релевантний реальний кейс у Банк кейсів; приклад за вас не вигадується.", "Add a relevant real story to the case bank; an example will not be invented for you."]));
   else checklist.push(t(["Перевірте факти вибраних кейсів і підготуйте власну усну розповідь без доданих цифр чи обов’язків.", "Check the selected case facts and prepare your own spoken account without adding numbers or responsibilities."]));
-  return { version: VERSION, topics: matched.map(({ topic, evidence }) => ({ key: topic.key, label: t(topic.key === "sql" && !explicitSql ? ["Робота з даними", "Data work"] : topic.label), jobEvidence: evidence, knowledgeHref: `/qa-knowledge-base?category=${encodeURIComponent(topic.key === "sql" && noSqlOnly ? "general" : topic.category)}` })), sqlExercises, technicalQuestions, behavioralQuestions, checklist, warnings };
+  const routedSkills = routeHrSkills({ text: `${input.title}\n${input.description}`, workflow: "interview_prep", language: input.language });
+  return { version: VERSION, topics: matched.map(({ topic, evidence }) => ({ key: topic.key, label: t(topic.key === "sql" && !explicitSql ? ["Робота з даними", "Data work"] : topic.label), jobEvidence: evidence, knowledgeHref: `/qa-knowledge-base?category=${encodeURIComponent(topic.key === "sql" && noSqlOnly ? "general" : topic.category)}` })), sqlExercises, technicalQuestions, behavioralQuestions, checklist, activeSkills: routedSkills.activeSkills, detectedSeniority: routedSkills.seniority, followUpProbes: routedSkills.interviewProbes, warnings };
 }

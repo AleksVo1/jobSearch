@@ -9,7 +9,8 @@ const caseFile = "../src/features/hr-agent/cases.ts";
 function load(file, mocks = {}) {
   const loadedModule = { exports: {} };
   const code = ts.transpileModule(readFileSync(new URL(file, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: name => name in mocks ? mocks[name] : require(name), Request, Response, URL, Uint8Array, TextDecoder, Date, console });
+  const defaultMocks = { "@/lib/auth/identity": { resolveOwnerKey: async key => key ?? "default", getCurrentIdentity: async () => ({ authenticated: false, ownerKey: "default", anonymousOwnerKey: null, user: null }) } };
+  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports, require: name => name in mocks ? mocks[name] : name in defaultMocks ? defaultMocks[name] : require(name), Request, Response, URL, Uint8Array, TextDecoder, Date, console });
   return loadedModule.exports;
 }
 const cases = load(caseFile);

@@ -9,6 +9,7 @@ const types = load("../src/features/resume-builder/types.ts"); mocks["@/features
 const schemas = load("../src/features/resume-builder/schemas.ts"); mocks["@/features/resume-builder/schemas"] = schemas;
 const domain = load("../src/features/hr-agent/tailoring.ts"); mocks["@/features/hr-agent/tailoring"] = domain;
 const recruiting = load("../src/features/hr-agent/recruiting.ts"); mocks["@/features/hr-agent/recruiting"] = recruiting; mocks["./recruiting"] = recruiting;
+const hrSkills = load("../src/features/hr-agent/hr-skills.ts"); mocks["@/features/hr-agent/hr-skills"] = hrSkills; mocks["./hr-skills"] = hrSkills;
 const text = load("../src/features/hr-agent/text.ts"); mocks["@/features/hr-agent/text"] = text; mocks["./text"] = text;
 const audit = load("../src/features/hr-agent/resume-audit.ts"); mocks["@/features/hr-agent/resume-audit"] = audit;
 const uuid = n => `${String(n).padStart(8,"0")}-1111-4111-8111-111111111111`;

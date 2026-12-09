@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { ResumeBuilderData } from "../resume-builder/types";
+import type { HrActiveSkill } from "./hr-skills";
 
-export const HR_TAILOR_VERSION = "hr-tailor-v3";
+export const HR_TAILOR_VERSION = "hr-tailor-v4";
 const selection = {
   selectedVacancyId: z.string().uuid().optional(), externalVacancyText: z.string().trim().min(40).max(20_000).optional(),
   resumeId: z.string().uuid().optional(), resumeBuilderDocumentId: z.string().uuid().optional(), language: z.enum(["uk", "en"]).default("uk"),
@@ -24,7 +25,7 @@ export interface HrTailorItem {
 }
 export interface HrTailorPreview {
   id: string; version: string; inputHash: string; sourceHash: string; generatedAt: string; expiresAt: string;
-  model: string; draftLanguage: "uk" | "en"; source: HrTailorContext; items: HrTailorItem[];
+  model: string; draftLanguage: "uk" | "en"; source: HrTailorContext; items: HrTailorItem[]; activeSkills?: HrActiveSkill[];
 }
 export interface StoredHrTailorPreview {
   preview: HrTailorPreview;

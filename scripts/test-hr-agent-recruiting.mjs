@@ -12,6 +12,9 @@ function load(relative, custom = {}) {
   return sandboxModule.exports;
 }
 const logs = [];
+const hrSkills = load("../src/features/hr-agent/hr-skills.ts");
+mocks["@/features/hr-agent/hr-skills"] = hrSkills;
+mocks["./hr-skills"] = hrSkills;
 const domain = load("../src/features/hr-agent/recruiting.ts");
 mocks["@/features/hr-agent/recruiting"] = domain;
 const { hrXrayInputSchema, hrPrescreenInputSchema, hrXrayModelSchema, hrPrescreenModelSchema, distributeHrCriterionWeights, hrRequirementPriority, validateHrPrescreenProse, readBoundedHrRequestBody } = domain;
@@ -61,7 +64,7 @@ mocks["@/server/services/hr-agent-analysis-repository"] = { getStoredHrJobAnalys
 const groundingText = readFileSync(new URL("../src/features/ai/cover-letter-grounding.ts", import.meta.url),"utf8");
 const sourceFunctions = groundingText.slice(groundingText.indexOf("function buildSourceEntries"), groundingText.indexOf("export const coverLetterInstructions"));
 const sourceModule = {exports:{}};
-vm.runInNewContext(ts.transpileModule(sourceFunctions,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:sourceModule,exports:sourceModule.exports});
+vm.runInNewContext(ts.transpileModule(sourceFunctions,{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:sourceModule,exports:sourceModule.exports,vacancyDescriptionToText:text=>String(text??"")});
 mocks["@/features/ai/cover-letter-grounding"] = sourceModule.exports;
 mocks["@/features/ai/prompt-policy"] = load("../src/features/ai/prompt-policy.ts");
 mocks.openai = { __esModule:true, default:class { chat={completions:{parse:async payload=>{
