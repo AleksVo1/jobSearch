@@ -500,45 +500,26 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <Card className="bg-white">
-          <CardHeader className="gap-3 p-0">
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="secondary">База знань QA</Badge>
-              <Badge variant="outline">AI лише для нових питань</Badge>
-            </div>
-            <div>
-              <CardTitle className="text-2xl">База знань QA</CardTitle>
-              <CardDescription className="mt-1 max-w-2xl">
-                Додавайте питання списком. Відповіді генеруються лише для нових записів, а результат зберігається для всіх користувачів.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2 p-0 pt-3">
-            <Button
-              onClick={() => {
-                setIsAddFormOpen(true);
-              }}
-              disabled={submitting}
-              className="rounded-xl"
-            >
-              {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
-              Додати питання
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={handleProcessNew}
-              disabled={processingAll}
-              className="rounded-xl"
-            >
-              {processingAll ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
-              Опрацювати нові питання
-            </Button>
-          </CardContent>
-        </Card>
-
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          {[['Усього', counts.all], ['З відповідями', counts.answered], ['Очікують', counts.pending], ['Помилки', counts.failed]].map(([label, value]) => <div key={String(label)} className="flex items-center justify-between gap-3 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-sm"><span className="text-muted-foreground">{label}</span><strong className="text-base text-slate-950">{value}</strong></div>)}
+      <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">База знань QA</h1>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">AI лише для нових питань</span>
+          </div>
+          <p className="mt-1 max-w-prose text-sm leading-5 text-slate-600">Додавайте та опрацьовуйте запитання для підготовки до QA-співбесід.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:flex-nowrap">
+          {[['Усього', counts.all], ['З відповідями', counts.answered], ['Очікують', counts.pending], ['Помилки', counts.failed]].map(([label, value]) => <div key={String(label)} className="inline-flex min-w-28 items-center justify-between gap-3 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"><span className="text-slate-600">{label}</span><strong className="text-sm tabular-nums text-slate-950">{value}</strong></div>)}
+        </div>
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:min-w-0">
+          <Button onClick={() => setIsAddFormOpen(true)} disabled={submitting} className="h-10 rounded-xl px-3">
+            {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
+            <span className="truncate">Додати питання</span>
+          </Button>
+          <Button variant="secondary" onClick={handleProcessNew} disabled={processingAll} className="h-10 rounded-xl px-3">
+            {processingAll ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
+            <span className="truncate">Опрацювати нові</span>
+          </Button>
         </div>
       </section>
 
