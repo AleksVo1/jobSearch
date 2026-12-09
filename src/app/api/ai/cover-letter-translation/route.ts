@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -9,6 +10,9 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:cover-letter-translation", limit: 20, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
+
   const body = await request.json().catch(() => null);
   const parsed = requestSchema.safeParse(body);
 

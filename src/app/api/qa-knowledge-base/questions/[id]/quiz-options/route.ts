@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 
 import { createQaRouteErrorResponse } from "@/app/api/qa-knowledge-base/route-error";
@@ -7,9 +8,12 @@ import { getQaQuestionById } from "@/server/services/qa-knowledge-base-service";
 export const maxDuration = 60;
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:qa-quiz-options", limit: 30, windowMs: 60000, requireAuthIfConfigured: false });
+  if (guardResponse) return guardResponse;
+
   try {
     const { id } = await params;
     const question = await getQaQuestionById(id);

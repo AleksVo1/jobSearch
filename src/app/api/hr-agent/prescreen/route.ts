@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextResponse } from "next/server";
 import { HR_RECRUITING_REQUEST_MAX_BYTES, readBoundedHrRequestBody, hrPrescreenInputSchema } from "@/features/hr-agent/recruiting";
 import { getHrAgentLanguage } from "@/features/hr-agent/i18n";
@@ -7,6 +8,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:hr-prescreen", limit: 15, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
+
   const queryLanguage = getHrAgentLanguage(new URL(request.url).searchParams.get("language"));
   let raw: string | null;
   try { raw = await readBoundedHrRequestBody(request, HR_RECRUITING_REQUEST_MAX_BYTES); }

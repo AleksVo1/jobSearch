@@ -48,7 +48,7 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
         </Link>
 
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
-        <h1 className="min-w-0 flex-1 truncate text-[0.95rem] font-medium tracking-[-0.015em] text-foreground sm:text-base">{t(titleKey)}</h1>
+        <p className="min-w-0 flex-1 truncate text-[0.95rem] font-medium tracking-[-0.015em] text-foreground sm:text-base">{t(titleKey)}</p>
 
         <label className="relative flex h-10 shrink-0 items-center rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground sm:h-9" title={t("language.label")}>
           <span className="sr-only">{t("language.label")}</span>
@@ -64,9 +64,9 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
         </label>
 
         {authEnabled ? userEmail ? <div className="flex items-center gap-1.5">
-          <Link href="/account" aria-label="Відкрити профіль" className="inline-flex h-10 max-w-44 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:h-9" title={userEmail}><UserRoundIcon className="size-4 text-muted-foreground" /><span className="hidden truncate lg:inline">{userEmail}</span></Link>
-          <form action={signOutAction}><button type="submit" aria-label="Вийти" className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-[transform,background-color,color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.97] hover:bg-muted hover:text-foreground sm:size-9"><LogOutIcon className="size-4" /></button></form>
-        </div> : <Link href="/auth" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-[transform,background-color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.97] hover:bg-[#1925c8] sm:h-9"><LogInIcon className="size-4" /><span>Увійти</span></Link> : <Link href="/auth" aria-label="Відкрити профіль" className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted sm:h-9 sm:w-auto sm:px-3"><LogInIcon className="size-4" /><span className="hidden sm:inline">Профіль</span></Link>}
+          <Link href="/account" aria-label={t("nav.openProfile")} className="inline-flex h-10 max-w-44 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:h-9" title={userEmail}><UserRoundIcon className="size-4 text-muted-foreground" /><span className="hidden truncate lg:inline">{userEmail}</span></Link>
+          <form action={signOutAction}><button type="submit" aria-label={t("nav.signOut")} className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-[transform,background-color,color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.97] hover:bg-muted hover:text-foreground sm:size-9"><LogOutIcon className="size-4" /></button></form>
+        </div> : <Link href="/auth" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-[transform,background-color] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.97] hover:bg-[#1925c8] sm:h-9"><LogInIcon className="size-4" /><span>{t("nav.signIn")}</span></Link> : <Link href="/auth" aria-label={t("nav.openProfile")} className="inline-flex size-10 items-center justify-center rounded-lg border border-border bg-card text-xs font-medium text-foreground hover:bg-muted sm:h-9 sm:w-auto sm:px-3"><LogInIcon className="size-4" /><span className="hidden sm:inline">{t("nav.profile")}</span></Link>}
 
       </div>
     </header>

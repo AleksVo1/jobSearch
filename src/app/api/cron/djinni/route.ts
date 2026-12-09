@@ -1,18 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { getCronEnv } from "@/env";
+import { isCronAuthorized } from "@/server/cron/auth";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 
-function isAuthorized(request: NextRequest) {
-  const secret = getCronEnv().CRON_SECRET;
-  const bearer = request.headers.get("authorization");
-  const cronHeader = request.headers.get("x-cron-secret");
-
-  return bearer === `Bearer ${secret}` || cronHeader === secret;
-}
 
 export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

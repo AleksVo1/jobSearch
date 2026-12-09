@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { getCronEnv } from "@/env";
+import { isCronAuthorized } from "@/server/cron/auth";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
@@ -11,20 +11,13 @@ import {
   isAutomaticSyncConfigured,
 } from "@/server/cron/automatic-sync-schedule";
 
-function isAuthorized(request: NextRequest) {
-  const secret = getCronEnv().CRON_SECRET;
-  const bearer = request.headers.get("authorization");
-  const cronHeader = request.headers.get("x-cron-secret");
-
-  return bearer === `Bearer ${secret}` || cronHeader === secret;
-}
 
 export async function GET(request: NextRequest) {
   if (!isAutomaticSyncConfigured()) {
     return NextResponse.json({ status: "disabled", message: "Automatic sync is disabled. Use manual source sync in Settings." });
   }
 
-  if (!isAuthorized(request)) {
+  if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

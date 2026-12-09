@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -13,6 +14,9 @@ export const maxDuration = 30;
 const requestSchema = z.object({ roleId: z.string().trim().min(1).max(40) });
 
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:speaking-questions", limit: 15, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
+
   const identity = await getCurrentIdentity();
   if (!identity.authenticated) {
     return NextResponse.json(

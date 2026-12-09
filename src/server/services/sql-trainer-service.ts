@@ -26,17 +26,39 @@ function isSameResult(actual: SqlRow[], expected: SqlRow[]) {
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-function validateReadOnlyQuery(query: string) {
+const FORBIDDEN_SQL_KEYWORDS =
+  /\b(?:into|outfile|dumpfile|load|source|require|attach|detach|create|drop|alter|insert|update|delete|merge|truncate|exec|execute|call|begin|commit|rollback|pragma|use|set|search|graph|grant|revoke|function|eval|constructor|prototype|__proto__|process|global|globalthis)\b/iu;
+
+const FORBIDDEN_ALASQL_FUNCTIONS =
+  /\b(?:json|txt|csv|tsv|xlsx|xls|html|tab|xml|indexeddb|localstorage|file|fetch|http|https)\s*\(/iu;
+
+function stripSqlStringLiterals(query: string) {
+  return query.replace(/'(?:''|[^'])*'/g, "''").replace(/"(?:""|[^"])*"/g, '""');
+}
+
+export function validateReadOnlyQuery(query: string) {
   const trimmed = query.trim();
   if (!trimmed) throw new Error("Enter a SQL query.");
   if (trimmed.length > MAX_QUERY_LENGTH) throw new Error("The query is too long.");
 
   const withoutTrailingSemicolon = trimmed.replace(/;\s*$/u, "");
-  if (!/^select\b/iu.test(withoutTrailingSemicolon)) {
+  const stripped = stripSqlStringLiterals(withoutTrailingSemicolon);
+
+  if (!/^select\b/iu.test(stripped)) {
     throw new Error("Only SELECT queries are allowed in the trainer.");
   }
-  if (/;|--|\/\*/u.test(withoutTrailingSemicolon)) {
+  if (/;|--|\/\*/u.test(stripped)) {
     throw new Error("Run one SELECT query without SQL comments.");
+  }
+  // Block alasql JS expression backticks, object property dereferencing (->), and casts/eval vectors
+  if (/[`\\]|->|::/u.test(stripped)) {
+    throw new Error("Unsupported SQL syntax. Use standard read-only SELECT queries only.");
+  }
+  if (FORBIDDEN_SQL_KEYWORDS.test(stripped) || FORBIDDEN_ALASQL_FUNCTIONS.test(stripped)) {
+    throw new Error("Only read-only SELECT queries on the training tables are allowed.");
+  }
+  if (/https?:\/\//iu.test(withoutTrailingSemicolon)) {
+    throw new Error("External URLs are not allowed in SQL Trainer queries.");
   }
   return withoutTrailingSemicolon;
 }

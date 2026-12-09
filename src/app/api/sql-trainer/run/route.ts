@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -9,6 +10,9 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "sql-trainer:run", limit: 60, windowMs: 60000, requireAuthIfConfigured: false });
+  if (guardResponse) return guardResponse;
+
   const body = await request.json().catch(() => null);
   const parsed = requestSchema.safeParse(body);
 

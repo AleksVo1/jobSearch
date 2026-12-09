@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -11,6 +12,9 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:resume-match-vacancy", limit: 15, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
+
   const { id } = await context.params;
   const body = await request.json().catch(() => null);
   const parsed = requestSchema.safeParse(body);

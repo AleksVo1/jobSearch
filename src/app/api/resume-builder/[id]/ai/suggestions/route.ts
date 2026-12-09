@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextResponse } from "next/server";
 
 import { resumeBuilderDataSchema, resumeBuilderTemplateIdSchema } from "@/features/resume-builder/schemas";
@@ -7,6 +8,9 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:rb-suggestions", limit: 15, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
+
   const { id } = await params;
 
   try {

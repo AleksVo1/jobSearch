@@ -81,7 +81,6 @@ function MatchReadiness({ percentage }: { percentage: number }) {
 export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }: { initialResume: ResumeSummary | null; initialAtsCheck: AtsCheckResult | null; vacancies: VacancyOption[]; }) {
   const [resume, setResume] = React.useState(initialResume);
   const [atsCheck, setAtsCheck] = React.useState(initialAtsCheck);
-  const [lastCheckedAt, setLastCheckedAt] = React.useState<string | null>(initialAtsCheck?.updatedAt ?? null);
   const [matchResult, setMatchResult] = React.useState<ResumeMatchResult | null>(null);
   const [showExtractedText, setShowExtractedText] = React.useState(false);
   const [selectedVacancyId, setSelectedVacancyId] = React.useState("");
@@ -129,7 +128,6 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         const payload = (await response.json().catch(() => null)) as { error?: string; atsCheck?: AtsCheckResult; checkedAt?: string } | null;
         if (!response.ok || !payload?.atsCheck) throw new Error(payload?.error ?? "ATS check failed.");
         setAtsCheck(payload.atsCheck);
-        setLastCheckedAt(payload.checkedAt ?? new Date().toISOString());
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "ATS check failed.");
       }

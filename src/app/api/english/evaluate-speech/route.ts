@@ -1,3 +1,4 @@
+import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextResponse } from "next/server";
 
 import { speakingRoles } from "@/features/english-learning/speaking";
@@ -25,6 +26,9 @@ function jsonError(code: string, error: string, status: number) {
 }
 
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:evaluate-speech", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
+
   const identity = await getCurrentIdentity();
   if (!identity.authenticated) {
     return jsonError("auth_required", "Увійдіть у профіль, щоб аналізувати голосові відповіді.", 401);
