@@ -66,16 +66,18 @@ function createStyles(isCompact: boolean) {
       borderBottomColor: "#1b365d",
     },
     name: {
-      fontSize: isCompact ? 19.5 : 21,
+      fontSize: isCompact ? 23 : 26,
       fontFamily: "Helvetica-Bold",
       color: "#1b365d",
-      marginBottom: isCompact ? 3 : 4,
+      lineHeight: 1.08,
+      marginBottom: isCompact ? 7 : 9,
     },
     jobTitle: {
       fontSize: isCompact ? 10.5 : 11.5,
       fontFamily: "Helvetica-Bold",
       color: "#1f2937",
-      marginBottom: isCompact ? 5 : 6,
+      lineHeight: 1.2,
+      marginBottom: isCompact ? 6 : 8,
     },
     contactRow: {
       flexDirection: "row",
