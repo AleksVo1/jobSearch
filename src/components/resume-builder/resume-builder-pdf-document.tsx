@@ -242,15 +242,12 @@ export function ResumeBuilderPdfDocument({
     Boolean(item)
   );
 
+  // Keep ATS Classic's inline skill taxonomy aligned with the reference resume.
   const skillGroups = [
-    ["Testing", resume.skills.testing],
-    ["Automation", resume.skills.automation],
-    ["Tools", resume.skills.tools],
-    ["Web", resume.skills.web],
-    ["Mobile", resume.skills.mobile],
-    ["Databases", resume.skills.databases],
-    ["Processes", resume.skills.processes],
-    ["Other", resume.skills.other],
+    ["Test Automation & CI/CD", [...resume.skills.automation, ...resume.skills.tools]],
+    ["Testing & Platforms", [...resume.skills.testing, ...resume.skills.web, ...resume.skills.mobile]],
+    ["API, Debugging & Data", [...resume.skills.databases, ...resume.skills.other]],
+    ["QA Processes, Tracking & AI", resume.skills.processes],
   ] as const;
 
   const workExperience = resume.workExperience;
@@ -334,11 +331,6 @@ export function ResumeBuilderPdfDocument({
                       <Text style={styles.itemTitle}>
                         {joinParts([item.position, item.company])}
                       </Text>
-                      {item.location.trim() || item.technologies.length > 0 ? (
-                        <Text style={styles.itemMeta}>
-                          {joinParts([item.location, item.technologies.join(", ")])}
-                        </Text>
-                      ) : null}
                     </View>
                     <Text style={styles.itemDates}>
                       {item.startDate} – {item.isCurrent ? "Present" : item.endDate}
@@ -361,6 +353,32 @@ export function ResumeBuilderPdfDocument({
                     <Text style={styles.bulletText}>{bullet}</Text>
                   </View>
                 ))}
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {projects.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle} minPresenceAhead={24}>
+              Projects
+            </Text>
+            {projects.map((item) => (
+              <View key={item.id} style={styles.itemBlock} wrap={false}>
+                <Text style={styles.itemTitle}>
+                  {joinParts([item.name, item.role])}
+                </Text>
+                <Text style={styles.paragraph}>{item.description}</Text>
+                {item.technologies.length > 0 ? (
+                  <Text style={styles.itemMeta}>
+                    {item.technologies.join(", ")}
+                  </Text>
+                ) : null}
+                {item.url.trim() ? (
+                  <Link src={ensureHttpUrl(item.url)} style={styles.link}>
+                    {item.url.trim()}
+                  </Link>
+                ) : null}
               </View>
             ))}
           </View>
@@ -435,32 +453,6 @@ export function ResumeBuilderPdfDocument({
                 .filter(Boolean)
                 .join("  |  ")}
             </Text>
-          </View>
-        ) : null}
-
-        {projects.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle} minPresenceAhead={24}>
-              Projects
-            </Text>
-            {projects.map((item) => (
-              <View key={item.id} style={styles.itemBlock} wrap={false}>
-                <Text style={styles.itemTitle}>
-                  {joinParts([item.name, item.role])}
-                </Text>
-                <Text style={styles.paragraph}>{item.description}</Text>
-                {item.technologies.length > 0 ? (
-                  <Text style={styles.itemMeta}>
-                    {item.technologies.join(", ")}
-                  </Text>
-                ) : null}
-                {item.url.trim() ? (
-                  <Link src={ensureHttpUrl(item.url)} style={styles.link}>
-                    {item.url.trim()}
-                  </Link>
-                ) : null}
-              </View>
-            ))}
           </View>
         ) : null}
 
