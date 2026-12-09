@@ -96,7 +96,7 @@ export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
   for (const match of matches) {
     try { collect(JSON.parse(match[1])); } catch { /* Another script may contain valid jobs. */ }
   }
-  if (!items.length) throw new DjinniHtmlError("Djinni page does not contain job structured data", "djinni_html_structure_error");
+  if (!items.length) return [];
 
   return items
     .filter(
@@ -172,7 +172,8 @@ async function fetchDjinniPage(
       cache: "no-store",
       headers: {
         Accept: "text/html,application/xhtml+xml",
-        "User-Agent": "Mozilla/5.0 (compatible; Codex Job Search Bot/1.0)",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.8",
       },
     });
 
@@ -201,11 +202,15 @@ async function fetchDjinniPage(
     }
 
     const html = await response.text();
+    const jobs = parseJsonLdJobs(html);
+    if (!jobs.length && page === 1) {
+      throw new DjinniHtmlError("Djinni page does not contain job structured data", "djinni_html_structure_error");
+    }
 
     return {
-      jobs: parseJsonLdJobs(html),
+      jobs,
       currentPage: page,
-      hasNextPage: hasNextPage(html, page),
+      hasNextPage: jobs.length > 0 && hasNextPage(html, page),
     };
   } catch (error) {
     if (error instanceof DjinniHtmlError) {

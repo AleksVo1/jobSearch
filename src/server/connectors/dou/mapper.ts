@@ -20,7 +20,10 @@ function parseDouTitleMeta(title: string | undefined) {
     };
   }
 
-  const delimiterIndex = title.lastIndexOf(" в ");
+  const ukDelimiter = title.lastIndexOf(" в ");
+  const enDelimiter = title.lastIndexOf(" at ");
+  const delimiterIndex = Math.max(ukDelimiter, enDelimiter);
+  const delimiterLength = delimiterIndex === enDelimiter && enDelimiter > ukDelimiter ? 4 : 3;
   if (delimiterIndex === -1) {
     return {
       vacancyTitle: title,
@@ -30,7 +33,7 @@ function parseDouTitleMeta(title: string | undefined) {
   }
 
   const vacancyTitle = title.slice(0, delimiterIndex).trim();
-  const tail = title.slice(delimiterIndex + 3).trim();
+  const tail = title.slice(delimiterIndex + delimiterLength).trim();
   const [company, ...locationParts] = tail
     .split(",")
     .map((part) => part.trim())

@@ -77,37 +77,87 @@ export function normalizeLocation(input: string | null | undefined) {
   return value ? value : null;
 }
 
-export function normalizeWorkFormat(...values: Array<string | null | undefined>) {
-  const haystack = buildHaystack(...values);
+function detectWorkFormatInText(text: string): WorkFormat {
+  if (!text.trim()) return "unknown";
+  const cleaned = text
+    .replace(/\b(?:no|not|non)[-\s]+remote\b/gi, " ")
+    .replace(/\bremote\s+(?:debugging|access|desktop|server|teams?|colleagues?)\b/gi, " ");
 
-  if (REMOTE_PATTERNS.some((pattern) => haystack.includes(pattern))) {
-    return "remote" satisfies WorkFormat;
+  if (HYBRID_PATTERNS.some((pattern) => cleaned.includes(pattern))) {
+    return "hybrid";
   }
 
-  if (HYBRID_PATTERNS.some((pattern) => haystack.includes(pattern))) {
-    return "hybrid" satisfies WorkFormat;
-  }
+  const hasRemote = REMOTE_PATTERNS.some((pattern) => cleaned.includes(pattern));
+  const hasOffice = OFFICE_PATTERNS.some((pattern) => cleaned.includes(pattern));
 
-  if (OFFICE_PATTERNS.some((pattern) => haystack.includes(pattern))) {
-    return "office" satisfies WorkFormat;
-  }
-
-  return "unknown" satisfies WorkFormat;
+  if (hasRemote && hasOffice) return "hybrid";
+  if (hasRemote) return "remote";
+  if (hasOffice) return "office";
+  return "unknown";
 }
+
+export function normalizeWorkFormat(...values: Array<string | null | undefined>) {
+  const [location, title, ...rest] = values;
+  const primary = detectWorkFormatInText(buildHaystack(location, title));
+  if (primary !== "unknown") return primary;
+
+  return detectWorkFormatInText(buildHaystack(...rest));
+}
+
+const SALARY_CURRENCY_CODES: Array<[RegExp, string]> = [
+  [/\bUSD\b/i, "USD"],
+  [/\bEUR\b/i, "EUR"],
+  [/\bGBP\b/i, "GBP"],
+  [/\b(?:UAH|грн)\b/i, "UAH"],
+  [/\bPLN\b/i, "PLN"],
+];
 
 export function normalizeSalary(raw: RawVacancy): NormalizedSalary {
   const rawText = cleanText(raw.salaryText);
-  const numericParts = rawText.match(/\d+(?:[.,]\d+)?/g)?.map((value) =>
-    Number(value.replace(",", "."))
-  );
+  let parsedMin: number | null = null;
+  let parsedMax: number | null = null;
+  let parsedCurrency: string | null = null;
 
-  const min = raw.salaryMin ?? numericParts?.[0] ?? null;
-  const max = raw.salaryMax ?? numericParts?.[1] ?? min;
+  if (rawText.startsWith("{") && rawText.endsWith("}")) {
+    try {
+      const json = JSON.parse(rawText) as {
+        currency?: string;
+        value?: { minValue?: number; maxValue?: number; value?: number } | number;
+      };
+      if (typeof json.currency === "string" && json.currency.trim()) {
+        parsedCurrency = json.currency.trim().toUpperCase();
+      }
+      if (typeof json.value === "number" && Number.isFinite(json.value)) {
+        parsedMin = json.value;
+        parsedMax = json.value;
+      } else if (json.value && typeof json.value === "object") {
+        if (typeof json.value.minValue === "number") parsedMin = json.value.minValue;
+        if (typeof json.value.maxValue === "number") parsedMax = json.value.maxValue;
+        if (parsedMin === null && typeof json.value.value === "number") parsedMin = json.value.value;
+        if (parsedMax === null) parsedMax = parsedMin;
+      }
+    } catch {
+      // Fall through to plain text parsing.
+    }
+  }
+
+  const numericParts =
+    parsedMin === null
+      ? rawText
+          .match(/\d+(?:[.,]\d+)?/g)
+          ?.map((value) => Number(value.replace(",", ".")))
+          .filter((value) => Number.isFinite(value) && value > 0)
+      : undefined;
+
+  const min = raw.salaryMin ?? parsedMin ?? numericParts?.[0] ?? null;
+  const max = raw.salaryMax ?? parsedMax ?? numericParts?.[1] ?? min;
   const currency =
     raw.salaryCurrency ??
+    parsedCurrency ??
     Object.entries(SALARY_CURRENCY_SYMBOLS).find(([symbol]) =>
       rawText.includes(symbol)
     )?.[1] ??
+    SALARY_CURRENCY_CODES.find(([pattern]) => pattern.test(rawText))?.[1] ??
     null;
 
   return {
@@ -156,43 +206,59 @@ export function inferQaType(...values: Array<string | null | undefined>) {
   return "unknown" satisfies QaType;
 }
 
+function matchExperienceLevel(text: string): ExperienceLevel | null {
+  if (!text.trim()) return null;
+
+  if (/\b(?:lead|tech\s*lead|team\s*lead|principal|staff|head\s+of)\b/i.test(text)) {
+    return "lead";
+  }
+  if (/\bsenior\b|\bsr\.?\s+qa\b/i.test(text)) {
+    return "senior";
+  }
+  if (/\b(?:middle|mid[-\s]?level)\b/i.test(text)) {
+    return "middle";
+  }
+  if (/\bjunior\b|\bjr\.?\s+qa\b/i.test(text)) {
+    return "junior";
+  }
+  if (/\b(?:trainee|intern|internship)\b/i.test(text)) {
+    return "trainee";
+  }
+  return null;
+}
+
 export function inferExperienceLevel(
   ...values: Array<string | null | undefined>
 ) {
-  const haystack = buildHaystack(...values);
+  const [title, ...rest] = values;
+  const fromTitle = matchExperienceLevel(cleanText(title));
+  if (fromTitle) return fromTitle;
 
-  if (/(trainee|intern)/.test(haystack)) {
-    return "trainee" satisfies ExperienceLevel;
-  }
+  const descriptionText = buildHaystack(...rest)
+    .replace(/\b(?:mentor(?:ing)?|coach(?:ing)?|guid(?:e|ing)|manage(?:ment)?)\s+(?:junior|trainee|intern|middle)\b/gi, " ");
+  return matchExperienceLevel(descriptionText) ?? "unknown";
+}
 
-  if (/junior/.test(haystack)) {
-    return "junior" satisfies ExperienceLevel;
-  }
-
-  if (/middle|mid-level|mid level/.test(haystack)) {
-    return "middle" satisfies ExperienceLevel;
-  }
-
-  if (/senior/.test(haystack)) {
-    return "senior" satisfies ExperienceLevel;
-  }
-
-  if (/(lead|principal)/.test(haystack)) {
-    return "lead" satisfies ExperienceLevel;
-  }
-
-  return "unknown" satisfies ExperienceLevel;
+function countWordBoundaryMatches(text: string, patterns: readonly string[]) {
+  return patterns.reduce((count, pattern) => {
+    const escaped = pattern.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (!escaped) return count;
+    const regex = new RegExp(`(?<![a-zа-яіїєґ0-9])${escaped}(?![a-zа-яіїєґ0-9])`, "iu");
+    return count + (regex.test(text) ? 1 : 0);
+  }, 0);
 }
 
 export function calculateQaRelevance(
   ...values: Array<string | null | undefined>
 ) {
-  const haystack = buildHaystack(...values);
+  const [title, ...rest] = values;
+  const titleText = cleanText(title).toLowerCase();
+  const haystack = buildHaystack(title, ...rest);
   const primaryMatches = countPatternMatches(haystack, QA_PRIMARY_PATTERNS);
   const automationMatches = countPatternMatches(haystack, QA_AUTOMATION_PATTERNS);
   const manualMatches = countPatternMatches(haystack, QA_MANUAL_PATTERNS);
   const engineeringMatches = countPatternMatches(haystack, QA_ENGINEERING_PATTERNS);
-  const negativeMatches = countPatternMatches(haystack, QA_NEGATIVE_PATTERNS);
+  const negativeMatches = countWordBoundaryMatches(titleText, QA_NEGATIVE_PATTERNS);
 
   let score = 0;
   score += primaryMatches * 30;

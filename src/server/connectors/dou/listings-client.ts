@@ -14,7 +14,14 @@ function text(html: string) {
   return html.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 }
 export function douDate(html: string, now = new Date()) {
-  const match = text(html).match(/(\d{1,2})\s+(\S+)(?:\s+(20\d{2}))?/);
+  const normalized = text(html).toLowerCase();
+  if (normalized.includes("сьогодні") || normalized.includes("today")) {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  }
+  if (normalized.includes("вчора") || normalized.includes("yesterday")) {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 1)).toISOString();
+  }
+  const match = normalized.match(/(\d{1,2})\s+(\S+)(?:\s+(20\d{2}))?/);
   if (!match || !months.includes(match[2])) return undefined;
   const month = months.indexOf(match[2]);
   let year = match[3] ? Number(match[3]) : now.getUTCFullYear();
@@ -38,7 +45,16 @@ async function request(url: string, deadline: number, init?: RequestInit) {
   const remainingMs = deadline - Date.now();
   if (remainingMs <= 0) throw new DouApiError("DOU sync time budget exhausted", "dou_timeout");
   try {
-    const response = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remainingMs)) });
+    const response = await fetch(url, {
+      ...init,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept-Language": "uk-UA,uk;q=0.9,en;q=0.8",
+        ...(init?.headers ?? {}),
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, remainingMs)),
+    });
     if (!response.ok) throw new DouApiError(`DOU request failed with status ${response.status}`, "dou_http_error", response.status);
     return response;
   } catch (error) {
@@ -70,7 +86,7 @@ export async function searchDouListings(
     try {
       if (!token) throw new DouApiError("DOU pagination token missing", "dou_structure_error");
       const next = await request("https://jobs.dou.ua/vacancies/xhr-load/?category=QA", listingDeadline, {
-        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Cookie: cookie, Referer: listUrl },
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Cookie: cookie, Referer: listUrl },
         body: new URLSearchParams({ csrfmiddlewaretoken: token, count: String(count) }),
       });
       const data = await next.json() as { html?: string; num?: number; last?: boolean; error?: unknown };

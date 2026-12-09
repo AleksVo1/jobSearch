@@ -33,6 +33,7 @@ export function mapRobotaVacancy(job: RobotaVacancy) {
     vacancyUrl: `https://robota.ua/company${job.notebookId}/vacancy${job.id}`,
     salaryMin: positiveSalary(job.salaryFrom) ?? salary,
     salaryMax: positiveSalary(job.salaryTo) ?? salary,
+    salaryCurrency: (positiveSalary(job.salaryFrom) ?? positiveSalary(job.salaryTo) ?? salary) ? "UAH" : null,
     publishedAt: parseRobotaDate(job.date),
     payload: job,
   });

@@ -16,7 +16,10 @@ export interface DjinniSyncOptions {
   triggerType?: string;
 }
 
+const RUN_BUDGET_MS = 100_000;
+
 export async function runDjinniSync(options: DjinniSyncOptions = {}) {
+  const startedAt = Date.now();
   const keywords = options.keyword?.trim() ? [options.keyword.trim()] : ["QA", "QA Automation"];
   const seenIds = new Set<string>();
   const pages = Math.max(1, Math.min(options.pages ?? 20, 50));
@@ -37,6 +40,7 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
     for (const keyword of keywords) {
     let categoryHasMore = false;
     for (let page = 1; page <= pages; page += 1) {
+      if (Date.now() >= startedAt + RUN_BUDGET_MS) { categoryHasMore = true; break; }
       const response = await searchDjinniVacancies({
         keyword,
         page,
@@ -52,7 +56,8 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
         seenIds.add(vacancy.externalId);
         stats.acceptedCount += 1;
 
-        const result = await persistVacancy(vacancy, { precomputeMatch: false });
+        if (Date.now() >= startedAt + RUN_BUDGET_MS) { categoryHasMore = true; break; }
+        const result = await persistVacancy(vacancy, { precomputeMatch: false, skipUnchanged: true });
         if (result.action === "created") {
           stats.createdCount += 1;
         } else if (result.action === "updated") {

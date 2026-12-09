@@ -48,8 +48,6 @@ export const QA_AUTOMATION_PATTERNS = [
   "appium",
   "xctest",
   "restassured",
-  "postman",
-  "api testing",
   "performance testing",
   "load testing",
 ] as const;
@@ -73,6 +71,8 @@ export const QA_ENGINEERING_PATTERNS = [
   "frontend",
   "backend",
   "api",
+  "api testing",
+  "postman",
   "ui",
   "ux",
   "sql",

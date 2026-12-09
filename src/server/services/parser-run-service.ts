@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 
 import type { VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
@@ -36,7 +36,7 @@ export async function completeParserRun(
   }
 ) {
   const db = getDb();
-  const removedExpiredCount = payload.status === "success" ? await deleteExpiredVacancies() : 0;
+  const removedExpiredCount = (payload.status === "success" || (payload.status === "partial" && payload.acceptedCount > 0)) ? await deleteExpiredVacancies() : 0;
   const now = new Date();
   const [existingRun] = await db
     .select({ startedAt: parserRuns.startedAt })
@@ -101,4 +101,18 @@ export async function getLatestParserRun(source: VacancySource) {
     .limit(1);
 
   return run ?? null;
+}
+
+export async function markStaleParserRunsFailed(staleAfterMs = 10 * 60 * 1000) {
+  const db = getDb();
+  const cutoff = new Date(Date.now() - staleAfterMs);
+  const now = new Date();
+  await db
+    .update(parserRuns)
+    .set({
+      status: "failed",
+      finishedAt: now,
+      details: { errorCode: "sync_stale_timeout", reason: "Sync exceeded maximum runtime and was marked failed automatically." },
+    })
+    .where(and(eq(parserRuns.status, "running"), lt(parserRuns.startedAt, cutoff)));
 }

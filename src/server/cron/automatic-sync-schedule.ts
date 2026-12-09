@@ -6,7 +6,7 @@ export function getAutomaticSyncTimes() {
 }
 
 export function isAutomaticSyncConfigured() {
-  return false;
+  return process.env.ENABLE_AUTOMATIC_SYNC === "true";
 }
 
 export function isAutomaticSyncWindow(date = new Date()) {
@@ -21,5 +21,5 @@ export function isAutomaticSyncWindow(date = new Date()) {
   const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "-1");
   const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "-1");
 
-  return minute === 0 && AUTOMATIC_SYNC_HOURS.includes(hour as (typeof AUTOMATIC_SYNC_HOURS)[number]);
+  return minute >= 0 && minute <= 10 && AUTOMATIC_SYNC_HOURS.includes(hour as (typeof AUTOMATIC_SYNC_HOURS)[number]);
 }

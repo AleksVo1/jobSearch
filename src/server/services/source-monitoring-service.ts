@@ -3,6 +3,7 @@ import { desc, sql } from "drizzle-orm";
 import { vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { parserErrors, parserRuns, vacancies } from "@/lib/db/schema";
+import { markStaleParserRunsFailed } from "@/server/services/parser-run-service";
 
 type SourceMode = "api" | "direct" | "planned";
 type SourceState = "healthy" | "warning" | "error" | "idle" | "planned";
@@ -26,6 +27,13 @@ export interface SourceStatusItem extends SourceDefinition {
   latestErrorMessage: string | null;
   vacancyCount: number;
   configured: boolean;
+  latestRunStats: {
+    fetchedCount: number;
+    createdCount: number;
+    updatedCount: number;
+    errorCount: number;
+    durationMs: number | null;
+  } | null;
 }
 
 export interface ParserRunListItem {
@@ -145,6 +153,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
+    await markStaleParserRunsFailed().catch(() => undefined);
     const runs = await db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100);
     const errors = await db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100);
     const counts = await db
@@ -158,7 +167,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
     return sourceDefinitions.map((definition) => {
       const latestRun = runs.find((item) => item.source === definition.source) ?? null;
       const latestError = errors.find((item) => item.source === definition.source) ?? null;
-      const lastSuccessRun = runs.find((item) => item.source === definition.source && item.status === "success") ?? null;
+      const lastSuccessRun = runs.find((item) => item.source === definition.source && (item.status === "success" || (item.status === "partial" && (item.createdCount > 0 || item.updatedCount > 0 || item.acceptedCount > 0)))) ?? null;
       const countEntry = counts.find((item) => item.source === definition.source) ?? null;
       const configured = isSourceConfigured(definition.source);
 
@@ -171,6 +180,15 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         lastSuccessAt: lastSuccessRun?.finishedAt ?? lastSuccessRun?.startedAt ?? null,
         lastErrorAt: latestError?.occurredAt ?? null,
         latestErrorMessage: latestError?.parserRunId === latestRun?.id ? latestError?.message ?? null : null,
+        latestRunStats: latestRun
+          ? {
+              fetchedCount: latestRun.fetchedCount,
+              createdCount: latestRun.createdCount,
+              updatedCount: latestRun.updatedCount,
+              errorCount: latestRun.errorCount,
+              durationMs: latestRun.durationMs,
+            }
+          : null,
         state: deriveSourceState({
           mode: definition.mode,
           configured,
@@ -192,6 +210,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         latestRunStatus: null,
         latestErrorMessage: null,
         vacancyCount: 0,
+        latestRunStats: null,
       }));
     }
 
