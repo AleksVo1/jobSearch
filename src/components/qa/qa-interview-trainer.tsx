@@ -1,12 +1,12 @@
 "use client";
 
-import { CheckCircle2Icon, ChevronRightIcon, ListChecksIcon, RefreshCwIcon } from "lucide-react";
+import { CheckCircle2Icon, ChevronRightIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { CustomSelect } from "@/components/common/custom-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   qaCategoryLabels,
   qaKnowledgeBaseCategories,
@@ -225,48 +225,44 @@ export function QaInterviewTrainer() {
   }
 
   return (
-    <Card className="overflow-hidden border-slate-800 bg-slate-950 text-white">
-      <CardHeader className="gap-4">
+    <Card className="border-slate-800 bg-slate-950 text-white">
+      <CardHeader className="relative z-10 gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge className="rounded-full bg-white/15 text-white hover:bg-white/15">Тренажер інтерв’ю</Badge>
           <Badge className="rounded-full bg-emerald-300/20 text-emerald-50 hover:bg-emerald-300/20">Вірно: {progress.known.length}</Badge>
           <Badge className="rounded-full bg-amber-300/20 text-amber-50 hover:bg-amber-300/20">Повторити: {progress.repeat.length}</Badge>
         </div>
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <CardTitle className="text-2xl text-white">Відповідайте як на співбесіді</CardTitle>
-            <CardDescription className="mt-2 max-w-2xl text-sky-100">Оберіть один коректний варіант відповіді. Три інші містять типові помилки або неповний підхід.</CardDescription>
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto sm:min-w-72">
+            <CustomSelect value={level} onValueChange={(value) => setLevel(value as QaKnowledgeBaseLevel)} options={levelOptions} ariaLabel="Рівень тренажера" buttonClassName="min-h-10 rounded-lg border-white/20 bg-white/10 text-white hover:bg-white/20" />
+            <CustomSelect value={category} onValueChange={(value) => setCategory(value as "all" | QaKnowledgeBaseCategory)} options={categoryOptions} ariaLabel="Категорія тренажера" buttonClassName="min-h-10 rounded-lg border-white/20 bg-white/10 text-white hover:bg-white/20" />
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <CustomSelect value={level} onValueChange={(value) => setLevel(value as QaKnowledgeBaseLevel)} options={levelOptions} ariaLabel="Рівень тренажера" buttonClassName="h-10 min-w-36 rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20" />
-            <CustomSelect value={category} onValueChange={(value) => setCategory(value as "all" | QaKnowledgeBaseCategory)} options={categoryOptions} ariaLabel="Категорія тренажера" buttonClassName="h-10 min-w-44 rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20" />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" onClick={() => { setMode("new"); setCurrentId(null); setSelectedOptionIds([]); setResult(null); setShowFullAnswer(false); }} className={mode === "new" ? "rounded-xl bg-white text-sky-950 hover:bg-sky-50" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Нові питання</Button>
-          <Button type="button" onClick={() => { setMode("review"); setCurrentId(null); setSelectedOptionIds([]); setResult(null); setShowFullAnswer(false); }} className={mode === "review" ? "rounded-xl bg-amber-200 text-amber-950 hover:bg-amber-100" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Повторити помилки ({progress.repeat.length})</Button>
-          <a href="#qa-questions-list" className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/35 bg-transparent px-4 text-sm font-medium text-white transition hover:bg-white/10"><ListChecksIcon className="size-4" />До списку питань</a>
         </div>
       </CardHeader>
-      <CardContent className="grid gap-4">
-        {current ? <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-400 transition-[width]" style={{ width: `${Math.max(4, (currentPosition / Math.max(1, sessionQuestions.length)) * 100)}%` }} /></div> : null}
+      <CardContent className="grid gap-3 px-4 py-3 sm:px-5 sm:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1 rounded-xl bg-white/10 p-1">
+          <Button type="button" onClick={() => { setMode("new"); setCurrentId(null); setSelectedOptionIds([]); setResult(null); setShowFullAnswer(false); }} className={mode === "new" ? "rounded-xl bg-white text-sky-950 hover:bg-sky-50" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Нові питання</Button>
+          <Button type="button" onClick={() => { setMode("review"); setCurrentId(null); setSelectedOptionIds([]); setResult(null); setShowFullAnswer(false); }} className={mode === "review" ? "rounded-xl bg-amber-200 text-amber-950 hover:bg-amber-100" : "rounded-xl bg-white/10 text-white hover:bg-white/20"}>Повторити помилки ({progress.repeat.length})</Button>
+        </div>
+        {current ? <div className="w-full text-xs text-slate-300 sm:w-56"><p className="mb-1">Питання {currentPosition} з {sessionQuestions.length} · {qaCategoryLabels[current.category]} · {qaLevelLabels[current.level]}</p><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-400 transition-[width]" style={{ width: `${Math.max(4, (currentPosition / Math.max(1, sessionQuestions.length)) * 100)}%` }} /></div></div> : null}
+        </div>
         {loading ? <div className="rounded-2xl bg-white/10 px-4 py-8 text-sm text-sky-100">Завантаження питань…</div> : null}
         {error ? <div className="rounded-2xl bg-rose-950/35 px-4 py-3 text-sm text-rose-100">{error}</div> : null}
         {!loading && !error && !current ? <div className="rounded-2xl bg-white/10 px-4 py-8 text-sm text-sky-100">{mode === "review" ? "У черзі повторення немає питань для цього рівня та категорії." : "Усі доступні питання позначено як вивчені або відкладені на повторення."}</div> : null}
         {current ? (
           <>
-            <div className="rounded-2xl bg-white px-5 py-5 text-slate-950 shadow-sm">
-              <div className="mb-3 flex items-center justify-between gap-2 text-xs font-medium text-slate-500"><span>Питання {currentPosition} з {sessionQuestions.length}</span><span>{qaCategoryLabels[current.category]} · {qaLevelLabels[current.level]}</span></div>
-              <p className="text-lg font-semibold leading-7">{current.question}</p>
-            </div>
+            <div className="space-y-3 rounded-xl border border-white/15 bg-white/5 p-3 sm:p-4">
+              <p className="text-base font-semibold leading-6 text-white">{current.question}</p>
             {optionsLoading ? <div className="rounded-2xl bg-white/10 px-4 py-6 text-sm text-sky-100">Готуємо складні варіанти відповідей…</div> : null}
             {!optionsLoading ? <div className="grid gap-2">{options.map((option, index) => {
               const selected = selectedOptionIds.includes(option.id);
               const revealCorrect = result !== null && option.correct;
               const revealIncorrect = result !== null && selected && !option.correct;
-              return <button key={option.id} type="button" onClick={() => toggleOption(option.id)} className={`min-h-12 rounded-2xl border p-3.5 text-left text-sm leading-6 transition ${revealCorrect ? "border-emerald-300 bg-emerald-300/20 text-emerald-50" : revealIncorrect ? "border-rose-300 bg-rose-300/20 text-rose-50" : selected ? "border-white bg-white/15 text-white" : "border-white/20 bg-slate-950/20 text-sky-50 hover:bg-white/10"}`}><span className="mr-3 inline-flex size-7 shrink-0 align-middle items-center justify-center rounded-lg border border-current text-xs font-semibold">{selected ? "✓" : String.fromCharCode(65 + index)}</span>{option.text}</button>;
+              return <button key={option.id} type="button" aria-pressed={selected} onClick={() => toggleOption(option.id)} className={`flex min-h-12 items-start gap-3 rounded-lg border px-3 py-2 text-left text-sm leading-5 transition ${revealCorrect ? "border-emerald-300 bg-emerald-300/20 text-emerald-50" : revealIncorrect ? "border-rose-300 bg-rose-300/20 text-rose-50" : selected ? "border-blue-400 bg-blue-500/15 text-white" : "border-white/20 bg-slate-950/20 text-sky-50 hover:bg-white/10"}`}><span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-white/15 text-xs font-semibold">{String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words">{option.text}</span></button>;
             })}</div> : null}
-            {!result && !optionsLoading ? <div className="grid grid-cols-2 gap-2 sm:flex"><Button onClick={checkAnswer} disabled={selectedOptionIds.length !== 1} className="col-span-2 h-11 w-full rounded-xl bg-white text-sky-950 hover:bg-sky-50 sm:col-span-1 sm:w-auto"><CheckCircle2Icon />Підтвердити вибір</Button><Button variant="outline" onClick={() => setShowFullAnswer(true)} className="h-11 rounded-xl border-white/35 bg-transparent px-2 text-white hover:bg-white/10 hover:text-white sm:px-4">Не знаю</Button><Button variant="outline" onClick={() => nextQuestion()} className="h-11 rounded-xl border-white/35 bg-transparent px-2 text-white hover:bg-white/10 hover:text-white sm:ml-auto sm:px-4"><RefreshCwIcon />Пропустити</Button></div> : null}
+            </div>
+            {!result && !optionsLoading ? <div className="grid grid-cols-2 gap-2 sm:flex"><Button onClick={checkAnswer} disabled={selectedOptionIds.length !== 1} className="col-span-2 h-10 w-full rounded-lg bg-blue-600 text-white hover:bg-blue-500 sm:col-span-1 sm:w-auto"><CheckCircle2Icon />Підтвердити вибір</Button><Button variant="outline" onClick={() => setShowFullAnswer(true)} className="h-10 rounded-lg border-white/35 bg-transparent px-2 text-white hover:bg-white/10 hover:text-white sm:px-4">Не знаю — показати відповідь</Button><Button variant="outline" onClick={() => nextQuestion()} className="h-10 rounded-lg border-white/35 bg-transparent px-2 text-white hover:bg-white/10 hover:text-white sm:ml-auto sm:px-4"><RefreshCwIcon />Пропустити</Button></div> : null}
             {showFullAnswer && current.answer ? <div className="grid gap-3 rounded-2xl border border-amber-200/50 bg-amber-200/15 p-4"><p className="font-semibold">Повна відповідь</p><p className="whitespace-pre-wrap text-sm leading-6">{current.answer.detailedAnswer}</p>{current.answer.commonMistakes.length ? <ul className="list-disc space-y-1 pl-5 text-sm text-amber-50">{current.answer.commonMistakes.map((mistake) => <li key={mistake}>{mistake}</li>)}</ul> : null}<Button onClick={() => markProgress("repeat")} className="w-fit rounded-xl bg-amber-200 text-amber-950 hover:bg-amber-100"><RefreshCwIcon />Додати до повторення</Button></div> : null}
             {result && current.answer ? <div className={`grid gap-3 rounded-2xl border p-4 ${result === "correct" ? "border-emerald-300/50 bg-emerald-300/15" : "border-amber-200/50 bg-amber-200/15"}`}><p className="font-semibold">{result === "correct" ? "Вірно. Це питання більше не з’являтиметься у новій сесії." : "Є помилка. Питання додано до окремої черги повторення."}</p><div className="rounded-xl bg-slate-950/20 p-4"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-sky-100">Коротке пояснення</p><p className="whitespace-pre-wrap text-sm leading-6">{current.answer.shortAnswer}</p></div><div className="flex flex-wrap gap-2"><Button onClick={() => markProgress(result === "correct" ? "known" : "repeat")} className="rounded-xl bg-white text-sky-950 hover:bg-sky-50"><ChevronRightIcon />Наступне питання</Button><Button onClick={() => nextQuestion()} variant="outline" className="rounded-xl border-white/35 bg-transparent text-white hover:bg-white/10 hover:text-white"><RefreshCwIcon />Залишити без оцінки</Button></div></div> : null}
           </>
