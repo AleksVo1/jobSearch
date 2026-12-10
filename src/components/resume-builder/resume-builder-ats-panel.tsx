@@ -64,7 +64,7 @@ export function ResumeBuilderAtsPanel({
 
             <p className="text-sm text-slate-700">{result.summary}</p>
 
-            <AtsAnalysisReport analysis={result.analysis} />
+            <AtsAnalysisReport atsCheck={result} compact />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2">

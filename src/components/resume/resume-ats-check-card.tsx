@@ -3,8 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  CheckCircle2Icon,
   FileSearch2Icon,
+  FileTextIcon,
+  InfoIcon,
   LoaderCircleIcon,
   TriangleAlertIcon,
   UploadIcon,
@@ -17,6 +18,7 @@ import { AtsAnalysisReport } from "@/components/resume/ats-analysis-report";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
 interface ResumeSummary {
   id: string;
@@ -83,6 +85,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
   const [atsCheck, setAtsCheck] = React.useState(initialAtsCheck);
   const [matchResult, setMatchResult] = React.useState<ResumeMatchResult | null>(null);
   const [showExtractedText, setShowExtractedText] = React.useState(false);
+  const [isUploadOpen, setIsUploadOpen] = React.useState(false);
   const [selectedVacancyId, setSelectedVacancyId] = React.useState("");
   const [selectedFileName, setSelectedFileName] = React.useState(initialResume?.fileName ?? "No file selected");
   const [error, setError] = React.useState<string | null>(null);
@@ -110,10 +113,17 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         setSelectedFileName(payload.resume.fileName);
         setAtsCheck(null);
         setMatchResult(null);
+        setIsUploadOpen(false);
       } catch (uploadError) {
         setError(uploadError instanceof Error ? uploadError.message : "Resume upload failed.");
       }
     });
+  };
+
+  const openUpload = () => {
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setSelectedFileName(resume?.fileName ?? "Файл не вибрано");
+    setIsUploadOpen(true);
   };
 
   const handleRunCheck = () => {
@@ -161,153 +171,60 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5">
-      <section className="space-y-4 border-b border-border pb-5">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950">ATS Resume Check</h1>
-          <p className="max-w-prose text-sm leading-6 text-slate-600">
-            Upload your resume to check ATS readability, identify weak sections, and get improvement suggestions based only on your real experience.
-          </p>
+    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-5">
+      <header className="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-950">ATS-перевірка резюме</h1>
+          {resume ? <div className="mt-2 flex min-w-0 items-center gap-2 text-sm text-slate-600"><FileTextIcon className="size-4 shrink-0" /><a href={resume.fileUrl} target="_blank" rel="noreferrer" className="max-w-[min(65vw,420px)] truncate font-medium text-sky-700 hover:underline">{resume.fileName}</a><span>· {formatBytes(resume.fileSizeBytes)}</span></div> : <p className="mt-1 text-sm text-slate-600">Завантажте резюме для ATS-аналізу.</p>}
         </div>
-
-        <div className="grid w-full gap-3 rounded-2xl border border-white/70 bg-white/75 p-3 shadow-sm md:grid-cols-[minmax(0,1fr)_180px] md:items-center">
-          <label htmlFor="resume-upload-input" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sky-300 bg-white px-3 py-2 transition hover:border-sky-500">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
-              <UploadIcon className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-slate-900">{selectedFileName}</span>
-              <span className="block text-xs text-slate-500">PDF, DOCX, or TXT · choose a new file to replace it</span>
-            </span>
-            <input
-              id="resume-upload-input"
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-              className="hidden"
-              onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "No file selected")}
-            />
-          </label>
-
-          <Button onClick={handleUpload} disabled={isUploading} className="h-10 w-full">
-            {isUploading ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
-            Upload Resume
-          </Button>
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:shrink-0">
+          {resume ? <Button variant="outline" onClick={openUpload} className="h-10"><UploadIcon data-icon="inline-start" />Замінити PDF</Button> : null}
+          {resume ? <Button variant="outline" onClick={handleRunCheck} disabled={isChecking} className="h-10">{isChecking ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}Перевірити ще раз</Button> : <Button onClick={openUpload} className="col-span-2 h-10"><UploadIcon data-icon="inline-start" />Завантажити резюме</Button>}
+          {atsCheck ? <Link href="/resume-builder" className={`${buttonVariants()} col-span-2 h-10 lg:col-span-1`}>Покращити в Resume Builder <span aria-hidden="true">→</span></Link> : null}
         </div>
+      </header>
 
-        {resume ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/80 px-3 py-2 text-sm text-slate-700">
-            <a href={resume.fileUrl} target="_blank" rel="noreferrer" className="font-medium text-sky-700 underline-offset-4 hover:underline">File: {resume.fileName}</a>
-            <Badge variant="outline">{resume.fileType.toUpperCase()}</Badge>
-            <Badge variant="outline">{formatBytes(resume.fileSizeBytes)}</Badge>
+      <Sheet open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+        <SheetContent side="bottom" className="mx-auto max-h-[85dvh] w-full max-w-xl rounded-t-2xl">
+          <SheetHeader><SheetTitle>Замінити резюме</SheetTitle><SheetDescription>Оберіть PDF, DOCX або TXT. Після завантаження попередній аналіз буде скинуто.</SheetDescription></SheetHeader>
+          <div className="space-y-4 p-4">
+            <label htmlFor="resume-upload-input" className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm hover:border-sky-400"><UploadIcon className="size-4 shrink-0 text-sky-700" /><span className="min-w-0 flex-1 truncate">{selectedFileName}</span><span className="shrink-0 text-sky-700">Обрати файл</span></label>
+            <input id="resume-upload-input" ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" className="sr-only" onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "Файл не вибрано")} />
+            <Button onClick={handleUpload} disabled={isUploading} className="h-11 w-full">{isUploading ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}Завантажити й перевірити</Button>
           </div>
-        ) : null}
-      </section>
+        </SheetContent>
+      </Sheet>
 
-      <div className="grid gap-4">
-        {error ? <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+      {error ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
 
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={handleRunCheck} disabled={!resume || isChecking}>
-            {isChecking ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}
-            {atsCheck ? "Run Check Again" : "Run ATS Check"}
-          </Button>
-          {atsCheck ? <Link href="/resume-builder" className={buttonVariants({ variant: "outline" })}>Відкрити покращення в Resume Builder</Link> : null}
-        </div>
-
-        {atsCheck ? (
-          <>
-            <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-              <Card size="sm" className="bg-slate-950 text-white ring-0">
-                <CardHeader><CardTitle>ATS Score</CardTitle></CardHeader>
-                <CardContent className="space-y-2"><div className="text-4xl font-semibold">{atsCheck.score} / 100</div><Badge variant="secondary">{statusLabel(atsCheck.status)}</Badge></CardContent>
-              </Card>
-
-              <Card size="sm" className="bg-white/85 ring-slate-200">
-                <CardHeader><CardTitle>Check Summary</CardTitle></CardHeader>
-                <CardContent className="space-y-3 text-sm text-slate-700"><p>{atsCheck.summary}</p><div className="flex flex-wrap gap-2">{atsCheck.detectedSkills.slice(0, 16).map((skill) => <Badge key={skill} variant="outline">{skill}</Badge>)}</div></CardContent>
-              </Card>
-            </div>
-
-            <AtsAnalysisReport analysis={atsCheck.analysis} />
-
-            <details className="group rounded-2xl border border-slate-200 bg-white/85">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-slate-900">
-                Попередній перегляд розпарсеного профілю
-                <span className="text-xs font-normal text-slate-500">Як ATS бачить контакти та хронологію</span>
-              </summary>
-              <div className="grid gap-4 border-t border-slate-200 p-5 text-sm text-slate-700 lg:grid-cols-2">
-                <div className="grid gap-2">
-                  {[
-                    ["Ім'я", atsCheck.parsedDataPreview.profile?.name],
-                    ["Email", atsCheck.parsedDataPreview.profile?.email],
-                    ["Телефон", atsCheck.parsedDataPreview.profile?.phone],
-                    ["Локація", atsCheck.parsedDataPreview.profile?.location],
-                  ].map(([label, value]) => <p key={label as string} className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"><span>{label}</span><span className={value ? "text-right font-medium text-slate-900" : "text-right text-rose-700"}>{value || "Не розпізнано"}</span></p>)}
-                  <p className="rounded-lg bg-slate-50 px-3 py-2">Посилання: {atsCheck.parsedDataPreview.profile?.links.length ? atsCheck.parsedDataPreview.profile.links.join(", ") : "Не розпізнано"}</p>
-                </div>
-                <div className="space-y-2">
-                  <p className="font-medium text-slate-900">Хронологія досвіду</p>
-                  {atsCheck.parsedDataPreview.profile?.timeline.length ? atsCheck.parsedDataPreview.profile.timeline.map((item, index) => <div key={`${item.period}-${index}`} className="rounded-lg border border-slate-200 px-3 py-2"><p className="font-medium text-slate-900">{item.title || "Посаду не розпізнано"}</p><p>{item.company || "Компанію не розпізнано"} · {item.period}</p><p className="text-slate-500">Розпізнано пунктів: {item.bulletCount}</p></div>) : <p className="text-slate-500">Періоди досвіду не розпізнано.</p>}
-                </div>
+      {atsCheck ? <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
+        <main className="min-w-0 space-y-5">
+          <Card className="overflow-hidden bg-white/90 ring-slate-200">
+            <CardContent className="space-y-5 p-4 sm:p-6">
+              <div className="grid gap-4 sm:grid-cols-[164px_minmax(0,1fr)] sm:items-center">
+                <div className="rounded-xl bg-slate-950 p-4 text-white"><div className="flex items-center gap-1.5 text-sm text-slate-300">ATS-оцінка <span title="Орієнтовна перевірка за правилами сервісу; результати конкретних ATS можуть відрізнятися." className="inline-flex cursor-help"><InfoIcon className="size-4" /></span></div><p className="mt-2 text-4xl font-semibold">{atsCheck.score}<span className="text-xl text-slate-400"> / 100</span></p><Badge variant="secondary" className="mt-2">{statusLabel(atsCheck.status)}</Badge></div>
+                <div className="min-w-0 space-y-3"><div><h2 className="text-lg font-semibold text-slate-950">Підсумок перевірки</h2><p className="mt-1 text-sm leading-6 text-slate-600">{atsCheck.summary}</p></div><div className="flex flex-wrap gap-1.5">{atsCheck.detectedSkills.slice(0, 6).map((skill) => <Badge key={skill} variant="secondary">{skill}</Badge>)}{atsCheck.detectedSkills.length > 6 ? <Badge variant="outline">+{atsCheck.detectedSkills.length - 6}</Badge> : null}</div></div>
               </div>
-              {atsCheck.extractedTextPreview ? <div className="border-t border-slate-200 px-5 py-4"><Button type="button" size="sm" variant="outline" onClick={() => setShowExtractedText((current) => !current)}>{showExtractedText ? "Сховати Plain-Text тест" : "Показати Plain-Text тест"}</Button>{showExtractedText ? <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{atsCheck.extractedTextPreview}</pre> : null}</div> : null}
-            </details>
-
-            <details className="group rounded-2xl border border-slate-200 bg-white/85">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-medium text-slate-900">
-                Построковий аналіз пунктів досвіду
-                <span className="text-xs font-normal text-slate-500">Дієслово, метрика, контекст і слабкі фрази</span>
-              </summary>
-              <div className="space-y-2 border-t border-slate-200 p-5">
-                {atsCheck.parsedDataPreview.bulletInspection?.length ? atsCheck.parsedDataPreview.bulletInspection.map((bullet) => {
-                  const isStrong = bullet.hasActionVerb && bullet.hasMetric && bullet.contextKeywords.length > 0 && bullet.weakPhrases.length === 0 && !bullet.isDuplicate;
-                  const lengthLabel = bullet.wordCount < 12 ? "Закороткий пункт" : bullet.wordCount > 28 ? "Задовгий пункт" : "Оптимальна довжина";
-                  return <div key={bullet.index} className={isStrong ? "rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm" : "rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-sm"}>
-                    <p className="font-medium text-slate-900">{bullet.index}. {bullet.text}</p>
-                    <div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={bullet.hasActionVerb ? "border-emerald-200 text-emerald-800" : "border-rose-200 text-rose-800"}>{bullet.hasActionVerb ? "Дієслово дії" : "Немає дієслова"}</Badge><Badge variant="outline" className={bullet.hasMetric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{bullet.hasMetric ? "Є метрика" : "Немає метрики"}</Badge><Badge variant="outline" className={lengthLabel === "Оптимальна довжина" ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{lengthLabel}: {bullet.wordCount} слів</Badge>{bullet.contextKeywords.map((keyword) => <Badge key={keyword} variant="outline">{keyword}</Badge>)}{bullet.weakPhrases.map((phrase) => <Badge key={phrase} variant="outline" className="border-rose-200 text-rose-800">Слабка фраза: {phrase}</Badge>)}{bullet.isDuplicate ? <Badge variant="outline" className="border-rose-200 text-rose-800">Дублікат</Badge> : null}</div>
-                  </div>;
-                }) : <p className="text-sm text-slate-500">Пункти досвіду не розпізнано.</p>}
+              <div className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3 xl:grid-cols-5">
+                {[["Пройдено", `${atsCheck.analysis.checks.filter((check) => check.status === "pass").length}/${atsCheck.analysis.checks.length}`], ["Увага", String(atsCheck.issues.length)], ["Слів", String(atsCheck.analysis.metrics.wordCount)], ["Сторінок", String(atsCheck.analysis.metrics.estimatedPages)], ["З метриками", `${atsCheck.analysis.metrics.quantifiedBulletCount}/${atsCheck.analysis.metrics.bulletCount}`]].map(([label, value]) => <div key={label} className="rounded-lg bg-slate-50 px-3 py-2"><p className="text-xs text-slate-500">{label}</p><p className="mt-0.5 text-lg font-semibold tabular-nums text-slate-950">{value}</p></div>)}
               </div>
-            </details>
+            </CardContent>
+          </Card>
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card size="sm" className="bg-white/85 ring-slate-200">
-                <CardHeader><CardTitle className="flex items-center gap-2"><CheckCircle2Icon className="size-4 text-emerald-600" />What Works Well</CardTitle></CardHeader>
-                <CardContent className="space-y-2 text-sm text-slate-700">{atsCheck.goodPoints.length > 0 ? atsCheck.goodPoints.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No strong points identified yet.</p>}</CardContent>
-              </Card>
+          {atsCheck.issues.length ? <section className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"><h2 className="text-sm font-semibold text-amber-900">Потребують уваги: {atsCheck.issues.length}</h2><div className="mt-2 flex flex-wrap gap-2">{atsCheck.issues.slice(0, 4).map((issue) => <Badge key={issue.code} variant="outline" className="border-amber-300 bg-white/70 text-amber-900">{issue.title}</Badge>)}</div></section> : null}
+          <AtsAnalysisReport atsCheck={atsCheck} onShowExtractedText={() => setShowExtractedText((value) => !value)} showExtractedText={showExtractedText} />
+        </main>
 
-              <Card size="sm" className="bg-white/85 ring-slate-200">
-                <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlertIcon className="size-4 text-amber-600" />Покращення резюме</CardTitle></CardHeader>
-                <CardContent className="space-y-3 text-sm text-slate-700"><p>Відкрийте Resume Builder, щоб побачити підказки біля кожного пункту досвіду та внести зміни в текст.</p><Link href="/resume-builder" className={buttonVariants({ variant: "outline", size: "sm" })}>Перейти в Resume Builder</Link></CardContent>
-              </Card>
-            </div>
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          <Card className="bg-white/90 ring-slate-200"><CardHeader className="pb-3"><CardTitle className="text-base">Порівняти з вакансією</CardTitle><CardDescription>Перевірте відповідність резюме конкретним вимогам.</CardDescription></CardHeader><CardContent className="space-y-3">
+            <select aria-label="Виберіть вакансію" value={selectedVacancyId} onChange={(event) => setSelectedVacancyId(event.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Виберіть вакансію</option>{vacancies.map((vacancy) => <option key={vacancy.id} value={vacancy.id}>{vacancy.title} · {vacancy.companyName}</option>)}</select>
+            <Button variant="outline" onClick={handleMatch} disabled={!resume || isMatching} className="h-10 w-full">{isMatching ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}Проаналізувати відповідність</Button>
+            {matchResult ? <div className="space-y-3 border-t border-slate-200 pt-3"><div className="flex items-center justify-between"><span className="text-sm text-slate-600">Збіг</span><span className="text-2xl font-semibold">{matchResult.matchPercentage}%</span></div><Badge>{recommendationLabel(matchResult.recommendation)}</Badge><MatchReadiness percentage={matchResult.matchPercentage} /><details className="rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-medium">Деталі порівняння</summary><div className="mt-3 space-y-3 text-sm"><div><p className="font-medium">Сильні збіги</p>{matchResult.strongMatches.map((item) => <p key={item} className="text-slate-600">· {item}</p>)}</div><div><p className="font-medium">Можливі прогалини</p>{matchResult.possibleGaps.map((item) => <p key={item} className="text-slate-600">· {item}</p>)}</div><div><p className="font-medium">Ключові слова, якщо це відповідає досвіду</p><div className="mt-1 flex flex-wrap gap-1">{matchResult.tailoredResume.keywordsToAddIfTrue.map((item) => <Badge key={item} variant="outline">{item}</Badge>)}</div></div></div></details></div> : null}
+          </CardContent></Card>
 
-            <Card size="sm" className="bg-white/90 ring-slate-200">
-              <CardHeader><CardTitle>Compare with a Vacancy</CardTitle><CardDescription>Compare your active resume against a specific vacancy without leaving this page.</CardDescription></CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px] md:items-end">
-                  <label className="block"><span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-500">Select vacancy</span><select value={selectedVacancyId} onChange={(event) => setSelectedVacancyId(event.target.value)} className="block h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="">Select vacancy</option>{vacancies.map((vacancy) => <option key={vacancy.id} value={vacancy.id}>{vacancy.title} - {vacancy.companyName}</option>)}</select></label>
-                  <Button variant="outline" onClick={handleMatch} disabled={!resume || isMatching} className="h-10 w-full">{isMatching ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}Analyze Match</Button>
-                </div>
-
-                {matchResult ? (
-                  <div className="grid items-start gap-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 lg:grid-cols-[180px_minmax(0,1fr)]">
-                    <div className="space-y-2"><p className="text-sm font-medium text-slate-900">Match</p><p className="text-4xl font-semibold text-slate-950">{matchResult.matchPercentage}%</p><Badge>{recommendationLabel(matchResult.recommendation)}</Badge><MatchReadiness percentage={matchResult.matchPercentage} /></div>
-                    <div className="min-w-0 space-y-4">
-                      <div className="grid gap-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Strong Matches</p>{matchResult.strongMatches.length > 0 ? matchResult.strongMatches.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No strong matches identified yet.</p>}</div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Missing Or Not Found</p>{matchResult.possibleGaps.length > 0 ? matchResult.possibleGaps.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No major gaps identified.</p>}</div></div>
-                      <div className="grid gap-4 border-t border-slate-200/80 pt-4 md:grid-cols-2"><div className="max-w-prose text-sm leading-6 text-slate-700"><p className="mb-2 font-medium text-slate-900">Tailored Summary</p><p>{matchResult.tailoredResume.summary}</p></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Keywords To Add If True</p>{matchResult.tailoredResume.keywordsToAddIfTrue.length > 0 ? matchResult.tailoredResume.keywordsToAddIfTrue.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No extra keywords to verify.</p>}</div></div>
-                      <div className="grid gap-4 border-t border-slate-200/80 pt-4 md:grid-cols-2"><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Skills To Highlight</p><div className="flex flex-wrap gap-2">{matchResult.tailoredResume.skillsToHighlight.length > 0 ? matchResult.tailoredResume.skillsToHighlight.map((item) => <Badge key={item} variant="outline">{item}</Badge>) : <p className="text-slate-500">No priority skills selected.</p>}</div></div><div className="text-sm text-slate-700"><p className="mb-2 font-medium text-slate-900">Experience To Highlight</p>{matchResult.tailoredResume.experiencePointsToHighlight.length > 0 ? matchResult.tailoredResume.experiencePointsToHighlight.map((item) => <p key={item}>• {item}</p>) : <p className="text-slate-500">No experience highlights selected.</p>}</div></div>
-                    </div>
-                  </div>
-                ) : null}
-              </CardContent>
-            </Card>
-          </>
-        ) : (
-          <div className="rounded-2xl border border-dashed border-sky-200 bg-white/75 px-5 py-6 text-sm text-slate-600">Upload a resume and run ATS Check. This area will then show your score, issues, concrete fixes, AI improvements, and vacancy match insights.</div>
-        )}
-      </div>
+          <Card className="bg-white/90 ring-slate-200"><CardHeader className="pb-2"><CardTitle className="text-base">Як покращити результат</CardTitle></CardHeader><CardContent className="space-y-3">{atsCheck.improvements.length ? <ol className="space-y-2 text-sm text-slate-700">{atsCheck.improvements.slice(0, 3).map((item, index) => <li key={`${item.title}-${index}`} className="flex gap-2"><TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>{item.title}</span></li>)}</ol> : <p className="text-sm text-slate-600">Критичних покращень не знайдено.</p>}<Link href="/resume-builder" className={`${buttonVariants()} h-10 w-full`}>Виправити в конструкторі <span aria-hidden="true">→</span></Link></CardContent></Card>
+        </aside>
+      </div> : <div className="rounded-2xl border border-dashed border-sky-200 bg-white/75 px-5 py-6 text-sm text-slate-600">Завантажте резюме, щоб побачити ATS-оцінку, аналіз структури й рекомендації.</div>}
     </div>
   );
 }
