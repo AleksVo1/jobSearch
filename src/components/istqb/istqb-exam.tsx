@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowLeftIcon, ArrowRightIcon, BookOpenIcon, Clock3Icon, FlagIcon, Grid2X2Icon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, AwardIcon, BookOpenIcon, CheckCircle2Icon, Clock3Icon, FileTextIcon, FlagIcon, Grid2X2Icon } from "lucide-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,20 @@ import {
 import { cn } from "@/lib/utils";
 
 const storageKey = "istqb-ctfl-exam-v1";
+const historyKey = "istqb-ctfl-exam-results-v1";
+type ExamHistory = Partial<Record<ExamSet, number>>;
+function readHistory(raw: string | null): ExamHistory {
+  try {
+    const value: unknown = JSON.parse(raw ?? "null");
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    const result: ExamHistory = {};
+    for (const set of examSets) {
+      const score = (value as Record<string, unknown>)[set];
+      if (typeof score === "number" && Number.isInteger(score) && score >= 0 && score <= examQuestionCount) result[set] = score;
+    }
+    return result;
+  } catch { return {}; }
+}
 type Question = (typeof questionSets)[number]["questions"][number];
 const questionsBySet = Object.fromEntries(questionSets.map(({ exam, questions }) => [
   exam, questions.filter(({ id }) => /^\d+$/.test(id)),
@@ -36,6 +50,7 @@ type OverviewFilter = "all" | "incomplete" | "flagged";
 export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
   const [attempt, dispatch] = useReducer(updateAttempt, null);
   const [ready, setReady] = useState(false);
+  const [history, setHistory] = useState<ExamHistory>({});
   const [set, setSet] = useState<ExamSet>("A");
   const [now, setNow] = useState(0);
   const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>("all");
@@ -49,6 +64,7 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
       const timestamp = Date.now();
       let saved: ExamAttempt | null = null;
       try { saved = readAttempt(window.sessionStorage.getItem(storageKey), timestamp); } catch { /* Storage can be unavailable. */ }
+      try { setHistory(readHistory(window.localStorage.getItem(historyKey))); } catch { /* History can be unavailable. */ }
       dispatch({ type: "restore", attempt: saved });
       setNow(timestamp);
       setReady(true);
@@ -62,6 +78,19 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
       if (attempt) window.sessionStorage.setItem(storageKey, JSON.stringify(attempt));
       else window.sessionStorage.removeItem(storageKey);
     } catch { /* The current attempt still works in memory. */ }
+  }, [attempt, ready]);
+
+  useEffect(() => {
+    if (!ready || !attempt || attempt.status === "active") return;
+    const score = examCounts(attempt, questionsBySet[attempt.set]).score;
+    const frame = window.requestAnimationFrame(() => {
+      setHistory((previous) => ({ ...previous, [attempt.set]: score }));
+      try {
+        const previous = readHistory(window.localStorage.getItem(historyKey));
+        window.localStorage.setItem(historyKey, JSON.stringify({ ...previous, [attempt.set]: score }));
+      } catch { /* Results remain available in memory. */ }
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [attempt, ready]);
 
   useEffect(() => {
@@ -82,38 +111,38 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
   if (!attempt) return (
     <div className="mx-auto w-full max-w-4xl">
       <Card className="gap-5 sm:p-3">
-        <CardHeader className="space-y-2 relative">
-          <Button variant="outline" size="sm" className="sm:absolute sm:right-6 sm:top-4" disabled={!ready} onClick={onOpenBank}><BookOpenIcon /> Банк питань</Button>
-          <p className="text-sm font-semibold text-primary">ISTQB CTFL 4.0</p>
+        <CardHeader className="space-y-2">
+          <div className="flex items-start justify-between gap-3"><p className="text-sm font-semibold text-primary">ISTQB CTFL 4.0</p><Button variant="outline" size="sm" disabled={!ready} onClick={onOpenBank}><BookOpenIcon /> Банк питань</Button></div>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Симуляція іспиту</h1>
           <p className="max-w-xl text-sm leading-6 text-muted-foreground">Оберіть набір. Годинник запуститься після старту, а результат і пояснення відкриються після завершення.</p>
         </CardHeader>
         <CardContent className="space-y-6">
-          <dl className="grid grid-cols-3 gap-2 rounded-xl border bg-muted/35 p-3 sm:p-4">
-            <div><dt className="text-xs text-muted-foreground">Питань</dt><dd className="mt-1 text-xl font-semibold">{examQuestionCount}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Тривалість</dt><dd className="mt-1 text-xl font-semibold">60 хв</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Поріг</dt><dd className="mt-1 text-xl font-semibold">{examPassScore} балів</dd></div>
+          <dl className="grid grid-cols-3 divide-x rounded-xl border bg-muted/35 p-3 sm:p-4">
+            <div className="flex min-w-0 items-center gap-2 px-1 sm:px-3"><FileTextIcon className="hidden size-5 shrink-0 text-slate-500 sm:block" /><div><dt className="text-xs text-muted-foreground">Питань</dt><dd className="mt-1 text-base font-semibold sm:text-xl">{examQuestionCount}</dd></div></div>
+            <div className="flex min-w-0 items-center gap-2 px-2 sm:px-3"><Clock3Icon className="hidden size-5 shrink-0 text-slate-500 sm:block" /><div><dt className="text-xs text-muted-foreground">Тривалість</dt><dd className="mt-1 text-base font-semibold sm:text-xl">60 хв</dd></div></div>
+            <div className="flex min-w-0 items-center gap-2 px-2 sm:px-3"><AwardIcon className="hidden size-5 shrink-0 text-slate-500 sm:block" /><div><dt className="text-xs text-muted-foreground">Поріг</dt><dd className="mt-1 text-base font-semibold sm:text-xl">{examPassScore}/{examQuestionCount} (65%)</dd></div></div>
           </dl>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Набір питань</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {examSets.map((value) => (
-                <label key={value} className="relative flex min-h-16 cursor-pointer flex-col justify-center rounded-lg border px-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                <label key={value} className="relative flex min-h-28 cursor-pointer flex-col justify-center rounded-lg border p-3 text-sm font-medium has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring">
                   <input type="radio" name="exam-set" value={value} checked={set === value} onChange={() => setSet(value)} className="sr-only" />
-                  <span>Набір {value}</span><span className="mt-1 text-xs font-normal text-muted-foreground">40 питань</span>
+                  <span className="flex justify-between gap-2">Набір {value}{set === value ? <CheckCircle2Icon className="size-4 text-primary" /> : null}</span><span className="mt-1 text-xs font-normal text-muted-foreground">40 питань · 60 хв</span><span className={cn("mt-3 w-fit rounded-full px-2 py-1 text-xs font-normal", history[value] === undefined ? "bg-slate-100 text-slate-600" : history[value]! >= examPassScore ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>{history[value] === undefined ? "Ще не пройдено" : `${history[value]}/${examQuestionCount} · ${history[value]! >= examPassScore ? "Складено" : "Не складено"}`}</span>
                 </label>
               ))}
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">Останні результати зберігаються лише в цьому браузері.</p>
           </fieldset>
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={!ready} onClick={() => {
+          <div className="flex flex-col-reverse items-stretch justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
+            <p className="text-xs leading-5 text-muted-foreground">Джерело питань — надані зразки ISTQB® / USQB українською, набори A–D.</p>
+            <Button className="h-11 w-full sm:w-auto" disabled={!ready} onClick={() => {
               const timestamp = Date.now();
               setNow(timestamp);
               setOverviewFilter("all");
               dispatch({ type: "start", set, now: timestamp });
             }}>Почати іспит <ArrowRightIcon /></Button>
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">Джерело питань — надані зразки ISTQB® / USQB українською, набори A–D.</p>
         </CardContent>
       </Card>
     </div>
@@ -208,10 +237,10 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
             <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t bg-card py-3 lg:static lg:pb-0">
               <Button variant="ghost" disabled={!attempt.answers[question.id]?.length} onClick={() => dispatch({ type: "clear", id: question.id, now: Date.now() })}>Очистити відповідь</Button>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={attempt.index === 0} onClick={() => goTo(attempt.index - 1)}><ArrowLeftIcon /> Назад</Button>
+                <Button className="h-11" variant="outline" disabled={attempt.index === 0} onClick={() => goTo(attempt.index - 1)}><ArrowLeftIcon /> Назад</Button>
                 {attempt.index < questions.length - 1
-                  ? <Button onClick={() => goTo(attempt.index + 1)}>Далі <ArrowRightIcon /></Button>
-                  : <Button onClick={openOverview}>Огляд питань <Grid2X2Icon /></Button>}
+                  ? <Button className="h-11" onClick={() => goTo(attempt.index + 1)}>Далі <ArrowRightIcon /></Button>
+                  : <Button className="h-11" onClick={openOverview}>Огляд питань <Grid2X2Icon /></Button>}
               </div>
             </div>
           </CardContent>
@@ -335,8 +364,8 @@ function Results({ attempt, questions, onReset, onRetry, onOpenBank }: {
         if (filter === "correct" && !correct || filter === "incorrect" && (correct || status !== "answered") || filter === "unanswered" && status === "answered") return null;
         const outcome = correct ? "Правильно" : status === "answered" ? "Помилка" : statusLabels[status];
         return <details key={question.id} className="rounded-lg border bg-card px-3 py-2.5">
-          <summary className="cursor-pointer text-sm font-medium">
-            Питання {index + 1} · {question.prompt} <span className={cn("ml-2 rounded-full px-2 py-1 text-xs", correct ? "bg-emerald-100 text-emerald-800" : status === "answered" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-700")}>{outcome}</span>
+          <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium">
+            <span className="min-w-0 flex-1 truncate">Питання {index + 1} · {question.prompt}</span><span className={cn("shrink-0 rounded-full px-2 py-1 text-xs", correct ? "bg-emerald-100 text-emerald-800" : status === "answered" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-700")}>{outcome}</span>
             {attempt.flagged.includes(question.id) ? <FlagIcon aria-label="Позначено" className="ml-2 inline size-3.5 text-amber-600" /> : null}
           </summary>
           <div className="mt-3 space-y-2 text-sm leading-6">
