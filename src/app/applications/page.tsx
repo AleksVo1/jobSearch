@@ -199,7 +199,7 @@ export default async function ApplicationsPage({
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
       <PageIntro className="xl:order-1 xl:col-span-2" title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
 
-      <section className="grid grid-cols-3 gap-2 xl:order-2 xl:col-span-2 xl:grid-cols-6">
+      <section className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 xl:order-2 xl:col-span-2 xl:grid-cols-6">
         <ApplicationKpiMetrics {...kpis} />
       </section>
 
@@ -213,14 +213,14 @@ export default async function ApplicationsPage({
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <ArrowLeftIcon data-icon="inline-start" />
-                Previous
+                <span className="sr-only">Previous</span>
               </Link>
               <Link
                 href={buildUrl({ nextWeekOffset: Math.min(weekOffset + 1, 0) })}
                 aria-disabled={weekOffset >= 0}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
               >
-                Next
+                <span className="sr-only">Next</span>
                 <ArrowRightIcon data-icon="inline-end" />
               </Link>
             </div>
@@ -265,21 +265,11 @@ export default async function ApplicationsPage({
             </div>
           </CardContent>
         </Card>
-        </aside>
-
-        <div className="xl:order-7 xl:col-span-2">
+        <div>
           <ApplicationPipelineDiagnostics />
         </div>
+        </aside>
       </section>
-
-      <div className="xl:order-3 xl:col-span-2">
-        <ApplicationsFilters
-          search={search}
-          status={status}
-          source={source}
-          workFormat={workFormat}
-        />
-      </div>
 
       <Card size="sm" className="xl:order-4 xl:row-span-2">
         <CardHeader>
@@ -289,6 +279,7 @@ export default async function ApplicationsPage({
           </div>
         </CardHeader>
         <CardContent>
+          <div className="mb-3"><ApplicationsFilters search={search} status={status} source={source} workFormat={workFormat} /></div>
           {filtered.length > 0 ? (
             <>
               <div className="mb-3 flex justify-end">
@@ -299,15 +290,11 @@ export default async function ApplicationsPage({
                   <table className="min-w-full border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 text-left text-slate-900">
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Job Title</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Company</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Source</th>
+                        <th className="border-b border-slate-200 px-2 py-2 font-semibold">Job Title / Company</th>
                         <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Resume Match</th>
                         <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Application Date</th>
                         <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Response Status</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Response Date</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Notes</th>
-                        <th className="border-b border-slate-200 px-2 py-2 text-center font-semibold">Actions</th>
+                        <th className="border-b border-slate-200 px-2 py-2 text-center font-semibold">Notes / Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -315,7 +302,7 @@ export default async function ApplicationsPage({
                         const match = matches.get(item.vacancyId);
                         return (
                           <tr key={item.id} className="align-top">
-                            <td className="max-w-52 border-b border-r border-slate-200 px-2 py-2 font-medium text-slate-900">
+                            <td className="min-w-48 border-b border-slate-200 px-2 py-2 font-medium text-slate-900">
                               <a
                                 href={item.vacancy.vacancyUrl.startsWith("https://manual.local/") ? `/applications/${item.id}` : item.vacancy.vacancyUrl}
                                 target="_blank"
@@ -324,15 +311,13 @@ export default async function ApplicationsPage({
                               >
                                 {item.vacancy.title}
                               </a>
+                              <p className="mt-1 font-normal text-slate-500">{item.vacancy.companyName} · {formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</p>
                             </td>
-                            <td className="max-w-36 truncate border-b border-r border-slate-200 px-2 py-2 text-slate-600">{item.vacancy.companyName}</td>
-                            <td className="border-b border-r border-slate-200 px-2 py-2 text-slate-600">{formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</td>
                             <td className="border-b border-r border-slate-200 px-2 py-2 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
                             <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
-                            <td className="border-b border-r border-slate-200 px-2 py-2"><ApplicationStatusBadge status={item.responseStatus} /></td>
-                            <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-slate-600">{item.responseDate ? format(item.responseDate, "dd MMM yyyy") : "—"}</td>
-                            <td className="max-w-44 truncate border-b border-r border-slate-200 px-2 py-2 text-slate-600" title={item.notes?.trim() || undefined}>{item.notes?.trim() || "—"}</td>
+                            <td className="border-b border-r border-slate-200 px-2 py-2"><ApplicationStatusBadge status={item.responseStatus} />{item.responseDate ? <span className="mt-1 block whitespace-nowrap text-slate-500">{format(item.responseDate, "dd MMM yyyy")}</span> : null}</td>
                             <td className="border-b border-slate-200 px-2 py-2 text-center">
+                              {item.notes?.trim() ? <span title={item.notes} className="mr-2 inline-block max-w-32 truncate rounded bg-amber-50 px-2 py-1 text-amber-800">{item.notes}</span> : null}
                               <details className="relative inline-block text-left">
                                 <summary className={`${buttonVariants({ variant: "outline", size: "icon-xs" })} list-none [&::-webkit-details-marker]:hidden`} aria-label="Actions">
                                   <MoreHorizontalIcon />
@@ -361,11 +346,7 @@ export default async function ApplicationsPage({
                   </table>
                 </div>
               </div>
-              {hasMore ? (
-                <div className="flex justify-center pt-4">
-                  <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} />
-                </div>
-              ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-600"><span>Показано {visibleApplications.length} із {filtered.length} відгуків</span>{hasMore ? <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} /> : null}</div>
             </>
           ) : (
             <EmptyState

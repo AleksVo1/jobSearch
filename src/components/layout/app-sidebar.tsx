@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BellIcon,
   BookOpenCheckIcon,
   CompassIcon,
   BriefcaseBusinessIcon,
@@ -41,7 +40,6 @@ import {
 const primaryNav = [
   { title: "Home", href: "/dashboard", icon: LayoutDashboardIcon },
   { title: "Job Feed", href: "/vacancies", icon: SearchIcon },
-  { title: "Notifications", href: "/notifications", icon: BellIcon },
 ];
 
 const jobManagementNav = [

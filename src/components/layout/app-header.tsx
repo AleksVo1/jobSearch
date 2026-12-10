@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { LogInIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
+import { BellIcon, LogInIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { signOutAction } from "@/app/auth/actions";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -50,6 +50,7 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
         <p className="min-w-0 flex-1 truncate text-[0.95rem] font-medium tracking-[-0.015em] text-foreground sm:text-base">{t(titleKey)}</p>
 
+        <Link href="/notifications" aria-label={t("nav.notifications")} title={t("nav.notifications")} className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted sm:size-9"><BellIcon className="size-4" /></Link>
         <label className="relative flex h-10 shrink-0 items-center rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground sm:h-9" title={t("language.label")}>
           <span className="sr-only">{t("language.label")}</span>
           <select

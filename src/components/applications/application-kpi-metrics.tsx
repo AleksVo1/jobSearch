@@ -33,7 +33,7 @@ export function ApplicationKpiMetrics({
   return (
     <>
       {labels.map((label, index) => (
-        <div key={label} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+        <div key={label} className="border-b border-r border-slate-200 px-3 py-3">
           <p className="truncate text-[0.65rem] font-medium uppercase tracking-[0.08em] text-slate-500">{label}</p>
           <p className="mt-0.5 text-base font-semibold leading-none text-slate-900">{values[index]}</p>
         </div>

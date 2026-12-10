@@ -706,13 +706,13 @@ export function ResumeBuilderEditorPanel({
                 <ListEditor className={`${textareaClassName} min-h-36`} value={item.bullets} separator={"\n"} placeholder="One bullet per line"
                   onChange={(bullets) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets } : experience) })} />
                 {item.bullets.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">ATS-підказки для пунктів</p>
+                  <details className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                    <summary className="cursor-pointer text-xs font-medium text-slate-600">ATS-підказки для пунктів · {item.bullets.length}</summary>
                     {item.bullets.map((bullet, index) => {
                       const hints = bulletHints(bullet);
                       return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Дієслово не розпізнано — перевірте вручну"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><BulletAiEditor key={JSON.stringify([item.id, index, bullet, item.position, item.company, item.technologies])} documentId={documentId} resume={resume} experienceId={item.id} bulletIndex={index} onApply={(text) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })} /></details>;
                     })}
-                  </div>
+                  </details>
                 ) : null}
                 <ListEditor className={textareaClassName} value={item.technologies} placeholder="Technologies used, comma-separated"
                   onChange={(technologies) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, technologies } : experience) })} />

@@ -159,12 +159,11 @@ export function VacancyFilters({
         />
       </label>
 
-      <FilterSelect className="lg:col-span-2" name="qaType" value={qaType} label="Type" options={[...qaTypes]} />
-      <FilterSelect className="lg:col-span-2" name="experienceLevel" value={experienceLevel} label="Experience" options={[...experienceLevels]} />
-      <FilterSelect className="lg:col-span-2" name="workFormat" value={workFormat} label="Work Format" options={[...workFormats]} />
-      <FilterSelect className="lg:col-span-2" name="source" value={source} label="Source" options={[...vacancySources]} />
+      <FilterSelect name="qaType" value={qaType} label="Type" options={[...qaTypes]} />
+      <FilterSelect name="experienceLevel" value={experienceLevel} label="Experience" options={[...experienceLevels]} />
+      <FilterSelect name="workFormat" value={workFormat} label="Work Format" options={[...workFormats]} />
+      <FilterSelect name="source" value={source} label="Source" options={[...vacancySources]} />
       <FilterSelect
-        className="lg:col-span-2"
         name="sort"
         value={sort}
         label="Sort"
@@ -202,7 +201,7 @@ export function VacancyFilters({
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 text-slate-500" />
       </summary>
-      <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:gap-2.5 lg:items-end">
+      <form className="mt-4 grid min-w-0 grid-cols-2 gap-3">
         {filterControls}
         {filterFooter}
       </form>
