@@ -18,7 +18,6 @@ import {
   ContactRoundIcon,
   SearchIcon,
   Settings2Icon,
-  UserRoundIcon,
 } from "lucide-react";
 
 import { useLanguage } from "@/components/providers/language-provider";
@@ -49,7 +48,6 @@ const jobManagementNav = [
 ];
 
 const careerNav = [
-  { title: "Account", href: "/account", icon: UserRoundIcon },
   { title: "HR Agent", href: "/hr-agent", icon: CompassIcon },
   { title: "My Resume", href: "/resume", icon: FileTextIcon },
   { title: "Resume Builder", href: "/resume-builder", icon: FileUpIcon },

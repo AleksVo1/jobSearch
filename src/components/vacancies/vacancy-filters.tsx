@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useLanguage } from "@/components/providers/language-provider";
 import {
   experienceLevels,
   qaTypes,
@@ -28,7 +29,11 @@ interface VacancyFiltersProps {
 const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
 const filterControlClassName = "min-h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
 
-function formatOption(option: string) {
+function formatOption(option: string, uk: boolean) {
+  if (uk) {
+    const labels: Record<string, string> = { all: "Усі", unknown: "Не вказано", mixed: "Manual + Automation", remote: "Віддалено", office: "Офіс", hybrid: "Гібрид", newest: "Найновіші", oldest: "Найстаріші", trainee: "Стажер" };
+    if (labels[option]) return labels[option];
+  }
   switch (option) {
     case "all":
       return "All";
@@ -68,6 +73,7 @@ function FilterSelect({
   className?: string;
 }) {
   const normalizedOptions = includeAll ? ["all", ...options] : options;
+  const { language } = useLanguage();
   const initialValue = value ?? defaultValue ?? normalizedOptions[0] ?? "";
   const [selected, setSelected] = React.useState(initialValue);
   const [open, setOpen] = React.useState(false);
@@ -100,7 +106,7 @@ function FilterSelect({
           filterControlClassName
         )}
       >
-        <span className="min-w-0 flex-1 break-words py-1 text-left leading-5">{formatOption(selected)}</span>
+        <span className="min-w-0 flex-1 break-words py-1 text-left leading-5">{formatOption(selected, language === "uk")}</span>
         <ChevronDownIcon className={cn("size-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
@@ -123,7 +129,7 @@ function FilterSelect({
                     active && "bg-slate-900 text-white hover:bg-slate-900"
                   )}
                 >
-                  <span className="min-w-0 flex-1 break-words pr-1">{formatOption(option)}</span>
+                  <span className="min-w-0 flex-1 break-words pr-1">{formatOption(option, language === "uk")}</span>
                   {active ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </button>
               );
@@ -144,31 +150,33 @@ export function VacancyFilters({
   sort,
   basePath = "/vacancies",
 }: VacancyFiltersProps) {
+  const { language } = useLanguage();
+  const uk = language === "uk";
   const activeFilterCount = [search, qaType, experienceLevel, workFormat, source].filter(
     (value) => value && value !== "all"
   ).length;
-  const mobileSummaryLabel = activeFilterCount > 0 ? `Filters · ${activeFilterCount} active` : "Filters";
+  const mobileSummaryLabel = activeFilterCount > 0 ? (uk ? `Фільтри · активних: ${activeFilterCount}` : `Filters · ${activeFilterCount} active`) : (uk ? "Фільтри" : "Filters");
 
   const filterControls = (
     <>
       <label className="col-span-full flex min-w-0 flex-col gap-1.5">
-        <span className={filterLabelClassName}>Search</span>
+        <span className={filterLabelClassName}>{uk ? "Пошук" : "Search"}</span>
         <Input
           name="search"
           defaultValue={search ?? ""}
-          placeholder="Search by title or company"
+          placeholder={uk ? "Пошук за назвою або компанією" : "Search by title or company"}
           className={cn("px-3", filterControlClassName)}
         />
       </label>
 
-      <FilterSelect name="qaType" value={qaType} label="Type" options={[...qaTypes]} />
-      <FilterSelect name="experienceLevel" value={experienceLevel} label="Experience" options={[...experienceLevels]} />
-      <FilterSelect name="workFormat" value={workFormat} label="Work Format" options={[...workFormats]} />
-      <FilterSelect name="source" value={source} label="Source" options={[...vacancySources]} />
+      <FilterSelect name="qaType" value={qaType} label={uk ? "Напрям" : "Type"} options={[...qaTypes]} />
+      <FilterSelect name="experienceLevel" value={experienceLevel} label={uk ? "Досвід" : "Experience"} options={[...experienceLevels]} />
+      <FilterSelect name="workFormat" value={workFormat} label={uk ? "Формат роботи" : "Work Format"} options={[...workFormats]} />
+      <FilterSelect name="source" value={source} label={uk ? "Джерело" : "Source"} options={[...vacancySources]} />
       <FilterSelect
         name="sort"
         value={sort}
-        label="Sort"
+        label={uk ? "Сортування" : "Sort"}
         options={["newest", "oldest"]}
         includeAll={false}
         defaultValue="newest"
@@ -180,25 +188,25 @@ export function VacancyFilters({
     <div className="col-span-full flex min-w-0 flex-col gap-2 border-t border-slate-200/80 pt-3">
       <div className="flex flex-wrap items-center gap-2">
         {activeFilterCount > 0 ? (
-          <Badge variant="secondary">{activeFilterCount} active filters</Badge>
+          <Badge variant="secondary">{uk ? `Активних фільтрів: ${activeFilterCount}` : `${activeFilterCount} active filters`}</Badge>
         ) : (
-          <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">No active filters</Badge>
+          <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">{uk ? "Немає активних фільтрів" : "No active filters"}</Badge>
         )}
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2">
-        <Button type="submit" size="sm" className="rounded-xl px-4">Apply</Button>
+        <Button type="submit" size="sm" className="rounded-xl px-4">{uk ? "Застосувати" : "Apply"}</Button>
         <Link
           href={basePath}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-xl border-slate-200 bg-white px-4")}
         >
-          Clear
+          {uk ? "Скинути" : "Clear"}
         </Link>
       </div>
     </div>
   );
 
   return (
-    <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm">
+    <details data-native-i18n className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm">
       <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 text-slate-500" />

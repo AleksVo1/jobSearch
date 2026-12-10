@@ -1,12 +1,11 @@
 
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import Link from "next/link";
-import { PageIntro } from "@/components/common/page-intro";
+import { HiddenPageEmpty, HiddenPageIntro, HiddenPaginationText } from "@/components/vacancies/hidden-page-text";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { buttonVariants } from "@/components/ui/button";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   listApplicationsByVacancyIds,
 } from "@/server/services/application-service";
@@ -50,7 +49,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
 
   return (
     <div className="flex flex-col gap-6">
-      <PageIntro title="Hidden vacancies" description="Hidden vacancies stay outside the main feed until you restore them." meta={<span className="text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{allItems.length}</strong> hidden</span>} />
+      <HiddenPageIntro count={allItems.length} />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div id="hidden-list" className="grid content-start scroll-mt-24 gap-3">
@@ -84,15 +83,10 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
             />
           );
         }) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>{allItems.length ? "No vacancies found" : "No hidden vacancies"}</CardTitle>
-              <CardDescription>{allItems.length ? "Change or clear your filters to see more vacancies." : "Hidden vacancies from the live feed will appear here when they are ready to restore."}</CardDescription>
-            </CardHeader>
-          </Card>
+          <HiddenPageEmpty hasItems={allItems.length > 0} />
         )}
 
-        {filtered.length > 10 ? <div className="flex items-center justify-center gap-2 pt-2">{page > 1 ? <Link href={buildUrl(page - 1)} className={buttonVariants({ variant: "outline" })}>Previous</Link> : null}<span className="px-2 text-sm">Page {page} / {Math.ceil(filtered.length / 10)}</span>{page * 10 < filtered.length ? <Link href={buildUrl(page + 1)} className={buttonVariants({ variant: "outline" })}>Next</Link> : null}</div> : null}
+        {filtered.length > 10 ? <div className="flex items-center justify-center gap-2 pt-2">{page > 1 ? <Link href={buildUrl(page - 1)} className={buttonVariants({ variant: "outline" })}><HiddenPaginationText kind="previous" /></Link> : null}<span className="px-2 text-sm"><HiddenPaginationText kind="page" page={page} total={Math.ceil(filtered.length / 10)} /></span>{page * 10 < filtered.length ? <Link href={buildUrl(page + 1)} className={buttonVariants({ variant: "outline" })}><HiddenPaginationText kind="next" /></Link> : null}</div> : null}
         </div>
         <aside className="self-start xl:sticky xl:top-24"><VacancyFilters basePath="/hidden" search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} /></aside>
       </section>

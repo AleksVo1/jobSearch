@@ -30,6 +30,7 @@ export function VacancyVisibilityButton({
   const [hidden, setHidden] = useState(initiallyHidden);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const actionLabel = language === "uk" ? (hidden ? "Відновити" : "Приховати") : (hidden ? unhideLabel : hideLabel);
 
   async function toggleVisibility() {
     const nextHidden = !hidden;
@@ -57,9 +58,9 @@ export function VacancyVisibilityButton({
   }
 
   return <div className="flex flex-col items-start gap-1">
-    <Button type="button" variant={variant} size="sm" disabled={pending} onClick={toggleVisibility} className={className} aria-label={hidden ? unhideLabel : hideLabel}>
+    <Button type="button" variant={variant} size="sm" disabled={pending} onClick={toggleVisibility} className={className} aria-label={actionLabel}>
       {pending ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : hidden ? <EyeIcon data-icon="inline-start" /> : <EyeOffIcon data-icon="inline-start" />}
-      {pending ? language === "uk" ? "Зберігаю…" : "Saving…" : hidden ? unhideLabel : hideLabel}
+      {pending ? language === "uk" ? "Зберігаю…" : "Saving…" : actionLabel}
     </Button>
     {error && <p role="alert" className="max-w-48 text-xs text-rose-700">{error}</p>}
   </div>;
