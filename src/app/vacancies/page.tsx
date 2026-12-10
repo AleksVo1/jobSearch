@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
+import { JobText } from "@/components/common/job-text";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { getVacancyFacetCounts, getVacancyStats, listVacancies } from "@/server/services/vacancy-query-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
@@ -83,9 +84,9 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
-        title="Релевантні вакансії"
-        description="Переглядайте нові вакансії, порівнюйте їх із резюме та зберігайте цікаві можливості."
-        meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> релевантних</span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> приховано</span></>}
+        title="Relevant Vacancies"
+        description="Browse new vacancies, compare them with your resume, and save interesting opportunities."
+        meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span></>}
       />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
