@@ -49,6 +49,12 @@ import {
   qaInterviewDistractorsSchema,
 } from "@/features/qa-knowledge-base/schemas";
 import {
+  buildEnglishCoachDeveloperPrompt,
+  type EnglishCoachRequest,
+  type EnglishCoachResponse,
+  englishCoachResponseSchema,
+} from "@/features/english-learning/coach";
+import {
   type SpeakingAiEvaluation,
   type PersonalizedSpeakingQuestions,
   personalizedSpeakingQuestionsSchema,
@@ -790,4 +796,59 @@ export async function generateQaInterviewDistractors(input: {
   const output = { result, model: completion.model };
   qaDistractorsCache.set(cacheKey, output);
   return output;
+}
+
+export async function generateEnglishCoachReply(input: EnglishCoachRequest) {
+  const env = getAiEnv();
+  const safeMessage = redactPiiForAi(input.message);
+  const safeHistory = input.history.slice(-10).map((item) => ({
+    role: item.role,
+    content: redactPiiForAi(item.content),
+  }));
+
+  const developerPrompt = buildEnglishCoachDeveloperPrompt({
+    difficulty: input.difficulty,
+    focus: input.focus,
+    maxCorrections: input.maxCorrections,
+    lastLearnType: input.lastLearnType,
+  });
+
+  const completion = await parseStructuredCompletion({
+    model: env.OPENAI_MODEL,
+    messages: [
+      {
+        role: "developer",
+        content: developerPrompt,
+      },
+      {
+        role: "user",
+        content: JSON.stringify({
+          message: safeMessage,
+          history: safeHistory,
+          previousPatterns: input.previousPatterns.map((item) => ({
+            ...item,
+            patternKey: redactPiiForAi(item.patternKey),
+          })),
+          maxCorrections: input.maxCorrections,
+        }),
+      },
+    ],
+    responseFormat: zodResponseFormat(
+      englishCoachResponseSchema,
+      "english_coach_reply"
+    ),
+  });
+
+  const parsed = completion.choices[0]?.message.parsed;
+  if (!parsed) {
+    throw new Error("OpenAI did not return a structured English Coach reply.");
+  }
+
+  return {
+    result: {
+      ...(parsed as EnglishCoachResponse),
+      corrections: (parsed as EnglishCoachResponse).corrections.slice(0, input.maxCorrections),
+    },
+    model: completion.model,
+  };
 }

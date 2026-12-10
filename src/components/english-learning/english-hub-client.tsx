@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/components/providers/language-provider";
+import { EnglishCoachPanel } from "@/components/english-learning/english-coach-panel";
 import { GrammarLab } from "@/components/english-learning/grammar-lab";
 import { SpeakingStudio } from "@/components/english-learning/speaking-studio";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,7 @@ const copy = {
   },
 } as const;
 
-export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) {
+export function EnglishHubClient({ initialTab, userId }: { initialTab: EnglishHubTab; userId?: string }) {
   const { language } = useLanguage();
   const text = copy[language];
 
@@ -88,7 +89,7 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
 
   return (
     <div className="flex flex-col gap-6" data-native-i18n>
-      <PageIntro title={text.title} description={text.description} meta={<><Badge variant="outline">Grammar A2–C1</Badge><Badge variant="outline">Speaking + AI report</Badge></>} />
+      <PageIntro title={text.title} description={text.description} meta={<><Badge variant="outline">Grammar A2–C1</Badge><Badge variant="outline">Speaking + AI report</Badge><Badge variant="outline">English Coach v2</Badge></>} />
 
       <nav className="inline-flex w-fit flex-wrap gap-1 rounded-xl border border-border bg-card p-1" aria-label="English learning sections">
         {tabs.map((tab) => (
@@ -106,16 +107,18 @@ export function EnglishHubClient({ initialTab }: { initialTab: EnglishHubTab }) 
         ))}
       </nav>
 
-      {initialTab === "dashboard" ? <DashboardTab text={text} /> : null}
+      {initialTab === "dashboard" ? <DashboardTab text={text} userId={userId} /> : null}
       {initialTab === "grammar" ? <GrammarTab /> : null}
       {initialTab === "speaking" ? <SpeakingTab text={text} /> : null}
     </div>
   );
 }
 
-function DashboardTab({ text }: { text: (typeof copy)["uk"] | (typeof copy)["en"] }) {
+function DashboardTab({ text, userId }: { text: (typeof copy)["uk"] | (typeof copy)["en"]; userId?: string }) {
   return (
     <div className="grid max-w-5xl gap-6">
+      {userId ? <EnglishCoachPanel key={userId} userId={userId} /> : null}
+
       <SectionHeader title={text.dashboardTitle} description={text.dashboardDescription} />
 
       <section className="grid gap-4 lg:grid-cols-2">

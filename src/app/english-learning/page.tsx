@@ -1,3 +1,4 @@
+import { getCurrentIdentity } from "@/lib/auth/identity";
 import { EnglishHubClient } from "@/components/english-learning/english-hub-client";
 
 const availableTabs = ["dashboard", "grammar", "speaking"] as const;
@@ -13,5 +14,6 @@ export default async function EnglishLearningPage({
     ? (params.tab as EnglishHubTab)
     : "dashboard";
 
-  return <EnglishHubClient initialTab={initialTab} />;
+  const identity = await getCurrentIdentity();
+  return <EnglishHubClient initialTab={initialTab} userId={identity.user?.id} />;
 }
