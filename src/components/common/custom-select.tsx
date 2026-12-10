@@ -76,7 +76,7 @@ export function CustomSelect({
           buttonClassName
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{selectedOption?.label ?? ""}</span>
+        <span className="min-w-0 flex-1 break-words py-1 leading-5">{selectedOption?.label ?? ""}</span>
         <ChevronDownIcon
           className={cn(
             "size-4 shrink-0 text-slate-500 transition-transform",

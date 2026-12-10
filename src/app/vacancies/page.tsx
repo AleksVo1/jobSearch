@@ -73,6 +73,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
     if (experienceLevel && experienceLevel !== "all") query.set("experienceLevel", experienceLevel);
     if (workFormat && workFormat !== "all") query.set("workFormat", workFormat);
     if (source && source !== "all") query.set("source", source);
+    if (onlyRelevant) query.set("onlyRelevant", "true");
     if (sort !== "newest") query.set("sort", sort);
     query.set("limit", String(visibleLimit));
     query.set("page", String(nextPage));
@@ -128,10 +129,15 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           )}
 
           {hasMore || page > 1 ? (
-            <div className="flex justify-center pt-2">
-              {page > 1 && <Link href={buildVacanciesUrl(page - 1)} className={buttonVariants({ variant: "outline" })}>Previous</Link>}
-              <span className="px-4 py-2 text-sm">Page {page}</span>
-              {hasMore && <Link href={buildVacanciesUrl(page + 1)} className={buttonVariants({ variant: "outline" })}>Next</Link>}
+            <div className="flex flex-col items-center gap-3 pt-3">
+              <p className="text-sm text-muted-foreground">{visibleVacancies.length > 0 ? `${(page - 1) * visibleLimit + 1}–${(page - 1) * visibleLimit + visibleVacancies.length}` : "0"}</p>
+              <nav aria-label="Vacancy pages" className="flex flex-wrap items-center justify-center gap-2">
+                {page > 1 && <Link href={buildVacanciesUrl(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>← Previous</Link>}
+                {page > 1 && <Link href={buildVacanciesUrl(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>{page - 1}</Link>}
+                <span aria-current="page" className={buttonVariants({ variant: "secondary", size: "sm" })}>{page}</span>
+                {hasMore && <Link href={buildVacanciesUrl(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>{page + 1}</Link>}
+                {hasMore && <Link href={buildVacanciesUrl(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>Next →</Link>}
+              </nav>
             </div>
           ) : null}
         </div>

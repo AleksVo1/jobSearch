@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 const filterLabelClassName =
   "text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
 const filterControlClassName =
-  "h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
+  "min-h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
 
 const statusOptions: CustomSelectOption[] = [
   { value: "all", label: "All statuses" },
@@ -57,7 +57,7 @@ export function ApplicationsFilters({
 
   const filterControls = (
     <>
-      <label className="col-span-full flex min-w-0 flex-col gap-1.5 lg:col-span-5 xl:col-span-6">
+      <label className="col-span-full flex min-w-0 flex-col gap-1.5">
         <span className={filterLabelClassName}>Search</span>
         <Input
           name="search"
@@ -140,7 +140,7 @@ export function ApplicationsFilters({
         <SlidersHorizontalIcon className="size-4 text-slate-500" />
       </summary>
       <form
-        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2.1fr)_repeat(3,minmax(10rem,1fr))] lg:items-end"
+        className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2"
         action="/applications"
       >
         {filterControls}

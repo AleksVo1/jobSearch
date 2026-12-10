@@ -26,7 +26,7 @@ interface VacancyFiltersProps {
 }
 
 const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
-const filterControlClassName = "h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
+const filterControlClassName = "min-h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
 
 function formatOption(option: string) {
   switch (option) {
@@ -100,7 +100,7 @@ function FilterSelect({
           filterControlClassName
         )}
       >
-        <span className="min-w-0 flex-1 truncate text-left">{formatOption(selected)}</span>
+        <span className="min-w-0 flex-1 break-words py-1 text-left leading-5">{formatOption(selected)}</span>
         <ChevronDownIcon className={cn("size-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
@@ -123,7 +123,7 @@ function FilterSelect({
                     active && "bg-slate-900 text-white hover:bg-slate-900"
                   )}
                 >
-                  <span className="min-w-0 flex-1 whitespace-nowrap pr-1">{formatOption(option)}</span>
+                  <span className="min-w-0 flex-1 break-words pr-1">{formatOption(option)}</span>
                   {active ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </button>
               );
@@ -151,7 +151,7 @@ export function VacancyFilters({
 
   const filterControls = (
     <>
-      <label className="col-span-full flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-2">
+      <label className="col-span-full flex min-w-0 flex-col gap-1.5">
         <span className={filterLabelClassName}>Search</span>
         <Input
           name="search"
@@ -177,7 +177,7 @@ export function VacancyFilters({
   );
 
   const filterFooter = (
-    <div className="col-span-full flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="col-span-full flex min-w-0 flex-col gap-2 border-t border-slate-200/80 pt-3">
       <div className="flex flex-wrap items-center gap-2">
         {activeFilterCount > 0 ? (
           <Badge variant="secondary">{activeFilterCount} active filters</Badge>
@@ -185,7 +185,7 @@ export function VacancyFilters({
           <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-600">No active filters</Badge>
         )}
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+      <div className="grid min-w-0 grid-cols-2 gap-2">
         <Button type="submit" size="sm" className="rounded-xl px-4">Apply</Button>
         <Link
           href={basePath}
@@ -203,7 +203,7 @@ export function VacancyFilters({
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 text-slate-500" />
       </summary>
-      <form action={basePath} className="mt-4 grid min-w-0 grid-cols-2 gap-3">
+      <form action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
         {filterControls}
         {filterFooter}
       </form>
