@@ -1,23 +1,31 @@
 import { revalidatePath } from "next/cache";
 
-import { LoadMoreLink } from "@/components/common/load-more-link";
+import Link from "next/link";
 import { NotificationCard } from "@/components/notifications/notification-card";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NotificationEmpty, NotificationFilters, NotificationIntro, NotificationPageLabel } from "@/components/notifications/notification-controls";
+import { buttonVariants } from "@/components/ui/button";
 import { hideNotification, listNotifications, markNotificationRead } from "@/server/services/notification-service";
 
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>>; }) {
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
-  const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
-  const visibleLimit = Number.isFinite(limitParam) ? Math.max(10, Math.min(limitParam, 100)) : 10;
+  const search = typeof params.search === "string" ? params.search.trim() : "";
+  const status = params.status === "read" || params.status === "unread" ? params.status : "all";
+  const sort = params.sort === "oldest" ? "oldest" : "newest";
 
   const allItems = await listNotifications();
   const unreadCount = allItems.filter((item) => !item.isRead).length;
-  const hasMore = allItems.length > visibleLimit;
-  const items = hasMore ? allItems.slice(0, visibleLimit) : allItems;
+  const filtered = allItems.filter((item) => (!search || `${item.title} ${item.message}`.toLowerCase().includes(search.toLowerCase())) && (status === "all" || item.isRead === (status === "read"))).sort((a, b) => (sort === "oldest" ? 1 : -1) * (a.createdAt.getTime() - b.createdAt.getTime()) || a.id.localeCompare(b.id));
+  const requestedPage = typeof params.page === "string" ? Number(params.page) : 1;
+  const page = Math.min(Math.max(1, Number.isSafeInteger(requestedPage) ? requestedPage : 1), Math.max(1, Math.ceil(filtered.length / 10)));
+  const items = filtered.slice((page - 1) * 10, page * 10);
 
-  const buildUrl = (nextLimit: number) => `/notifications?limit=${nextLimit}`;
+  const buildUrl = (nextPage: number) => {
+    const query = new URLSearchParams({ page: String(nextPage), status, sort });
+    if (search) query.set("search", search);
+    return `/notifications?${query.toString()}#notification-list`;
+  };
 
   async function markReadAction(formData: FormData) {
     "use server";
@@ -37,27 +45,20 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   return (
     <div className="flex flex-col gap-6">
-      <PageIntro title="Vacancy notifications" description="New matching vacancies appear here after they are saved from a connected source." meta={<><span className="text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{unreadCount}</strong> unread</span><span className="text-border">•</span><span className="text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{allItems.length}</strong> visible</span></>} />
+      <NotificationIntro unread={unreadCount} total={allItems.length} />
 
-      <section className="grid gap-4">
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div id="notification-list" className="grid content-start scroll-mt-24 gap-3">
         {items.length > 0 ? items.map((item) => (
           <NotificationCard key={item.id} notification={item} markReadAction={markReadAction} hideAction={hideAction} />
         )) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>No notifications yet</CardTitle>
-              <CardDescription>Run a source sync to see newly discovered matching vacancies here.</CardDescription>
-            </CardHeader>
-          </Card>
+          <NotificationEmpty filtered={allItems.length > 0} />
         )}
 
-        {hasMore ? (
-          <div className="flex justify-center pt-2">
-            <LoadMoreLink href={buildUrl(visibleLimit + 10)} />
-          </div>
-        ) : null}
+        {filtered.length > 10 ? <div className="flex items-center justify-center gap-2 pt-2">{page > 1 ? <Link href={buildUrl(page - 1)} aria-label="Previous" className={buttonVariants({ variant: "outline" })}>←</Link> : null}<NotificationPageLabel page={page} total={Math.ceil(filtered.length / 10)} />{page * 10 < filtered.length ? <Link href={buildUrl(page + 1)} aria-label="Next" className={buttonVariants({ variant: "outline" })}>→</Link> : null}</div> : null}
+        </div>
+        <aside className="self-start xl:sticky xl:top-24"><NotificationFilters search={search} status={status} sort={sort} /></aside>
       </section>
     </div>
   );
 }
-import { PageIntro } from "@/components/common/page-intro";

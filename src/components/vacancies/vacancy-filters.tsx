@@ -22,6 +22,7 @@ interface VacancyFiltersProps {
   workFormat?: string;
   source?: string;
   sort?: string;
+  basePath?: string;
 }
 
 const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
@@ -141,6 +142,7 @@ export function VacancyFilters({
   workFormat,
   source,
   sort,
+  basePath = "/vacancies",
 }: VacancyFiltersProps) {
   const activeFilterCount = [search, qaType, experienceLevel, workFormat, source].filter(
     (value) => value && value !== "all"
@@ -186,7 +188,7 @@ export function VacancyFilters({
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <Button type="submit" size="sm" className="rounded-xl px-4">Apply</Button>
         <Link
-          href="/vacancies"
+          href={basePath}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "rounded-xl border-slate-200 bg-white px-4")}
         >
           Clear
@@ -201,7 +203,7 @@ export function VacancyFilters({
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 text-slate-500" />
       </summary>
-      <form className="mt-4 grid min-w-0 grid-cols-2 gap-3">
+      <form action={basePath} className="mt-4 grid min-w-0 grid-cols-2 gap-3">
         {filterControls}
         {filterFooter}
       </form>
