@@ -1,7 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { after } from "next/server";
 
 import { PageIntro } from "@/components/common/page-intro";
 import { Badge } from "@/components/ui/badge";
@@ -83,33 +82,54 @@ export default async function SettingsPage({
     }
 
     const sourceName = formatVacancySource(source);
-    after(async () => {
-      try {
-        const options = { triggerType: "manual" };
-        await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
-      } finally {
-        revalidateSyncPaths();
-      }
-    });
-    redirect(`/settings?status=running&message=${encodeURIComponent(`${sourceName} sync started. You can leave this page; progress is saved in sync history.`)}`);
+    let result;
+    try {
+      const options = { triggerType: "manual" };
+      result = await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
+      revalidateSyncPaths();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Manual sync failed";
+      redirect(`/settings?status=error&message=${encodeURIComponent(`${sourceName}: ${errorMessage}`)}`);
+    }
+
+    const summary =
+      result.status === "partial"
+        ? `${sourceName} partially updated (+${result.createdCount} new, ${result.updatedCount} updated, ${result.errorCount} errors).`
+        : `${sourceName} updated (+${result.createdCount} new, ${result.updatedCount} updated).`;
+    redirect(`/settings?status=${result.status}&message=${encodeURIComponent(summary)}`);
   }
 
   async function runAllSourcesAction() {
     "use server";
 
     const options = { triggerType: "manual" };
-    after(async () => {
-      try {
-        await Promise.allSettled([
-          runDouSync(options),
-          runDjinniSync(options),
-          runRobotaSync(options),
-        ]);
-      } finally {
-        revalidateSyncPaths();
+    const settled = await Promise.allSettled([
+      runDouSync(options),
+      runDjinniSync(options),
+      runRobotaSync(options),
+    ]);
+    revalidateSyncPaths();
+
+    const names = ["DOU", "Djinni", "robota.ua"];
+    const parts: string[] = [];
+    let failedCount = 0;
+    let partialCount = 0;
+
+    settled.forEach((entry, index) => {
+      const name = names[index];
+      if (entry.status === "fulfilled") {
+        if (entry.value.status === "partial") partialCount++;
+        parts.push(`${name}: +${entry.value.createdCount} new`);
+      } else {
+        failedCount++;
+        const reason = entry.reason instanceof Error ? entry.reason.message : "failed";
+        parts.push(`${name}: ${reason}`);
       }
     });
-    redirect(`/settings?status=running&message=${encodeURIComponent("Sync for all sources started. You can leave this page; progress is saved in sync history.")}`);
+
+    const overallStatus =
+      failedCount === settled.length ? "error" : failedCount > 0 || partialCount > 0 ? "partial" : "success";
+    redirect(`/settings?status=${overallStatus}&message=${encodeURIComponent(parts.join(" · "))}`);
   }
 
   return (
@@ -135,7 +155,7 @@ export default async function SettingsPage({
       />
 
       {message ? (
-        <Card className={status === "error" ? "border-red-200 bg-red-50/40" : status === "partial" ? "border-amber-200 bg-amber-50/40" : status === "running" ? "border-sky-200 bg-sky-50/40" : "border-emerald-200 bg-emerald-50/40"}>
+        <Card className={status === "error" ? "border-red-200 bg-red-50/40" : status === "partial" ? "border-amber-200 bg-amber-50/40" : "border-emerald-200 bg-emerald-50/40"}>
           <CardContent className="flex items-center justify-between gap-3 py-3.5 text-sm">
             <span>{message}</span>
             <Link href="/settings" className="shrink-0 text-xs font-medium text-muted-foreground underline-offset-4 hover:underline">
