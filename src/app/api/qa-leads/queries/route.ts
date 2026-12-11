@@ -5,7 +5,11 @@ import { hasQaLeadsAccess, QA_LEADS_ACCESS_COOKIE } from "@/lib/auth/qa-leads-ac
 import { defaultIcpPrompt, defaultLeadQueries } from "@/features/qa-leads/config";
 import { generateQaLeadQueries } from "@/server/services/qa-lead-parser-service";
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: NextRequest) {
+  const guardResponse = await guardApiRoute(request, { bucket: "qa-leads/queries", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   if (!hasQaLeadsAccess(request.cookies.get(QA_LEADS_ACCESS_COOKIE)?.value)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = z.object({ icpPrompt: z.string().trim().min(20).max(1800) }).strict().safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid target profile." }, { status: 400 });

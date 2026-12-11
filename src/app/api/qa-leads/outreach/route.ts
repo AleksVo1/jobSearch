@@ -13,7 +13,11 @@ const inputSchema = z.object({
 }).strict();
 const draftSchema = z.object({ subject: z.string().trim().min(5).max(160), message: z.string().trim().min(50).max(4_000) });
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: NextRequest) {
+  const guardResponse = await guardApiRoute(request, { bucket: "qa-leads/outreach", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   if (!hasQaLeadsAccess(request.cookies.get(QA_LEADS_ACCESS_COOKIE)?.value)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const parsed = inputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid outreach context." }, { status: 400 });

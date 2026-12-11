@@ -14,7 +14,11 @@ const runRequest = z.union([
   }),
 ]);
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: NextRequest) {
+  const guardResponse = await guardApiRoute(request, { bucket: "qa-leads/run", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   if (!hasQaLeadsAccess(request.cookies.get(QA_LEADS_ACCESS_COOKIE)?.value)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const identity = await getCurrentIdentity();
   if (!identity.authenticated) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

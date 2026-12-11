@@ -5,7 +5,11 @@ import { extractTextFromResumeFile } from "@/server/services/resume-text-extract
 
 export const runtime = "nodejs";
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "hr-agent/import-pdf", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   const t = hrAgentTranslator(getHrAgentLanguage(new URL(request.url).searchParams.get("language")));
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");

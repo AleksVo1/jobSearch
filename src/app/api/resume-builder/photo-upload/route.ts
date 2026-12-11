@@ -5,7 +5,11 @@ import { uploadResumeBuilderPhoto } from "@/server/storage/blob-resume-builder-p
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxBytes = 1024 * 1024;
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "resume-builder/photo-upload", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   const formData = await request.formData().catch(() => null);
   const maybeFile = formData?.get("photo");
 

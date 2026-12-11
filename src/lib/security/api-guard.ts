@@ -74,6 +74,7 @@ export async function guardApiRoute(
     limit: number;
     windowMs: number;
     requireAuthIfConfigured?: boolean;
+    rateLimitByIpOnly?: boolean;
   }
 ): Promise<NextResponse | null> {
   const authConfigured = getSupabasePublicConfig() !== null;
@@ -91,7 +92,7 @@ export async function guardApiRoute(
       );
     }
     ownerKey = identity.ownerKey;
-  } else {
+  } else if (!options.rateLimitByIpOnly) {
     try {
       ownerKey = (await getCurrentIdentity()).ownerKey;
     } catch {
@@ -100,7 +101,7 @@ export async function guardApiRoute(
   }
 
   const clientIp = getClientIp(request);
-  const rateKey = `${options.bucket}:${ownerKey}:${clientIp}`;
+  const rateKey = `${options.bucket}:${options.rateLimitByIpOnly ? "ip" : ownerKey}:${clientIp}`;
   const rate = checkSlidingWindowRateLimit({
     key: rateKey,
     limit: options.limit,

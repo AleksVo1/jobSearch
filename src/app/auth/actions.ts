@@ -2,6 +2,8 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { guardApiRoute } from "@/lib/security/api-guard";
 
 import { claimOwnerData } from "@/server/services/owner-data-claim-service";
 import { getCurrentIdentity } from "@/lib/auth/identity";
@@ -29,7 +31,19 @@ function matchesSecret(value: string, expected: string) {
   return timingSafeEqual(digest(value), digest(expected));
 }
 
+async function guardAuthAction(bucket: string) {
+  const response = await guardApiRoute(new Request("http://localhost/auth", { headers: await headers() }), {
+    bucket: `auth:${bucket}`,
+    limit: 5,
+    windowMs: 60_000,
+    rateLimitByIpOnly: true,
+    requireAuthIfConfigured: false,
+  });
+  if (response) authError("Забагато спроб. Зачекайте хвилину та повторіть.");
+}
+
 export async function signInAction(formData: FormData) {
+  await guardAuthAction("sign-in");
   const supabase = await createSupabaseServerClient();
   if (!supabase) authError("Авторизація ще не налаштована.");
 
@@ -41,6 +55,7 @@ export async function signInAction(formData: FormData) {
 }
 
 export async function signUpAction(formData: FormData) {
+  await guardAuthAction("sign-up");
   const supabase = await createSupabaseServerClient();
   if (!supabase) authError("Авторизація ще не налаштована.");
 
@@ -58,12 +73,14 @@ export async function signUpAction(formData: FormData) {
 }
 
 export async function signOutAction() {
+  await guardAuthAction("sign-out");
   const supabase = await createSupabaseServerClient();
   if (supabase) await supabase.auth.signOut();
   redirect("/auth");
 }
 
 export async function claimAnonymousDataAction(formData: FormData) {
+  await guardAuthAction("claim");
   const identity = await getCurrentIdentity();
   if (!identity.authenticated) authError("Спочатку увійдіть у профіль.");
   if (field(formData, "confirm") !== "yes") {

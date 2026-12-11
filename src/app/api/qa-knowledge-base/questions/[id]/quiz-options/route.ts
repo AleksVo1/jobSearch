@@ -11,7 +11,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const guardResponse = await guardApiRoute(request, { bucket: "ai:qa-quiz-options", limit: 30, windowMs: 60000, requireAuthIfConfigured: false });
+  const guardResponse = await guardApiRoute(request, { bucket: "ai:qa-quiz-options", limit: 30, windowMs: 60000, requireAuthIfConfigured: true });
   if (guardResponse) return guardResponse;
 
   try {

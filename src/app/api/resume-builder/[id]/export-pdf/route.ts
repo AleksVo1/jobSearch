@@ -2,10 +2,14 @@ import { NextResponse } from "next/server";
 
 import { exportResumeBuilderPdf } from "@/server/services/resume-builder-export-service";
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const guardResponse = await guardApiRoute(_request, { bucket: "resume-builder/[id]/export-pdf", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   const { id } = await params;
 
   try {

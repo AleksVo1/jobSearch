@@ -5,7 +5,11 @@ import { createResumeBuilderImport } from "@/server/services/resume-builder-impo
 import { uploadResumeFile } from "@/server/storage/blob-resume-storage";
 import { validateResumeFile } from "@/features/resume/schemas";
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "resume-builder/import-pdf", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   const formData = await request.formData().catch(() => null);
   const maybeFile = formData?.get("resume");
   const documentId = formData?.get("documentId");

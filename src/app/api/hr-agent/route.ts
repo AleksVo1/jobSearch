@@ -21,7 +21,11 @@ export async function GET(request: Request) {
   }
 }
 
+import { guardApiRoute } from "@/lib/security/api-guard";
+
 export async function POST(request: Request) {
+  const guardResponse = await guardApiRoute(request, { bucket: "hr-agent", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
+  if (guardResponse) return guardResponse;
   const body: unknown = await request.json().catch(() => null);
   const language = getHrAgentLanguage(body && typeof body === "object" && "language" in body ? body.language : new URL(request.url).searchParams.get("language"));
   const t = hrAgentTranslator(language);
