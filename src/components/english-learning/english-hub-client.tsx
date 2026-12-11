@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowRightIcon,
   BarChart3Icon,
@@ -15,10 +16,12 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/components/providers/language-provider";
-import { EnglishCoachPanel } from "@/components/english-learning/english-coach-panel";
-import { GrammarLab } from "@/components/english-learning/grammar-lab";
-import { SpeakingStudio } from "@/components/english-learning/speaking-studio";
 import { cn } from "@/lib/utils";
+
+const ModuleLoading = () => <div className="min-h-48 animate-pulse rounded-xl bg-muted" aria-hidden="true" />;
+const EnglishCoachPanel = dynamic(() => import("@/components/english-learning/english-coach-panel").then((module) => module.EnglishCoachPanel), { loading: ModuleLoading });
+const GrammarLab = dynamic(() => import("@/components/english-learning/grammar-lab").then((module) => module.GrammarLab), { loading: ModuleLoading });
+const SpeakingStudio = dynamic(() => import("@/components/english-learning/speaking-studio").then((module) => module.SpeakingStudio), { loading: ModuleLoading });
 
 type EnglishHubTab = "dashboard" | "grammar" | "speaking";
 

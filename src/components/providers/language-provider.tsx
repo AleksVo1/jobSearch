@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export type AppLanguage = "en" | "uk";
 
@@ -821,40 +821,52 @@ Object.assign(allPageTranslations, {
   "Prepare for interviews and keep your practical SQL knowledge sharp while you apply.": "Готуйтеся до співбесід і підтримуйте практичні навички SQL, поки шукаєте роботу.",
 });
 const reversePageTranslations = Object.fromEntries(Object.entries(allPageTranslations).map(([english, ukrainian]) => [ukrainian, english]));
+const ukPrefixKeys = Object.keys(allPageTranslations).filter((key) => key.endsWith(":"));
+const enPrefixKeys = Object.keys(reversePageTranslations).filter((key) => key.endsWith(":"));
+
+function translateTextNode(node: Text, dictionary: Record<string, string>, prefixKeys: string[]) {
+  const parent = node.parentElement;
+  if (!parent || parent.closest("[data-native-i18n]") || ["SCRIPT", "STYLE", "PRE", "TEXTAREA", "SELECT"].includes(parent.tagName)) return;
+  const value = node.nodeValue ?? "";
+  const trimmed = value.trim();
+  const exactTranslation = dictionary[trimmed];
+  const prefixKey = exactTranslation ? undefined : prefixKeys.find((key) => trimmed.startsWith(`${key} `));
+  const translated = exactTranslation ?? (prefixKey ? `${dictionary[prefixKey]}${trimmed.slice(prefixKey.length)}` : undefined);
+  if (translated) node.nodeValue = value.replace(trimmed, translated);
+}
+
+function translateElement(element: HTMLElement, dictionary: Record<string, string>) {
+  if (element.closest("[data-native-i18n]")) return;
+  for (const attribute of ["placeholder", "title", "aria-label"]) {
+    const value = element.getAttribute(attribute);
+    const translated = value ? dictionary[value.trim()] : undefined;
+    if (translated) element.setAttribute(attribute, value!.replace(value!.trim(), translated));
+  }
+  if (element.tagName === "OPTION") {
+    const value = element.textContent?.trim() ?? "";
+    const translated = dictionary[value];
+    if (translated) element.textContent = translated;
+  }
+}
+
+function translateSubtree(root: Node, dictionary: Record<string, string>, prefixKeys: string[]) {
+  if (root instanceof Text) {
+    translateTextNode(root, dictionary, prefixKeys);
+    return;
+  }
+  if (root instanceof HTMLElement) translateElement(root, dictionary);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let current: Node | null;
+  while ((current = walker.nextNode())) {
+    if (current instanceof Text) translateTextNode(current, dictionary, prefixKeys);
+    else if (current instanceof HTMLElement) translateElement(current, dictionary);
+  }
+}
 
 function translateStaticUi(language: AppLanguage) {
   const dictionary = language === "uk" ? allPageTranslations : reversePageTranslations;
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  let current: Node | null;
-  while ((current = walker.nextNode())) {
-    const parent = current.parentElement;
-    if (parent && !parent.closest("[data-native-i18n]") && !["SCRIPT", "STYLE", "PRE", "TEXTAREA", "SELECT"].includes(parent.tagName)) nodes.push(current as Text);
-  }
-  nodes.forEach((node) => {
-    const value = node.nodeValue ?? "";
-    const trimmed = value.trim();
-    const exactTranslation = dictionary[trimmed];
-    const prefixKey = exactTranslation
-      ? undefined
-      : Object.keys(dictionary).find((key) => key.endsWith(":") && trimmed.startsWith(`${key} `));
-    const translated = exactTranslation ?? (prefixKey ? `${dictionary[prefixKey]}${trimmed.slice(prefixKey.length)}` : undefined);
-    if (translated) node.nodeValue = value.replace(trimmed, translated);
-  });
-
-  document.querySelectorAll<HTMLElement>("[placeholder], [title], [aria-label], option").forEach((element) => {
-    if (element.closest("[data-native-i18n]")) return;
-    for (const attribute of ["placeholder", "title", "aria-label"]) {
-      const value = element.getAttribute(attribute);
-      const translated = value ? dictionary[value.trim()] : undefined;
-      if (translated) element.setAttribute(attribute, value!.replace(value!.trim(), translated));
-    }
-    if (element.tagName === "OPTION") {
-      const value = element.textContent?.trim() ?? "";
-      const translated = dictionary[value];
-      if (translated) element.textContent = translated;
-    }
-  });
+  const prefixKeys = language === "uk" ? ukPrefixKeys : enPrefixKeys;
+  translateSubtree(document.body, dictionary, prefixKeys);
 }
 
 const translations: Record<AppLanguage, Record<string, string>> = {
@@ -1023,18 +1035,37 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeoutId);
   }, []);
 
+  const previousLanguage = useRef<AppLanguage>("en");
+
   useEffect(() => {
     document.documentElement.lang = language;
     window.localStorage.setItem(STORAGE_KEY, language);
 
-    translateStaticUi(language);
-    const observer = new MutationObserver(() => {
-      observer.disconnect();
-      translateStaticUi(language);
-      observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+    if (language === "uk" || previousLanguage.current === "uk") translateStaticUi(language);
+    previousLanguage.current = language;
+    if (language === "en") return;
+
+    const roots = new Set<Node>();
+    let frame = 0;
+    const observer = new MutationObserver((mutations) => {
+      mutations.forEach((mutation) => {
+        if (mutation.type === "characterData") roots.add(mutation.target);
+        mutation.addedNodes.forEach((node) => roots.add(node));
+      });
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        observer.disconnect();
+        roots.forEach((root) => translateSubtree(root, allPageTranslations, ukPrefixKeys));
+        roots.clear();
+        observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+      });
     });
     observer.observe(document.body, { childList: true, characterData: true, subtree: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [language]);
 
   const value = useMemo<LanguageContextValue>(() => ({

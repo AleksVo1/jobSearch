@@ -24,6 +24,8 @@ export async function proxy(request: NextRequest) {
 
   if (!config) return response;
 
+  if (!request.cookies.getAll().some(({ name }) => name.startsWith("sb-"))) return response;
+
   const supabase = createServerClient(config.url, config.publishableKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
@@ -49,5 +51,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|site-logo.png).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|site-logo.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)"],
 };

@@ -1,23 +1,18 @@
-"use client";
-
-import { LoaderCircleIcon } from "lucide-react";
-
-import { useLanguage } from "@/components/providers/language-provider";
-
 export default function Loading() {
-  const { language } = useLanguage();
-  const label = language === "uk" ? "Завантаження сторінки" : "Loading page";
-
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-background/80 backdrop-blur-[2px]"
+      className="mx-auto w-full max-w-[1440px] space-y-5 py-6"
       role="status"
       aria-live="polite"
-      aria-label={label}
+      aria-label="Loading page"
+      aria-busy="true"
     >
-      <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-        <LoaderCircleIcon className="size-5 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
-        <span className="text-sm font-medium text-foreground">{label}…</span>
+      <span className="sr-only">Loading page…</span>
+      <div className="h-9 w-52 animate-pulse rounded-lg bg-muted" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-28 animate-pulse rounded-xl border bg-muted/60" />)}</div>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="h-[28rem] animate-pulse rounded-xl border bg-muted/60" />
+        <div className="h-[28rem] animate-pulse rounded-xl border bg-muted/60" />
       </div>
     </div>
   );

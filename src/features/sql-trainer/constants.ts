@@ -1,0 +1,1 @@
+export const SQL_TRAINER_EXERCISE_COUNT = 90;

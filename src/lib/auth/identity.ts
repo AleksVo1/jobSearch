@@ -8,6 +8,9 @@ const loadCurrentIdentity = async () => {
   const cookieStore = await cookies();
   const anonymousCookie = cookieStore.get(ANONYMOUS_OWNER_COOKIE)?.value;
   const anonymousOwnerKey = anonymousCookie && /^anonymous:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(anonymousCookie) ? anonymousCookie : null;
+  if (!cookieStore.getAll().some(({ name }) => name.startsWith("sb-"))) {
+    return { authenticated: false as const, ownerKey: anonymousOwnerKey ?? "default", anonymousOwnerKey, user: null };
+  }
   const supabase = await createSupabaseServerClient();
 
   if (supabase) {
