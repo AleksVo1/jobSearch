@@ -174,7 +174,7 @@ export default async function SettingsPage({
             <CardDescription>
               {automaticSyncConfigured
                 ? `Scheduled twice daily at ${AUTOMATIC_SYNC_TIMES.join(" and ")} ${AUTOMATIC_SYNC_TIMEZONE} (±10 min window).`
-                : "Scheduled updates are disabled (set ENABLE_AUTOMATIC_SYNC=true to enable cron). Use manual sync controls below."}
+                : null}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2.5 text-sm">
