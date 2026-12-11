@@ -1,3 +1,5 @@
+import { LoaderCircleIcon } from "lucide-react";
+
 export default function Loading() {
   return (
     <div
@@ -8,7 +10,10 @@ export default function Loading() {
       aria-busy="true"
     >
       <span className="sr-only">Loading page…</span>
-      <div className="h-9 w-52 animate-pulse rounded-lg bg-muted" />
+      <div className="flex min-h-9 items-center gap-3">
+        <LoaderCircleIcon className="size-5 animate-spin text-primary" aria-hidden="true" />
+        <div className="h-9 w-52 animate-pulse rounded-lg bg-muted" />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-28 animate-pulse rounded-xl border bg-muted/60" />)}</div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="h-[28rem] animate-pulse rounded-xl border bg-muted/60" />
