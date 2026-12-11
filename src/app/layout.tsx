@@ -12,9 +12,9 @@ export const metadata: Metadata = {
   description:
     "Find opportunities, compare them with your resume, and manage your job search in one place.",
   icons: {
-    icon: "/site-logo.png",
-    shortcut: "/site-logo.png",
-    apple: "/site-logo.png",
+    icon: "/jobsearch-mark.jpeg",
+    shortcut: "/jobsearch-mark.jpeg",
+    apple: "/jobsearch-mark.jpeg",
   },
   other: {
     "page-type": "software",

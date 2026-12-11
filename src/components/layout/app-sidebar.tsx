@@ -101,7 +101,7 @@ function SidebarSection({
 export function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const localizedSections = [
     { label: t("nav.mainMenu"), items: [...primaryNav, ...jobManagementNav].map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title === "Hidden Jobs" ? "hiddenJobs" : item.title === "Job Search" ? "qaLeads" : item.title.toLowerCase()}`) })) },
@@ -119,7 +119,7 @@ export function AppSidebar() {
     <Sidebar collapsible="icon" variant="sidebar">
       <SidebarHeader className="border-b border-sidebar-border px-3 py-2.5 group-data-[collapsible=icon]:px-2">
         <div className="flex h-11 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
-          <Link href="/dashboard" className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-card p-1.5"><Image src="/site-logo.png" alt="Job Search Workspace" width={32} height={32} className="size-full object-contain" /></Link>
+          <Link href="/" aria-label={language === "uk" ? "На головну" : "Back to home"} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-card p-1.5"><Image src="/jobsearch-mark.jpeg" alt="" width={32} height={32} className="size-full rounded-md object-cover" /></Link>
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-sm font-medium tracking-[-0.015em] text-sidebar-foreground">Job Search Workspace</p><p className="truncate text-xs text-muted-foreground">Пошук роботи для QA</p></div>
           <SidebarTrigger className="shrink-0 group-data-[collapsible=icon]:hidden" />
         </div>

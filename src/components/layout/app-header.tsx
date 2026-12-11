@@ -34,11 +34,12 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
         <SidebarTrigger className="size-10 shrink-0 border border-border bg-card md:hidden" />
 
         <Link
-          href="/dashboard"
+          href="/"
+          aria-label={language === "uk" ? "На головну" : "Back to home"}
           className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card p-2 md:hidden"
         >
           <Image
-            src="/site-logo.png"
+            src="/jobsearch-mark.jpeg"
             alt="Job Search Workspace"
             width={96}
             height={96}
