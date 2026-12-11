@@ -15,5 +15,5 @@ export function LearningProgress() {
   }, []);
   const total = sqlTrainerExercises.length;
   const percent = total ? Math.round(completed / total * 100) : 0;
-  return <a href="/sql-trainer" className="mb-2 block rounded-lg border p-3 hover:bg-muted"><div className="flex justify-between text-sm font-medium"><span>Тренажер SQL</span><span>{completed}/{total}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500" style={{width:`${percent}%`}}/></div><p className="mt-1 text-xs text-muted-foreground">{percent}% виконано</p></a>;
+  return <a href="/sql-trainer" className="mb-1 block rounded-lg border border-border/70 bg-background p-3 transition-colors hover:border-primary/35 hover:bg-muted/40"><div className="flex items-center justify-between text-sm font-semibold"><span>Тренажер SQL</span><span className="flex items-center gap-3 font-normal text-muted-foreground">{completed}/{total}<span aria-hidden className="text-lg">→</span></span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{width:`${percent}%`}}/></div><p className="mt-1.5 text-xs text-muted-foreground">{percent}% виконано</p></a>;
 }
