@@ -8,7 +8,7 @@ import { getVacancyStats, listVacancies } from "@/server/services/vacancy-query-
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { getActiveResume } from "@/server/services/resume-service";
-import { getActiveResumeBuilderDocument } from "@/server/services/resume-builder-service";
+import { listResumeBuilderDocuments } from "@/server/services/resume-builder-service";
 import { LearningProgress } from "@/components/dashboard/learning-progress";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function DashboardPage() {
     dashboardData("applications", () => listApplications(), []),
     dashboardData("source status", () => getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
     dashboardData("active resume", () => getActiveResume(), null),
-    dashboardData("resume builder", () => getActiveResumeBuilderDocument(), null),
+    dashboardData("resume builder", async () => (await listResumeBuilderDocuments()).find((document) => document.status === "active") ?? null, null),
     dashboardData("vacancies", () => listVacancies({ onlyRelevant: true, limit: 12 }), []),
   ]);
   const matches = await dashboardData("resume matches", () => listCachedResumeMatchesForVacancies(vacancies), new Map());
@@ -45,7 +45,7 @@ export default async function DashboardPage() {
     .sort((a, b) => b.score - a.score).slice(0, 3);
   const active = applications.filter((item) => ["no_response", "screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).slice(0, 4);
   const activeCount = applications.filter((item) => ["screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).length;
-  const atsScore = builder?.document.atsScore ?? null;
+  const atsScore = builder?.atsScore ?? null;
   const lastSync = parser.runs[0]?.startedAt;
   const now = new Date();
   const ago = lastSync ? Math.max(1, Math.round((now.getTime() - lastSync.getTime()) / 60000)) : null;
