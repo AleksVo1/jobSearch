@@ -21,7 +21,7 @@ export function getDb() {
   if (database) return database;
 
   const client = postgres(connectionString, {
-    max: 1,
+    max: 3,
     prepare: false,
     ssl: requiresSsl(connectionString) ? "require" : false,
     connect_timeout: 10,

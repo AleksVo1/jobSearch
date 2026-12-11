@@ -23,6 +23,7 @@ export interface VacancyListFilters {
   onlyRelevant?: boolean;
   limit?: number;
   offset?: number;
+  hiddenVacancyIds?: string[];
   sort?: "newest" | "oldest";
 }
 
@@ -96,7 +97,7 @@ export async function createManualVacancy(input: {
 export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
   const conditions: SQL<unknown>[] = [inArray(vacancies.source, [...vacancySources])];
-  const hiddenVacancyIds = await listHiddenVacancyIds();
+  const hiddenVacancyIds = filters.hiddenVacancyIds ?? await listHiddenVacancyIds();
   const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 101));
   const vacancyDateExpression = sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`;

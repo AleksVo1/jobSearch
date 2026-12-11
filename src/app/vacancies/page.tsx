@@ -52,12 +52,13 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   const pageParam = typeof params.page === "string" ? Number(params.page) : 1;
   const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
+  const hiddenIdsPromise = listHiddenVacancyIds();
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit }),
+    hiddenIdsPromise.then((hiddenVacancyIds) => listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
-    listHiddenVacancyIds(),
+    hiddenIdsPromise,
   ]);
   const hasMore = vacancyItems.length > visibleLimit;
   const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
