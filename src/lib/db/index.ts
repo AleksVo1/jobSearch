@@ -13,6 +13,15 @@ function requiresSsl(value: string) {
   }
 }
 
+function isPgbouncerConnection(value: string) {
+  try {
+    const url = new URL(value);
+    return url.hostname.includes("pooler") || url.searchParams.get("pgbouncer") === "true";
+  } catch {
+    return false;
+  }
+}
+
 export function getDb() {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not configured.");
@@ -21,7 +30,7 @@ export function getDb() {
   if (database) return database;
 
   const client = postgres(connectionString, {
-    max: 3,
+    max: Math.max(1, Math.min(10, Number.parseInt(process.env.DB_POOL_MAX ?? (process.env.NODE_ENV === "development" || isPgbouncerConnection(connectionString) ? "10" : "3"), 10) || 3)),
     prepare: false,
     ssl: requiresSsl(connectionString) ? "require" : false,
     connect_timeout: 10,

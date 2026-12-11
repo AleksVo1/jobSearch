@@ -17,9 +17,11 @@ import type { ApplicationButtonState } from "@/components/applications/applicati
 import { formatVacancySource } from "@/features/vacancies/types";
 import { cn } from "@/lib/utils";
 import { vacancies } from "@/lib/db/schema";
+import type { VacancySummary } from "@/server/services/vacancy-query-service";
 import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
+type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "publishedAt" | "discoveredAt" | "description"> & { sourcePayload?: VacancyRecord["sourcePayload"]; rawSalary?: string | null };
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function formatBadgeValue(value: string) {
@@ -55,15 +57,15 @@ function getMatchQuality(score: number) {
   return { label: "Low Match", className: "bg-slate-200 text-slate-700" };
 }
 
-function isNewVacancy(vacancy: VacancyRecord) {
+function isNewVacancy(vacancy: Pick<VacancyCardRecord, "discoveredAt">) {
   return Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
 }
 
-function formatSalary(vacancy: VacancyRecord) {
+function formatSalary(vacancy: VacancyCardRecord) {
   const payload = vacancy.sourcePayload && typeof vacancy.sourcePayload === "object"
     ? vacancy.sourcePayload as Record<string, unknown>
     : {};
-  const rawSalary = typeof payload.salary === "string" ? payload.salary.trim() : "";
+  const rawSalary = vacancy.rawSalary?.trim() || (typeof payload.salary === "string" ? payload.salary.trim() : "");
   const toAmount = (value: unknown) => {
     if (typeof value !== "string" && typeof value !== "number") return null;
     const parsed = Number(value);
@@ -97,7 +99,7 @@ export function VacancyCard({
   score,
   application,
 }: {
-  vacancy: VacancyRecord;
+  vacancy: VacancyRecord | VacancySummary;
   score?: number;
   application?: ApplicationButtonState | null;
 }) {
@@ -112,7 +114,7 @@ export function VacancyCardWithActions({
   isHidden = false,
   relatedStatus,
 }: {
-  vacancy: VacancyRecord;
+  vacancy: VacancyRecord | VacancySummary;
   score?: number;
   application?: ApplicationButtonState | null;
   applicationAction?: ReactNode;
@@ -155,7 +157,7 @@ function VacancyCardBase({
   application,
   relatedStatus,
 }: {
-  vacancy: VacancyRecord;
+  vacancy: VacancyCardRecord;
   score?: number;
   actions?: ReactNode;
   application?: ApplicationButtonState | null;

@@ -1,15 +1,14 @@
 import { ResumeAtsCheckCard } from "@/components/resume/resume-ats-check-card";
 import { getCurrentAtsCheckForResume } from "@/server/services/ats-check-service";
-import { listResumes } from "@/server/services/resume-service";
-import { listVacancies } from "@/server/services/vacancy-query-service";
+import { getActiveResume } from "@/server/services/resume-service";
+import { listVacancyOptions } from "@/server/services/vacancy-query-service";
 
 export const dynamic = "force-dynamic";
 
 export default async function ResumePage() {
-  const resumes = await listResumes();
-  const activeResume = resumes.find((item) => item.isActive);
+  const activeResume = await getActiveResume();
   const initialAtsCheck = activeResume ? await getCurrentAtsCheckForResume(activeResume.id) : null;
-  const vacancies = await listVacancies({ limit: 100, onlyRelevant: false });
+  const vacancies = await listVacancyOptions(100);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">

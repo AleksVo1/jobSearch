@@ -222,6 +222,7 @@ export function ResumeBuilderWorkspace({
   }, [draft, selectedTemplateId]);
 
   React.useEffect(() => {
+    if (activeTab !== "preview") return;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(async () => {
       try {
@@ -265,10 +266,10 @@ export function ResumeBuilderWorkspace({
         setLayoutWarning(null);
         setAtsTemplateWarning(null);
       }
-    }, 700);
+    }, 250);
 
     return () => { window.clearTimeout(timeoutId); controller.abort(); };
-  }, [documentId, previewDraft, previewTemplateId]);
+  }, [activeTab, documentId, previewDraft, previewTemplateId]);
 
   const handleDownloadPdf = React.useCallback(async () => {
     setIsExporting(true);

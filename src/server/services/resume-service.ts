@@ -1,4 +1,5 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
+import { cache } from "react";
 
 import type { ResumeFileType } from "@/features/resume/types";
 import { getDb } from "@/lib/db";
@@ -83,10 +84,28 @@ export async function saveUploadedResume(input: {
   }
 }
 
-export async function getActiveResume(ownerKey?: string) {
-  const items = await listResumes(ownerKey);
-  return items.find((item) => item.isActive) ?? null;
-}
+export const getActiveResume = cache(async (requestedOwnerKey?: string) => {
+  const ownerKey = await resolveOwnerKey(requestedOwnerKey);
+  const db = getDb();
+  try {
+    const [resume] = await db.select().from(resumes).where(and(eq(resumes.ownerKey, ownerKey), eq(resumes.isActive, true))).limit(1);
+    return resume ?? null;
+  } catch (error) {
+    if (isMissingResumesTableError(error)) return null;
+    throw error;
+  }
+});
+
+export const hasActiveResume = cache(async (requestedOwnerKey?: string) => {
+  const ownerKey = await resolveOwnerKey(requestedOwnerKey);
+  try {
+    const [resume] = await getDb().select({ id: resumes.id }).from(resumes).where(and(eq(resumes.ownerKey, ownerKey), eq(resumes.isActive, true))).limit(1);
+    return Boolean(resume);
+  } catch (error) {
+    if (isMissingResumesTableError(error)) return false;
+    throw error;
+  }
+});
 
 export async function getResumeById(id: string, ownerKey?: string) {
   ownerKey = await resolveOwnerKey(ownerKey);

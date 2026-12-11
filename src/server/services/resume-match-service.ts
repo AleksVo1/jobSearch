@@ -34,7 +34,7 @@ type ResolvedResumeMatchSource = ResumeMatchSource & {
 };
 
 function buildResumeMatchInputHash(input: {
-  vacancy: typeof vacancies.$inferSelect;
+  vacancy: Pick<typeof vacancies.$inferSelect, "id" | "updatedAt" | "title" | "companyName" | "description"> & { matchDescription?: string };
   source: ResolvedResumeMatchSource;
 }) {
   const promptVersion = "resume_match_v4";
@@ -49,7 +49,7 @@ function buildResumeMatchInputHash(input: {
         vacancyUpdatedAt: input.vacancy.updatedAt.toISOString(),
         vacancyTitle: input.vacancy.title,
         companyName: input.vacancy.companyName,
-        vacancyDescription: input.vacancy.description,
+        vacancyDescription: input.vacancy.matchDescription ?? input.vacancy.description,
         source: {
           kind: input.source.kind,
           id: input.source.id,
@@ -197,7 +197,7 @@ export async function getCachedResumeMatchForVacancy(vacancy: typeof vacancies.$
 }
 
 export async function listCachedResumeMatchesForVacancies(
-  vacancyList: Array<typeof vacancies.$inferSelect>
+  vacancyList: Array<Pick<typeof vacancies.$inferSelect, "id" | "updatedAt" | "title" | "companyName" | "description"> & { matchDescription?: string }>
 ) {
   if (vacancyList.length === 0) {
     return new Map<string, ResumeMatchResult>();

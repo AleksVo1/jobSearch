@@ -42,13 +42,13 @@ type QaQuestionServiceRecord = {
     practicalExample: string | null;
     commonMistakes: string[];
     interviewAnswer: string | null;
-    fullAnswer: string;
-    model: string;
+    fullAnswer?: string;
+    model?: string;
     promptVersion: string;
     inputHash: string;
     tokensUsed: number | null;
-    createdAt: Date;
-    updatedAt: Date;
+    createdAt?: Date;
+    updatedAt?: Date;
   };
 };
 
@@ -252,6 +252,8 @@ export async function listQaQuestions(filters?: {
   category?: QaKnowledgeBaseCategory | "all";
   level?: QaKnowledgeBaseLevel | "all";
   ownerKey?: string;
+  limit?: number;
+  offset?: number;
 }) {
   const ownerKey = getQaSharedOwnerKey();
   const db = getDb();
@@ -297,6 +299,10 @@ export async function listQaQuestions(filters?: {
       language: qaQuestions.language,
       level: qaQuestions.level,
       status: qaQuestions.status,
+      totalCount: sql<number>`count(*) over()::int`,
+      answeredCount: sql<number>`count(*) filter (where ${qaQuestions.status} = 'answered') over()::int`,
+      pendingCount: sql<number>`count(*) filter (where ${qaQuestions.status} in ('new', 'pending')) over()::int`,
+      failedCount: sql<number>`count(*) filter (where ${qaQuestions.status} = 'failed') over()::int`,
       createdAt: qaQuestions.createdAt,
       updatedAt: qaQuestions.updatedAt,
       processedAt: qaQuestions.processedAt,
@@ -307,33 +313,43 @@ export async function listQaQuestions(filters?: {
       practicalExample: qaAnswers.practicalExample,
       commonMistakes: qaAnswers.commonMistakes,
       interviewAnswer: qaAnswers.interviewAnswer,
-      fullAnswer: qaAnswers.fullAnswer,
-      model: qaAnswers.model,
-      answerCreatedAt: qaAnswers.createdAt,
-      answerUpdatedAt: qaAnswers.updatedAt,
     })
     .from(qaQuestions)
     .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
     .where(and(...conditions))
-    .orderBy(desc(qaQuestions.createdAt), asc(qaQuestions.question));
+    .orderBy(desc(qaQuestions.createdAt), asc(qaQuestions.question))
+    .limit(Math.max(1, Math.min(filters?.limit ?? 50, 100)))
+    .offset(Math.max(0, filters?.offset ?? 0));
 
-  return rows.map((row) => ({
-    ...row,
-    answer: row.answerId
-      ? {
-          id: row.answerId,
-          shortAnswer: row.shortAnswer!,
-          detailedAnswer: row.detailedAnswer!,
-          practicalExample: row.practicalExample,
-          commonMistakes: row.commonMistakes ?? [],
-          interviewAnswer: row.interviewAnswer,
-          fullAnswer: row.fullAnswer!,
-          model: row.model!,
-          createdAt: row.answerCreatedAt!,
-          updatedAt: row.answerUpdatedAt!,
-        }
-      : null,
-  }));
+  return {
+    total: rows[0]?.totalCount ?? 0,
+    counts: {
+      all: rows[0]?.totalCount ?? 0,
+      answered: rows[0]?.answeredCount ?? 0,
+      pending: rows[0]?.pendingCount ?? 0,
+      failed: rows[0]?.failedCount ?? 0,
+    },
+    questions: rows.map((row) => {
+      const { totalCount, answeredCount, pendingCount, failedCount, ...question } = row;
+      void totalCount;
+      void answeredCount;
+      void pendingCount;
+      void failedCount;
+      return {
+        ...question,
+        answer: row.answerId
+          ? {
+              id: row.answerId,
+              shortAnswer: row.shortAnswer!,
+              detailedAnswer: row.detailedAnswer!,
+              practicalExample: row.practicalExample,
+              commonMistakes: row.commonMistakes ?? [],
+              interviewAnswer: row.interviewAnswer,
+            }
+          : null,
+      };
+    }),
+  };
 }
 
 export async function getQaQuestionById(

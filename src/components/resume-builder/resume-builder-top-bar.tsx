@@ -1,12 +1,11 @@
 "use client";
 
-import * as React from "react";
+import { ActionMenu } from "@/components/common/action-menu";
 import {
   CheckCircle2Icon,
   DownloadIcon,
   EyeIcon,
   FileTextIcon,
-  MoreHorizontalIcon,
   PanelTopCloseIcon,
   SaveIcon,
   UploadIcon,
@@ -59,7 +58,6 @@ export function ResumeBuilderTopBar({
   onImport: () => void;
 }) {
   const { t } = useLanguage();
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const displayTitle =
     title === "Smoke ATS Resume" || title === "New ATS Resume"
       ? t("Resume Builder")
@@ -88,18 +86,13 @@ export function ResumeBuilderTopBar({
               <DownloadIcon data-icon="inline-start" />
               <span className="hidden sm:inline">{isExporting ? t("Preparing PDF...") : t("Download PDF")}</span>
             </Button>
-            <div className="relative">
-              <Button size="icon-sm" variant="outline" type="button" aria-label="More actions" onClick={() => setMenuOpen((open) => !open)}>
-                <MoreHorizontalIcon />
-              </Button>
-              {menuOpen ? <div className="absolute right-0 top-10 z-40 grid w-60 gap-1 rounded-xl border border-border bg-white p-1.5 shadow-xl">
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 sm:hidden" onClick={() => { setMenuOpen(false); onImport(); }}><UploadIcon className="mr-2 inline size-4" />Import PDF</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onSave(); }}><SaveIcon className="mr-2 inline size-4" />{isSaving ? t("Saving...") : t("Save Draft")}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onRunAtsCheck(); }}><CheckCircle2Icon className="mr-2 inline size-4" />{isChecking ? t("Checking...") : t("Run ATS Check")}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onActivateForComparison(); }} disabled={isActivatingForComparison || isComparisonSource}>{isComparisonSource ? "Used for comparisons" : "Use for comparisons"}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { setMenuOpen(false); onPreview(); }}><EyeIcon className="mr-2 inline size-4" />{t("Preview PDF")}</button>
-              </div> : null}
-            </div>
+            <ActionMenu>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 sm:hidden" onClick={() => { onImport(); }}><UploadIcon className="mr-2 inline size-4" />Import PDF</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onSave(); }}><SaveIcon className="mr-2 inline size-4" />{isSaving ? t("Saving...") : t("Save Draft")}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onRunAtsCheck(); }}><CheckCircle2Icon className="mr-2 inline size-4" />{isChecking ? t("Checking...") : t("Run ATS Check")}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onActivateForComparison(); }} disabled={isActivatingForComparison || isComparisonSource}>{isComparisonSource ? "Used for comparisons" : "Use for comparisons"}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onPreview(); }}><EyeIcon className="mr-2 inline size-4" />{t("Preview PDF")}</button>
+            </ActionMenu>
           </div>
         </div>
 

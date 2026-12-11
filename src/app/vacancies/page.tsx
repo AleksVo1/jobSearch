@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { JobText } from "@/components/common/job-text";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
-import { getVacancyFacetCounts, getVacancyStats, listVacancies } from "@/server/services/vacancy-query-service";
+import { getVacancyFacetCounts, getVacancyStats, listVacancySummaries } from "@/server/services/vacancy-query-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import { findRelatedVacancyStatuses } from "@/server/services/vacancy-duplicate-status";
 import {
@@ -54,7 +54,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
 
   const hiddenIdsPromise = listHiddenVacancyIds();
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    hiddenIdsPromise.then((hiddenVacancyIds) => listVacancies({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
+    hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
@@ -92,7 +92,9 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div id="vacancy-list" className="grid scroll-mt-24 gap-3">
-          {visibleVacancies.length > 0 ? visibleVacancies.map((vacancy) => {
+          {visibleVacancies.length > 0 ? visibleVacancies.map((vacancyRow) => {
+            const vacancy = { ...vacancyRow };
+            delete vacancy.matchDescription;
             const application = applicationsMap.get(vacancy.id);
             return (
               <VacancyCardWithActions

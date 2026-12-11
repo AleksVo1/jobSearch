@@ -6,16 +6,16 @@ import {
   ChevronUpIcon,
   EyeIcon,
   LoaderCircleIcon,
-  MoreHorizontalIcon,
   PencilLineIcon,
   RefreshCwIcon,
   SearchIcon,
   SparklesIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { Fragment } from "react";
-import { createPortal } from "react-dom";
+import { ActionMenu } from "@/components/common/action-menu";
+import { useLanguage } from "@/components/providers/language-provider";
 
 import { CustomSelect } from "@/components/common/custom-select";
 import { Badge } from "@/components/ui/badge";
@@ -58,8 +58,8 @@ type ProcessingSummary = {
   skipped: number;
   processedIds?: string[];
 };
+type QuestionCounts = { all: number; answered: number; pending: number; failed: number };
 
-type ActionMenu = { id: string; top: number; left: number };
 
 type QaQuestionItem = {
   id: string;
@@ -71,17 +71,17 @@ type QaQuestionItem = {
   createdAt: string;
   updatedAt: string;
   processedAt: string | null;
-  latestAiError: string | null;
+  latestAiError?: string | null;
   answer: null | {
     shortAnswer: string;
     detailedAnswer: string;
     practicalExample: string | null;
     commonMistakes: string[];
     interviewAnswer: string | null;
-    fullAnswer: string;
-    model: string;
-    createdAt: string;
-    updatedAt: string;
+    fullAnswer?: string;
+    model?: string;
+    createdAt?: string;
+    updatedAt?: string;
   };
 };
 
@@ -167,15 +167,19 @@ async function fetchQaQuestions(paramsInput: {
   status: string;
   category: string;
   level: string;
+  limit: number;
+  offset: number;
 }) {
   const params = new URLSearchParams();
   if (paramsInput.search) params.set("search", paramsInput.search);
   if (paramsInput.status !== "all") params.set("status", paramsInput.status);
   if (paramsInput.category !== "all") params.set("category", paramsInput.category);
   if (paramsInput.level !== "all") params.set("level", paramsInput.level);
+  params.set("limit", String(paramsInput.limit));
+  params.set("offset", String(paramsInput.offset));
 
   const response = await fetch(`/api/qa-knowledge-base/questions?${params.toString()}`);
-  const payload = await parseApiPayload<{ questions?: QaQuestionItem[]; error?: string }>(
+  const payload = await parseApiPayload<{ questions?: QaQuestionItem[]; total?: number; counts?: QuestionCounts; hasMore?: boolean; error?: string }>(
     response
   );
 
@@ -183,11 +187,11 @@ async function fetchQaQuestions(paramsInput: {
     throw new Error(payload.error ?? "Failed to load questions.");
   }
 
-  return payload.questions ?? [];
+  return { questions: payload.questions ?? [], total: payload.total ?? 0, counts: payload.counts ?? { all: 0, answered: 0, pending: 0, failed: 0 }, hasMore: payload.hasMore ?? false };
 }
 
 export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "all" }: { initialSearch?: string; initialCategory?: string }) {
-  const PAGE_SIZE = 10;
+  const PAGE_SIZE = 50;
   const [text, setText] = useState("");
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [isQuestionsOpen, setIsQuestionsOpen] = useState(true);
@@ -199,6 +203,8 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [levelFilter, setLevelFilter] = useState("all");
   const [questions, setQuestions] = useState<QaQuestionItem[]>([]);
+  const [totalQuestions, setTotalQuestions] = useState(0);
+  const [questionCounts, setQuestionCounts] = useState<QuestionCounts>({ all: 0, answered: 0, pending: 0, failed: 0 });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [processingAll, setProcessingAll] = useState(false);
@@ -206,9 +212,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [processingSummary, setProcessingSummary] = useState<ProcessingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [isLoadingMore, startLoadMore] = useTransition();
-  const [actionMenu, setActionMenu] = useState<ActionMenu | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
   const [openQuestionData, setOpenQuestionData] = useState<QaQuestionDetail | null>(null);
   const [openQuestionLoading, setOpenQuestionLoading] = useState(false);
@@ -245,14 +249,17 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
     setError(null);
 
     try {
-      const nextQuestions = await fetchQaQuestions({
+      const result = await fetchQaQuestions({
         search: debouncedSearch,
         status: "all",
         category: categoryFilter,
         level: levelFilter,
+        limit: PAGE_SIZE,
+        offset: 0,
       });
-      setQuestions(nextQuestions);
-      setVisibleCount(PAGE_SIZE);
+      setQuestions(result.questions);
+      setTotalQuestions(result.total);
+      setQuestionCounts(result.counts);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Failed to load questions.");
     } finally {
@@ -268,16 +275,19 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
       setError(null);
 
       try {
-        const nextQuestions = await fetchQaQuestions({
+        const result = await fetchQaQuestions({
           search: debouncedSearch,
           status: "all",
           category: categoryFilter,
           level: levelFilter,
+          limit: PAGE_SIZE,
+          offset: 0,
         });
 
         if (active) {
-          setQuestions(nextQuestions);
-          setVisibleCount(PAGE_SIZE);
+          setQuestions(result.questions);
+          setTotalQuestions(result.total);
+          setQuestionCounts(result.counts);
         }
       } catch (loadError) {
         if (active) {
@@ -299,15 +309,21 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
     };
   }, [debouncedSearch, categoryFilter, levelFilter]);
 
-  useEffect(() => {
-    const closeMenu = () => setActionMenu(null);
-    window.addEventListener("resize", closeMenu);
-    window.addEventListener("scroll", closeMenu, true);
-    return () => {
-      window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("scroll", closeMenu, true);
-    };
-  }, []);
+  async function loadMoreQuestions() {
+    if (loadingMore || questions.length >= totalQuestions) return;
+    setLoadingMore(true);
+    try {
+      const result = await fetchQaQuestions({ search: debouncedSearch, status: "all", category: categoryFilter, level: levelFilter, limit: PAGE_SIZE, offset: questions.length });
+      setQuestions((current) => [...current, ...result.questions]);
+      setTotalQuestions(result.total);
+      setQuestionCounts(result.counts);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Failed to load more questions.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
 
   async function handleBulkAdd() {
     setSubmitting(true);
@@ -488,52 +504,131 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
     }
   }
 
-  const counts = {
-    all: questions.length,
-    answered: questions.filter((item) => item.status === "answered").length,
-    pending: questions.filter((item) => ["new", "pending"].includes(item.status)).length,
-    failed: questions.filter((item) => item.status === "failed").length,
-  };
+  const counts = questionCounts;
   const openedQuestion = openQuestionData;
-  const visibleQuestions = questions.slice(0, visibleCount);
-  const hasMore = questions.length > visibleCount;
+  const visibleQuestions = questions;
+  const hasMore = questions.length < totalQuestions;
+  const { language: uiLanguage } = useLanguage();
+  const t = (uk: string, en: string) => uiLanguage === "uk" ? uk : en;
+
+  function questionActions(item: (typeof questions)[number]) {
+    const isBusy = busyId === item.id;
+    return (
+      <ActionMenu>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start rounded-xl"
+          onClick={() => {
+            void handleAction(item.id, "process");
+          }}
+          disabled={isBusy || item.status === "processing"}
+        >
+          {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
+          Process
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start rounded-xl"
+          onClick={() => {
+            void handleOpenQuestion(item.id);
+          }}
+        >
+          <EyeIcon />
+          Open
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start rounded-xl"
+          onClick={() => {
+            void handleAction(item.id, "regenerate");
+          }}
+          disabled={isBusy || !item.answer}
+        >
+          <RefreshCwIcon />
+          Regenerate
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start rounded-xl"
+          onClick={() => {
+            setEditQuestionId(item.id);
+            setEditQuestionText(item.question);
+            setEditCategory(item.category);
+            setEditLanguage(item.language);
+            setEditLevel(item.level);
+            setEditStatus(item.status);
+          }}
+        >
+          <PencilLineIcon />
+          Edit
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start rounded-xl"
+          onClick={() => {
+            void handleAction(item.id, "archive");
+          }}
+          disabled={isBusy || item.status === "archived"}
+        >
+          Archive
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
+          onClick={() => {
+            void handleAction(item.id, "delete");
+          }}
+          disabled={isBusy}
+        >
+          <Trash2Icon />
+          Delete
+        </Button>
+      </ActionMenu>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
       <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">База знань QA</h1>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">AI лише для нових питань</span>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">{t("База знань QA", "QA Knowledge Base")}</h1>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{t("AI лише для нових питань", "AI for New Questions Only")}</span>
           </div>
-          <p className="mt-1 max-w-prose text-sm leading-5 text-slate-600">Додавайте та опрацьовуйте запитання для підготовки до QA-співбесід.</p>
+          <p className="mt-1 max-w-prose text-sm leading-5 text-slate-600">{t("Додавайте та опрацьовуйте запитання для підготовки до QA-співбесід.", "Add and process questions to prepare for QA interviews.")}</p>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:flex-nowrap">
-          {[['Усього', counts.all], ['З відповідями', counts.answered], ['Очікують', counts.pending], ['Помилки', counts.failed]].map(([label, value]) => <div key={String(label)} className="inline-flex min-w-28 items-center justify-between gap-3 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"><span className="text-slate-600">{label}</span><strong className="text-sm tabular-nums text-slate-950">{value}</strong></div>)}
+          {[[t("Усього", "Total"), counts.all], [t("З відповідями", "Answered"), counts.answered], [t("Очікують", "Pending"), counts.pending], [t("Помилки", "Errors"), counts.failed]].map(([label, value]) => <div key={String(label)} className="inline-flex min-w-28 items-center justify-between gap-3 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"><span className="text-slate-600">{label}</span><strong className="text-sm tabular-nums text-slate-950">{value}</strong></div>)}
         </div>
         <div className="grid grid-cols-2 gap-2 lg:flex lg:min-w-0">
           <Button onClick={() => setIsAddFormOpen(true)} disabled={submitting} className="h-10 rounded-xl px-3">
             {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
-            <span className="truncate">Додати питання</span>
+            <span className="truncate">{t("Додати питання", "Add Questions")}</span>
           </Button>
           <Button variant="secondary" onClick={handleProcessNew} disabled={processingAll} className="h-10 rounded-xl px-3">
             {processingAll ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
-            <span className="truncate">Опрацювати нові</span>
+            <span className="truncate">{t("Опрацювати нові", "Process new")}</span>
           </Button>
         </div>
       </section>
 
-      <QaInterviewTrainer />
+      <QaInterviewTrainer availableQuestions={questions} loading={loading || loadingMore} hasMore={hasMore} onLoadMore={() => void loadMoreQuestions()} />
 
       <Sheet open={isAddFormOpen} onOpenChange={setIsAddFormOpen}>
         <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white">
         <Card id="qa-bulk-import-card" className="border-0 shadow-none">
         <CardHeader className="flex-row items-center justify-between gap-4 py-4">
           <div>
-            <CardTitle className="text-base">Додати питання</CardTitle>
-            <CardDescription className="mt-1">Масовий імпорт із перевіркою дублів.</CardDescription>
+            <CardTitle className="text-base">{t("Додати питання", "Add Questions")}</CardTitle>
+            <CardDescription className="mt-1">{t("Масовий імпорт із перевіркою дублів.", "Bulk import with duplicate detection.")}</CardDescription>
           </div>
-          <Button type="button" variant="outline" onClick={() => setIsAddFormOpen(false)} className="shrink-0 rounded-xl">Закрити</Button>
+          <Button type="button" variant="outline" onClick={() => setIsAddFormOpen(false)} className="shrink-0 rounded-xl">{t("Закрити", "Close")}</Button>
         </CardHeader>
         <CardContent className="grid gap-3 pt-0">
           <textarea
@@ -589,14 +684,14 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
       </Sheet>
 
       <Card id="qa-questions-list" className="overflow-visible scroll-mt-6">
-        <CardHeader className="flex-row items-center justify-between gap-4 overflow-visible py-4">
+        <CardHeader className="flex flex-row items-center justify-between gap-4 overflow-visible py-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <CardTitle>Questions</CardTitle>
-              <CardDescription>Filter by category, level, and question or answer text. {questions.length ? `Знайдено: ${questions.length}.` : ""}</CardDescription>
+              <CardDescription>Filter by category, level, and question or answer text. {questions.length ? `${t("Знайдено", "Found")}: ${questions.length}.` : ""}</CardDescription>
             </div>
           </div>
-          <Button type="button" size="icon-sm" variant="outline" aria-label={isQuestionsOpen ? "Hide questions" : "Show questions"} onClick={toggleQuestions} className="shrink-0 rounded-xl">
+          <Button type="button" size="icon-sm" variant="outline" aria-expanded={isQuestionsOpen} aria-label={isQuestionsOpen ? t("Сховати питання", "Hide questions") : t("Показати питання", "Show questions")} onClick={toggleQuestions} className="shrink-0 rounded-xl">
             {isQuestionsOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
           </Button>
         </CardHeader>
@@ -639,7 +734,6 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                     </thead>
                     <tbody>
                       {visibleQuestions.map((item) => {
-                        const isBusy = busyId === item.id;
 
                         return (
                           <Fragment key={item.id}>
@@ -661,110 +755,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                               </td>
                               <td className="border-b border-slate-200 px-3 py-3">
                                 <div className="flex justify-center">
-                                  <Button
-                                    size="icon-sm"
-                                    variant="outline"
-                                    className="rounded-xl"
-                                    onClick={(event) => {
-                                      const rect = event.currentTarget.getBoundingClientRect();
-                                      const menuHeight = 264;
-                                      const top = rect.bottom + menuHeight > window.innerHeight
-                                        ? Math.max(8, rect.top - menuHeight - 8)
-                                        : rect.bottom + 8;
-                                      setActionMenu((current) => current?.id === item.id ? null : {
-                                        id: item.id,
-                                        top,
-                                        left: Math.max(8, Math.min(window.innerWidth - 184, rect.right - 176)),
-                                      });
-                                    }}
-                                  >
-                                    <MoreHorizontalIcon />
-                                  </Button>
-                                  {actionMenu?.id === item.id ? createPortal(
-                                    <div className="fixed z-[100] flex min-w-44 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg" style={{ top: actionMenu.top, left: actionMenu.left }}>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="justify-start rounded-xl"
-                                        onClick={() => {
-                                          setActionMenu(null);
-                                          void handleAction(item.id, "process");
-                                        }}
-                                        disabled={isBusy || item.status === "processing"}
-                                      >
-                                        {isBusy ? <LoaderCircleIcon className="animate-spin" /> : null}
-                                        Process
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="justify-start rounded-xl"
-                                        onClick={() => {
-                                          setActionMenu(null);
-                                          void handleOpenQuestion(item.id);
-                                        }}
-                                      >
-                                        <EyeIcon />
-                                        Open
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="justify-start rounded-xl"
-                                        onClick={() => {
-                                          setActionMenu(null);
-                                          void handleAction(item.id, "regenerate");
-                                        }}
-                                        disabled={isBusy || !item.answer}
-                                      >
-                                        <RefreshCwIcon />
-                                        Regenerate
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="justify-start rounded-xl"
-                                        onClick={() => {
-                                          setActionMenu(null);
-                                          setEditQuestionId(item.id);
-                                          setEditQuestionText(item.question);
-                                          setEditCategory(item.category);
-                                          setEditLanguage(item.language);
-                                          setEditLevel(item.level);
-                                          setEditStatus(item.status);
-                                        }}
-                                      >
-                                        <PencilLineIcon />
-                                        Edit
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="justify-start rounded-xl"
-                                        onClick={() => {
-                                          setActionMenu(null);
-                                          void handleAction(item.id, "archive");
-                                        }}
-                                        disabled={isBusy || item.status === "archived"}
-                                      >
-                                        Archive
-                                      </Button>
-                                      <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
-                                        onClick={() => {
-                                          setActionMenu(null);
-                                          void handleAction(item.id, "delete");
-                                        }}
-                                        disabled={isBusy}
-                                      >
-                                        <Trash2Icon />
-                                        Delete
-                                      </Button>
-                                    </div>,
-                                    document.body
-                                  ) : null}
+                                  {questionActions(item)}
                                 </div>
                               </td>
                             </tr>
@@ -785,7 +776,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                         <Badge variant="outline" className="rounded-full">{qaLevelLabels[item.level]}</Badge>
                         <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>{qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}</Badge>
                       </div>
-                      <Button size="icon-sm" variant="outline" className="shrink-0 rounded-xl" aria-label="Question actions" onClick={() => void handleOpenQuestion(item.id)}><MoreHorizontalIcon /></Button>
+                      {questionActions(item)}
                     </div>
                   </div>
                 ))}
@@ -795,11 +786,11 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                   <Button
                     variant="outline"
                     className="rounded-xl"
-                    disabled={isLoadingMore}
-                    onClick={() => startLoadMore(() => setVisibleCount((current) => current + PAGE_SIZE))}
+                    disabled={loadingMore}
+                    onClick={() => void loadMoreQuestions()}
                   >
-                    {isLoadingMore ? <LoaderCircleIcon className="animate-spin" /> : null}
-                    {isLoadingMore ? "Loading..." : "Load more"}
+                    {loadingMore ? <LoaderCircleIcon className="animate-spin" /> : null}
+                    {loadingMore ? "Loading..." : `Load more (${questions.length}/${totalQuestions})`}
                   </Button>
                 </div>
               ) : null}

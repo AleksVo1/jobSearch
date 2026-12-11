@@ -86,7 +86,13 @@ async function main() {
   if (!filePath) throw new Error("Usage: tsx scripts/import-qa-interview-questions.ts <questions.txt> [--dry-run]");
 
   const parsed = parseQaInterviewQuestions(await readFile(filePath, "utf8"));
-  const existing = await listQaQuestions();
+  const existing = [] as Awaited<ReturnType<typeof listQaQuestions>>["questions"];
+  let existingTotal = 0;
+  do {
+    const page = await listQaQuestions({ limit: 100, offset: existing.length });
+    existing.push(...page.questions);
+    existingTotal = page.total;
+  } while (existing.length < existingTotal);
   const existingNormalized = new Set(existing.map((item) => item.normalizedQuestion));
   const missing = parsed.filter((item) => !existingNormalized.has(normalizeQaQuestion(item.question)));
   const duplicates = parsed.length - missing.length;

@@ -8,7 +8,8 @@ import {
   startOfWeek,
   eachDayOfInterval,
 } from "date-fns";
-import { ArrowLeftIcon, ArrowRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { ActionMenu } from "@/components/common/action-menu";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
 import { ApplicationPipelineDiagnostics } from "@/components/applications/application-pipeline-diagnostics";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
@@ -318,11 +319,7 @@ export default async function ApplicationsPage({
                             <td className="border-b border-r border-slate-200 px-2 py-2"><ApplicationStatusBadge status={item.responseStatus} />{item.responseDate ? <span className="mt-1 block whitespace-nowrap text-slate-500">{format(item.responseDate, "dd MMM yyyy")}</span> : null}</td>
                             <td className="border-b border-slate-200 px-2 py-2 text-center">
                               {item.notes?.trim() ? <span title={item.notes} className="mr-2 inline-block max-w-32 truncate rounded bg-amber-50 px-2 py-1 text-amber-800">{item.notes}</span> : null}
-                              <details className="relative inline-block text-left">
-                                <summary className={`${buttonVariants({ variant: "outline", size: "icon-xs" })} list-none [&::-webkit-details-marker]:hidden`} aria-label="Actions">
-                                  <MoreHorizontalIcon />
-                                </summary>
-                                <div className="absolute right-0 z-20 mt-1 flex min-w-32 flex-col gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                              <ActionMenu keepMounted>
                                   <Link href={`/applications/${item.id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "justify-start" })}>Workspace</Link>
                                   <ApplicationActionButton
                                     vacancyId={item.vacancyId}
@@ -336,8 +333,7 @@ export default async function ApplicationsPage({
                                       notes: item.notes,
                                     }}
                                   />
-                                </div>
-                              </details>
+                              </ActionMenu>
                             </td>
                           </tr>
                         );

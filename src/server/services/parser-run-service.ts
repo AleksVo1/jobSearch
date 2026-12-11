@@ -9,6 +9,7 @@ export async function createParserRun(
   source: VacancySource,
   triggerType: string
 ) {
+  await markStaleParserRunsFailed().catch(() => undefined);
   const db = getDb();
   const [run] = await db
     .insert(parserRuns)

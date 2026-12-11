@@ -4,7 +4,6 @@ import { vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { parserErrors, parserRuns, vacancies } from "@/lib/db/schema";
-import { markStaleParserRunsFailed } from "@/server/services/parser-run-service";
 import { vacancyOwnedBy } from "@/server/services/vacancy-access";
 
 type SourceMode = "api" | "direct" | "planned";
@@ -153,15 +152,14 @@ function deriveSourceState(input: {
   return "idle" satisfies SourceState;
 }
 
-export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
+export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$inferSelect)[]; errors: (typeof parserErrors.$inferSelect)[] }): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
     const ownerKey = await resolveOwnerKey();
-    await markStaleParserRunsFailed(PARSER_RUN_STALE_AFTER_MS).catch(() => undefined);
     const [runs, errors, counts] = await Promise.all([
-      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
-      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100),
+      snapshot ? Promise.resolve(snapshot.runs) : db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
+      snapshot ? Promise.resolve(snapshot.errors) : db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100),
       db
         .select({
           source: vacancies.source,
@@ -261,9 +259,22 @@ export async function listRecentParserErrors(limit = 20): Promise<ParserErrorLis
 }
 
 export async function getParserOverview() {
-  const statuses = await listSourceStatuses();
-  const runs = await listRecentParserRuns(8);
-  const errors = await listRecentParserErrors(8);
+  const db = getDb();
+  let allRuns: (typeof parserRuns.$inferSelect)[] = [];
+  let allErrors: (typeof parserErrors.$inferSelect)[] = [];
+  try {
+    [allRuns, allErrors] = await Promise.all([
+      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
+      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100),
+    ]);
+  } catch (error) {
+    if (!isMissingOperationalTablesError(error)) throw error;
+  }
+  const recentRuns = allRuns.filter((item) => isSupportedSource(String(item.source))) as ParserRunListItem[];
+  const recentErrors = allErrors.filter((item) => isSupportedSource(String(item.source))) as ParserErrorListItem[];
+  const statuses = await listSourceStatuses({ runs: allRuns, errors: allErrors });
+  const runs = recentRuns.slice(0, 8);
+  const errors = recentErrors.slice(0, 8);
 
   return {
     statuses,

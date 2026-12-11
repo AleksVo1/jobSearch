@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import { cache } from "react";
 
 import {
   resumeBuilderDataSchema,
@@ -125,6 +126,24 @@ export async function listResumeBuilderDocuments(ownerKey?: string) {
     throw error;
   }
 }
+
+export const getActiveResumeBuilderSummary = cache(async (requestedOwnerKey?: string) => {
+  const ownerKey = await resolveOwnerKey(requestedOwnerKey);
+  try {
+    const [row] = await getDb().select().from(resumeBuilderDocuments)
+      .where(and(eq(resumeBuilderDocuments.ownerKey, ownerKey), eq(resumeBuilderDocuments.status, "active")))
+      .orderBy(desc(resumeBuilderDocuments.updatedAt)).limit(1);
+    if (row) return mapDocumentSummary(row);
+    const fallback = await listFallbackResumeBuilderDocuments(ownerKey);
+    return fallback.find((document) => document.status === "active") ?? null;
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      const fallback = await listFallbackResumeBuilderDocuments(ownerKey);
+      return fallback.find((document) => document.status === "active") ?? null;
+    }
+    throw error;
+  }
+});
 
 export async function getResumeBuilderDocumentById(
   id: string,
@@ -300,14 +319,25 @@ export async function getOrCreateLatestResumeBuilderDraft(
   }
 }
 
-export async function getActiveResumeBuilderDocument(ownerKey?: string) {
-  const documents = await listResumeBuilderDocuments(ownerKey);
-  const activeDocument = documents.find((document) => document.status === "active");
-
-  return activeDocument
-    ? getResumeBuilderDocumentById(activeDocument.id, ownerKey)
-    : null;
-}
+export const getActiveResumeBuilderDocument = cache(async (requestedOwnerKey?: string) => {
+  const ownerKey = await resolveOwnerKey(requestedOwnerKey);
+  const db = getDb();
+  try {
+    const [documentRow] = await db.select().from(resumeBuilderDocuments).where(and(eq(resumeBuilderDocuments.ownerKey, ownerKey), eq(resumeBuilderDocuments.status, "active"))).orderBy(desc(resumeBuilderDocuments.updatedAt)).limit(1);
+    if (!documentRow) return null;
+    const [versionRow] = documentRow.activeVersionId
+      ? await db.select().from(resumeBuilderVersions).where(and(eq(resumeBuilderVersions.id, documentRow.activeVersionId), eq(resumeBuilderVersions.ownerKey, ownerKey))).limit(1)
+      : [];
+    return resumeBuilderDocumentRecordSchema.parse({ document: mapDocumentSummary(documentRow), activeVersion: versionRow ? mapVersion(versionRow) : null });
+  } catch (error) {
+    if (isMissingResumeBuilderTablesError(error)) {
+      const fallbackDocuments = await listFallbackResumeBuilderDocuments(ownerKey);
+      const activeDocument = fallbackDocuments.find((document) => document.status === "active");
+      return activeDocument ? getFallbackResumeBuilderDocumentById(activeDocument.id, ownerKey) : null;
+    }
+    throw error;
+  }
+});
 
 export async function saveResumeBuilderDraft(input: {
   documentId: string;
