@@ -10,9 +10,9 @@ export default function Loading() {
       aria-busy="true"
     >
       <span className="sr-only">Loading page…</span>
-      <div className="flex min-h-9 items-center gap-3">
-        <LoaderCircleIcon className="size-5 animate-spin text-primary" aria-hidden="true" />
+      <div className="relative flex min-h-9 items-center">
         <div className="h-9 w-52 animate-pulse rounded-lg bg-muted" />
+        <LoaderCircleIcon className="absolute left-1/2 size-6 -translate-x-1/2 animate-spin text-primary" aria-hidden="true" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-28 animate-pulse rounded-xl border bg-muted/60" />)}</div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
