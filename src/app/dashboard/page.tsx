@@ -13,12 +13,25 @@ import { LearningProgress } from "@/components/dashboard/learning-progress";
 
 export const dynamic = "force-dynamic";
 
+async function dashboardData<T>(name: string, load: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await load;
+  } catch (error) {
+    console.error(`Dashboard data unavailable: ${name}`, error);
+    return fallback;
+  }
+}
+
 export default async function DashboardPage() {
   const [stats, applications, parser, resume, builder, vacancies] = await Promise.all([
-    getVacancyStats(), listApplications(), getParserOverview(), getActiveResume(), getActiveResumeBuilderDocument(),
-    listVacancies({ onlyRelevant: true, limit: 12 }),
+    dashboardData("vacancy stats", getVacancyStats(), { total: 0, relevant: 0, remote: 0, fresh24h: 0 }),
+    dashboardData("applications", listApplications(), []),
+    dashboardData("source status", getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
+    dashboardData("active resume", getActiveResume(), null),
+    dashboardData("resume builder", getActiveResumeBuilderDocument(), null),
+    dashboardData("vacancies", listVacancies({ onlyRelevant: true, limit: 12 }), []),
   ]);
-  const matches = await listCachedResumeMatchesForVacancies(vacancies);
+  const matches = await dashboardData("resume matches", listCachedResumeMatchesForVacancies(vacancies), new Map());
   const topJobs = vacancies.map((vacancy) => ({ vacancy, score: matches.get(vacancy.id)?.matchPercentage ?? 0 }))
     .sort((a, b) => b.score - a.score).slice(0, 3);
   const active = applications.filter((item) => ["no_response", "screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).slice(0, 4);
