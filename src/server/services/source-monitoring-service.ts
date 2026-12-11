@@ -93,6 +93,8 @@ const sourceDefinitions: SourceDefinition[] = [
   },
 ];
 
+const PARSER_RUN_STALE_AFTER_MS = 5 * 60 * 1000;
+
 function isMissingOperationalTablesError(error: unknown) {
   if (!(error instanceof Error)) {
     return false;
@@ -153,19 +155,23 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
-    await markStaleParserRunsFailed().catch(() => undefined);
-    const runs = await db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100);
-    const errors = await db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100);
-    const counts = await db
+    await markStaleParserRunsFailed(PARSER_RUN_STALE_AFTER_MS).catch(() => undefined);
+    const [runs, errors, counts] = await Promise.all([
+      db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
+      db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(100),
+      db
         .select({
           source: vacancies.source,
           count: sql<number>`count(*)::int`,
         })
         .from(vacancies)
-        .groupBy(vacancies.source);
+        .groupBy(vacancies.source),
+    ]);
 
     return sourceDefinitions.map((definition) => {
       const latestRun = runs.find((item) => item.source === definition.source) ?? null;
+      const latestRunIsStale = latestRun?.status === "running" && Date.now() - latestRun.startedAt.getTime() >= PARSER_RUN_STALE_AFTER_MS;
+      const latestRunStatus = latestRunIsStale ? "failed" : latestRun?.status ?? null;
       const latestError = errors.find((item) => item.source === definition.source) ?? null;
       const lastSuccessRun = runs.find((item) => item.source === definition.source && (item.status === "success" || (item.status === "partial" && (item.createdCount > 0 || item.updatedCount > 0 || item.acceptedCount > 0)))) ?? null;
       const countEntry = counts.find((item) => item.source === definition.source) ?? null;
@@ -175,11 +181,13 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         ...definition,
         configured,
         vacancyCount: countEntry?.count ?? 0,
-        latestRunStatus: latestRun?.status ?? null,
+        latestRunStatus,
         lastRunAt: latestRun?.startedAt ?? null,
         lastSuccessAt: lastSuccessRun?.finishedAt ?? lastSuccessRun?.startedAt ?? null,
         lastErrorAt: latestError?.occurredAt ?? null,
-        latestErrorMessage: latestError?.parserRunId === latestRun?.id ? latestError?.message ?? null : null,
+        latestErrorMessage: latestError?.parserRunId === latestRun?.id
+          ? latestError?.message ?? null
+          : latestRunIsStale ? "The previous sync did not finish and was marked as stale. You can start a new sync." : null,
         latestRunStats: latestRun
           ? {
               fetchedCount: latestRun.fetchedCount,
@@ -192,7 +200,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
         state: deriveSourceState({
           mode: definition.mode,
           configured,
-          latestRunStatus: latestRun?.status ?? null,
+          latestRunStatus,
           lastErrorAt: latestError?.occurredAt ?? null,
           lastSuccessAt: lastSuccessRun?.finishedAt ?? lastSuccessRun?.startedAt ?? null,
         }),
