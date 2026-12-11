@@ -12,13 +12,22 @@ import { getActiveResumeBuilderDocument } from "@/server/services/resume-builder
 import { LearningProgress } from "@/components/dashboard/learning-progress";
 
 export const dynamic = "force-dynamic";
+const DASHBOARD_DATA_TIMEOUT_MS = 4_000;
 
 async function dashboardData<T>(name: string, load: () => Promise<T>, fallback: T): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await load();
+    return await Promise.race([
+      Promise.resolve().then(load),
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error(`Timed out after ${DASHBOARD_DATA_TIMEOUT_MS}ms`)), DASHBOARD_DATA_TIMEOUT_MS);
+      }),
+    ]);
   } catch (error) {
     console.error(`Dashboard data unavailable: ${name}`, error);
     return fallback;
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
 
