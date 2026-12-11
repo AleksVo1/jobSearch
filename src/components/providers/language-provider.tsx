@@ -1039,7 +1039,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<LanguageContextValue>(() => ({
     language,
-    setLanguage: (nextLanguage) => setLanguageState(nextLanguage),
+    setLanguage: (nextLanguage) => {
+      window.localStorage.setItem(STORAGE_KEY, nextLanguage);
+      setLanguageState(nextLanguage);
+    },
     t: (key) => translations[language][key] ?? translations.en[key] ?? key,
   }), [language]);
 

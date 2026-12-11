@@ -6,6 +6,8 @@ import { ArrowRightIcon, ArrowUpRightIcon, BellRingIcon, BookOpenCheckIcon, Brie
 import { useState } from "react";
 
 import { useLanguage } from "@/components/providers/language-provider";
+import { HeaderAccountActions } from "@/components/layout/header-account-actions";
+import { LanguageSwitcher } from "@/components/layout/language-switcher";
 
 const modules = [
   { icon: SearchCheckIcon, href: "/vacancies", label: ["Модуль 01 · Агрегатор вакансій", "Module 01 · Vacancy feed"], title: ["Лише релевантні ролі з прозорою оцінкою AI Match", "Relevant roles with transparent AI Match scoring"], description: ["Переглядайте вакансії з DOU, Djinni та Robota.ua, фільтруйте за стеком і форматом роботи та швидко оцінюйте відповідність своєму профілю.", "Browse roles from DOU, Djinni, and Robota.ua, filter by stack and work format, and assess how well each role fits your profile."], bullets: [["Єдина стрічка з фільтрами за напрямом, рівнем і джерелом", "One feed with filters for QA focus, seniority, and source"], ["Видимий AI Match у списку вакансій", "AI Match surfaced in the vacancy list"], ["Зберігайте цікаве та приховуйте зайве", "Save promising roles and hide irrelevant ones"]], preview: ["Senior QA Automation Engineer", "Mobile QA Engineer · FinTech", "Middle QA Engineer · API & Web"], tags: ["Djinni · Remote · Automation", "DOU · Mobile · Remote", "Robota.ua · API · Hybrid"] },
@@ -21,8 +23,8 @@ const faqs = [
   [["Чи зберігаються відгуки та навчальний прогрес?", "Are applications and learning progress saved?"], ["Відгуки та результати тренажерів зберігаються у відповідних розділах акаунта. Деякі вправи також зберігають локальний прогрес у браузері.", "Applications and trainer results are saved in their respective account sections. Some exercises also keep progress locally in your browser."]],
 ];
 
-export function DashboardLanding() {
-  const { language, setLanguage } = useLanguage();
+export function DashboardLanding({ userEmail, authEnabled }: { userEmail: string | null; authEnabled: boolean }) {
+  const { language } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const en = language === "en";
   const t = (uk: string, english: string) => en ? english : uk;
@@ -34,10 +36,10 @@ export function DashboardLanding() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2.5 font-bold tracking-tight"><Image src="/jobsearch-mark.jpeg" alt="" width={36} height={36} className="size-9 rounded-xl object-cover" priority /><span>JobSearch</span></Link>
         <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex">{sectionLinks.map(([href, label]) => <a key={href} href={href} className="transition-colors hover:text-blue-700">{label}</a>)}</nav>
-        <div className="hidden items-center gap-2 sm:flex"><button type="button" onClick={() => setLanguage(en ? "uk" : "en")} className="h-9 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-bold text-blue-700" aria-label={t("Перемкнути мову на англійську", "Switch language to Ukrainian")}>{en ? "EN" : "UA"}</button><Link href="/auth" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">{t("Увійти", "Sign in")}</Link><Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">{t("Робочий простір", "Workspace")}<ArrowRightIcon className="size-4" /></Link></div>
+        <div className="hidden items-center gap-2 sm:flex"><LanguageSwitcher /><HeaderAccountActions userEmail={userEmail} authEnabled={authEnabled} /><Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">{t("Робочий простір", "Workspace")}<ArrowRightIcon className="size-4" /></Link></div>
         <button type="button" aria-label={menuOpen ? t("Закрити меню", "Close menu") : t("Відкрити меню", "Open menu")} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="grid size-10 place-items-center rounded-lg border border-slate-200 sm:hidden">{menuOpen ? <XIcon className="size-4" /> : <MenuIcon className="size-4" />}</button>
       </div>
-      {menuOpen && <nav className="grid gap-1 border-t border-slate-200 bg-white p-4 sm:hidden">{sectionLinks.map(([href,label]) => <a key={href} href={href} onClick={closeMenu} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{label}</a>)}<div className="mt-2 grid grid-cols-2 gap-2"><button type="button" onClick={() => setLanguage(en ? "uk" : "en")} className="h-10 rounded-lg border border-slate-200 text-sm font-semibold">{en ? "English · EN" : "Українська · UA"}</button><Link href="/auth" onClick={closeMenu} className="grid h-10 place-items-center rounded-lg border border-slate-200 text-sm font-semibold">{t("Увійти", "Sign in")}</Link><Link href="/dashboard" onClick={closeMenu} className="col-span-2 grid h-10 place-items-center rounded-lg bg-blue-600 text-sm font-semibold text-white">{t("Перейти в робочий простір →", "Go to workspace →")}</Link></div></nav>}
+      {menuOpen && <nav className="grid gap-1 border-t border-slate-200 bg-white p-4 sm:hidden">{sectionLinks.map(([href,label]) => <a key={href} href={href} onClick={closeMenu} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{label}</a>)}<div className="mt-2 flex items-center justify-between gap-2"><LanguageSwitcher /><HeaderAccountActions userEmail={userEmail} authEnabled={authEnabled} /></div><Link href="/dashboard" onClick={closeMenu} className="mt-2 grid h-10 place-items-center rounded-lg bg-blue-600 text-sm font-semibold text-white">{t("Перейти в робочий простір →", "Go to workspace →")}</Link></nav>}
     </header>
 
     <main>
