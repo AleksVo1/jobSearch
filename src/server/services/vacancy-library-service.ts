@@ -4,6 +4,7 @@ import { vacancySources } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { hiddenVacancies, savedVacancies, vacancies } from "@/lib/db/schema";
 import { resolveOwnerKey } from "@/lib/auth/identity";
+import { vacancyOwnedBy } from "@/server/services/vacancy-access";
 
 function isMissingTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -104,7 +105,7 @@ export async function listSavedVacancies(ownerKey?: string) {
     const saved = await db.select({ vacancyId: savedVacancies.vacancyId }).from(savedVacancies).where(eq(savedVacancies.ownerKey, ownerKey)).orderBy(desc(savedVacancies.createdAt));
     if (saved.length === 0) return [];
 
-    return await db.select().from(vacancies).where(and(inArray(vacancies.id, saved.map((item) => item.vacancyId)), inArray(vacancies.source, [...vacancySources]))).orderBy(desc(vacancies.createdAt));
+    return await db.select().from(vacancies).where(and(vacancyOwnedBy(ownerKey), inArray(vacancies.id, saved.map((item) => item.vacancyId)), inArray(vacancies.source, [...vacancySources]))).orderBy(desc(vacancies.createdAt));
   } catch (error) {
     if (isMissingTableError(error)) return [];
     throw error;
@@ -118,7 +119,7 @@ export async function listHiddenVacancies(ownerKey?: string) {
     const hidden = await db.select({ vacancyId: hiddenVacancies.vacancyId }).from(hiddenVacancies).where(eq(hiddenVacancies.ownerKey, ownerKey)).orderBy(desc(hiddenVacancies.createdAt));
     if (hidden.length === 0) return [];
 
-    return await db.select().from(vacancies).where(and(inArray(vacancies.id, hidden.map((item) => item.vacancyId)), inArray(vacancies.source, [...vacancySources]))).orderBy(desc(vacancies.createdAt));
+    return await db.select().from(vacancies).where(and(vacancyOwnedBy(ownerKey), inArray(vacancies.id, hidden.map((item) => item.vacancyId)), inArray(vacancies.source, [...vacancySources]))).orderBy(desc(vacancies.createdAt));
   } catch (error) {
     if (isMissingTableError(error)) return [];
     throw error;

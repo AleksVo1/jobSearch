@@ -18,12 +18,23 @@ import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
 import { listRecentParserRuns, listSourceStatuses } from "@/server/services/source-monitoring-service";
+import { resolveOwnerKey } from "@/lib/auth/identity";
+import type { VacancySource } from "@/features/vacancies/types";
+import { addSourceToPersonalFeed } from "@/server/services/vacancy-access";
 
 export const maxDuration = 300;
 
 export const dynamic = "force-dynamic";
 
 const AUTOMATIC_SYNC_TIMES = getAutomaticSyncTimes();
+
+async function syncPersonalSource(source: VacancySource, ownerKey: string) {
+  if (ownerKey === "default") throw new Error("A personal workspace is required.");
+  const options = { triggerType: "manual" };
+  const result = await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
+  if (result.status !== "failed") await addSourceToPersonalFeed(ownerKey, source);
+  return result;
+}
 
 function formatSourceStateLabel(state: string, latestRunStatus: string | null) {
   if (latestRunStatus === "running") return "Syncing…";
@@ -86,8 +97,7 @@ export default async function SettingsPage({
     const sourceName = formatVacancySource(source);
     let result;
     try {
-      const options = { triggerType: "manual" };
-      result = await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
+      result = await syncPersonalSource(source as VacancySource, await resolveOwnerKey());
       revalidateSyncPaths();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : "Manual sync failed";
@@ -104,11 +114,11 @@ export default async function SettingsPage({
   async function runAllSourcesAction() {
     "use server";
 
-    const options = { triggerType: "manual" };
+    const ownerKey = await resolveOwnerKey();
     const settled = await Promise.allSettled([
-      runDouSync(options),
-      runDjinniSync(options),
-      runRobotaSync(options),
+      syncPersonalSource("dou", ownerKey),
+      syncPersonalSource("djinni", ownerKey),
+      syncPersonalSource("robota", ownerKey),
     ]);
     revalidateSyncPaths();
 

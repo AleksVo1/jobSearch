@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 
-import { and, asc, desc, eq, ilike, inArray, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, notInArray, notLike, or, sql, type SQL } from "drizzle-orm";
 
 import {
   vacancySources,
@@ -11,7 +11,9 @@ import {
   type WorkFormat,
 } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
-import { vacancies } from "@/lib/db/schema";
+import { resolveOwnerKey } from "@/lib/auth/identity";
+import { userVacancies, vacancies } from "@/lib/db/schema";
+import { vacancyOwnedBy } from "@/server/services/vacancy-access";
 import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service";
 
 export interface VacancyListFilters {
@@ -47,6 +49,8 @@ export async function createManualVacancy(input: {
   workFormat?: WorkFormat;
   description?: string | null;
 }) {
+  const ownerKey = await resolveOwnerKey();
+  if (ownerKey === "default") return null;
   const db = getDb();
   const now = new Date();
   const source = input.source ?? "manual";
@@ -59,44 +63,37 @@ export async function createManualVacancy(input: {
     .update([source, externalId, title, companyName, vacancyUrl].join("|"))
     .digest("hex");
 
-  const [vacancy] = await db
-    .insert(vacancies)
-    .values({
-      source,
-      externalId,
-      title,
-      companyName,
-      description,
-      vacancyUrl,
-      originalSourceUrl: null,
-      locationRaw: null,
-      locationNormalized: null,
-      salaryMin: null,
-      salaryMax: null,
-      salaryCurrency: null,
-      employmentType: null,
-      qaType: "unknown",
-      experienceLevel: "unknown",
-      workFormat: input.workFormat ?? "unknown",
-      technologies: [],
-      relevanceScore: 0,
-      isRelevant: false,
-      contentHash,
-      publishedAt: now,
-      discoveredAt: now,
-      sourcePayload: {
-        kind: "manual_application",
-      },
-      updatedAt: now,
-    })
-    .returning();
+  return db.transaction(async (tx) => {
+    const [vacancy] = await tx
+      .insert(vacancies)
+      .values({
+        source, externalId, title, companyName, description, vacancyUrl,
+        qaType: "unknown",
+        experienceLevel: "unknown",
+        workFormat: input.workFormat ?? "unknown",
+        technologies: [],
+        relevanceScore: 0,
+        isRelevant: false,
+        contentHash,
+        publishedAt: now,
+        discoveredAt: now,
+        sourcePayload: { kind: "manual_application" },
+        updatedAt: now,
+      })
+      .returning();
 
-  return vacancy ?? null;
+    if (vacancy) await tx.insert(userVacancies).values({ ownerKey, vacancyId: vacancy.id });
+    return vacancy ?? null;
+  });
+}
+
+async function vacancyFeedScope(): Promise<SQL> {
+  return sql`(${vacancyOwnedBy(await resolveOwnerKey())} and ${inArray(vacancies.source, [...vacancySources])} and ${notLike(vacancies.externalId, "manual-%")})`;
 }
 
 export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
-  const conditions: SQL<unknown>[] = [inArray(vacancies.source, [...vacancySources])];
+  const conditions: SQL<unknown>[] = [await vacancyFeedScope()];
   const hiddenVacancyIds = filters.hiddenVacancyIds ?? await listHiddenVacancyIds();
   const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 101));
@@ -144,10 +141,11 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
   }
 }
 
-export async function getVacancyById(id: string) {
+export async function getVacancyById(id: string, ownerKey?: string) {
   const db = getDb();
+  ownerKey = await resolveOwnerKey(ownerKey);
   try {
-    const [vacancy] = await db.select().from(vacancies).where(eq(vacancies.id, id)).limit(1);
+    const [vacancy] = await db.select().from(vacancies).where(and(eq(vacancies.id, id), vacancyOwnedBy(ownerKey))).limit(1);
     return vacancy ?? null;
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
@@ -159,6 +157,7 @@ export async function getVacancyById(id: string) {
 
 export async function getVacancyStats() {
   const db = getDb();
+  const scope = await vacancyFeedScope();
   try {
     const [stats] = await db
       .select({
@@ -168,7 +167,7 @@ export async function getVacancyStats() {
         fresh24h: sql<number>`count(*) filter (where coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt}) >= now() - interval '24 hours')::int`,
       })
       .from(vacancies)
-      .where(inArray(vacancies.source, [...vacancySources]));
+      .where(scope);
 
     return {
       total: stats?.total ?? 0,
@@ -186,11 +185,12 @@ export async function getVacancyStats() {
 
 export async function getVacancyFacetCounts() {
   const db = getDb();
+  const scope = await vacancyFeedScope();
   try {
     const [sources, qaTypes, workFormats] = await Promise.all([
-      db.select({ value: vacancies.source, count: sql<number>`count(*)::int` }).from(vacancies).where(inArray(vacancies.source, [...vacancySources])).groupBy(vacancies.source).orderBy(desc(sql`count(*)`)),
-      db.select({ value: vacancies.qaType, count: sql<number>`count(*)::int` }).from(vacancies).where(inArray(vacancies.source, [...vacancySources])).groupBy(vacancies.qaType).orderBy(desc(sql`count(*)`)),
-      db.select({ value: vacancies.workFormat, count: sql<number>`count(*)::int` }).from(vacancies).where(inArray(vacancies.source, [...vacancySources])).groupBy(vacancies.workFormat).orderBy(desc(sql`count(*)`)),
+      db.select({ value: vacancies.source, count: sql<number>`count(*)::int` }).from(vacancies).where(scope).groupBy(vacancies.source).orderBy(desc(sql`count(*)`)),
+      db.select({ value: vacancies.qaType, count: sql<number>`count(*)::int` }).from(vacancies).where(scope).groupBy(vacancies.qaType).orderBy(desc(sql`count(*)`)),
+      db.select({ value: vacancies.workFormat, count: sql<number>`count(*)::int` }).from(vacancies).where(scope).groupBy(vacancies.workFormat).orderBy(desc(sql`count(*)`)),
     ]);
 
     return { sources, qaTypes, workFormats };

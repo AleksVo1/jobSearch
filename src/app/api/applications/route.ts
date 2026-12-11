@@ -9,7 +9,7 @@ import {
   upsertApplication,
 } from "@/server/services/application-service";
 import { getResumeMatchForVacancy } from "@/server/services/resume-match-service";
-import { createManualVacancy } from "@/server/services/vacancy-query-service";
+import { createManualVacancy, getVacancyById } from "@/server/services/vacancy-query-service";
 
 const manualVacancySchema = z.object({
   title: z.string().trim().min(1).max(200),
@@ -54,6 +54,10 @@ async function saveApplicationRequest(request: NextRequest) {
 
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  if (parsed.data.vacancyId && !await getVacancyById(parsed.data.vacancyId)) {
+    return NextResponse.json({ error: "Vacancy not found." }, { status: 404 });
   }
 
   const vacancyId = parsed.data.vacancyId

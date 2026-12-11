@@ -54,6 +54,7 @@ const pageTranslations: Record<string, string> = {
   relevant: "релевантних",
   "applications tracked": "відгуків відстежується",
   "No vacancies found": "Вакансій не знайдено",
+  "No vacancies in your list match these filters. Change the filters or sync sources to add vacancies to your workspace.": "У вашому списку немає вакансій за цими фільтрами. Змініть фільтри або синхронізуйте джерела, щоб додати вакансії до свого робочого простору.",
   "No vacancies match the selected filters. Change the search criteria or update the connected sources.": "За вибраними фільтрами вакансій немає. Змініть умови пошуку або оновіть підключені джерела.",
   "Open source settings": "Відкрити налаштування джерел",
   "Vacancy sources": "Джерела вакансій",

@@ -125,7 +125,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           }) : (
             <EmptyState
               title="No vacancies found"
-              description="No vacancies match the selected filters. Change the search criteria or update the connected sources."
+              description="No vacancies in your list match these filters. Change the filters or sync sources to add vacancies to your workspace."
               action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Open source settings</Link></div>}
             />
           )}

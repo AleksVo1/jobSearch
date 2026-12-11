@@ -6,7 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const loadCurrentIdentity = async () => {
   const cookieStore = await cookies();
-  const anonymousOwnerKey = cookieStore.get(ANONYMOUS_OWNER_COOKIE)?.value ?? null;
+  const anonymousCookie = cookieStore.get(ANONYMOUS_OWNER_COOKIE)?.value;
+  const anonymousOwnerKey = anonymousCookie && /^anonymous:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(anonymousCookie) ? anonymousCookie : null;
   const supabase = await createSupabaseServerClient();
 
   if (supabase) {

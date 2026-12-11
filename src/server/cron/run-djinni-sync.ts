@@ -9,6 +9,7 @@ import {
   logParserError,
 } from "@/server/services/parser-run-service";
 import { persistVacancy } from "@/server/services/vacancy-persistence";
+import { refreshSubscribedVacancies } from "@/server/services/vacancy-access";
 
 export interface DjinniSyncOptions {
   keyword?: string;
@@ -75,6 +76,7 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
     hasMore = hasMore || categoryHasMore;
     }
 
+    if (options.triggerType === "cron") await refreshSubscribedVacancies("djinni");
     await completeParserRun(run.id, {
       status: hasMore ? "partial" : "success",
       ...stats,

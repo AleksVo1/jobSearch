@@ -7,6 +7,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -239,6 +240,21 @@ export const vacancies = pgTable(
     ),
   ]
 );
+
+export const userVacancies = pgTable("user_vacancies", {
+  ownerKey: text("owner_key").notNull(),
+  vacancyId: uuid("vacancy_id").notNull().references(() => vacancies.id, { onDelete: "cascade" }),
+}, (table) => [
+  primaryKey({ columns: [table.ownerKey, table.vacancyId] }),
+  index("user_vacancies_vacancy_idx").on(table.vacancyId),
+]);
+
+export const userVacancySources = pgTable("user_vacancy_sources", {
+  ownerKey: text("owner_key").notNull(),
+  source: vacancySourceEnum("source").notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.source, table.ownerKey] }),
+]);
 
 export const vacancySourceLinks = pgTable(
   "vacancy_source_links",

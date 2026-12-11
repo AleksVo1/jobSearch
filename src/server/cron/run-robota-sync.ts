@@ -6,6 +6,7 @@ import { RobotaError, searchRobotaVacancies } from "@/server/connectors/robota/c
 import { mapRobotaVacancy } from "@/server/connectors/robota/mapper";
 import { completeParserRun, createParserRun, logParserError } from "@/server/services/parser-run-service";
 import { persistVacancy } from "@/server/services/vacancy-persistence";
+import { refreshSubscribedVacancies } from "@/server/services/vacancy-access";
 
 const RUN_BUDGET_MS = 110_000;
 
@@ -51,6 +52,7 @@ export async function runRobotaSync(options: { triggerType?: string } = {}) {
     }
     const deferred = response.deferred + deferredWrites;
     const status = response.hasMore || deferred || firstFailure ? "partial" : "success";
+    if (options.triggerType === "cron") await refreshSubscribedVacancies("robota");
     await completeParserRun(run.id, {
       status, ...stats,
       details: { pages: response.pages, hasMore: response.hasMore, deferred },

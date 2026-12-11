@@ -54,6 +54,18 @@ export async function claimOwnerData(sourceOwnerKey: string, targetOwnerKey: str
       await tx.execute(sql`update ${sql.identifier(table)} set "owner_key" = ${targetOwnerKey} where "owner_key" = ${sourceOwnerKey}`);
     }
 
+    await tx.execute(sql`
+      insert into "user_vacancies" ("owner_key", "vacancy_id")
+      select ${targetOwnerKey}, "vacancy_id" from "user_vacancies" where "owner_key" = ${sourceOwnerKey}
+      on conflict do nothing
+    `);
+    await tx.execute(sql`delete from "user_vacancies" where "owner_key" = ${sourceOwnerKey}`);
+    await tx.execute(sql`
+      insert into "user_vacancy_sources" ("owner_key", "source")
+      select ${targetOwnerKey}, "source" from "user_vacancy_sources" where "owner_key" = ${sourceOwnerKey}
+      on conflict do nothing
+    `);
+    await tx.execute(sql`delete from "user_vacancy_sources" where "owner_key" = ${sourceOwnerKey}`);
     await tx.execute(sql`insert into "owner_data_claims" ("source_owner_key", "target_owner_key") values (${sourceOwnerKey}, ${targetOwnerKey})`);
   });
 }

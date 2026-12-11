@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
-import { applicationSubmissionSnapshots, applications, resumeBuilderVersions, vacancies } from "@/lib/db/schema";
+import { applicationSubmissionSnapshots, applications, resumeBuilderVersions, userVacancies, vacancies } from "@/lib/db/schema";
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import { builderAuditText } from "@/features/hr-agent/resume-audit";
 import { HR_SUBMISSION_VERSION, viewHrSubmission, type CaptureSubmissionInput, type HrSubmissionContext, type HrSubmissionSnapshot, type SubmissionContextInput, type SubmissionResume, type SubmissionVacancy } from "@/features/hr-agent/submissions";
@@ -106,6 +106,8 @@ export async function captureHrSubmission(input: CaptureSubmissionInput) {
         vacancyId = created.id;
       }
     }
+    if (ownerKey === "default") throw new HrSubmissionError("invalid_input");
+    await tx.insert(userVacancies).values({ ownerKey, vacancyId }).onConflictDoNothing();
     const application = await upsertTrackedApplication(tx, { vacancyId, applicationDate: new Date(input.sentAt), responseStatus: "no_response", preserveExisting: true }, ownerKey);
     const snapshot: HrSubmissionSnapshot = { id: randomUUID(), applicationId: application.id, version: HR_SUBMISSION_VERSION, sentAt: input.sentAt, createdAt: new Date().toISOString(), vacancy: { ...loaded.vacancy, id: vacancyId }, resume: loaded.resume, answers: input.answers };
     await tx.insert(applicationSubmissionSnapshots).values({ id: snapshot.id, ownerKey, applicationId: application.id, requestId: input.requestId, requestHash, snapshot, createdAt: new Date(snapshot.createdAt) });

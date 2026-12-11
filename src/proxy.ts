@@ -7,10 +7,9 @@ import { getSupabasePublicConfig } from "@/lib/supabase/config";
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const config = getSupabasePublicConfig();
-  if (!config) return response;
 
   let anonymousOwner: string | undefined;
-  if (!request.cookies.get(ANONYMOUS_OWNER_COOKIE)) {
+  if (!/^anonymous:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(request.cookies.get(ANONYMOUS_OWNER_COOKIE)?.value ?? "")) {
     anonymousOwner = `anonymous:${crypto.randomUUID()}`;
     request.cookies.set(ANONYMOUS_OWNER_COOKIE, anonymousOwner);
     response = NextResponse.next({ request });
@@ -22,6 +21,8 @@ export async function proxy(request: NextRequest) {
       path: "/",
     });
   }
+
+  if (!config) return response;
 
   const supabase = createServerClient(config.url, config.publishableKey, {
     cookies: {

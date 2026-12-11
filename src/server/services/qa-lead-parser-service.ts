@@ -319,7 +319,7 @@ async function searchGoogle(query: string, num: number, start = 0) {
 }
 
 export async function runVacancyEmployerSearch(input: { cursor: string; icpPrompt: string; ownerKey: string }) {
-  const { employers, nextCursor } = await listVacancyEmployers(input.cursor);
+  const { employers, nextCursor } = await listVacancyEmployers(input.cursor, input.ownerKey);
   const summary = createSummary();
   const seen = new Set<string>();
   const processEmployer = async (employer: WebsiteEmployer) => {

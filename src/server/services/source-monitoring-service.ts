@@ -1,9 +1,11 @@
-import { desc, sql } from "drizzle-orm";
+import { and, desc, notLike, sql } from "drizzle-orm";
 
 import { vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
+import { resolveOwnerKey } from "@/lib/auth/identity";
 import { parserErrors, parserRuns, vacancies } from "@/lib/db/schema";
 import { markStaleParserRunsFailed } from "@/server/services/parser-run-service";
+import { vacancyOwnedBy } from "@/server/services/vacancy-access";
 
 type SourceMode = "api" | "direct" | "planned";
 type SourceState = "healthy" | "warning" | "error" | "idle" | "planned";
@@ -155,6 +157,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
+    const ownerKey = await resolveOwnerKey();
     await markStaleParserRunsFailed(PARSER_RUN_STALE_AFTER_MS).catch(() => undefined);
     const [runs, errors, counts] = await Promise.all([
       db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(100),
@@ -165,6 +168,7 @@ export async function listSourceStatuses(): Promise<SourceStatusItem[]> {
           count: sql<number>`count(*)::int`,
         })
         .from(vacancies)
+        .where(and(vacancyOwnedBy(ownerKey), notLike(vacancies.externalId, "manual-%")))
         .groupBy(vacancies.source),
     ]);
 

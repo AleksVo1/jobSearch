@@ -7,6 +7,7 @@ import { searchDouListings } from "@/server/connectors/dou/listings-client";
 import { mapDouVacancy } from "@/server/connectors/dou/mapper";
 import { completeParserRun, createParserRun, logParserError } from "@/server/services/parser-run-service";
 import { persistVacancy } from "@/server/services/vacancy-persistence";
+import { refreshSubscribedVacancies } from "@/server/services/vacancy-access";
 
 const FETCH_BUDGET_MS = 42_000;
 const RUN_BUDGET_MS = 110_000;
@@ -72,6 +73,7 @@ export async function runDouSync(options: { triggerType?: string } = {}) {
     }
 
     const status = response.hasMore || stats.errorCount || deferredWrites ? "partial" : "success";
+    if (options.triggerType === "cron") await refreshSubscribedVacancies("dou");
     await completeParserRun(run.id, {
       status, ...stats,
       details: {

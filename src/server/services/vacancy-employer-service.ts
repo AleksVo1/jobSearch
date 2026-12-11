@@ -3,10 +3,11 @@ import { and, asc, desc, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { vacancySources } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { vacancies } from "@/lib/db/schema";
+import { vacancyOwnedBy } from "@/server/services/vacancy-access";
 
 const batchSize = 6;
 
-export async function listVacancyEmployers(cursor: string) {
+export async function listVacancyEmployers(cursor: string, ownerKey: string) {
   const companyKey = sql<string>`lower(regexp_replace(btrim(${vacancies.companyName}), '[[:space:]]+', ' ', 'g')) collate "C"`;
   const rows = await getDb()
     .selectDistinctOn([companyKey], {
@@ -17,6 +18,7 @@ export async function listVacancyEmployers(cursor: string) {
     })
     .from(vacancies)
     .where(and(
+      vacancyOwnedBy(ownerKey),
       inArray(vacancies.source, [...vacancySources]),
       gt(companyKey, cursor),
       sql`char_length(${companyKey}) between 2 and 240`,
