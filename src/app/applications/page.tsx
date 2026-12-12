@@ -18,6 +18,7 @@ import { ApplicationKpiMetrics } from "@/components/applications/application-kpi
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
+import { JobText } from "@/components/common/job-text";
 import { LoadMoreLink } from "@/components/common/load-more-link";
 import { PageIntro } from "@/components/common/page-intro";
 import { buttonVariants } from "@/components/ui/button";
@@ -356,7 +357,7 @@ export default async function ApplicationsPage({
                   </table>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-600"><span>Показано {visibleApplications.length} із {filtered.length} відгуків</span>{hasMore ? <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} /> : null}</div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-600"><JobText uk={`Показано ${visibleApplications.length} із ${filtered.length} відгуків`} en={`Showing ${visibleApplications.length} of ${filtered.length} applications`} />{hasMore ? <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} /> : null}</div>
             </>
           ) : (
             <EmptyState
