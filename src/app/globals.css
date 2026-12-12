@@ -150,6 +150,13 @@
     letter-spacing: -0.005em;
   }
 
+  main,
+  section,
+  article,
+  aside {
+    min-width: 0;
+  }
+
   button,
   [role="button"],
   a[href],

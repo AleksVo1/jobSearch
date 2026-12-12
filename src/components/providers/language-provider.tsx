@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type AppLanguage = "en" | "uk";
 
@@ -229,15 +229,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeoutId);
   }, []);
 
-  const previousLanguage = useRef<AppLanguage>("en");
-
   useEffect(() => {
     document.documentElement.lang = language;
     window.localStorage.setItem(STORAGE_KEY, language);
-
-    const needsTranslationPass = language === "uk" || previousLanguage.current === "uk";
-    previousLanguage.current = language;
-    if (!needsTranslationPass) return;
 
     let cancelled = false;
     let observer: MutationObserver | null = null;
@@ -251,8 +245,6 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const prefixKeys = language === "uk" ? bundle.ukPrefixKeys : bundle.enPrefixKeys;
       translateSubtree(document.body, dictionary, prefixKeys);
 
-      if (language !== "uk") return;
-
       const roots = new Set<Node>();
       observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
@@ -264,7 +256,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           frame = 0;
           observer?.disconnect();
           for (const root of deduplicateRoots(roots)) {
-            translateSubtree(root, bundle.allPageTranslations, bundle.ukPrefixKeys);
+            translateSubtree(root, dictionary, prefixKeys);
           }
           roots.clear();
           observer?.observe(document.body, {

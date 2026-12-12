@@ -10,6 +10,7 @@ import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { getActiveResumeBuilderSummary } from "@/server/services/resume-builder-service";
 import { hasActiveResume } from "@/server/services/resume-service";
 import { LearningProgress } from "@/components/dashboard/learning-progress";
+import { JobDate, JobText } from "@/components/common/job-text";
 import { safeExternalHref } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -54,26 +55,277 @@ export default async function DashboardPage() {
   const lastSync = parser.runs[0]?.startedAt;
   const now = new Date();
   const ago = lastSync ? Math.max(1, Math.round((now.getTime() - lastSync.getTime()) / 60000)) : null;
-  return <main className="mx-auto max-w-[1440px] space-y-5 pb-8">
-    <header className="flex flex-col justify-between gap-4 border-b border-border/70 pb-5 xl:flex-row xl:items-center">
-      <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Ваш пошук роботи</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Робочий простір</h1><p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><span className={parser.healthySources ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-amber-500"} />{ago ? `Синхронізовано ${ago} хв тому` : "Синхронізацію ще не запускали"}<span className="text-border">·</span>{parser.statuses.filter((s) => s.configured).map((s) => s.name).join(" · ") || "Немає активних джерел"}</p></div>
-      <div className="grid grid-cols-2 gap-2 sm:flex"><Link href="/sources" className={buttonVariants({ variant: "outline" })}><RefreshCwIcon />Оновити джерела</Link><Link href="/resume-builder" className={buttonVariants({ variant: "outline" })}><FileTextIcon />Конструктор резюме</Link><Link href="/vacancies" className={buttonVariants({className:"col-span-2 sm:col-span-1"})}>Переглянути вакансії<ArrowRightIcon /></Link></div>
-    </header>
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {[
-        {label:"Нові вакансії",value:stats.fresh24h,detail:`разом ${stats.relevant} релевантних`,icon:BriefcaseBusinessIcon,href:"/vacancies"},
-        {label:"Відгуки",value:applications.length,detail:`${applications.filter((x)=>x.responseStatus!=="no_response").length} відповідей`,icon:ArrowUpRightIcon,href:"/applications"},
-        {label:"Активні етапи",value:activeCount,detail:"скринінги, співбесіди й тестові",icon:SparklesIcon,href:"/applications"},
-        {label:"ATS-оцінка резюме",value:atsScore == null ? "—" : `${atsScore}/100`,detail:activeResume ? "Активне резюме" : builder ? "Чернетка конструктора" : "Додайте резюме для оцінки",icon:FileCheck2Icon,href:"/resume"},
-      ].map((kpi)=><Link href={kpi.href} key={kpi.label}><Card className="h-full rounded-xl shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"><CardContent className="p-5"><div className="flex items-center justify-between text-sm text-muted-foreground"><span>{kpi.label}</span><span className="flex size-9 items-center justify-center rounded-lg bg-primary/8 text-primary"><kpi.icon className="size-4"/></span></div><p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{kpi.value}</p><p className="mt-2 text-xs text-muted-foreground">{kpi.detail}</p></CardContent></Card></Link>)}
-    </section>
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="space-y-5">
-        <Card className="overflow-hidden rounded-xl shadow-sm"><CardHeader className="flex-row items-center justify-between border-b bg-muted/20 px-5 py-4"><CardTitle className="text-lg">Топ релевантних вакансій</CardTitle><Link href="/vacancies" className="text-sm font-medium text-primary">Усі {stats.relevant} <ArrowRightIcon className="inline size-4"/></Link></CardHeader><CardContent className="divide-y px-5">{topJobs.length ? topJobs.map(({vacancy,score})=>{const externalHref = safeExternalHref(vacancy.vacancyUrl); return <article key={vacancy.id} className="flex items-center justify-between gap-4 py-5 first:pt-4 last:pb-4"><div className="min-w-0"><Link href={`/vacancies/${vacancy.id}`} className="text-base font-semibold hover:text-primary">{vacancy.title}</Link><p className="mt-1 truncate text-sm text-muted-foreground">{vacancy.companyName} · {vacancy.source}</p><div className="mt-3 flex flex-wrap gap-2">{score > 0 ? <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Match · {score}%</Badge> : <Badge variant="outline">Щойно додано</Badge>}{vacancy.salaryMin || vacancy.salaryMax ? <Badge variant="secondary">{vacancy.salaryCurrency} {vacancy.salaryMin ?? ""}{vacancy.salaryMax ? `–${vacancy.salaryMax}` : ""}</Badge>:null}<Badge variant="outline">{vacancy.workFormat==="remote"?"Віддалено":vacancy.workFormat==="hybrid"?"Гібрид":vacancy.workFormat==="office"?"Офіс":"Формат не вказаний"}</Badge></div></div>{externalHref ? <a aria-label="Відкрити вакансію" href={externalHref} target="_blank" rel="noopener noreferrer" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/5">Відкрити <ArrowUpRightIcon className="ml-1 inline size-4"/></a> : null}</article>;}):<p className="py-7 text-sm text-muted-foreground">Релевантних вакансій поки немає. Оновіть джерела.</p>}</CardContent></Card>
-        <Card><CardHeader className="flex-row items-center justify-between"><CardTitle>Активні відгуки</CardTitle><Link href="/applications" className="text-sm font-medium text-primary">Усі відгуки →</Link></CardHeader><CardContent className="divide-y">{active.length?active.map((item)=><div key={item.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div className="min-w-0"><p className="truncate font-medium">{item.vacancy.companyName} · {item.vacancy.title}</p><p className="mt-1 text-xs text-muted-foreground">{new Date(item.applicationDate).toLocaleDateString("uk-UA")} · {item.responseStatus==="no_response"?"Очікує відповіді":item.responseStatus==="screening"?"Скринінг":item.responseStatus==="test_task"?"Тестове завдання":"Співбесіда"}</p></div><Link href={`/applications/${item.id}`} className="shrink-0 text-sm text-primary">Деталі →</Link></div>):<p className="py-4 text-sm text-muted-foreground">Активних відгуків поки немає.</p>}</CardContent></Card>
+  const configuredSources = parser.statuses.filter((s) => s.configured).map((s) => s.name).join(" · ");
+
+  return (
+    <div className="w-full min-w-0 space-y-5 pb-8">
+      <header className="flex min-w-0 flex-col justify-between gap-4 border-b border-border/70 pb-5 xl:flex-row xl:items-center">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+            <JobText uk="Ваш пошук роботи" en="Your job search" />
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
+            <JobText uk="Робочий простір" en="Workspace" />
+          </h1>
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className={parser.healthySources ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-amber-500"} />
+            {ago ? (
+              <JobText uk={`Синхронізовано ${ago} хв тому`} en={`Synced ${ago}m ago`} />
+            ) : (
+              <JobText uk="Синхронізацію ще не запускали" en="No sync runs yet" />
+            )}
+            <span className="text-border">·</span>
+            {configuredSources || <JobText uk="Немає активних джерел" en="No active sources" />}
+          </p>
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:flex sm:flex-wrap">
+          <Link
+            href="/sources"
+            className={buttonVariants({ variant: "outline", className: "w-full min-w-0 justify-center sm:w-auto" })}
+          >
+            <RefreshCwIcon />
+            <span className="truncate"><JobText uk="Оновити джерела" en="Sync sources" /></span>
+          </Link>
+          <Link
+            href="/resume-builder"
+            className={buttonVariants({ variant: "outline", className: "w-full min-w-0 justify-center sm:w-auto" })}
+          >
+            <FileTextIcon />
+            <span className="truncate"><JobText uk="Конструктор резюме" en="Resume Builder" /></span>
+          </Link>
+          <Link
+            href="/vacancies"
+            className={buttonVariants({ className: "w-full min-w-0 justify-center min-[440px]:col-span-2 sm:col-span-1 sm:w-auto" })}
+          >
+            <span className="truncate"><JobText uk="Переглянути вакансії" en="Browse vacancies" /></span>
+            <ArrowRightIcon />
+          </Link>
+        </div>
+      </header>
+
+      <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          {
+            key: "new-vacancies",
+            ukLabel: "Нові вакансії",
+            enLabel: "New vacancies",
+            value: stats.fresh24h,
+            ukDetail: `разом ${stats.relevant} релевантних`,
+            enDetail: `${stats.relevant} relevant total`,
+            icon: BriefcaseBusinessIcon,
+            href: "/vacancies",
+          },
+          {
+            key: "applications",
+            ukLabel: "Відгуки",
+            enLabel: "Applications",
+            value: applications.length,
+            ukDetail: `${applications.filter((x) => x.responseStatus !== "no_response").length} відповідей`,
+            enDetail: `${applications.filter((x) => x.responseStatus !== "no_response").length} replies`,
+            icon: ArrowUpRightIcon,
+            href: "/applications",
+          },
+          {
+            key: "active-stages",
+            ukLabel: "Активні етапи",
+            enLabel: "Active stages",
+            value: activeCount,
+            ukDetail: "скринінги, співбесіди й тестові",
+            enDetail: "screenings, interviews, and tasks",
+            icon: SparklesIcon,
+            href: "/applications",
+          },
+          {
+            key: "ats-score",
+            ukLabel: "ATS-оцінка резюме",
+            enLabel: "Resume ATS score",
+            value: atsScore == null ? "—" : `${atsScore}/100`,
+            ukDetail: activeResume ? "Активне резюме" : builder ? "Чернетка конструктора" : "Додайте резюме для оцінки",
+            enDetail: activeResume ? "Active resume" : builder ? "Builder draft" : "Add a resume to score",
+            icon: FileCheck2Icon,
+            href: "/resume",
+          },
+        ].map((kpi) => (
+          <Link href={kpi.href} key={kpi.key} className="block min-w-0">
+            <Card className="h-full rounded-xl shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                  <span className="min-w-0 truncate"><JobText uk={kpi.ukLabel} en={kpi.enLabel} /></span>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/8 text-primary">
+                    <kpi.icon className="size-4" />
+                  </span>
+                </div>
+                <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{kpi.value}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  <JobText uk={kpi.ukDetail} en={kpi.enDetail} />
+                </p>
+              </CardContent>
+            </Card>
+          </Link>
+        ))}
+      </section>
+
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
+          <Card className="overflow-hidden rounded-xl shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b bg-muted/20 px-4 py-4 sm:px-5">
+              <CardTitle className="min-w-0 text-base sm:text-lg">
+                <JobText uk="Топ релевантних вакансій" en="Top relevant vacancies" />
+              </CardTitle>
+              <Link href="/vacancies" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary">
+                <JobText uk={`Усі ${stats.relevant}`} en={`All ${stats.relevant}`} /> <ArrowRightIcon className="inline size-4" />
+              </Link>
+            </CardHeader>
+            <CardContent className="divide-y px-4 sm:px-5">
+              {topJobs.length ? topJobs.map(({ vacancy, score }) => {
+                const externalHref = safeExternalHref(vacancy.vacancyUrl);
+                return (
+                  <article
+                    key={vacancy.id}
+                    className="flex flex-col gap-3 py-4 first:pt-3 last:pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/vacancies/${vacancy.id}`} className="block break-words text-base font-semibold hover:text-primary">
+                        {vacancy.title}
+                      </Link>
+                      <p className="mt-1 truncate text-sm text-muted-foreground">
+                        {vacancy.companyName} · {vacancy.source}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {score > 0 ? (
+                          <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                            Match · {score}%
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">
+                            <JobText uk="Щойно додано" en="Just added" />
+                          </Badge>
+                        )}
+                        {vacancy.salaryMin || vacancy.salaryMax ? (
+                          <Badge variant="secondary">
+                            {vacancy.salaryCurrency} {vacancy.salaryMin ?? ""}{vacancy.salaryMax ? `–${vacancy.salaryMax}` : ""}
+                          </Badge>
+                        ) : null}
+                        <Badge variant="outline">
+                          {vacancy.workFormat === "remote" ? (
+                            <JobText uk="Віддалено" en="Remote" />
+                          ) : vacancy.workFormat === "hybrid" ? (
+                            <JobText uk="Гібрид" en="Hybrid" />
+                          ) : vacancy.workFormat === "office" ? (
+                            <JobText uk="Офіс" en="Office" />
+                          ) : (
+                            <JobText uk="Формат не вказаний" en="Format not specified" />
+                          )}
+                        </Badge>
+                      </div>
+                    </div>
+                    {externalHref ? (
+                      <a
+                        aria-label="Open vacancy"
+                        href={externalHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex w-fit shrink-0 items-center rounded-lg px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/5"
+                      >
+                        <JobText uk="Відкрити" en="Open" /> <ArrowUpRightIcon className="ml-1 inline size-4" />
+                      </a>
+                    ) : null}
+                  </article>
+                );
+              }) : (
+                <p className="py-7 text-sm text-muted-foreground">
+                  <JobText uk="Релевантних вакансій поки немає. Оновіть джерела." en="No relevant vacancies yet. Sync your sources." />
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
+              <CardTitle className="min-w-0">
+                <JobText uk="Активні відгуки" en="Active applications" />
+              </CardTitle>
+              <Link href="/applications" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary">
+                <JobText uk="Усі відгуки" en="All applications" /> →
+              </Link>
+            </CardHeader>
+            <CardContent className="divide-y">
+              {active.length ? active.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{item.vacancy.companyName} · {item.vacancy.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      <JobDate date={new Date(item.applicationDate)} /> ·{" "}
+                      {item.responseStatus === "no_response" ? (
+                        <JobText uk="Очікує відповіді" en="Awaiting response" />
+                      ) : item.responseStatus === "screening" ? (
+                        <JobText uk="Скринінг" en="Screening" />
+                      ) : item.responseStatus === "test_task" ? (
+                        <JobText uk="Тестове завдання" en="Test task" />
+                      ) : (
+                        <JobText uk="Співбесіда" en="Interview" />
+                      )}
+                    </p>
+                  </div>
+                  <Link href={`/applications/${item.id}`} className="shrink-0 whitespace-nowrap text-sm text-primary">
+                    <JobText uk="Деталі" en="Details" /> →
+                  </Link>
+                </div>
+              )) : (
+                <p className="py-4 text-sm text-muted-foreground">
+                  <JobText uk="Активних відгуків поки немає." en="No active applications yet." />
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <aside className="min-w-0 space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <JobText uk="Щоденна підготовка" en="Daily preparation" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LearningProgress />
+              <div className="divide-y">
+                <Link className="flex items-center justify-between py-3 font-medium" href="/qa-knowledge-base">
+                  <JobText uk="База знань QA" en="QA Knowledge Base" /> <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+                <Link className="flex items-center justify-between py-3 font-medium" href="/english-learning">
+                  English Coach <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+                <Link className="flex items-center justify-between py-3 font-medium" href="/istqb">
+                  ISTQB CTFL 4.0 <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <JobText uk="Швидкий доступ" en="Quick access" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-2">
+              <Link href="/hr-agent" className="min-w-0 break-words rounded-lg border px-2 py-3 text-center text-xs hover:bg-muted">
+                <SparklesIcon className="mx-auto mb-2 size-5" />
+                HR Agent
+              </Link>
+              <Link href="/resume" className="min-w-0 break-words rounded-lg border px-2 py-3 text-center text-xs hover:bg-muted">
+                <FileCheck2Icon className="mx-auto mb-2 size-5" />
+                <JobText uk="ATS-перевірка" en="ATS Check" />
+              </Link>
+              <Link href="/qa-leads" className="min-w-0 break-words rounded-lg border px-2 py-3 text-center text-xs hover:bg-muted">
+                <BookOpenIcon className="mx-auto mb-2 size-5" />
+                <JobText uk="Пошук компаній" en="Company Search" />
+              </Link>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
-      <aside className="space-y-5"><Card><CardHeader><CardTitle>Щоденна підготовка</CardTitle></CardHeader><CardContent><LearningProgress/><div className="divide-y"><Link className="flex items-center justify-between py-3 font-medium" href="/qa-knowledge-base">База знань QA <ArrowRightIcon className="size-4 text-muted-foreground"/></Link><Link className="flex items-center justify-between py-3 font-medium" href="/english-learning">English Coach <ArrowRightIcon className="size-4 text-muted-foreground"/></Link><Link className="flex items-center justify-between py-3 font-medium" href="/istqb">ISTQB CTFL 4.0 <ArrowRightIcon className="size-4 text-muted-foreground"/></Link></div></CardContent></Card>
-      <Card><CardHeader><CardTitle>Швидкий доступ</CardTitle></CardHeader><CardContent className="grid grid-cols-3 gap-2"><Link href="/hr-agent" className="rounded-lg border p-3 text-center text-xs hover:bg-muted"><SparklesIcon className="mx-auto mb-2 size-5"/>HR Agent</Link><Link href="/resume" className="rounded-lg border p-3 text-center text-xs hover:bg-muted"><FileCheck2Icon className="mx-auto mb-2 size-5"/>ATS-перевірка</Link><Link href="/qa-leads" className="rounded-lg border p-3 text-center text-xs hover:bg-muted"><BookOpenIcon className="mx-auto mb-2 size-5"/>Пошук компаній</Link></CardContent></Card></aside>
     </div>
-  </main>;
+  );
 }

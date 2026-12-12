@@ -120,7 +120,10 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border px-3 py-2.5 group-data-[collapsible=icon]:px-2">
         <div className="flex h-11 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
           <Link href="/" aria-label={language === "uk" ? "На головну" : "Back to home"} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-card p-1.5"><Image src="/jobsearch-mark.jpeg" alt="" width={32} height={32} className="size-full rounded-md object-cover" /></Link>
-          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden"><p className="truncate text-sm font-medium tracking-[-0.015em] text-sidebar-foreground">Job Search Workspace</p><p className="truncate text-xs text-muted-foreground">Пошук роботи для QA</p></div>
+          <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden" data-native-i18n>
+            <p className="truncate text-sm font-medium tracking-[-0.015em] text-sidebar-foreground">{t("header.title")}</p>
+            <p className="truncate text-xs text-muted-foreground">{language === "uk" ? "Пошук роботи для QA" : "Job search for QA"}</p>
+          </div>
           <SidebarTrigger className="shrink-0 group-data-[collapsible=icon]:hidden" />
         </div>
       </SidebarHeader>
