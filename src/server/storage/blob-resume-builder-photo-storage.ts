@@ -1,25 +1,25 @@
 import { put } from "@vercel/blob";
 
 import { getStorageEnv } from "@/env";
+import { resolveOwnerKey } from "@/lib/auth/identity";
+import { sanitizeBlobSegment, sanitizeOwnerSegment } from "@/server/storage/blob-utils";
 
-function sanitizeFileName(fileName: string) {
-  const normalized = fileName
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  return normalized || "resume-photo";
-}
-
-export async function uploadResumeBuilderPhoto(file: File) {
+export async function uploadResumeBuilderPhoto(
+  file: File,
+  options?: { contentType?: string; ownerKey?: string }
+) {
   const { BLOB_READ_WRITE_TOKEN } = getStorageEnv();
-  const pathname = `resume-builder/photos/default/${Date.now()}-${sanitizeFileName(file.name)}`;
+  const resolvedOwnerKey = await resolveOwnerKey(options?.ownerKey).catch(() => "default");
+  const ownerSegment = sanitizeOwnerSegment(resolvedOwnerKey);
+  const pathname = `resume-builder/photos/${ownerSegment}/${Date.now()}-${sanitizeBlobSegment(
+    file.name,
+    "resume-photo"
+  )}`;
 
   return put(pathname, file, {
     access: "public",
-    contentType: file.type || "image/jpeg",
-    addRandomSuffix: false,
+    contentType: options?.contentType || file.type || "image/jpeg",
+    addRandomSuffix: true,
     token: BLOB_READ_WRITE_TOKEN,
   });
 }

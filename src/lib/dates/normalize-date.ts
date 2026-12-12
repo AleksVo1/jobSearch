@@ -13,3 +13,15 @@ export function normalizeDate(
 
   return date;
 }
+
+/** Formats a date for `<input type="datetime-local">` in the user's local timezone. */
+export function toDateInputValue(value: Date) {
+  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+/** Converts a `date` / `datetime-local` input value to an ISO string. */
+export function toIsoDate(value: string) {
+  return new Date(value.includes("T") ? value : `${value}T12:00:00.000Z`).toISOString();
+}

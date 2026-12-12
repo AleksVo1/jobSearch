@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { ResumeBuilderAtsPanel } from "@/components/resume-builder/resume-builder-ats-panel";
 import { ResumeBuilderAiPanel } from "@/components/resume-builder/resume-builder-ai-panel";
 import { ResumeBuilderEditorPanel } from "@/components/resume-builder/resume-builder-editor-panel";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { ResumeBuilderImportPanel } from "@/components/resume-builder/resume-builder-import-panel";
 import { ResumeBuilderPreviewPanel } from "@/components/resume-builder/resume-builder-preview-panel";
 import { ResumeBuilderTopBar } from "@/components/resume-builder/resume-builder-top-bar";
@@ -496,9 +497,9 @@ export function ResumeBuilderWorkspace({
         onImport={() => setIsImportOpen(true)}
       />
 
-      {isImportOpen ? <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Import PDF Resume" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsImportOpen(false); }}>
-        <div className="max-h-[90vh] w-full overflow-y-auto sm:max-w-2xl">
-          <div className="mb-2 flex justify-end"><Button size="sm" variant="secondary" type="button" onClick={() => setIsImportOpen(false)}>Close</Button></div>
+      <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+        <DialogContent className="max-w-2xl overflow-y-auto border-0 bg-transparent shadow-none" aria-label="Import PDF Resume">
+          <div className="mb-2 flex justify-end"><DialogClose render={<Button size="sm" variant="secondary" type="button" />}>Close</DialogClose></div>
           <ResumeBuilderImportPanel
             documentId={documentId}
             onApplied={(data) => {
@@ -508,8 +509,8 @@ export function ResumeBuilderWorkspace({
               setIsImportOpen(false);
             }}
           />
-        </div>
-      </div> : null}
+        </DialogContent>
+      </Dialog>
 
       <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden" aria-label="Resume sections">
         {["Personal Info", "Summary", "Skills", "Work Experience", "Education", "Languages", "Certifications", "Projects"].map((label) => <a key={label} href={`#resume-section-${label.toLowerCase().replaceAll(" ", "-")}`} className="shrink-0 rounded-full border border-border bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">{label}</a>)}

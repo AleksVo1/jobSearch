@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { getQaLeadParserEnv } from "@/env";
+import { getQaLeadGeminiEnv } from "@/env";
 import { hasQaLeadsAccess, QA_LEADS_ACCESS_COOKIE } from "@/lib/auth/qa-leads-access";
 
 const inputSchema = z.object({
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Invalid outreach context." }, { status: 400 });
 
   try {
-    const { GEMINI_API_KEY, GEMINI_MODEL } = getQaLeadParserEnv();
+    const { GEMINI_API_KEY, GEMINI_MODEL } = getQaLeadGeminiEnv();
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
       method: "POST",
       signal: AbortSignal.timeout(20_000),

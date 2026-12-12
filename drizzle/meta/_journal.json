@@ -169,6 +169,13 @@
       "when": 1797008700000,
       "tag": "0023_user_vacancies",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797095100000,
+      "tag": "0024_hr_agent_and_submission_tables",
+      "breakpoints": true
     }
   ]
 }

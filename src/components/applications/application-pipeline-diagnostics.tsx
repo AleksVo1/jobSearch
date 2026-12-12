@@ -5,11 +5,51 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApplicationPipelineDiagnostics as Diagnostics } from "@/features/applications/pipeline";
-export function ApplicationPipelineDiagnostics() {
-  const { language } = useLanguage(); const t = (uk: string, en: string) => language === "en" ? en : uk;
-  const [state, setState] = useState<{ language: string; data?: Diagnostics; error?: string } | null>(null); const [revision, setRevision] = useState(0);
-  useEffect(() => { let cancelled = false; fetch(`/api/applications/diagnostics?language=${language}`, { cache: "no-store" }).then(async response => { const data = await response.json(); if (!response.ok) throw Error(data.error || "Unavailable"); if (!cancelled) setState({ language, data: data.diagnostics }); }).catch(error => { if (!cancelled) setState({ language, error: error instanceof Error ? error.message : "Unavailable" }); }); return () => { cancelled = true; }; }, [language, revision]);
-  const data = state?.language === language ? state.data : null; const error = state?.language === language ? state.error : null;
+
+export function ApplicationPipelineDiagnostics({
+  initialDiagnostics = null,
+}: {
+  initialDiagnostics?: Diagnostics | null;
+}) {
+  const { language } = useLanguage();
+  const t = (uk: string, en: string) => (language === "en" ? en : uk);
+  const [data, setData] = useState<Diagnostics | null>(initialDiagnostics);
+  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setData(initialDiagnostics);
+    if (initialDiagnostics) {
+      setError(null);
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [initialDiagnostics]);
+
+  useEffect(() => {
+    if (initialDiagnostics && revision === 0) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setError(null);
+    fetch(`/api/applications/diagnostics?language=${language}`, { cache: "no-store" })
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw Error(payload.error || "Unavailable");
+        if (!cancelled) {
+          setData(payload.diagnostics);
+          setError(null);
+        }
+      })
+      .catch((fetchError) => {
+        if (!cancelled) {
+          setError(fetchError instanceof Error ? fetchError.message : "Unavailable");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialDiagnostics, language, revision]);
+
   return <Card size="sm" data-native-i18n data-testid="pipeline-diagnostics"><CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle className="text-sm">{t("Діагностика воронки", "Pipeline diagnostics")}</CardTitle><details className="relative"><summary aria-label={t("Як розраховується діагностика", "How diagnostics are calculated")} className="flex size-7 cursor-pointer list-none items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 [&::-webkit-details-marker]:hidden"><InfoIcon className="size-4" /></summary><div className="absolute right-0 z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-lg border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-600 shadow-lg">{t("Усі ваші відгуки, незалежно від фільтрів таблиці. Етапи рахуємо за статусами та зафіксованими подіями. Запланована співбесіда зараховується як запрошення на технічний етап, але не як проведена розмова.", "All applications are included regardless of table filters. Stages use application statuses and recorded events. A scheduled interview counts as reaching the technical stage, but not as a completed conversation.")}</div></details></CardHeader><CardContent className="space-y-2">
     {!data && !error && <p role="status" className="text-sm">{t("Завантаження історії…", "Loading history…")}</p>}
     {error && <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><p>{error}</p><Button variant="outline" size="sm" onClick={() => setRevision(value => value + 1)}>{t("Повторити", "Retry")}</Button></div>}

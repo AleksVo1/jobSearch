@@ -134,8 +134,10 @@ export async function getResumeById(id: string, ownerKey?: string) {
 
 export async function updateResumeExtractedText(
   id: string,
-  extractedText: string
+  extractedText: string,
+  ownerKey?: string
 ) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -145,7 +147,7 @@ export async function updateResumeExtractedText(
         extractedText,
         updatedAt: new Date(),
       })
-      .where(eq(resumes.id, id))
+      .where(and(eq(resumes.id, id), eq(resumes.ownerKey, ownerKey)))
       .returning();
 
     return updated ?? null;
@@ -165,7 +167,9 @@ export async function ensureResumeWithExtractedText(
     return { ...resume, extractedText: resume.extractedText };
   }
 
-  const response = await fetch(resume.fileUrl);
+  const response = await fetch(resume.fileUrl, {
+    signal: AbortSignal.timeout(15_000),
+  });
 
   if (!response.ok) {
     throw new Error("Failed to download the active resume PDF.");
@@ -177,7 +181,7 @@ export async function ensureResumeWithExtractedText(
     resume.fileType
   );
 
-  const updated = await updateResumeExtractedText(resume.id, extractedText);
+  const updated = await updateResumeExtractedText(resume.id, extractedText, resume.ownerKey);
   return { ...(updated ?? resume), extractedText };
 }
 

@@ -27,9 +27,13 @@ import {
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
 import { formatVacancySource } from "@/features/vacancies/types";
+import { safeExternalHref } from "@/lib/utils";
 import { listApplications } from "@/server/services/application-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
-import { getApplicationProgressCounts } from "@/server/services/application-history-service";
+import {
+  getApplicationPipelineDiagnostics,
+  getApplicationProgressCounts,
+} from "@/server/services/application-history-service";
 
 export const dynamic = "force-dynamic";
 
@@ -138,7 +142,10 @@ export default async function ApplicationsPage({
     return query ? `/applications?${query}` : "/applications";
   };
 
-  const allApplications = await listApplications();
+  const [allApplications, initialDiagnostics] = await Promise.all([
+    listApplications(),
+    getApplicationPipelineDiagnostics().catch(() => null),
+  ]);
   const filtered = allApplications.filter((item) => {
     if (
       search &&
@@ -161,10 +168,12 @@ export default async function ApplicationsPage({
     return true;
   });
 
-  const matches = await listCachedResumeMatchesForVacancies(filtered.map((item) => item.vacancy));
   const visibleApplications = filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
-  const progress = await getApplicationProgressCounts(filtered.map((item) => item.id));
+  const [matches, progress] = await Promise.all([
+    listCachedResumeMatchesForVacancies(visibleApplications.map((item) => item.vacancy)),
+    getApplicationProgressCounts(filtered.map((item) => item.id)),
+  ]);
   const kpis = buildKpis(filtered, progress.interviews);
   const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
   const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
@@ -186,7 +195,7 @@ export default async function ApplicationsPage({
       <div className="flex min-w-0 flex-col gap-6">
         <PageIntro title="Applications" description="Track application status, recruiter replies, and planned follow-ups." />
 
-        <ApplicationPipelineDiagnostics />
+        <ApplicationPipelineDiagnostics initialDiagnostics={initialDiagnostics} />
         <EmptyState
           title="No applications tracked yet"
           description="After applying on the employer’s site, mark the vacancy as applied here to track responses, statuses, and search progress."
@@ -267,7 +276,7 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
         <div>
-          <ApplicationPipelineDiagnostics />
+          <ApplicationPipelineDiagnostics initialDiagnostics={initialDiagnostics} />
         </div>
         </aside>
       </section>
@@ -301,13 +310,18 @@ export default async function ApplicationsPage({
                     <tbody>
                       {visibleApplications.map((item) => {
                         const match = matches.get(item.vacancyId);
+                        const isManualPlaceholder = item.vacancy.vacancyUrl.startsWith("https://manual.local/");
+                        const safeHref = isManualPlaceholder
+                          ? `/applications/${item.id}`
+                          : safeExternalHref(item.vacancy.vacancyUrl) ?? `/applications/${item.id}`;
+                        const isExternal = !safeHref.startsWith("/");
                         return (
                           <tr key={item.id} className="align-top">
                             <td className="min-w-48 border-b border-slate-200 px-2 py-2 font-medium text-slate-900">
                               <a
-                                href={item.vacancy.vacancyUrl.startsWith("https://manual.local/") ? `/applications/${item.id}` : item.vacancy.vacancyUrl}
-                                target="_blank"
-                                rel="noreferrer"
+                                href={safeHref}
+                                target={isExternal ? "_blank" : undefined}
+                                rel={isExternal ? "noopener noreferrer" : undefined}
                                 className="transition hover:text-slate-700 hover:underline"
                               >
                                 {item.vacancy.title}

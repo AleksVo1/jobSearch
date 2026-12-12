@@ -22,11 +22,26 @@ function decodeXmlEntities(value: string) {
     .replace(/&apos;/g, "'");
 }
 
+const MAX_DOCX_XML_BYTES = 10 * 1024 * 1024;
+
 function extractTextFromDocxBuffer(buffer: Buffer) {
-  const zip = unzipSync(new Uint8Array(buffer));
+  let oversized = false;
+  const zip = unzipSync(new Uint8Array(buffer), {
+    filter: (file) => {
+      if (file.name !== "word/document.xml") return false;
+      if (file.originalSize > MAX_DOCX_XML_BYTES) {
+        oversized = true;
+        return false;
+      }
+      return true;
+    },
+  });
+  if (oversized) {
+    throw new Error("The uploaded DOCX file exceeds the allowed decompressed size.");
+  }
   const documentXml = zip["word/document.xml"];
 
-  if (!documentXml) {
+  if (!documentXml || documentXml.byteLength > MAX_DOCX_XML_BYTES) {
     throw new Error("Could not extract text from the uploaded DOCX.");
   }
 

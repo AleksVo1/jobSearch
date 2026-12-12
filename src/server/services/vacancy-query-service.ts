@@ -27,9 +27,15 @@ export interface VacancyListFilters {
   offset?: number;
   hiddenVacancyIds?: string[];
   sort?: "newest" | "oldest";
+  includeMatchDescription?: boolean;
 }
 
-export type VacancySummary = Pick<typeof vacancies.$inferSelect, "id" | "source" | "externalId" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "isRelevant" | "publishedAt" | "discoveredAt" | "updatedAt"> & { description: string; matchDescription?: string; rawSalary: string | null };
+export type VacancySummary = Pick<typeof vacancies.$inferSelect, "id" | "source" | "externalId" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "isRelevant" | "publishedAt" | "discoveredAt" | "updatedAt"> & {
+  description: string;
+  matchDescription?: string;
+  rawSalary: string | null;
+  isNew: boolean;
+};
 
 function isMissingVacanciesTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -133,18 +139,45 @@ export async function listVacancySummaries(filters: VacancyListFilters = {}): Pr
   const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 101));
   const vacancyDateExpression = sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`;
+  const includeMatchDescription = filters.includeMatchDescription !== false;
   try {
-    return await db.select({
-      id: vacancies.id, source: vacancies.source, externalId: vacancies.externalId,
-      title: vacancies.title, companyName: vacancies.companyName,
+    const baseSelection = {
+      id: vacancies.id,
+      source: vacancies.source,
+      externalId: vacancies.externalId,
+      title: vacancies.title,
+      companyName: vacancies.companyName,
       description: sql<string>`left(${vacancies.description}, 1200)`,
-      matchDescription: vacancies.description,
-      vacancyUrl: vacancies.vacancyUrl, locationNormalized: vacancies.locationNormalized,
-      salaryMin: vacancies.salaryMin, salaryMax: vacancies.salaryMax, salaryCurrency: vacancies.salaryCurrency,
-      qaType: vacancies.qaType, experienceLevel: vacancies.experienceLevel, workFormat: vacancies.workFormat,
-      isRelevant: vacancies.isRelevant, publishedAt: vacancies.publishedAt, discoveredAt: vacancies.discoveredAt,
-      updatedAt: vacancies.updatedAt, rawSalary: sql<string | null>`${vacancies.sourcePayload}->>'salary'`,
-    }).from(vacancies).where(and(...conditions)).orderBy(sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression), sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt), asc(vacancies.id)).limit(pageLimit).offset(Math.max(0, filters.offset ?? 0));
+      vacancyUrl: vacancies.vacancyUrl,
+      locationNormalized: vacancies.locationNormalized,
+      salaryMin: vacancies.salaryMin,
+      salaryMax: vacancies.salaryMax,
+      salaryCurrency: vacancies.salaryCurrency,
+      qaType: vacancies.qaType,
+      experienceLevel: vacancies.experienceLevel,
+      workFormat: vacancies.workFormat,
+      isRelevant: vacancies.isRelevant,
+      publishedAt: vacancies.publishedAt,
+      discoveredAt: vacancies.discoveredAt,
+      updatedAt: vacancies.updatedAt,
+      rawSalary: sql<string | null>`${vacancies.sourcePayload}->>'salary'`,
+      isNew: sql<boolean>`${vacancies.discoveredAt} >= now() - interval '24 hours'`,
+    };
+    const selection = includeMatchDescription
+      ? { ...baseSelection, matchDescription: vacancies.description }
+      : baseSelection;
+
+    return await db
+      .select(selection)
+      .from(vacancies)
+      .where(and(...conditions))
+      .orderBy(
+        sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression),
+        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt),
+        asc(vacancies.id)
+      )
+      .limit(pageLimit)
+      .offset(Math.max(0, filters.offset ?? 0));
   } catch (error) {
     if (isMissingVacanciesTableError(error)) return [];
     throw error;
@@ -209,11 +242,17 @@ export async function getVacancyFacetCounts() {
   const scope = await vacancyFeedScope();
   try {
     const result = await db.execute(sql`
-      SELECT 'source' AS facet, source::text AS value, count(*)::int AS count FROM vacancies WHERE ${scope} GROUP BY source
-      UNION ALL
-      SELECT 'qaType' AS facet, qa_type::text AS value, count(*)::int AS count FROM vacancies WHERE ${scope} GROUP BY qa_type
-      UNION ALL
-      SELECT 'workFormat' AS facet, work_format::text AS value, count(*)::int AS count FROM vacancies WHERE ${scope} GROUP BY work_format
+      SELECT
+        CASE
+          WHEN GROUPING(source) = 0 THEN 'source'
+          WHEN GROUPING(qa_type) = 0 THEN 'qaType'
+          ELSE 'workFormat'
+        END AS facet,
+        COALESCE(source::text, qa_type::text, work_format::text) AS value,
+        count(*)::int AS count
+      FROM vacancies
+      WHERE ${scope}
+      GROUP BY GROUPING SETS ((source), (qa_type), (work_format))
     `);
     const rows = result as unknown as Array<{ facet: string; value: string; count: number }>;
     const sort = (a: { count: number }, b: { count: number }) => b.count - a.count;

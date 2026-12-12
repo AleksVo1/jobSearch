@@ -36,6 +36,7 @@ import {
   ensureResumeExtractedText,
   getResumeById,
 } from "@/server/services/resume-service";
+import { getErrorChain } from "@/lib/db/errors";
 
 const ATS_CHECK_VERSION = "v12";
 
@@ -59,28 +60,6 @@ const WEAK_PHRASES = [
   "was responsible for", "helped to", "assisted with", "worked on", "participated in", "duties included",
   "відповідав за", "брав участь у", "займався тестуванням", "допомагав у",
 ] as const;
-
-function getErrorChain(error: unknown) {
-  const chain: unknown[] = [];
-  let current = error;
-
-  while (current) {
-    chain.push(current);
-
-    if (
-      typeof current === "object" &&
-      current !== null &&
-      "cause" in current
-    ) {
-      current = (current as { cause?: unknown }).cause;
-      continue;
-    }
-
-    break;
-  }
-
-  return chain;
-}
 
 function isMissingAtsChecksTableError(error: unknown) {
   return getErrorChain(error).some((item) => {

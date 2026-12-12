@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatVacancySource } from "@/features/vacancies/types";
-import { cn } from "@/lib/utils";
+import { cn, safeExternalHref } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
 import { VacancyDescriptionCard } from "@/components/vacancies/vacancy-description-card";
 import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
@@ -67,6 +67,7 @@ export default async function VacancyDetailsPage({
 
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const isNew = isNewVacancy(vacancy.discoveredAt);
+  const externalVacancyUrl = safeExternalHref(vacancy.vacancyUrl);
   const applicationLabel = application
     ? `✓ Є відгук · ${format(application.applicationDate, "dd MMM")}`
     : "Позначити як відгук";
@@ -96,9 +97,11 @@ export default async function VacancyDetailsPage({
             </div>
           </div>
           <div className="grid shrink-0 grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:justify-end">
-            <a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants(), "col-span-2 h-11 w-full lg:col-span-1 lg:w-auto")}>
-              Відгукнутися на сайті <ArrowUpRightIcon data-icon="inline-end" />
-            </a>
+            {externalVacancyUrl ? (
+              <a href={externalVacancyUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "col-span-2 h-11 w-full lg:col-span-1 lg:w-auto")}>
+                Відгукнутися на сайті <ArrowUpRightIcon data-icon="inline-end" />
+              </a>
+            ) : null}
             <ApplicationActionButton vacancyId={vacancy.id} application={application ? {
               vacancyId: application.vacancyId,
               applicationDate: application.applicationDate.toISOString(),

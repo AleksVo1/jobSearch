@@ -1,14 +1,14 @@
 "use client";
 
-import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeftIcon, ArrowRightIcon, AwardIcon, BookOpenIcon, CheckCircle2Icon, Clock3Icon, FileTextIcon, FlagIcon, Grid2X2Icon } from "lucide-react";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import questionSets from "@/features/istqb/data/questions.json";
+import type questionSetsData from "@/features/istqb/data/questions.json";
 import {
   examCounts, examPassScore, examQuestionCount, examSets, formatExamTime,
   questionStatus, readAttempt, sameAnswers, updateAttempt, type ExamAttempt, type ExamSet,
@@ -30,10 +30,22 @@ function readHistory(raw: string | null): ExamHistory {
     return result;
   } catch { return {}; }
 }
-type Question = (typeof questionSets)[number]["questions"][number];
-const questionsBySet = Object.fromEntries(questionSets.map(({ exam, questions }) => [
-  exam, questions.filter(({ id }) => /^\d+$/.test(id)),
-])) as Record<ExamSet, Question[]>;
+type Question = (typeof questionSetsData)[number]["questions"][number];
+type QuestionsBySet = Record<ExamSet, Question[]>;
+
+let cachedQuestionsBySet: QuestionsBySet | null = null;
+async function loadQuestionsBySet(): Promise<QuestionsBySet> {
+  if (cachedQuestionsBySet) return cachedQuestionsBySet;
+  const mod = await import("@/features/istqb/data/questions.json");
+  const sets = mod.default;
+  cachedQuestionsBySet = Object.fromEntries(
+    sets.map(({ exam, questions }) => [
+      exam,
+      questions.filter(({ id }) => /^\d+$/.test(id)),
+    ])
+  ) as QuestionsBySet;
+  return cachedQuestionsBySet;
+}
 
 const statusLabels = {
   answered: "Є відповідь",
@@ -49,6 +61,7 @@ type OverviewFilter = "all" | "incomplete" | "flagged";
 
 export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
   const [attempt, dispatch] = useReducer(updateAttempt, null);
+  const [questionsBySet, setQuestionsBySet] = useState<QuestionsBySet | null>(cachedQuestionsBySet);
   const [ready, setReady] = useState(false);
   const [history, setHistory] = useState<ExamHistory>({});
   const [set, setSet] = useState<ExamSet>("A");
@@ -60,7 +73,10 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
   }, []);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
+    let cancelled = false;
+    void loadQuestionsBySet().then((loaded) => {
+      if (cancelled) return;
+      setQuestionsBySet(loaded);
       const timestamp = Date.now();
       let saved: ExamAttempt | null = null;
       try { saved = readAttempt(window.sessionStorage.getItem(storageKey), timestamp); } catch { /* Storage can be unavailable. */ }
@@ -69,7 +85,9 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
       setNow(timestamp);
       setReady(true);
     });
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -81,7 +99,7 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
   }, [attempt, ready]);
 
   useEffect(() => {
-    if (!ready || !attempt || attempt.status === "active") return;
+    if (!ready || !attempt || attempt.status === "active" || !questionsBySet) return;
     const score = examCounts(attempt, questionsBySet[attempt.set]).score;
     const frame = window.requestAnimationFrame(() => {
       setHistory((previous) => ({ ...previous, [attempt.set]: score }));
@@ -91,7 +109,7 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
       } catch { /* Results remain available in memory. */ }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [attempt, ready]);
+  }, [attempt, questionsBySet, ready]);
 
   useEffect(() => {
     if (deadline === null) return;
@@ -108,7 +126,7 @@ export function IstqbExam({ onOpenBank }: { onOpenBank: () => void }) {
     };
   }, [deadline]);
 
-  if (!attempt) return (
+  if (!attempt || !questionsBySet) return (
     <div className="mx-auto w-full max-w-4xl">
       <Card className="gap-5 sm:p-3">
         <CardHeader className="space-y-2">
@@ -301,25 +319,20 @@ function QuestionOptions({ question, selected, onAnswer }: { question: Question;
 }
 
 function FinishDialog({ remaining, outstanding, onFinish }: { remaining: string; outstanding: number; onFinish: () => void }) {
-  return <Dialog.Root>
-    <Dialog.Trigger render={<Button variant="outline" />}>Завершити іспит</Dialog.Trigger>
-    <Dialog.Portal>
-      <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/45" />
-      <div className="fixed inset-0 z-[61] grid place-items-center p-4">
-        <Dialog.Popup className="w-full max-w-md space-y-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xl">
-          <Dialog.Title className="text-lg font-semibold">Здати іспит?</Dialog.Title>
-          <Dialog.Description className="text-sm leading-6 text-muted-foreground">
-            {outstanding ? `Питань без повної відповіді — ${outstanding}. ` : "На всі питання є відповіді. "}
-            Залишилося {remaining}. Після здачі відповіді будуть зафіксовані.
-          </Dialog.Description>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Dialog.Close render={<Button variant="outline" />}>Продовжити іспит</Dialog.Close>
-            <Button onClick={onFinish}>Здати й переглянути результат</Button>
-          </div>
-        </Dialog.Popup>
+  return <Dialog>
+    <DialogTrigger render={<Button variant="outline" />}>Завершити іспит</DialogTrigger>
+    <DialogContent className="max-w-md space-y-4 rounded-xl bg-card p-5 text-card-foreground shadow-xl">
+      <DialogTitle>Здати іспит?</DialogTitle>
+      <DialogDescription className="mt-0 leading-6 text-muted-foreground">
+        {outstanding ? `Питань без повної відповіді — ${outstanding}. ` : "На всі питання є відповіді. "}
+        Залишилося {remaining}. Після здачі відповіді будуть зафіксовані.
+      </DialogDescription>
+      <div className="flex flex-wrap justify-end gap-2">
+        <DialogClose render={<Button variant="outline" />}>Продовжити іспит</DialogClose>
+        <Button onClick={onFinish}>Здати й переглянути результат</Button>
       </div>
-    </Dialog.Portal>
-  </Dialog.Root>;
+    </DialogContent>
+  </Dialog>;
 }
 
 function Results({ attempt, questions, onReset, onRetry, onOpenBank }: {

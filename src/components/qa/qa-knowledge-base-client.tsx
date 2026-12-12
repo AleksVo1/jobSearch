@@ -1,6 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -23,19 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   qaCategoryLabels,
-  qaKnowledgeBaseCategories,
-  qaKnowledgeBaseLanguages,
-  qaKnowledgeBaseLevels,
-  qaLanguageLabels,
   qaLevelLabels,
   qaStatusLabels,
   type QaKnowledgeBaseCategory,
@@ -45,104 +32,19 @@ import {
 import { cn } from "@/lib/utils";
 import { QaInterviewTrainer } from "@/components/qa/qa-interview-trainer";
 
-type ImportSummary = {
-  added: number;
-  duplicates: number;
-  invalid: number;
-  pendingProcessing: number;
-};
-
-type ProcessingSummary = {
-  processed: number;
-  failed: number;
-  skipped: number;
-  processedIds?: string[];
-};
-type QuestionCounts = { all: number; answered: number; pending: number; failed: number };
-
-
-type QaQuestionItem = {
-  id: string;
-  question: string;
-  category: QaKnowledgeBaseCategory;
-  language: QaKnowledgeBaseLanguage;
-  level: QaKnowledgeBaseLevel;
-  status: string;
-  createdAt: string;
-  updatedAt: string;
-  processedAt: string | null;
-  latestAiError?: string | null;
-  answer: null | {
-    shortAnswer: string;
-    detailedAnswer: string;
-    practicalExample: string | null;
-    commonMistakes: string[];
-    interviewAnswer: string | null;
-    fullAnswer?: string;
-    model?: string;
-    createdAt?: string;
-    updatedAt?: string;
-  };
-};
-
-type QaQuestionDetail = QaQuestionItem & {
-  answer: QaQuestionItem["answer"] & {
-    promptVersion?: string;
-    inputHash?: string;
-    tokensUsed?: number | null;
-  };
-};
-
-const categoryOptions = [
-  { value: "all", label: "All categories" },
-  ...qaKnowledgeBaseCategories.map((value) => ({
-    value,
-    label: qaCategoryLabels[value],
-  })),
-];
-
-const addQuestionCategoryOptions = qaKnowledgeBaseCategories.map((value) => ({
-  value,
-  label: qaCategoryLabels[value],
-}));
-
-const questionCategoryFilterOptions = [
-  { value: "all", label: "All categories" },
-  ...addQuestionCategoryOptions,
-];
-
-const editStatusOptions = [
-  { value: "new", label: qaStatusLabels.new },
-  { value: "pending", label: qaStatusLabels.pending },
-  { value: "processing", label: qaStatusLabels.processing },
-  { value: "answered", label: qaStatusLabels.answered },
-  { value: "failed", label: qaStatusLabels.failed },
-  { value: "archived", label: qaStatusLabels.archived },
-];
-
-const languageOptions = qaKnowledgeBaseLanguages.map((value) => ({
-  value,
-  label: qaLanguageLabels[value],
-}));
-
-const levelOptions = qaKnowledgeBaseLevels.map((value) => ({
-  value,
-  label: qaLevelLabels[value],
-}));
-
-const levelFilterOptions = [
-  { value: "all", label: "All levels" },
-  ...levelOptions,
-];
-
-const badgeClassByStatus: Record<string, string> = {
-  new: "bg-slate-100 text-slate-700 hover:bg-slate-100",
-  pending: "bg-amber-100 text-amber-800 hover:bg-amber-100",
-  processing: "bg-sky-100 text-sky-800 hover:bg-sky-100",
-  answered: "bg-emerald-100 text-emerald-800 hover:bg-emerald-100",
-  failed: "bg-rose-100 text-rose-800 hover:bg-rose-100",
-  archived: "bg-slate-200 text-slate-700 hover:bg-slate-200",
-};
+import {
+  badgeClassByStatus,
+  levelFilterOptions,
+  questionCategoryFilterOptions,
+  type ImportSummary,
+  type ProcessingSummary,
+  type QaQuestionDetail,
+  type QaQuestionItem,
+  type QuestionCounts,
+} from "@/components/qa/qa-shared";
+import { QaQuestionDetailSheet } from "@/components/qa/qa-question-detail-sheet";
+import { QaQuestionEditSheet } from "@/components/qa/qa-question-edit-sheet";
+import { QaQuestionImportSheet } from "@/components/qa/qa-question-import-sheet";
 
 async function parseApiPayload<T>(response: Response): Promise<T> {
   const raw = await response.text();
@@ -618,70 +520,26 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         </div>
       </section>
 
-      <QaInterviewTrainer availableQuestions={questions} loading={loading || loadingMore} hasMore={hasMore} onLoadMore={() => void loadMoreQuestions()} />
+      <QaInterviewTrainer refreshRevision={totalQuestions + questions.filter((question) => question.status === "answered").length} />
 
-      <Sheet open={isAddFormOpen} onOpenChange={setIsAddFormOpen}>
-        <SheetContent side="bottom" className="max-h-[90vh] overflow-y-auto border-slate-200 bg-white">
-        <Card id="qa-bulk-import-card" className="border-0 shadow-none">
-        <CardHeader className="flex-row items-center justify-between gap-4 py-4">
-          <div>
-            <CardTitle className="text-base">{t("Додати питання", "Add Questions")}</CardTitle>
-            <CardDescription className="mt-1">{t("Масовий імпорт із перевіркою дублів.", "Bulk import with duplicate detection.")}</CardDescription>
-          </div>
-          <Button type="button" variant="outline" onClick={() => setIsAddFormOpen(false)} className="shrink-0 rounded-xl">{t("Закрити", "Close")}</Button>
-        </CardHeader>
-        <CardContent className="grid gap-3 pt-0">
-          <textarea
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={"1. What is smoke testing?\n2. What is regression testing?\n3. How do you test an API endpoint?"}
-            className="min-h-28 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
-          />
-          <div className="grid gap-3 md:grid-cols-4">
-            <CustomSelect
-              value={category}
-              onValueChange={(value) => setCategory(value as QaKnowledgeBaseCategory)}
-              options={[...addQuestionCategoryOptions]}
-              ariaLabel="Category"
-              buttonClassName="h-10 rounded-xl"
-            />
-            <CustomSelect
-              value={language}
-              onValueChange={(value) => setLanguage(value as QaKnowledgeBaseLanguage)}
-              options={languageOptions}
-              ariaLabel="Language"
-              buttonClassName="h-10 rounded-xl"
-            />
-            <CustomSelect
-              value={level}
-              onValueChange={(value) => setLevel(value as QaKnowledgeBaseLevel)}
-              options={levelOptions}
-              ariaLabel="Level"
-              buttonClassName="h-10 rounded-xl"
-            />
-            <Button onClick={handleBulkAdd} disabled={submitting || !text.trim()} className="h-10 rounded-xl px-5">
-              {submitting ? <LoaderCircleIcon className="animate-spin" /> : null}
-              Add Questions
-            </Button>
-          </div>
-          {summary ? (
-            <div className="grid gap-2 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-4">
-              <div>Added: <span className="font-semibold text-slate-950">{summary.added}</span></div>
-              <div>Already exists: <span className="font-semibold text-slate-950">{summary.duplicates}</span></div>
-              <div>Invalid / empty: <span className="font-semibold text-slate-950">{summary.invalid}</span></div>
-              <div>New for AI processing: <span className="font-semibold text-slate-950">{summary.pendingProcessing}</span></div>
-            </div>
-          ) : null}
-          {processingSummary ? (
-            <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-              AI processing: {processingSummary.processed} answered, {processingSummary.failed} rejected or failed, {processingSummary.skipped} skipped.
-            </div>
-          ) : null}
-          {error ? <div className="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
-        </CardContent>
-      </Card>
-        </SheetContent>
-      </Sheet>
+      <QaQuestionImportSheet
+        open={isAddFormOpen}
+        onOpenChange={setIsAddFormOpen}
+        t={t}
+        text={text}
+        onTextChange={setText}
+        category={category}
+        onCategoryChange={setCategory}
+        language={language}
+        onLanguageChange={setLanguage}
+        level={level}
+        onLevelChange={setLevel}
+        onSubmit={handleBulkAdd}
+        submitting={submitting}
+        summary={summary}
+        processingSummary={processingSummary}
+        error={error}
+      />
 
       <Card id="qa-questions-list" className="overflow-visible scroll-mt-6">
         <CardHeader className="flex flex-row items-center justify-between gap-4 overflow-visible py-4">
@@ -800,141 +658,33 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         </> : null}
       </Card>
 
-      <Sheet
+      <QaQuestionDetailSheet
         open={Boolean(openQuestionId)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setOpenQuestionId(null);
-            setOpenQuestionData(null);
-            setOpenQuestionLoading(false);
-          }
+        onClose={() => {
+          setOpenQuestionId(null);
+          setOpenQuestionData(null);
+          setOpenQuestionLoading(false);
         }}
-      >
-        <SheetContent side="right" className="w-full max-w-2xl overflow-y-auto border-slate-200 bg-white">
-          {openQuestionLoading ? (
-            <div className="flex min-h-48 items-center justify-center p-6 text-sm text-slate-500">
-              <LoaderCircleIcon className="mr-2 animate-spin" />
-              Loading question...
-            </div>
-          ) : openedQuestion ? (
-            <>
-              <SheetHeader>
-                <SheetTitle>{openedQuestion.question}</SheetTitle>
-                <SheetDescription>
-                  {qaCategoryLabels[openedQuestion.category]} · {qaLevelLabels[openedQuestion.level]} · {qaLanguageLabels[openedQuestion.language]}
-                </SheetDescription>
-              </SheetHeader>
-              <div className="grid gap-4 p-4 pt-0">
-                <div className="flex flex-wrap gap-2">
-                  <Badge className={cn("rounded-full", badgeClassByStatus[openedQuestion.status] ?? badgeClassByStatus.new)}>
-                    {qaStatusLabels[openedQuestion.status as keyof typeof qaStatusLabels] ?? openedQuestion.status}
-                  </Badge>
-                  {openedQuestion.answer?.model ? (
-                    <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-600">
-                      {openedQuestion.answer.model}
-                    </Badge>
-                  ) : null}
-                </div>
-                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Short Answer</div>
-                  <div className="text-sm text-slate-700">{openedQuestion.answer?.shortAnswer ?? "No answer yet."}</div>
-                </section>
-                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Detailed Explanation</div>
-                  <div className="whitespace-pre-wrap text-sm text-slate-700">{openedQuestion.answer?.detailedAnswer ?? "—"}</div>
-                </section>
-                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Practical Example</div>
-                  <div className="whitespace-pre-wrap text-sm text-slate-700">{openedQuestion.answer?.practicalExample ?? "—"}</div>
-                </section>
-                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Common Mistakes</div>
-                  <ul className="space-y-1 text-sm text-slate-700">
-                    {(openedQuestion.answer?.commonMistakes ?? []).length > 0 ? (
-                      openedQuestion.answer!.commonMistakes.map((mistake) => (
-                        <li key={mistake}>- {mistake}</li>
-                      ))
-                    ) : (
-                      <li>- —</li>
-                    )}
-                  </ul>
-                </section>
-                <section className="space-y-3 rounded-2xl bg-slate-50 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Interview Answer</div>
-                  <div className="whitespace-pre-wrap text-sm text-slate-700">{openedQuestion.answer?.interviewAnswer ?? "—"}</div>
-                </section>
-                <section className="grid gap-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-600 sm:grid-cols-2">
-                  <div>Created: {format(new Date(openedQuestion.createdAt), "dd MMM yyyy HH:mm")}</div>
-                  <div>Updated: {format(new Date(openedQuestion.updatedAt), "dd MMM yyyy HH:mm")}</div>
-                  <div>Processed: {openedQuestion.processedAt ? format(new Date(openedQuestion.processedAt), "dd MMM yyyy HH:mm") : "—"}</div>
-                  <div>Status: {qaStatusLabels[openedQuestion.status as keyof typeof qaStatusLabels] ?? openedQuestion.status}</div>
-                </section>
-              </div>
-            </>
-          ) : (
-            <div className="p-6 text-sm text-slate-500">Question details are unavailable.</div>
-          )}
-        </SheetContent>
-      </Sheet>
+        loading={openQuestionLoading}
+        question={openedQuestion}
+      />
 
-      <Sheet open={Boolean(editQuestionId)} onOpenChange={(open) => !open && setEditQuestionId(null)}>
-        <SheetContent side="right" className="w-full max-w-xl overflow-y-auto border-slate-200 bg-white">
-          <SheetHeader>
-            <SheetTitle>Edit Question</SheetTitle>
-            <SheetDescription>Update the question text, category, language, level, or status.</SheetDescription>
-          </SheetHeader>
-          <div className="grid gap-4 p-4 pt-0">
-            <textarea
-              value={editQuestionText}
-              onChange={(event) => setEditQuestionText(event.target.value)}
-              className="min-h-40 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-slate-300"
-            />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <CustomSelect
-                value={editCategory}
-                onValueChange={(value) => setEditCategory(value as QaKnowledgeBaseCategory)}
-                options={categoryOptions.filter((item) => item.value !== "all")}
-                ariaLabel="Edit category"
-                buttonClassName="h-10 rounded-xl"
-              />
-              <CustomSelect
-                value={editLanguage}
-                onValueChange={(value) => setEditLanguage(value as QaKnowledgeBaseLanguage)}
-                options={languageOptions}
-                ariaLabel="Edit language"
-                buttonClassName="h-10 rounded-xl"
-              />
-              <CustomSelect
-                value={editLevel}
-                onValueChange={(value) => setEditLevel(value as QaKnowledgeBaseLevel)}
-                options={levelOptions}
-                ariaLabel="Edit level"
-                buttonClassName="h-10 rounded-xl"
-              />
-              <CustomSelect
-                value={editStatus}
-                onValueChange={setEditStatus}
-                options={editStatusOptions}
-                ariaLabel="Edit status"
-                buttonClassName="h-10 rounded-xl"
-              />
-            </div>
-          </div>
-          <SheetFooter className="border-t border-slate-200">
-            <Button variant="outline" className="rounded-xl" onClick={() => setEditQuestionId(null)}>
-              Cancel
-            </Button>
-            <Button
-              className="rounded-xl"
-              onClick={handleEditSave}
-              disabled={!editQuestionId || !editQuestionText.trim() || busyId === editQuestionId}
-            >
-              {busyId === editQuestionId ? <LoaderCircleIcon className="animate-spin" /> : null}
-              Save
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      <QaQuestionEditSheet
+        open={Boolean(editQuestionId)}
+        onClose={() => setEditQuestionId(null)}
+        text={editQuestionText}
+        onTextChange={setEditQuestionText}
+        category={editCategory}
+        onCategoryChange={setEditCategory}
+        language={editLanguage}
+        onLanguageChange={setEditLanguage}
+        level={editLevel}
+        onLevelChange={setEditLevel}
+        status={editStatus}
+        onStatusChange={setEditStatus}
+        onSave={handleEditSave}
+        saving={busyId === editQuestionId}
+      />
     </div>
   );
 }

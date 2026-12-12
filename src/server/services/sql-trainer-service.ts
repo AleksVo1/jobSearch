@@ -4,8 +4,11 @@ import { sqlTrainerExercises, sqlTrainerTables } from "@/features/sql-trainer/ex
 
 const MAX_QUERY_LENGTH = 5_000;
 const MAX_RESULT_ROWS = 100;
+const MAX_JOIN_CLAUSES = 4;
 
 type SqlRow = Record<string, unknown>;
+
+const expectedRowsCache = new Map<string, SqlRow[]>();
 
 function normalizeRows(rows: SqlRow[]) {
   return rows
@@ -36,6 +39,27 @@ function stripSqlStringLiterals(query: string) {
   return query.replace(/'(?:''|[^'])*'/g, "''").replace(/"(?:""|[^"])*"/g, '""');
 }
 
+function countCommaTablesInFrom(stripped: string) {
+  let maxCommaTables = 0;
+  const fromClauses = stripped.matchAll(
+    /\bfrom\s+([\s\S]*?)(?=\b(?:where|group|having|order|limit|join|left|right|inner|outer|cross|union|except|intersect)\b|\)|$)/giu
+  );
+  for (const match of fromClauses) {
+    const segment = match[1]?.trim() ?? "";
+    if (!segment) continue;
+    // Count top-level commas outside parentheses (subqueries)
+    let depth = 0;
+    let commas = 0;
+    for (const char of segment) {
+      if (char === "(") depth += 1;
+      else if (char === ")") depth = Math.max(0, depth - 1);
+      else if (char === "," && depth === 0) commas += 1;
+    }
+    maxCommaTables = Math.max(maxCommaTables, commas + 1);
+  }
+  return maxCommaTables;
+}
+
 export function validateReadOnlyQuery(query: string) {
   const trimmed = query.trim();
   if (!trimmed) throw new Error("Enter a SQL query.");
@@ -59,6 +83,13 @@ export function validateReadOnlyQuery(query: string) {
   }
   if (/https?:\/\//iu.test(withoutTrailingSemicolon)) {
     throw new Error("External URLs are not allowed in SQL Trainer queries.");
+  }
+  if (/\bcross\s+join\b/iu.test(stripped)) {
+    throw new Error("CROSS JOIN queries are not allowed in the SQL trainer.");
+  }
+  const joinCount = (stripped.match(/\bjoin\b/giu) ?? []).length;
+  if (joinCount > MAX_JOIN_CLAUSES || countCommaTablesInFrom(stripped) > 2) {
+    throw new Error("Query joins too many tables. Use explicit JOIN conditions (up to 4 joins).");
   }
   return withoutTrailingSemicolon;
 }
@@ -84,6 +115,14 @@ function executeQuery(db: alasql.Database, query: string) {
   return result as SqlRow[];
 }
 
+function getExpectedRows(exerciseId: string, expectedQuery: string, db: alasql.Database) {
+  const cached = expectedRowsCache.get(exerciseId);
+  if (cached) return cached;
+  const computed = executeQuery(db, validateReadOnlyQuery(expectedQuery));
+  expectedRowsCache.set(exerciseId, computed);
+  return computed;
+}
+
 export function runSqlTrainerQuery(exerciseId: string, query: string) {
   const exercise = sqlTrainerExercises.find((item) => item.id === exerciseId);
   if (!exercise) throw new Error("Exercise not found.");
@@ -93,7 +132,7 @@ export function runSqlTrainerQuery(exerciseId: string, query: string) {
 
   try {
     const rows = executeQuery(db, safeQuery);
-    const expectedRows = executeQuery(db, validateReadOnlyQuery(exercise.expectedQuery));
+    const expectedRows = getExpectedRows(exercise.id, exercise.expectedQuery, db);
     const limitedRows = rows.slice(0, MAX_RESULT_ROWS);
 
     return {

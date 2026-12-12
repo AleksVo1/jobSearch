@@ -2,30 +2,9 @@ import { and, eq } from "drizzle-orm";
 
 import { getDb } from "@/lib/db";
 import { aiOutputs } from "@/lib/db/schema";
+import { getErrorChain } from "@/lib/db/errors";
 
 type AiOutputType = "vacancy_summary" | "resume_match" | "cover_letter" | "resume_ats_improvements";
-
-function getErrorChain(error: unknown) {
-  const chain: unknown[] = [];
-  let current = error;
-
-  while (current) {
-    chain.push(current);
-
-    if (
-      typeof current === "object" &&
-      current !== null &&
-      "cause" in current
-    ) {
-      current = (current as { cause?: unknown }).cause;
-      continue;
-    }
-
-    break;
-  }
-
-  return chain;
-}
 
 function isMissingAiOutputsTableError(error: unknown) {
   return getErrorChain(error).some((item) => {

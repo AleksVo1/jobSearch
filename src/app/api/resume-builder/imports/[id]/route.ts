@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { isValidUuid } from "@/lib/utils";
 import { getResumeBuilderImportById } from "@/server/services/resume-builder-import-service";
 
 export async function GET(
@@ -7,6 +8,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid import id." }, { status: 400 });
+  }
 
   try {
     const importRecord = await getResumeBuilderImportById(id);

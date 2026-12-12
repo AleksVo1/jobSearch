@@ -1,26 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 
 import { CustomSelect } from "@/components/common/custom-select";
+import {
+  ApplicationTrackingFields,
+  buildTrackingState,
+} from "@/components/applications/application-tracking-fields";
 import { Button } from "@/components/ui/button";
 import {
-  selectableApplicationResponseStatuses,
-  getApplicationStatusLabel,
-  type ApplicationResponseStatus,
-} from "@/features/applications/constants";
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toIsoDate } from "@/lib/dates/normalize-date";
 import { formatVacancySource, manualVacancySources, workFormats, type ManualVacancySource, type WorkFormat } from "@/features/vacancies/types";
-
-function toDateInputValue(value: Date) {
-  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
-function toIsoDate(value: string) {
-  return new Date(value.includes("T") ? value : `${value}T12:00:00.000Z`).toISOString();
-}
 
 const initialState = () => ({
   title: "",
@@ -29,10 +29,7 @@ const initialState = () => ({
   source: "manual" as ManualVacancySource,
   workFormat: "unknown" as WorkFormat,
   description: "",
-  applicationDate: toDateInputValue(new Date()),
-  responseStatus: "no_response" as ApplicationResponseStatus,
-  responseDate: "",
-  notes: "",
+  ...buildTrackingState(),
 });
 
 function formatWorkFormat(value: WorkFormat) {
@@ -58,16 +55,8 @@ const workFormatOptions = workFormats.map((workFormat) => ({
   label: formatWorkFormat(workFormat),
 }));
 
-const responseStatusOptions = selectableApplicationResponseStatuses.map((status) => ({
-  value: status,
-  label: getApplicationStatusLabel(status),
-}));
-
-function subscribeClient() { return () => {}; }
-
 export function ManualApplicationButton() {
   const router = useRouter();
-  const isMounted = React.useSyncExternalStore(subscribeClient, () => true, () => false);
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -121,19 +110,26 @@ export function ManualApplicationButton() {
     }
   };
 
-  const modal = open ? (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4 py-6">
-      <div className="w-full max-w-2xl rounded-3xl border border-slate-200 bg-white shadow-2xl">
-        <div className="border-b border-slate-200 px-6 py-5">
-          <h3 className="text-lg font-semibold text-slate-950">Add Application</h3>
-          <p className="mt-1 text-sm text-slate-600">
+  const modal = (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (isSubmitting) return;
+        if (!next) resetForm();
+        setOpen(next);
+      }}
+    >
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Add Application</DialogTitle>
+          <DialogDescription>
             Create a manual vacancy and add it to your applications table.
-          </p>
-        </div>
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="grid gap-4 px-6 py-5 md:grid-cols-2">
+        <DialogBody className="md:grid-cols-2">
           {error ? (
-            <div className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 md:col-span-2">
               {error}
             </div>
           ) : null}
@@ -161,25 +157,10 @@ export function ManualApplicationButton() {
           </label>
 
           <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Application Date</span>
-            <input
-              type="datetime-local"
-              value={formState.applicationDate}
-              onChange={(event) => setFormState((current) => ({ ...current, applicationDate: event.target.value }))}
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
-            />
-          </label>
-
-          <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Source</span>
             <CustomSelect
               value={formState.source}
-              onValueChange={(value) =>
-                setFormState((current) => ({
-                  ...current,
-                  source: value as ManualVacancySource,
-                }))
-              }
+              onValueChange={(value) => setFormState((current) => ({ ...current, source: value as ManualVacancySource }))}
               options={sourceOptions}
               ariaLabel="Source"
               buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
@@ -190,19 +171,14 @@ export function ManualApplicationButton() {
             <span className="font-medium text-slate-800">Work Format</span>
             <CustomSelect
               value={formState.workFormat}
-              onValueChange={(value) =>
-                setFormState((current) => ({
-                  ...current,
-                  workFormat: value as WorkFormat,
-                }))
-              }
+              onValueChange={(value) => setFormState((current) => ({ ...current, workFormat: value as WorkFormat }))}
               options={workFormatOptions}
               ariaLabel="Work format"
               buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
             />
           </label>
 
-          <label className="grid gap-2 text-sm md:col-span-2">
+          <label className="grid gap-2 text-sm">
             <span className="font-medium text-slate-800">Vacancy URL</span>
             <input
               type="url"
@@ -210,32 +186,6 @@ export function ManualApplicationButton() {
               onChange={(event) => setFormState((current) => ({ ...current, vacancyUrl: event.target.value }))}
               className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
               placeholder="https://..."
-            />
-          </label>
-
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Response Status</span>
-            <CustomSelect
-              value={formState.responseStatus}
-              onValueChange={(value) =>
-                setFormState((current) => ({
-                  ...current,
-                  responseStatus: value as ApplicationResponseStatus,
-                }))
-              }
-              options={responseStatusOptions}
-              ariaLabel="Response status"
-              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-            />
-          </label>
-
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Response Date</span>
-            <input
-              type="date"
-              value={formState.responseDate}
-              onChange={(event) => setFormState((current) => ({ ...current, responseDate: event.target.value }))}
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
             />
           </label>
 
@@ -250,19 +200,15 @@ export function ManualApplicationButton() {
             />
           </label>
 
-          <label className="grid gap-2 text-sm md:col-span-2">
-            <span className="font-medium text-slate-800">Notes</span>
-            <textarea
-              value={formState.notes}
-              onChange={(event) => setFormState((current) => ({ ...current, notes: event.target.value }))}
-              rows={4}
-              className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
-              placeholder="Recruiter updates, next steps, reminders..."
-            />
-          </label>
-        </div>
+          <ApplicationTrackingFields
+            value={formState}
+            onChange={(patch) => setFormState((current) => ({ ...current, ...patch }))}
+            wideClassName="md:col-span-2"
+            notesPlaceholder="Recruiter updates, next steps, reminders..."
+          />
+        </DialogBody>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-6 py-4">
+        <DialogFooter className="justify-end">
           <Button
             type="button"
             variant="outline"
@@ -285,10 +231,10 @@ export function ManualApplicationButton() {
             {isSubmitting ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : null}
             Add Application
           </Button>
-        </div>
-      </div>
-    </div>
-  ) : null;
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <>
@@ -296,7 +242,7 @@ export function ManualApplicationButton() {
         <PlusIcon data-icon="inline-start" />
         Add Application
       </Button>
-      {isMounted && modal ? createPortal(modal, document.body) : null}
+      {modal}
     </>
   );
 }

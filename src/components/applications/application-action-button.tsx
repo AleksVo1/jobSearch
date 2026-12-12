@@ -1,18 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { BriefcaseBusinessIcon, LoaderCircleIcon, PencilLineIcon, Trash2Icon } from "lucide-react";
 
-import { CustomSelect } from "@/components/common/custom-select";
+import {
+  ApplicationTrackingFields,
+  buildTrackingState,
+} from "@/components/applications/application-tracking-fields";
 import { Button } from "@/components/ui/button";
 import {
-  selectableApplicationResponseStatuses,
-  getApplicationStatusLabel,
-  type ApplicationResponseStatus,
-} from "@/features/applications/constants";
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import type { ApplicationResponseStatus } from "@/features/applications/constants";
+import { toDateInputValue, toIsoDate } from "@/lib/dates/normalize-date";
 import { cn } from "@/lib/utils";
 
 export interface ApplicationButtonState {
@@ -23,29 +31,7 @@ export interface ApplicationButtonState {
   notes: string | null;
 }
 
-function toDateInputValue(value: Date) {
-  return new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
-function toIsoDate(value: string) {
-  return new Date(value.includes("T") ? value : `${value}T12:00:00.000Z`).toISOString();
-}
-
-function buildInitialFormState(application?: ApplicationButtonState | null) {
-  return {
-    applicationDate: application?.applicationDate ? toDateInputValue(new Date(application.applicationDate)) : toDateInputValue(new Date()),
-    responseStatus: application?.responseStatus ?? "no_response",
-    responseDate: application?.responseDate?.slice(0, 10) ?? "",
-    notes: application?.notes ?? "",
-  };
-}
-
-const statusOptions = selectableApplicationResponseStatuses.map((status) => ({
-  value: status,
-  label: getApplicationStatusLabel(status),
-}));
-
-function subscribeClient() { return () => {}; }
+const buildInitialFormState = buildTrackingState;
 
 export function ApplicationActionButton({
   vacancyId,
@@ -65,7 +51,6 @@ export function ApplicationActionButton({
   triggerLabel?: string;
 }) {
   const router = useRouter();
-  const isMounted = React.useSyncExternalStore(subscribeClient, () => true, () => false);
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isRemoving, setIsRemoving] = React.useState(false);
@@ -209,91 +194,31 @@ export function ApplicationActionButton({
     </Button>
   );
 
-  const modal = open ? (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/45 px-4 py-6">
-      <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white shadow-2xl">
-        <div className="border-b border-slate-200 px-6 py-5">
-          <h3 className="text-lg font-semibold text-slate-950">
-            {currentApplication ? "Edit Application" : "Add Application"}
-          </h3>
-          <p className="mt-1 text-sm text-slate-600">
+  const modal = (
+    <Dialog open={open} onOpenChange={(next) => !isSubmitting && !isRemoving && setOpen(next)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{currentApplication ? "Edit Application" : "Add Application"}</DialogTitle>
+          <DialogDescription>
             Add an application with a date first, then update status, response date, or notes later.
-          </p>
-        </div>
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="grid gap-4 px-6 py-5">
+        <DialogBody>
           {error ? (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {error}
             </div>
           ) : null}
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Application Date</span>
-            <input
-              type="datetime-local"
-              value={formState.applicationDate}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  applicationDate: event.target.value,
-                }))
-              }
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
-            />
-          </label>
+          <ApplicationTrackingFields
+            value={formState}
+            onChange={(patch) => setFormState((current) => ({ ...current, ...patch }))}
+            showHints
+          />
+        </DialogBody>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Response Status</span>
-            <CustomSelect
-              value={formState.responseStatus}
-              onValueChange={(value) =>
-                setFormState((current) => ({
-                  ...current,
-                  responseStatus: value as ApplicationResponseStatus,
-                }))
-              }
-              options={statusOptions}
-              ariaLabel="Response status"
-              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
-            />
-            <span className="text-xs text-slate-500">Optional. Default: No response yet.</span>
-          </label>
-
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Response Date</span>
-            <input
-              type="date"
-              value={formState.responseDate}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  responseDate: event.target.value,
-                }))
-              }
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
-            />
-            <span className="text-xs text-slate-500">Optional.</span>
-          </label>
-
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Notes</span>
-            <textarea
-              value={formState.notes}
-              onChange={(event) =>
-                setFormState((current) => ({
-                  ...current,
-                  notes: event.target.value,
-                }))
-              }
-              rows={4}
-              className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
-              placeholder="Optional notes, recruiter updates, next steps, follow-up reminders..."
-            />
-          </label>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-4">
+        <DialogFooter>
           <div>
             {currentApplication ? (
               <Button
@@ -333,15 +258,15 @@ export function ApplicationActionButton({
               {currentApplication ? "Save Changes" : "Add Application"}
             </Button>
           </div>
-        </div>
-      </div>
-    </div>
-  ) : null;
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <>
       {trigger}
-      {isMounted && modal ? createPortal(modal, document.body) : null}
+      {modal}
     </>
   );
 }

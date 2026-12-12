@@ -132,7 +132,8 @@ async function saveGeneratedCoverLetter(input: {
   }
 }
 
-export async function markCoverLetterCopied(id: string) {
+export async function markCoverLetterCopied(id: string, ownerKey?: string) {
+  ownerKey = await resolveOwnerKey(ownerKey);
   const db = getDb();
 
   try {
@@ -143,7 +144,7 @@ export async function markCoverLetterCopied(id: string) {
         copiedAt: new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(coverLetters.id, id))
+      .where(and(eq(coverLetters.id, id), eq(coverLetters.ownerKey, ownerKey)))
       .returning();
 
     return updated ?? null;

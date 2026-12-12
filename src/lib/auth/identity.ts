@@ -1,7 +1,11 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 
 import { ANONYMOUS_OWNER_COOKIE } from "@/lib/auth/constants";
+import {
+  PROXY_USER_HEADER,
+  verifyProxyUserHeader,
+} from "@/lib/auth/proxy-identity-header";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const loadCurrentIdentity = async () => {
@@ -11,6 +15,22 @@ const loadCurrentIdentity = async () => {
   if (!cookieStore.getAll().some(({ name }) => name.startsWith("sb-"))) {
     return { authenticated: false as const, ownerKey: anonymousOwnerKey ?? "default", anonymousOwnerKey, user: null };
   }
+
+  try {
+    const headerStore = await headers();
+    const verifiedUser = verifyProxyUserHeader(headerStore.get(PROXY_USER_HEADER));
+    if (verifiedUser) {
+      return {
+        authenticated: true as const,
+        ownerKey: verifiedUser.id,
+        anonymousOwnerKey,
+        user: verifiedUser,
+      };
+    }
+  } catch {
+    // headers() may be unavailable outside request scope; fall back to Supabase auth lookup.
+  }
+
   const supabase = await createSupabaseServerClient();
 
   if (supabase) {

@@ -2,6 +2,7 @@ import { guardApiRoute } from "@/lib/security/api-guard";
 import { NextRequest, NextResponse } from "next/server";
 
 import { createQaRouteErrorResponse } from "@/app/api/qa-knowledge-base/route-error";
+import { isValidUuid } from "@/lib/utils";
 import { generateQaInterviewDistractors } from "@/server/services/openai-service";
 import { getQaQuestionById } from "@/server/services/qa-knowledge-base-service";
 
@@ -16,6 +17,9 @@ export async function GET(
 
   try {
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid question id." }, { status: 400 });
+    }
     const question = await getQaQuestionById(id);
     if (!question?.answer) return NextResponse.json({ error: "Question with an answer was not found." }, { status: 404 });
     const generated = await generateQaInterviewDistractors({

@@ -2,16 +2,8 @@ import { put } from "@vercel/blob";
 
 import { getStorageEnv } from "@/env";
 import type { ResumeFileType } from "@/features/resume/types";
-
-function sanitizeFileName(fileName: string) {
-  const normalized = fileName
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  return normalized || "resume";
-}
+import { resolveOwnerKey } from "@/lib/auth/identity";
+import { sanitizeBlobSegment, sanitizeOwnerSegment } from "@/server/storage/blob-utils";
 
 function ensureFileExtension(fileName: string, fileType: ResumeFileType) {
   return fileName.endsWith(`.${fileType}`) ? fileName : `${fileName}.${fileType}`;
@@ -28,17 +20,23 @@ function getResumeContentType(fileType: ResumeFileType) {
   }
 }
 
-export async function uploadResumeFile(file: File, fileType: ResumeFileType) {
+export async function uploadResumeFile(
+  file: File,
+  fileType: ResumeFileType,
+  ownerKey?: string
+) {
   const { BLOB_READ_WRITE_TOKEN } = getStorageEnv();
-  const pathname = `resumes/default/${Date.now()}-${ensureFileExtension(
-    sanitizeFileName(file.name),
+  const resolvedOwnerKey = await resolveOwnerKey(ownerKey).catch(() => "default");
+  const ownerSegment = sanitizeOwnerSegment(resolvedOwnerKey);
+  const pathname = `resumes/${ownerSegment}/${Date.now()}-${ensureFileExtension(
+    sanitizeBlobSegment(file.name, "resume"),
     fileType
   )}`;
 
   return put(pathname, file, {
     access: "public",
     contentType: getResumeContentType(fileType),
-    addRandomSuffix: false,
+    addRandomSuffix: true,
     token: BLOB_READ_WRITE_TOKEN,
   });
 }

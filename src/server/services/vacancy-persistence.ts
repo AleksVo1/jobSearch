@@ -5,7 +5,7 @@ import { and, eq, or, sql } from "drizzle-orm";
 import type { Vacancy } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { vacancies, vacancySourceLinks } from "@/lib/db/schema";
-import { createNotificationForVacancy } from "@/server/services/notification-service";
+import { createNotificationsForSubscribedOwners } from "@/server/services/notification-service";
 import { getActiveResume } from "@/server/services/resume-service";
 import { getResumeMatchForVacancyUsingResume } from "@/server/services/resume-match-service";
 
@@ -127,7 +127,8 @@ export async function persistVacancy(
   await linkSource(created.id);
 
   if (vacancy.isRelevant) {
-    await createNotificationForVacancy({
+    await createNotificationsForSubscribedOwners({
+      source: vacancy.source,
       vacancyId: created.id,
       vacancyTitle: vacancy.title,
       companyName: vacancy.companyName,

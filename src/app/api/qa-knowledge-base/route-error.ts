@@ -1,22 +1,5 @@
 import { NextResponse } from "next/server";
-
-function getErrorChain(error: unknown) {
-  const chain: unknown[] = [];
-  let current = error;
-
-  while (current) {
-    chain.push(current);
-
-    if (typeof current === "object" && current !== null && "cause" in current) {
-      current = (current as { cause?: unknown }).cause;
-      continue;
-    }
-
-    break;
-  }
-
-  return chain;
-}
+import { getErrorChain } from "@/lib/db/errors";
 
 function isDatabaseSchemaUnavailable(error: unknown) {
   return getErrorChain(error).some((item) => {

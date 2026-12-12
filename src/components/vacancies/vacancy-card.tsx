@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import {
@@ -15,13 +15,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ApplicationButtonState } from "@/components/applications/application-action-button";
 import { formatVacancySource } from "@/features/vacancies/types";
-import { cn } from "@/lib/utils";
-import { vacancies } from "@/lib/db/schema";
+import { cn, safeExternalHref } from "@/lib/utils";
+import type { vacancies } from "@/lib/db/schema";
 import type { VacancySummary } from "@/server/services/vacancy-query-service";
 import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
-type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "publishedAt" | "discoveredAt" | "description"> & { sourcePayload?: VacancyRecord["sourcePayload"]; rawSalary?: string | null };
+type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "publishedAt" | "discoveredAt" | "description"> & {
+  sourcePayload?: VacancyRecord["sourcePayload"];
+  rawSalary?: string | null;
+  isNew?: boolean;
+};
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function formatBadgeValue(value: string) {
@@ -55,10 +59,6 @@ function getMatchQuality(score: number) {
     return { label: "Partial Match", className: "bg-amber-100 text-amber-700" };
   }
   return { label: "Low Match", className: "bg-slate-200 text-slate-700" };
-}
-
-function isNewVacancy(vacancy: Pick<VacancyCardRecord, "discoveredAt">) {
-  return Date.now() - vacancy.discoveredAt.getTime() <= NEW_VACANCY_WINDOW_MS;
 }
 
 function formatSalary(vacancy: VacancyCardRecord) {
@@ -166,8 +166,19 @@ function VacancyCardBase({
   const hasResumeMatch = typeof score === "number";
   const matchQuality = hasResumeMatch ? getMatchQuality(score) : null;
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
-  const isNew = isNewVacancy(vacancy);
+  const [computedIsNew, setComputedIsNew] = useState<boolean>(vacancy.isNew ?? false);
+
+  useEffect(() => {
+    if (typeof vacancy.isNew === "boolean") return;
+    const discoveredMs = new Date(vacancy.discoveredAt).getTime();
+    // Client-only fallback (keeps SSR/hydration output stable).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setComputedIsNew(Date.now() - discoveredMs <= NEW_VACANCY_WINDOW_MS);
+  }, [vacancy.discoveredAt, vacancy.isNew]);
+
+  const isNew = typeof vacancy.isNew === "boolean" ? vacancy.isNew : computedIsNew;
   const salaryText = formatSalary(vacancy);
+  const externalVacancyUrl = safeExternalHref(vacancy.vacancyUrl);
   const descriptionPreview = vacancy.description
     ? vacancy.description.replace(/\s+/g, " ").trim().slice(0, 150)
     : "No description provided yet.";
@@ -206,10 +217,12 @@ function VacancyCardBase({
           <Link href={`/vacancies/${vacancy.id}`} aria-label="Деталі вакансії" className={buttonVariants({ variant: "outline", size: "sm" })}>
             Деталі
           </Link>
-          <a href={vacancy.vacancyUrl} target="_blank" rel="noreferrer" aria-label="Відкрити вакансію" className={buttonVariants({ size: "sm" })}>
-            Відкрити
-            <ArrowUpRightIcon data-icon="inline-end" />
-          </a>
+          {externalVacancyUrl ? (
+            <a href={externalVacancyUrl} target="_blank" rel="noopener noreferrer" aria-label="Відкрити вакансію" className={buttonVariants({ size: "sm" })}>
+              Відкрити
+              <ArrowUpRightIcon data-icon="inline-end" />
+            </a>
+          ) : null}
           </div>
         </div>
       </CardContent>

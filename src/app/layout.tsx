@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { SiteAccessGate } from "@/components/layout/site-access-gate";
-import { QueryProvider } from "@/components/providers/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import {
+  hasSiteAccess,
+  isSiteAccessPasswordConfigured,
+  SITE_ACCESS_COOKIE,
+} from "@/lib/auth/site-access";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import "./globals.css";
 
@@ -22,11 +27,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const authEnabled = Boolean(getSupabasePublicConfig());
+  const gateEnabled = !authEnabled && isSiteAccessPasswordConfigured();
+  const initialUnlocked = gateEnabled
+    ? hasSiteAccess((await cookies()).get(SITE_ACCESS_COOKIE)?.value)
+    : true;
+
   return (
     <html
       lang="en"
@@ -36,11 +47,11 @@ export default function RootLayout({
       className="font-sans"
     >
       <body className="antialiased">
-        <QueryProvider>
-          <TooltipProvider>
-            <SiteAccessGate authEnabled={Boolean(getSupabasePublicConfig())}><AppShell>{children}</AppShell></SiteAccessGate>
-          </TooltipProvider>
-        </QueryProvider>
+        <TooltipProvider>
+          <SiteAccessGate gateEnabled={gateEnabled} initialUnlocked={initialUnlocked}>
+            <AppShell>{children}</AppShell>
+          </SiteAccessGate>
+        </TooltipProvider>
       </body>
     </html>
   );

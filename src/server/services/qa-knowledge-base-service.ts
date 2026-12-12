@@ -178,9 +178,21 @@ export async function bulkCreateQaQuestions(input: {
   const db = getDb();
   const parts = splitBulkQuestions(input.text);
 
-  let added = 0;
   let duplicates = 0;
   let invalid = 0;
+  const seenHashes = new Set<string>();
+  const now = new Date();
+  const rowsToInsert: Array<{
+    ownerKey: string;
+    question: string;
+    normalizedQuestion: string;
+    questionHash: string;
+    category: QaKnowledgeBaseCategory;
+    language: QaKnowledgeBaseLanguage;
+    level: QaKnowledgeBaseLevel;
+    status: "new";
+    updatedAt: Date;
+  }> = [];
 
   for (const part of parts) {
     const question = cleanupQaQuestion(part);
@@ -197,45 +209,34 @@ export async function bulkCreateQaQuestions(input: {
       level: input.level,
     });
 
-    const [existing] = await db
-      .select({ id: qaQuestions.id })
-      .from(qaQuestions)
-      .where(
-        and(
-          eq(qaQuestions.ownerKey, ownerKey),
-          eq(qaQuestions.normalizedQuestion, normalizedQuestion),
-          eq(qaQuestions.language, input.language),
-          eq(qaQuestions.level, input.level)
-        )
-      )
-      .limit(1);
-
-    if (existing) {
+    if (seenHashes.has(questionHash)) {
       duplicates += 1;
       continue;
     }
+    seenHashes.add(questionHash);
 
-    const [created] = await db
+    rowsToInsert.push({
+      ownerKey,
+      question,
+      normalizedQuestion,
+      questionHash,
+      category: input.category,
+      language: input.language,
+      level: input.level,
+      status: "new",
+      updatedAt: now,
+    });
+  }
+
+  let added = 0;
+  if (rowsToInsert.length > 0) {
+    const inserted = await db
       .insert(qaQuestions)
-      .values({
-        ownerKey,
-        question,
-        normalizedQuestion,
-        questionHash,
-        category: input.category,
-        language: input.language,
-        level: input.level,
-        status: "new",
-        updatedAt: new Date(),
-      })
+      .values(rowsToInsert)
       .onConflictDoNothing()
       .returning({ id: qaQuestions.id });
-
-    if (created) {
-      added += 1;
-    } else {
-      duplicates += 1;
-    }
+    added = inserted.length;
+    duplicates += rowsToInsert.length - inserted.length;
   }
 
   return {
@@ -254,6 +255,7 @@ export async function listQaQuestions(filters?: {
   ownerKey?: string;
   limit?: number;
   offset?: number;
+  summary?: boolean;
 }) {
   const ownerKey = getQaSharedOwnerKey();
   const db = getDb();
@@ -289,6 +291,7 @@ export async function listQaQuestions(filters?: {
     conditions.push(eq(qaQuestions.level, filters.level));
   }
 
+  const includeAnswerBody = filters?.summary !== true;
   const rows = await db
     .select({
       id: qaQuestions.id,
@@ -308,11 +311,11 @@ export async function listQaQuestions(filters?: {
       processedAt: qaQuestions.processedAt,
       latestAiError,
       answerId: qaAnswers.id,
-      shortAnswer: qaAnswers.shortAnswer,
-      detailedAnswer: qaAnswers.detailedAnswer,
-      practicalExample: qaAnswers.practicalExample,
-      commonMistakes: qaAnswers.commonMistakes,
-      interviewAnswer: qaAnswers.interviewAnswer,
+      shortAnswer: includeAnswerBody ? qaAnswers.shortAnswer : sql<string | null>`null`,
+      detailedAnswer: includeAnswerBody ? qaAnswers.detailedAnswer : sql<string | null>`null`,
+      practicalExample: includeAnswerBody ? qaAnswers.practicalExample : sql<string | null>`null`,
+      commonMistakes: includeAnswerBody ? qaAnswers.commonMistakes : sql<string[] | null>`null`,
+      interviewAnswer: includeAnswerBody ? qaAnswers.interviewAnswer : sql<string | null>`null`,
     })
     .from(qaQuestions)
     .leftJoin(qaAnswers, eq(qaAnswers.questionId, qaQuestions.id))
@@ -337,7 +340,8 @@ export async function listQaQuestions(filters?: {
       void failedCount;
       return {
         ...question,
-        answer: row.answerId
+        hasAnswer: Boolean(row.answerId),
+        answer: includeAnswerBody && row.answerId
           ? {
               id: row.answerId,
               shortAnswer: row.shortAnswer!,

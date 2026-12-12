@@ -9,7 +9,7 @@ import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-ma
 import {
   listApplicationsByVacancyIds,
 } from "@/server/services/application-service";
-import { listHiddenVacancies } from "@/server/services/vacancy-library-service";
+import { listHiddenVacancySummaries } from "@/server/services/vacancy-library-service";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
   const source = typeof params.source === "string" ? params.source : "all";
   const sort = params.sort === "oldest" ? "oldest" : "newest";
 
-  const allItems = await listHiddenVacancies();
+  const allItems = await listHiddenVacancySummaries();
   const filtered = allItems.filter((item) =>
     (!search || [item.title, item.companyName, item.description, item.locationNormalized].some((value) => value?.toLowerCase().includes(search.toLowerCase()))) &&
     (qaType === "all" || item.qaType === qaType) &&
@@ -53,7 +53,9 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div id="hidden-list" className="grid content-start scroll-mt-24 gap-3">
-        {items.length > 0 ? items.map((vacancy) => {
+        {items.length > 0 ? items.map((vacancyRow) => {
+          const vacancy = { ...vacancyRow };
+          delete vacancy.matchDescription;
           const application = applicationsMap.get(vacancy.id);
           return (
             <VacancyCardWithActions

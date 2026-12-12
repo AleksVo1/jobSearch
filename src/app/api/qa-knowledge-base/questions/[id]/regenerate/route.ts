@@ -5,6 +5,7 @@ import { createQaRouteErrorResponse } from "@/app/api/qa-knowledge-base/route-er
 import { processQaQuestion } from "@/server/services/qa-knowledge-base-service";
 
 import { guardApiRoute } from "@/lib/security/api-guard";
+import { isValidUuid } from "@/lib/utils";
 
 export async function POST(
   _request: Request,
@@ -13,6 +14,9 @@ export async function POST(
   const guardResponse = await guardApiRoute(_request, { bucket: "qa-knowledge-base/questions/[id]/regenerate", limit: 10, windowMs: 60000, requireAuthIfConfigured: true });
   if (guardResponse) return guardResponse;
   const { id } = await params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid question id." }, { status: 400 });
+  }
 
   try {
     const result = await processQaQuestion(id, { regenerate: true });

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { createQaRouteErrorResponse } from "@/app/api/qa-knowledge-base/route-error";
 import { qaQuestionUpdateSchema } from "@/features/qa-knowledge-base/schemas";
+import { guardApiRoute } from "@/lib/security/api-guard";
+import { isValidUuid } from "@/lib/utils";
 import {
   deleteQaQuestion,
   getQaQuestionById,
@@ -15,6 +17,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid question id." }, { status: 400 });
+    }
     const question = await getQaQuestionById(id);
 
     if (!question) {
@@ -31,8 +36,19 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const guardResponse = await guardApiRoute(request, {
+    bucket: "qa-knowledge-base/questions:write",
+    limit: 60,
+    windowMs: 60_000,
+    requireAuthIfConfigured: true,
+  });
+  if (guardResponse) return guardResponse;
+
   try {
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid question id." }, { status: 400 });
+    }
     const body = await request.json().catch(() => null);
     const parsed = qaQuestionUpdateSchema.safeParse(body);
 
@@ -54,11 +70,22 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const guardResponse = await guardApiRoute(request, {
+    bucket: "qa-knowledge-base/questions:write",
+    limit: 60,
+    windowMs: 60_000,
+    requireAuthIfConfigured: true,
+  });
+  if (guardResponse) return guardResponse;
+
   try {
     const { id } = await params;
+    if (!isValidUuid(id)) {
+      return NextResponse.json({ error: "Invalid question id." }, { status: 400 });
+    }
     await deleteQaQuestion(id);
     revalidatePath("/qa-knowledge-base");
     return NextResponse.json({ success: true });

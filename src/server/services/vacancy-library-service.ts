@@ -1,10 +1,11 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { vacancySources } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { hiddenVacancies, savedVacancies, vacancies } from "@/lib/db/schema";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { vacancyOwnedBy } from "@/server/services/vacancy-access";
+import type { VacancySummary } from "@/server/services/vacancy-query-service";
 
 function isMissingTableError(error: unknown) {
   if (!(error instanceof Error)) {
@@ -120,6 +121,59 @@ export async function listHiddenVacancies(ownerKey?: string) {
     if (hidden.length === 0) return [];
 
     return await db.select().from(vacancies).where(and(vacancyOwnedBy(ownerKey), inArray(vacancies.id, hidden.map((item) => item.vacancyId)), inArray(vacancies.source, [...vacancySources]))).orderBy(desc(vacancies.createdAt));
+  } catch (error) {
+    if (isMissingTableError(error)) return [];
+    throw error;
+  }
+}
+
+export async function listHiddenVacancySummaries(ownerKey?: string): Promise<VacancySummary[]> {
+  ownerKey = await resolveOwnerKey(ownerKey);
+  const db = getDb();
+  try {
+    const hidden = await db
+      .select({ vacancyId: hiddenVacancies.vacancyId })
+      .from(hiddenVacancies)
+      .where(eq(hiddenVacancies.ownerKey, ownerKey))
+      .orderBy(desc(hiddenVacancies.createdAt));
+    if (hidden.length === 0) return [];
+
+    return await db
+      .select({
+        id: vacancies.id,
+        source: vacancies.source,
+        externalId: vacancies.externalId,
+        title: vacancies.title,
+        companyName: vacancies.companyName,
+        description: sql<string>`left(${vacancies.description}, 1200)`,
+        matchDescription: vacancies.description,
+        vacancyUrl: vacancies.vacancyUrl,
+        locationNormalized: vacancies.locationNormalized,
+        salaryMin: vacancies.salaryMin,
+        salaryMax: vacancies.salaryMax,
+        salaryCurrency: vacancies.salaryCurrency,
+        qaType: vacancies.qaType,
+        experienceLevel: vacancies.experienceLevel,
+        workFormat: vacancies.workFormat,
+        isRelevant: vacancies.isRelevant,
+        publishedAt: vacancies.publishedAt,
+        discoveredAt: vacancies.discoveredAt,
+        updatedAt: vacancies.updatedAt,
+        rawSalary: sql<string | null>`${vacancies.sourcePayload}->>'salary'`,
+        isNew: sql<boolean>`${vacancies.discoveredAt} >= now() - interval '24 hours'`,
+      })
+      .from(vacancies)
+      .where(
+        and(
+          vacancyOwnedBy(ownerKey),
+          inArray(
+            vacancies.id,
+            hidden.map((item) => item.vacancyId)
+          ),
+          inArray(vacancies.source, [...vacancySources])
+        )
+      )
+      .orderBy(desc(vacancies.createdAt));
   } catch (error) {
     if (isMissingTableError(error)) return [];
     throw error;

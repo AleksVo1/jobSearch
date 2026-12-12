@@ -4,6 +4,7 @@ import {
   resumeBuilderDataSchema,
   resumeBuilderTemplateIdSchema,
 } from "@/features/resume-builder/schemas";
+import { isValidUuid } from "@/lib/utils";
 import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
 import { runAtsCheckForResumeBuilder } from "@/server/services/resume-builder-ats-service";
 
@@ -12,6 +13,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid resume builder document id." }, { status: 400 });
+  }
 
   try {
     const document = await getResumeBuilderDocumentById(id);
@@ -50,6 +54,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid resume builder document id." }, { status: 400 });
+  }
 
   try {
     const body = (await request.json()) as {

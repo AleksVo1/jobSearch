@@ -29,30 +29,9 @@ import {
   saveFallbackResumeBuilderDraft,
   setActiveFallbackResumeBuilderDocument,
 } from "@/server/services/resume-builder-fallback-store";
+import { getErrorChain } from "@/lib/db/errors";
 
 const DEFAULT_TEMPLATE_ID = "ats-classic";
-
-function getErrorChain(error: unknown) {
-  const chain: unknown[] = [];
-  let current = error;
-
-  while (current) {
-    chain.push(current);
-
-    if (
-      typeof current === "object" &&
-      current !== null &&
-      "cause" in current
-    ) {
-      current = (current as { cause?: unknown }).cause;
-      continue;
-    }
-
-    break;
-  }
-
-  return chain;
-}
 
 function isMissingResumeBuilderTablesError(error: unknown) {
   return getErrorChain(error).some((item) => {
@@ -370,17 +349,54 @@ export async function saveResumeBuilderDraft(input: {
         throw new Error("Resume builder document not found.");
       }
 
-      const [versionRow] = await tx
-        .insert(resumeBuilderVersions)
-        .values({
-          documentId: input.documentId,
-          ownerKey,
-          versionName: input.versionName?.trim() || "Draft save",
-          data,
-          source: input.source ?? "manual",
-          vacancyId: null,
-        })
-        .returning();
+      const versionName = input.versionName?.trim() || "Draft save";
+      const source = input.source ?? "manual";
+      const now = new Date();
+      let versionRow: typeof resumeBuilderVersions.$inferSelect | undefined;
+
+      if (
+        source === "manual" &&
+        versionName === "Draft save" &&
+        documentRow.activeVersionId
+      ) {
+        const [existingVersion] = await tx
+          .select()
+          .from(resumeBuilderVersions)
+          .where(
+            and(
+              eq(resumeBuilderVersions.id, documentRow.activeVersionId),
+              eq(resumeBuilderVersions.ownerKey, ownerKey)
+            )
+          )
+          .limit(1);
+
+        if (
+          existingVersion &&
+          existingVersion.source === "manual" &&
+          existingVersion.versionName === "Draft save" &&
+          now.getTime() - existingVersion.createdAt.getTime() < 5 * 60 * 1000
+        ) {
+          [versionRow] = await tx
+            .update(resumeBuilderVersions)
+            .set({ data })
+            .where(eq(resumeBuilderVersions.id, existingVersion.id))
+            .returning();
+        }
+      }
+
+      if (!versionRow) {
+        [versionRow] = await tx
+          .insert(resumeBuilderVersions)
+          .values({
+            documentId: input.documentId,
+            ownerKey,
+            versionName,
+            data,
+            source,
+            vacancyId: null,
+          })
+          .returning();
+      }
 
       const [updatedDocumentRow] = await tx
         .update(resumeBuilderDocuments)
@@ -392,7 +408,7 @@ export async function saveResumeBuilderDraft(input: {
             documentRow.targetRole,
           templateId: input.templateId ?? documentRow.templateId,
           activeVersionId: versionRow.id,
-          updatedAt: new Date(),
+          updatedAt: now,
         })
         .where(eq(resumeBuilderDocuments.id, input.documentId))
         .returning();

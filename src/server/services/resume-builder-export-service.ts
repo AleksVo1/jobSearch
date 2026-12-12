@@ -12,30 +12,9 @@ import {
 import { renderResumeBuilderPdfBuffer } from "@/server/services/resume-builder-pdf-service";
 import { getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
 import { uploadResumeBuilderPdf } from "@/server/storage/blob-resume-builder-storage";
+import { getErrorChain } from "@/lib/db/errors";
 
 const PDF_RENDER_VERSION = "6";
-
-function getErrorChain(error: unknown) {
-  const chain: unknown[] = [];
-  let current = error;
-
-  while (current) {
-    chain.push(current);
-
-    if (
-      typeof current === "object" &&
-      current !== null &&
-      "cause" in current
-    ) {
-      current = (current as { cause?: unknown }).cause;
-      continue;
-    }
-
-    break;
-  }
-
-  return chain;
-}
 
 function isMissingResumeBuilderExportsTableError(error: unknown) {
   return getErrorChain(error).some((item) => {

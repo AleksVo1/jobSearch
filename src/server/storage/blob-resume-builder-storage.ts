@@ -1,16 +1,7 @@
 import { put } from "@vercel/blob";
 
 import { getStorageEnv } from "@/env";
-
-function sanitizeFileName(fileName: string) {
-  const normalized = fileName
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
-
-  return normalized || "resume-builder-export";
-}
+import { sanitizeBlobSegment, sanitizeOwnerSegment } from "@/server/storage/blob-utils";
 
 function ensurePdfExtension(fileName: string) {
   return fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`;
@@ -24,15 +15,17 @@ export async function uploadResumeBuilderPdf(input: {
   content: Buffer;
 }) {
   const { BLOB_READ_WRITE_TOKEN } = getStorageEnv();
-  const ownerKey = sanitizeFileName(input.ownerKey ?? "default");
-  const documentId = sanitizeFileName(input.documentId);
-  const fileName = ensurePdfExtension(sanitizeFileName(input.fileName));
-  const pathname = `resume-builder/${ownerKey}/${documentId}/${input.inputHash.slice(0, 16)}-${fileName}`;
+  const ownerSegment = sanitizeOwnerSegment(input.ownerKey);
+  const documentId = sanitizeBlobSegment(input.documentId, "document");
+  const fileName = ensurePdfExtension(
+    sanitizeBlobSegment(input.fileName, "resume-builder-export")
+  );
+  const pathname = `resume-builder/${ownerSegment}/${documentId}/${input.inputHash.slice(0, 16)}-${fileName}`;
 
   return put(pathname, input.content, {
     access: "public",
     contentType: "application/pdf",
-    addRandomSuffix: false,
+    addRandomSuffix: true,
     token: BLOB_READ_WRITE_TOKEN,
   });
 }

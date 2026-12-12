@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { applications, savedVacancies, vacancies } from "@/lib/db/schema";
 import { ensureApplicationHistorySchema, upsertTrackedApplication, type TrackedApplicationInput } from "@/server/services/application-history-service";
 import { resolveOwnerKey } from "@/lib/auth/identity";
+import { getErrorChain } from "@/lib/db/errors";
 
 let applicationsSchemaReady: Promise<void> | undefined;
 export async function ensureApplicationsSchema() {
@@ -84,28 +85,6 @@ export async function ensureApplicationsSchema() {
     }
   })().catch(error => { applicationsSchemaReady = undefined; throw error; });
   await applicationsSchemaReady;
-}
-
-function getErrorChain(error: unknown) {
-  const chain: unknown[] = [];
-  let current = error;
-
-  while (current) {
-    chain.push(current);
-
-    if (
-      typeof current === "object" &&
-      current !== null &&
-      "cause" in current
-    ) {
-      current = (current as { cause?: unknown }).cause;
-      continue;
-    }
-
-    break;
-  }
-
-  return chain;
 }
 
 function isMissingApplicationsTableError(error: unknown) {
