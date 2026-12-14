@@ -84,6 +84,38 @@ test("builder toolbar has a themed surface, visible inactive template/density an
   }
 });
 
+test("mobile controls expose status, localized actions, tab associations and export locks", () => {
+  for (const language of ["en", "uk"]) {
+    const selected = [], focused = [];
+    const { ResumeBuilderTopBar, BuilderActions, MobileAppearance } =
+      component(builder + "resume-builder-top-bar.tsx", { language, focused });
+    const busy = { title: "Synthetic draft", templateId: "ats-classic", density: "compact",
+      activeTab: "edit", isExporting: true, saveState: "dirty", onTabChange: value => selected.push(value) };
+    const shell = ResumeBuilderTopBar(busy);
+    const [live] = find(shell, node => node.props["data-draft-state"] === "dirty");
+    assert.equal(live.props.role, "status");
+    assert.equal(texts(live), language === "uk" ? "Незбережені зміни" : "Unsaved changes");
+    const tabs = find(shell, node => node.props.role === "tab");
+    assert.equal(tabs.length, 4);
+    assert.deepEqual(tabs.map(tab => tab.props.tabIndex), [0, -1, -1, -1]);
+    assert.equal(texts(tabs[0]), language === "uk" ? "Редактор" : "Edit");
+    for (const tab of tabs) assert.equal(tab.props["aria-controls"], tab.props.id.replace("-tab-", "-panel-"));
+    for (const key of ["ArrowRight", "ArrowLeft", "Home", "End"]) {
+      tabs[0].props.onKeyDown({ key, preventDefault() {} });
+    }
+    assert.deepEqual(selected, ["preview", "ai", "edit", "ai"]);
+    assert.deepEqual(focused, selected.map(value => "resume-tab-" + value));
+    const actions = find(BuilderActions({ ...busy, mobile: true }), el => el.type === "button");
+    assert.equal(actions.length, 5);
+    assert.deepEqual(actions.map(item => Boolean(item.props.disabled)), [true, true, true, false, true]);
+    assert.equal(texts(actions[4]), language === "uk" ? "Використати для порівняння" : "Use for comparisons");
+    const appearance = find(MobileAppearance(busy), el => el.type === "NativeSelect");
+    assert.equal(appearance.length, 2);
+    assert(appearance.every(el => el.props.disabled));
+    assert.deepEqual(appearance.map(el => el.props.value), ["ats-classic", "compact"]);
+  }
+});
+
 test("personal form labels are explicit in both locales; footer width, anchor ids and photo chrome stay scoped", () => {
   const resumeData = { ...emptyResumeBuilderData, personalInfo: { ...emptyResumeBuilderData.personalInfo, firstName: "Fixture name", photoUrl: "data:image/png;base64,AA==" } };
   for (const language of ["en", "uk"]) {
@@ -103,8 +135,10 @@ test("personal form labels are explicit in both locales; footer width, anchor id
     assert.match(file.props.className, /bg-background/);
   }
   const workspace = read(builder + "resume-builder-workspace.tsx");
-  assert.match(workspace, /<fieldset disabled=\{isExporting\} className=\{cn\("mx-auto w-full min-w-0/);
-  assert.match(workspace, /grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:hidden/);
+  assert.match(workspace, /<fieldset disabled=\{isExporting\} className="mx-auto w-full min-w-0/);
+  assert.match(workspace, /grid min-w-0 grid-cols-2 gap-1.5/);
+  assert.match(workspace, /sm:grid sm:grid-cols-4 lg:hidden/);
+  assert.match(workspace, /<section \{\.\.\.panelProps\("edit"\)\}>[\s\S]*?<nav aria-label=\{sectionsLabel\}/);
   assert.doesNotMatch(workspace, /overflow-x-auto/);
 });
 

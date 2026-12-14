@@ -4,6 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { useLanguage } from "@/components/providers/language-provider";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,6 +17,15 @@ import {
 import { ResumeBuilderModernTwoColumnPdfDocument } from "@/components/resume-builder/resume-builder-modern-two-column-pdf-document";
 import { ResumeBuilderPdfDocument } from "@/components/resume-builder/resume-builder-pdf-document";
 
+function LoadingPreview() {
+  const uk = useLanguage().language === "uk";
+  return (
+    <div role="status" data-native-i18n className="flex h-[620px] items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground md:h-[820px]">
+      {uk ? "Готуємо перегляд PDF…" : "Preparing PDF preview…"}
+    </div>
+  );
+}
+
 const PdfViewer = dynamic(
   () =>
     import("@react-pdf/renderer").then((module) => ({
@@ -23,11 +33,7 @@ const PdfViewer = dynamic(
     })),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-[820px] items-center justify-center rounded-[22px] bg-muted text-sm text-muted-foreground">
-        Loading PDF preview...
-      </div>
-    ),
+    loading: LoadingPreview,
   }
 );
 
@@ -44,9 +50,10 @@ export function ResumeBuilderPreviewPanel({
   warning: string | null;
   atsWarning: string | null;
 }) {
+  const uk = useLanguage().language === "uk";
   const isMobile = useIsMobile();
   const [mobilePreviewUrl, setMobilePreviewUrl] = React.useState<string | null>(null);
-  const [mobilePreviewError, setMobilePreviewError] = React.useState<string | null>(null);
+  const [mobilePreviewError, setMobilePreviewError] = React.useState(false);
   const [isMobilePreviewLoading, setIsMobilePreviewLoading] = React.useState(false);
   const PreviewDocument =
     templateId === "modern-two-column"
@@ -64,7 +71,7 @@ export function ResumeBuilderPreviewPanel({
 
     async function renderMobilePreview() {
       setIsMobilePreviewLoading(true);
-      setMobilePreviewError(null);
+      setMobilePreviewError(false);
 
       try {
         const { pdf } = await import("@react-pdf/renderer");
@@ -76,12 +83,10 @@ export function ResumeBuilderPreviewPanel({
 
         objectUrl = URL.createObjectURL(blob);
         setMobilePreviewUrl(objectUrl);
-      } catch (error) {
+      } catch {
         if (!isCancelled) {
           setMobilePreviewUrl(null);
-          setMobilePreviewError(
-            error instanceof Error ? error.message : "PDF preview failed."
-          );
+          setMobilePreviewError(true);
         }
       } finally {
         if (!isCancelled) {
@@ -102,41 +107,42 @@ export function ResumeBuilderPreviewPanel({
 
   return (
     <Card className="bg-card">
-      <CardHeader>
-        <CardTitle>Live PDF Preview</CardTitle>
+      <CardHeader data-native-i18n>
+        <CardTitle>{uk ? "Перегляд PDF" : "PDF preview"}</CardTitle>
         <CardDescription>
-          The preview matches your selected template and the downloaded PDF.
+          {uk ? "Перевірте вигляд резюме перед завантаженням." : "Review the layout before downloading your resume."}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent data-native-i18n className="space-y-4">
         {pageCount ? (
           <div className="text-sm text-muted-foreground">
-            Current PDF length: <span className="font-medium text-foreground">{pageCount}</span>{" "}
-            {pageCount === 1 ? "page" : "pages"}
+            {uk ? "Кількість сторінок:" : "Page count:"} <span className="font-medium text-foreground">{pageCount}</span>
           </div>
         ) : null}
         {warning ? (
           <div className="rounded-xl border border-border bg-warning px-4 py-3 text-warning-foreground">
-            <p className="text-sm font-semibold">PDF length warning</p>
-            <p className="mt-1 text-sm">{warning}</p>
+            <p className="text-sm font-semibold">{uk ? "Понад дві сторінки" : "More than two pages"}</p>
+            <p className="mt-1 text-sm">{uk
+              ? (resume.layout.density === "compact" ? "Скоротіть описи або приберіть менш важливі розділи." : "Виберіть компактну щільність або скоротіть текст резюме.")
+              : warning}</p>
           </div>
         ) : null}
         {atsWarning ? (
           <div className="rounded-xl border border-border bg-info px-4 py-3 text-info-foreground">
-            <p className="text-sm font-semibold">ATS notice</p>
-            <p className="mt-1 text-sm">{atsWarning}</p>
+            <p className="text-sm font-semibold">{uk ? "Порада щодо ATS" : "ATS tip"}</p>
+            <p className="mt-1 text-sm">{uk
+              ? "Для автоматичного читання резюме частіше підходить одноколонковий ATS Classic."
+              : "The single-column ATS Classic is often easier for applicant tracking systems to read."}</p>
           </div>
         ) : null}
         {isMobile ? (
           <div className="overflow-hidden rounded-2xl bg-card p-2 shadow-[0_18px_48px_rgba(15,23,42,0.12)] ring-1 ring-border">
             {isMobilePreviewLoading ? (
-              <div className="flex h-[620px] items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">
-                Loading PDF preview...
-              </div>
+              <LoadingPreview />
             ) : mobilePreviewUrl ? (
               <div className="space-y-3">
                 <iframe
-                  title="Resume PDF preview"
+                  title={uk ? "Перегляд резюме у форматі PDF" : "Resume PDF preview"}
                   src={mobilePreviewUrl}
                   data-resume-paper
                   className="h-[620px] w-full min-w-0 rounded-xl border-0 bg-white"
@@ -149,12 +155,14 @@ export function ResumeBuilderPreviewPanel({
                     window.open(mobilePreviewUrl, "_blank", "noopener,noreferrer")
                   }
                 >
-                  Open PDF Preview
+                  {uk ? "Відкрити перегляд PDF" : "Open PDF preview"}
                 </Button>
               </div>
             ) : (
               <div className="flex h-[620px] flex-col items-center justify-center gap-3 rounded-xl bg-muted px-4 text-center text-sm text-muted-foreground">
-                <p>{mobilePreviewError ?? "PDF preview is not available."}</p>
+                {mobilePreviewError ? (
+                  <p role="alert">{uk ? "Не вдалося підготувати перегляд PDF. Відкрийте вкладку ще раз." : "Couldn’t prepare the PDF preview. Reopen this tab to try again."}</p>
+                ) : <LoadingPreview />}
               </div>
             )}
           </div>

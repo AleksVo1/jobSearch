@@ -59,7 +59,8 @@ function CardSection({
   children: ReactNode;
 }) {
   return (
-    <Card id={id} className="bg-card [overflow-wrap:anywhere]">
+    <Card id={id} role="region" aria-label={title} tabIndex={-1}
+      className="scroll-mt-16 bg-card wrap-anywhere max-sm:rounded-[18px] max-sm:[--card-spacing:--spacing(3)] sm:scroll-mt-64">
       <CardHeader>
         <div className="flex min-w-0 items-center justify-between gap-3">
           <div className="min-w-0">
@@ -67,10 +68,10 @@ function CardSection({
               <Icon className="size-4 shrink-0 text-primary" />
               <span>{title}</span>
             </CardTitle>
-            <CardDescription>{description}</CardDescription>
+            <CardDescription className="max-sm:mt-1 max-sm:text-xs max-sm:leading-snug">{description}</CardDescription>
           </div>
           {onToggle ? (
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={title} aria-expanded={isOpen} onClick={onToggle}>
+            <Button type="button" variant="ghost" size="icon-sm" className="max-sm:size-11" aria-label={title} aria-expanded={isOpen} onClick={onToggle}>
               {isOpen ? (
                 <ChevronDownIcon className="size-4" />
               ) : (
@@ -105,6 +106,7 @@ export function ResumeBuilderEditorPanel({
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [photoMessage, setPhotoMessage] = React.useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false);
+  const [checksOpen, setChecksOpen] = React.useState(false);
   const [sectionOpen, setSectionOpen] = React.useState({
     personal: true,
     summary: true,
@@ -183,11 +185,16 @@ export function ResumeBuilderEditorPanel({
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-col gap-2.5 wrap-anywhere sm:gap-4">
       {validationMessages.length > 0 ? (
-        <div className="rounded-xl border border-warning-foreground/25 bg-warning px-4 py-3 text-sm text-warning-foreground">
-          <p className="font-medium">Builder checks</p>
-          <ul className="mt-2 list-disc pl-5">
+        <div data-native-i18n className="rounded-xl border border-warning-foreground/25 bg-warning px-3 text-sm text-warning-foreground sm:px-4 sm:py-3">
+          <p className="hidden font-medium sm:block">{label("Builder checks", "Перевірка резюме")}</p>
+          <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-medium sm:hidden"
+            aria-expanded={checksOpen} aria-controls="resume-checks" onClick={() => setChecksOpen(open => !open)}>
+            {label("Items to check", "Що варто перевірити")} ({validationMessages.length})
+            <ChevronDownIcon className={checksOpen ? "size-4 rotate-180" : "size-4"} />
+          </button>
+          <ul id="resume-checks" className={`mt-2 list-disc pl-5 max-sm:pb-3 ${checksOpen ? "" : "max-sm:hidden"}`}>
             {validationMessages.map((message) => (
               <li key={message}>{message}</li>
             ))}
@@ -231,56 +238,65 @@ export function ResumeBuilderEditorPanel({
       <CardSection
         id="resume-section-personal-info"
         title={label("Personal Information", "Особиста інформація")}
-        description={label("Keep contact fields readable. Links appear only in the PDF header.", "Заповніть контактні дані. Посилання відображаються лише у верхній частині PDF.")}
+        description={label("Contact details and the role shown on your resume.", "Контактні дані й бажана роль у вашому резюме.")}
         icon={UserRoundIcon}
         isOpen={sectionOpen.personal}
         onToggle={() =>
           setSectionOpen((current) => ({ ...current, personal: !current.personal }))
         }
       >
-        <div data-native-i18n className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
-          <Input
-            value={resume.personalInfo.firstName}
-            placeholder={label("First name", "Ім’я")}
-            aria-label={label("First name", "Ім’я")}
-            onChange={(event) =>
-              onChange({
-                ...resume,
-                personalInfo: {
-                  ...resume.personalInfo,
-                  firstName: event.target.value,
-                },
-              })
-            }
-          />
-          <Input
-            value={resume.personalInfo.lastName}
-            placeholder={label("Last name", "Прізвище")}
-            aria-label={label("Last name", "Прізвище")}
-            onChange={(event) =>
-              onChange({
-                ...resume,
-                personalInfo: {
-                  ...resume.personalInfo,
-                  lastName: event.target.value,
-                },
-              })
-            }
-          />
-          <Input
-            value={resume.personalInfo.jobTitle}
-            placeholder={label("Job title", "Посада")}
-            aria-label={label("Job title", "Посада")}
-            onChange={(event) =>
-              onChange({
-                ...resume,
-                personalInfo: {
-                  ...resume.personalInfo,
-                  jobTitle: event.target.value,
-                },
-              })
-            }
-          />
+        <div data-native-i18n className="grid min-w-0 grid-cols-1 gap-3 max-sm:grid-cols-2 max-sm:gap-2 max-sm:[&>input]:col-span-2 md:grid-cols-2">
+          <label className="grid min-w-0 gap-1 text-xs font-semibold sm:contents">
+            <span className="sm:hidden">{label("First name", "Ім’я")}</span>
+            <Input className="font-normal max-sm:bg-muted max-sm:px-2"
+              value={resume.personalInfo.firstName}
+              placeholder={label("First name", "Ім’я")}
+              aria-label={label("First name", "Ім’я")}
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  personalInfo: {
+                    ...resume.personalInfo,
+                    firstName: event.target.value,
+                  },
+                })
+              }
+            />
+          </label>
+          <label className="grid min-w-0 gap-1 text-xs font-semibold sm:contents">
+            <span className="sm:hidden">{label("Last name", "Прізвище")}</span>
+            <Input className="font-normal max-sm:bg-muted max-sm:px-2"
+              value={resume.personalInfo.lastName}
+              placeholder={label("Last name", "Прізвище")}
+              aria-label={label("Last name", "Прізвище")}
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  personalInfo: {
+                    ...resume.personalInfo,
+                    lastName: event.target.value,
+                  },
+                })
+              }
+            />
+          </label>
+          <label className="max-sm:col-span-2 grid min-w-0 gap-1 text-xs font-semibold sm:contents">
+            <span className="sm:hidden">{label("Target role", "Бажана посада")}</span>
+            <Input className="font-normal max-sm:bg-muted max-sm:px-2"
+              value={resume.personalInfo.jobTitle}
+              placeholder={label("Job title", "Посада")}
+              aria-label={label("Target role", "Бажана посада")}
+              onChange={(event) =>
+                onChange({
+                  ...resume,
+                  personalInfo: {
+                    ...resume.personalInfo,
+                    jobTitle: event.target.value,
+                  },
+                })
+              }
+            />
+          </label>
           <Input
             value={resume.personalInfo.location}
             placeholder={label("Location", "Місце перебування")}

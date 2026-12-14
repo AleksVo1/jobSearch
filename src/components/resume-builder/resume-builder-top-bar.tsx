@@ -1,108 +1,249 @@
 "use client";
 
-import { ActionMenu } from "@/components/common/action-menu";
 import {
-  CheckCircle2Icon,
-  DownloadIcon,
-  EyeIcon,
-  FileTextIcon,
-  PanelTopCloseIcon,
-  SaveIcon,
-  UploadIcon,
+  CheckCircle2Icon, ChevronDownIcon, CircleAlertIcon, ClockIcon, DownloadIcon,
+  EyeIcon, FileTextIcon, LoaderCircleIcon, MoreHorizontalIcon, PanelTopCloseIcon,
+  SaveIcon, UploadIcon,
 } from "lucide-react";
 
+import { ActionMenu } from "@/components/common/action-menu";
+import { useLanguage } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { useLanguage } from "@/components/providers/language-provider";
+import { NativeSelect } from "@/components/ui/native-select";
+import type { ResumeBuilderDensity, ResumeBuilderTemplateId } from "@/features/resume-builder/types";
+import { cn } from "@/lib/utils";
+import type { SaveState } from "./use-resume-builder-save";
 
-export function ResumeBuilderTopBar({
-  title,
-  templateId,
-  isSaving,
-  isExporting,
-  isChecking,
-  isComparisonSource,
-  isActivatingForComparison,
-  saveLabel,
-  density,
-  onTemplateChange,
-  onDensityChange,
-  onSave,
-  onPreview,
-  onDownload,
-  onRunAtsCheck,
-  onActivateForComparison,
-  activeTab,
-  onTabChange,
-  onImport,
-}: {
-  title: string;
-  templateId: "ats-classic" | "modern-two-column";
+const tabs = ["edit", "preview", "ats", "ai"] as const;
+export type WorkspaceTab = (typeof tabs)[number];
+export type BuilderNotice = "exportError" | "comparisonError" | "compared" | "aiError";
+
+type AppearanceProps = {
+  templateId: ResumeBuilderTemplateId;
+  density: ResumeBuilderDensity;
+  isExporting: boolean;
+  onTemplateChange: (templateId: ResumeBuilderTemplateId) => void;
+  onDensityChange: (density: ResumeBuilderDensity) => void;
+};
+
+function templateHint(uk: boolean) {
+  return uk
+    ? "Для автоматичного читання резюме частіше підходить простий одноколонковий ATS Classic."
+    : "The simple, single-column ATS Classic is often easier for applicant tracking systems to read.";
+}
+
+// First control in the selected panel so Tab naturally leaves the tablist
+// for the active view. Visually this completes the toolbar on small screens.
+export function MobileAppearance({ templateId, density, isExporting, onTemplateChange, onDensityChange }: AppearanceProps) {
+  const uk = useLanguage().language === "uk";
+  const modern = uk ? "Сучасний двоколонковий" : "Modern two-column";
+  const comfortable = uk ? "Звичайна" : "Comfortable";
+  const compact = uk ? "Компактна" : "Compact";
+
+  return (
+    <div data-native-i18n className="mb-2.5 rounded-b-[18px] border border-t-0 bg-card px-3 pb-2 shadow-sm sm:hidden">
+      <details className="group border-t border-border">
+        <summary className="flex min-h-[49px] items-center justify-between gap-2 pt-1 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
+          <span>
+            {uk ? "Шаблон і щільність" : "Template and density"}
+            <small className="mt-0.5 block text-[11px] leading-snug font-normal text-muted-foreground">
+              {templateId === "ats-classic" ? "ATS Classic" : modern} · {density === "compact" ? compact : comfortable}
+            </small>
+          </span>
+          <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="grid gap-2 pt-2 pb-1">
+          <label className="grid gap-1 text-xs font-semibold">
+            {uk ? "Шаблон" : "Template"}
+            <NativeSelect value={templateId} disabled={isExporting} className="bg-muted text-sm font-normal"
+              onChange={e => onTemplateChange(e.target.value === "modern-two-column" ? "modern-two-column" : "ats-classic")}>
+              <option value="ats-classic">ATS Classic</option>
+              <option value="modern-two-column">{modern}</option>
+            </NativeSelect>
+          </label>
+          <label className="grid gap-1 text-xs font-semibold">
+            {uk ? "Щільність" : "Density"}
+            <NativeSelect value={density} disabled={isExporting} className="bg-muted text-sm font-normal"
+              onChange={e => onDensityChange(e.target.value === "compact" ? "compact" : "comfortable")}>
+              <option value="comfortable">{comfortable}</option>
+              <option value="compact">{compact}</option>
+            </NativeSelect>
+          </label>
+          {templateId === "modern-two-column" ? (
+            <p className="text-xs text-muted-foreground">{templateHint(uk)}</p>
+          ) : null}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+type ActionProps = {
   isSaving: boolean;
   isExporting: boolean;
   isChecking: boolean;
   isComparisonSource: boolean;
   isActivatingForComparison: boolean;
-  saveLabel: string;
-  density: "comfortable" | "compact";
-  onTemplateChange: (templateId: "ats-classic" | "modern-two-column") => void;
-  onDensityChange: (density: "comfortable" | "compact") => void;
   onSave: () => void;
   onPreview: () => void;
-  onDownload: () => void;
   onRunAtsCheck: () => void;
   onActivateForComparison: () => void;
-  activeTab: "edit" | "preview" | "ats" | "ai";
-  onTabChange: (tab: "edit" | "preview" | "ats" | "ai") => void;
   onImport: () => void;
+};
+
+export function BuilderActions({
+  isSaving, isExporting, isChecking, isComparisonSource, isActivatingForComparison,
+  onSave, onPreview, onRunAtsCheck, onActivateForComparison, onImport, mobile = false,
+}: ActionProps & { mobile?: boolean }) {
+  const uk = useLanguage().language === "uk";
+  const busy = isSaving || isExporting || isActivatingForComparison;
+  const action = "flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-muted disabled:opacity-60 max-sm:min-h-[46px] max-sm:font-semibold [&_svg]:size-4 [&_svg]:shrink-0 max-sm:[&_svg]:text-primary";
+  return (
+    <div data-native-i18n className="grid min-w-0 gap-1">
+      <button type="button" className={action} disabled={busy} onClick={onSave}>
+        <SaveIcon />{isSaving ? (uk ? "Збереження…" : "Saving…") : (uk ? "Зберегти чернетку" : "Save draft")}
+      </button>
+      {mobile && (
+        <button type="button" className={action} disabled={busy} onClick={onImport}>
+          <UploadIcon />{uk ? "Імпортувати PDF" : "Import PDF"}
+        </button>
+      )}
+      <button type="button" className={action} disabled={isChecking || isExporting} onClick={onRunAtsCheck}>
+        <CheckCircle2Icon />{isChecking ? (uk ? "Перевірка…" : "Checking…") : (uk ? "Перевірити ATS" : "Run ATS check")}
+      </button>
+      <button type="button" className={action} onClick={onPreview}>
+        <EyeIcon />{uk ? "Перегляд PDF" : "PDF preview"}
+      </button>
+      <button type="button" className={action} disabled={busy || isComparisonSource} onClick={onActivateForComparison}>
+        <FileTextIcon />
+        {isComparisonSource ? (uk ? "Використовується для порівняння" : "Used for comparisons")
+          : isActivatingForComparison ? (uk ? "Вибираємо резюме…" : "Selecting resume…")
+          : (uk ? "Використати для порівняння" : "Use for comparisons")}
+      </button>
+    </div>
+  );
+}
+
+export function ResumeBuilderTopBar({
+  title, templateId, density, saveState = "loaded", notice, onTemplateChange, onDensityChange,
+  onDownload, onActions, actionsOpen, activeTab, onTabChange, ...actions
+}: AppearanceProps & ActionProps & {
+  title: string;
+  saveState: SaveState;
+  notice: BuilderNotice | null;
+  onDownload: () => void;
+  onActions: () => void;
+  actionsOpen: boolean;
+  activeTab: WorkspaceTab;
+  onTabChange: (tab: WorkspaceTab) => void;
 }) {
   const { language, t } = useLanguage();
   const uk = language === "uk";
+  const { isExporting, isSaving, isActivatingForComparison, onImport } = actions;
+  const busy = isSaving || isExporting || isActivatingForComparison;
   const optionClass = "h-auto min-h-9 min-w-0 max-w-full whitespace-normal px-2.5 py-1.5 text-center";
-  const displayTitle =
-    title === "Smoke ATS Resume" || title === "New ATS Resume"
-      ? t("Resume Builder")
-      : title;
+  const defaultTitle = title === "Smoke ATS Resume" || title === "New ATS Resume";
+  const draftTitle = uk && title === "My Resume" ? "Моє резюме" : title;
+  const status = {
+    loaded: [FileTextIcon, uk ? "Чернетку завантажено" : "Draft loaded", "bg-muted text-muted-foreground"],
+    saving: [LoaderCircleIcon, uk ? "Збереження…" : "Saving…", "bg-warning text-warning-foreground"],
+    dirty: [ClockIcon, uk ? "Незбережені зміни" : "Unsaved changes", "bg-warning text-warning-foreground"],
+    saved: [CheckCircle2Icon, uk ? "Зміни збережено" : "Changes saved", "bg-success text-success-foreground"],
+    error: [CircleAlertIcon, uk ? "Не вдалося підтвердити збереження" : "Couldn’t confirm the save", "bg-destructive/10 text-foreground"],
+  } as const;
+  const [StatusIcon, statusText, statusTone] = status[saveState];
+  const feedback = {
+    exportError: uk ? "Не вдалося підготувати PDF. Спробуйте завантажити ще раз." : "Couldn’t prepare the PDF. Try downloading it again.",
+    comparisonError: uk ? "Не вдалося підтвердити вибір резюме. Повторіть дію." : "Couldn’t confirm the selection. Try selecting the resume again.",
+    compared: uk ? "Це резюме вибрано для порівняння з вакансіями." : "This resume is selected for job comparisons.",
+    aiError: uk ? "Не вдалося отримати підказки ШІ. Спробуйте ще раз." : "Couldn’t get AI suggestions. Try again.",
+  };
+  const download = isExporting ? (uk ? "Підготовка PDF…" : "Preparing PDF…") : t("Download PDF");
+  const tabLabels = { edit: uk ? "Редактор" : "Edit", preview: uk ? "Перегляд" : "Preview", ats: "ATS", ai: uk ? "ШІ" : "AI" };
 
   return (
-    <Card className="min-w-0 bg-card shadow-sm sm:sticky sm:top-0 sm:z-30">
-      <CardContent className="flex flex-col gap-2 p-2.5 sm:p-3">
-        <div className="flex items-center justify-between gap-2">
+    <Card data-native-i18n className="min-w-0 bg-card max-sm:rounded-t-[18px] max-sm:rounded-b-none max-sm:border-b-0 max-sm:py-0 sm:sticky sm:top-0 sm:z-30 sm:shadow-sm">
+      <CardContent className="flex flex-col gap-2 px-3 pt-3 pb-2 sm:p-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-base font-semibold text-foreground">
-              <FileTextIcon className="size-4 shrink-0 text-primary" />
-              <span className="truncate">{displayTitle}</span>
+            <div className="flex items-start gap-2 sm:items-center">
+              <span className="grid size-[37px] shrink-0 place-items-center rounded-xl bg-accent text-primary sm:size-4 sm:bg-transparent">
+                <FileTextIcon className="size-[19px] sm:size-4" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-[clamp(18px,5.7vw,24px)] leading-tight font-semibold tracking-tight text-foreground sm:truncate sm:text-base sm:tracking-normal">
+                  <span className="sm:hidden">{uk ? "Конструктор резюме" : "Resume builder"}</span>
+                  <span className="hidden sm:inline">{defaultTitle ? t("Resume Builder") : draftTitle}</span>
+                </h1>
+                {!defaultTitle && <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere sm:hidden">{draftTitle}</p>}
+              </div>
             </div>
-            <p className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground sm:block">
-              {t(saveLabel)}
-            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-2 sm:mt-0">
+              <span role="status" aria-live="polite" data-draft-state={saveState}
+                className={cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs leading-snug sm:bg-transparent sm:p-0 sm:text-[10px] sm:font-medium sm:tracking-[0.16em] sm:uppercase", statusTone)}>
+                <StatusIcon className={cn("size-3.5 shrink-0 sm:hidden", saveState === "saving" && "motion-safe:animate-spin")} />
+                {statusText}
+              </span>
+              {saveState === "error" && (
+                <button type="button" className="min-h-11 text-xs font-medium text-primary underline underline-offset-2"
+                  disabled={busy} onClick={actions.onSave}>
+                  {uk ? "Повторити збереження" : "Retry save"}
+                </button>
+              )}
+            </div>
           </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button size="sm" variant="outline" type="button" className="hidden sm:inline-flex" onClick={onImport}>
+          <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:flex">
+            <Button id="resume-import" size="sm" variant="outline" type="button" disabled={busy} className="hidden sm:inline-flex" onClick={onImport}>
               <UploadIcon data-icon="inline-start" />
               {uk ? "Імпортувати PDF" : "Import PDF"}
             </Button>
-            <Button size="sm" type="button" onClick={onDownload} disabled={isExporting} aria-label={isExporting ? t("Preparing PDF...") : t("Download PDF")} className="h-9 px-2.5 sm:px-3">
+            <Button size="sm" type="button" onClick={onDownload} disabled={busy} aria-busy={isExporting} aria-label={download}
+              className="h-auto min-h-11 min-w-0 rounded-xl px-2 py-2 text-[13px] leading-tight font-semibold whitespace-normal sm:h-9 sm:min-h-9 sm:rounded-md sm:px-3 sm:font-medium">
               <DownloadIcon data-icon="inline-start" />
-              <span className="hidden sm:inline">{isExporting ? t("Preparing PDF...") : t("Download PDF")}</span>
+              {download}
             </Button>
-            <ActionMenu popupClassName="bg-popover text-popover-foreground">
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground sm:hidden" onClick={() => { onImport(); }}><UploadIcon className="mr-2 inline size-4" />{uk ? "Імпортувати PDF" : "Import PDF"}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onSave(); }}><SaveIcon className="mr-2 inline size-4" />{isSaving ? t("Saving...") : t("Save Draft")}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onRunAtsCheck(); }}><CheckCircle2Icon className="mr-2 inline size-4" />{isChecking ? t("Checking...") : t("Run ATS Check")}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onActivateForComparison(); }} disabled={isActivatingForComparison || isComparisonSource}>{isComparisonSource ? "Used for comparisons" : "Use for comparisons"}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onPreview(); }}><EyeIcon className="mr-2 inline size-4" />{t("Preview PDF")}</button>
-            </ActionMenu>
+            <div className="hidden sm:block">
+              <ActionMenu popupClassName="bg-popover text-popover-foreground">
+                <BuilderActions {...actions} />
+              </ActionMenu>
+            </div>
+            <Button id="resume-actions" size="sm" type="button" variant="outline" aria-haspopup="dialog"
+              aria-expanded={actionsOpen} className="h-11 rounded-xl px-2.5 text-[13px] font-semibold sm:hidden" onClick={onActions}>
+              <MoreHorizontalIcon />{uk ? "Дії" : "Actions"}
+            </Button>
           </div>
         </div>
+        {notice && (
+          <p role={notice === "compared" ? "status" : "alert"} className="text-sm text-foreground">
+            {feedback[notice]}
+          </p>
+        )}
 
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-0.5" role="tablist" aria-label={uk ? "Режими конструктора резюме" : "Resume builder views"} data-native-i18n>
-          {(["edit", "preview", "ats", "ai"] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={`min-h-9 min-w-0 rounded-md px-1 py-1.5 text-center text-xs font-medium [overflow-wrap:anywhere] transition sm:text-sm ${activeTab === tab ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`} onClick={() => onTabChange(tab)}>{tab === "ats" ? "ATS" : tab === "ai" ? (uk ? "ШІ" : "AI") : tab === "edit" ? (uk ? "Редагувати" : "Edit") : (uk ? "Перегляд" : "Preview")}</button>)}
+        <div className="grid grid-cols-[1.1fr_1.2fr_0.85fr_0.85fr] gap-0.5 rounded-xl bg-muted p-[3px] sm:grid-cols-4 sm:gap-1 sm:rounded-lg sm:p-0.5" role="tablist"
+          aria-label={uk ? "Вкладки конструктора" : "Resume builder tabs"}>
+          {tabs.map((tab, index) => (
+            <button key={tab} id={`resume-tab-${tab}`} type="button" role="tab" aria-selected={activeTab === tab}
+              aria-controls={`resume-panel-${tab}`} tabIndex={activeTab === tab ? 0 : -1}
+              className={cn("min-h-11 min-w-0 rounded-lg px-0.5 py-1.5 text-center text-[clamp(11px,3.3vw,13px)] leading-tight font-medium transition sm:min-h-9 sm:rounded-md sm:px-1 sm:text-sm",
+                activeTab === tab ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground")}
+              onClick={() => onTabChange(tab)}
+              onKeyDown={event => {
+                const next = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                  Home: 0, End: tabs.length - 1 }[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                onTabChange(tabs[next]);
+                document.getElementById(`resume-tab-${tabs[next]}`)?.focus();
+              }}
+            >
+              {tabLabels[tab]}
+            </button>
+          ))}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="hidden min-w-0 flex-wrap items-center justify-between gap-2 sm:flex">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               {t("Template")}
@@ -112,19 +253,21 @@ export function ResumeBuilderTopBar({
               type="button"
               variant={templateId === "ats-classic" ? "default" : "outline"}
               aria-pressed={templateId === "ats-classic"}
+              disabled={isExporting}
               className={templateId === "ats-classic" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onTemplateChange("ats-classic")}
             >
               {t("ATS Classic")}
             </Button>
             <Badge className="hidden max-w-full whitespace-normal bg-success text-success-foreground hover:bg-success sm:inline-flex">
-              Рекомендовано для ATS · простий макет
+              {uk ? "Рекомендовано для ATS · простий макет" : "Recommended for ATS · simple layout"}
             </Badge>
             <Button
               size="sm"
               type="button"
               variant={templateId === "modern-two-column" ? "default" : "outline"}
               aria-pressed={templateId === "modern-two-column"}
+              disabled={isExporting}
               className={templateId === "modern-two-column" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onTemplateChange("modern-two-column")}
             >
@@ -141,6 +284,7 @@ export function ResumeBuilderTopBar({
               type="button"
               variant={density === "comfortable" ? "default" : "outline"}
               aria-pressed={density === "comfortable"}
+              disabled={isExporting}
               className={density === "comfortable" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onDensityChange("comfortable")}
             >
@@ -151,6 +295,7 @@ export function ResumeBuilderTopBar({
               size="sm"
               variant={density === "compact" ? "default" : "outline"}
               aria-pressed={density === "compact"}
+              disabled={isExporting}
               className={density === "compact" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onDensityChange("compact")}
             >
@@ -160,8 +305,8 @@ export function ResumeBuilderTopBar({
           </div>
         </div>
         {templateId === "modern-two-column" ? (
-          <p className="rounded-lg border border-warning-foreground/25 bg-warning px-3 py-2 text-sm text-warning-foreground">
-            Двоколонковий шаблон краще надсилати рекрутеру напряму в Email або Telegram. Для Djinni, DOU, Workday і Greenhouse надійніший одноколонковий ATS Classic.
+          <p className="hidden sm:block rounded-lg border border-warning-foreground/25 bg-warning px-3 py-2 text-sm text-warning-foreground">
+            {templateHint(uk)}
           </p>
         ) : null}
       </CardContent>
