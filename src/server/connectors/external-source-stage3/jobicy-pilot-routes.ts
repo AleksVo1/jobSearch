@@ -1,5 +1,5 @@
 import { createSourcePilotDetailHandler } from "../external-source-pilot/detail-handler";
-import { createPrivateSourcePilotHandler, createSourcePilotHandler, pilotJson, type PilotAccessDependencies } from "../external-source-pilot/handler";
+import { createPrivateSourcePilotHandler, createSourcePilotHandler, pilotJson, type JobicyHostGate, type PilotAccessDependencies } from "../external-source-pilot/handler";
 import { externalId } from "../external-source-stage2/shape";
 import type { JobicyCacheDetail, JobicyCacheFeed } from "./jobicy-cache-read";
 import type { createJobicyFixtureRefresh } from "./jobicy-refresh";
@@ -107,7 +107,7 @@ function refreshResponse(result: RefreshOutcome, now: number) {
 
 /** Only approved server ports may be injected. There is no default database, transport or refresh implementation. */
 export function createJobicyPilotRoutes(
-  access: PilotAccessDependencies, bindings?: JobicyPilotBindings,
+  access: PilotAccessDependencies, bindings?: JobicyPilotBindings, jobicyHost?: JobicyHostGate,
 ): JobicyPilotHandlers {
   const legacyList = createSourcePilotHandler(access);
   const legacyDetails = createSourcePilotDetailHandler(access);
@@ -128,14 +128,14 @@ export function createJobicyPilotRoutes(
     if (signal.aborted) return aborted();
     const value = await bound.list(signal);
     return signal.aborted ? aborted() : feed(value, now());
-  });
+  }, { method: "GET" }, jobicyHost);
   const readDetails = createPrivateSourcePilotHandler(access, async ({ url, signal }) => {
     const key = selection(url);
     if (!key) return pilotJson({ code: "invalid_detail_selection" }, 400);
     if (signal.aborted) return aborted();
     const value = await bound.detail(key, signal);
     return signal.aborted ? aborted() : details(value);
-  });
+  }, { method: "GET" }, jobicyHost);
   const refresh = createPrivateSourcePilotHandler(access, async ({ request, url, signal, now, onFailure }) => {
     if (!sameOriginPost(request, url)) return pilotJson({ code: "same_origin_required" }, 403);
     const empty = await explicitEmptyPost(request, url, signal);
@@ -144,7 +144,7 @@ export function createJobicyPilotRoutes(
     onFailure(() => pilotJson({ scope: FIXED, attempt: "unconfirmed" }, 503));
     const value = await bound.refresh(signal);
     return signal.aborted ? aborted() : refreshResponse(value, now());
-  }, { method: "POST", enabled: env => env.JOB_SEARCH_LOCAL_JOBICY_REFRESH === "true" });
+  }, { method: "POST", enabled: env => env.JOB_SEARCH_LOCAL_JOBICY_REFRESH === "true" }, jobicyHost);
 
   return Object.freeze({
     list: (request: Request) => new URL(request.url).searchParams.get("source") === "jobicy"

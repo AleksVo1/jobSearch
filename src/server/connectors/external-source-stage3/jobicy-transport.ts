@@ -7,6 +7,9 @@ const FILTERS = Object.freeze({
   tag: "qa,qc,aqa,sdet,testing,tester,test cases,test automation,quality assurance,selenium,appium,postman,тестувальник,тестувальниця,тестування",
 } as const);
 
+// Hosted discovery is bounded. Avoid filling it with non-QA roles mentioning common tools or "testing".
+const ROLE_TAG = 'qa,qc,aqa,sdet,tester,"engineer in test","test engineer","test automation","quality assurance",тестувальник,тестувальниця,тестування';
+
 export const JOBICY_PAGE_BYTES = 2 * 1024 * 1024;
 export const JOBICY_PAGE_TIMEOUT_MS = 8_000;
 const CURSOR_LIMIT = 2048;
@@ -153,9 +156,10 @@ async function readBytes(response: Response, signal: AbortSignal) {
 }
 
 /** One anonymous page per invocation. No default fetch, application entry point, or retry. */
-export function createJobicyTransport(fetchPage: FetchPage) {
+export function createJobicyTransport(fetchPage: FetchPage, target: "local" | "owned-jobicy" = "local") {
   return async (input: JobicyPageInput): Promise<JobicyPageResponse> => {
     const { url, cursor } = fixedRequestUrl(input);
+    if (target === "owned-jobicy") url.searchParams.set("tag", ROLE_TAG);
     const controller = new AbortController();
     const abort = () => controller.abort(new JobicyTransportError("aborted"));
     if (input.signal.aborted) throw new JobicyTransportError("aborted");

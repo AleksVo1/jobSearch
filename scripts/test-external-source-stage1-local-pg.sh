@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+case "${1-}" in
+  '') suite=tests/external-source-stage1.test.mjs ;;
+  jobicy-hosted) suite=tests/jobicy-hosted.test.mjs ;;
+  *) printf 'Expected no argument or jobicy-hosted\n' >&2; exit 2 ;;
+esac
 
 # Caller supplies existing binaries and an explicitly writable directory.
 # Never use a configured application DB/credential. This script only creates a fresh cluster.
@@ -60,4 +65,4 @@ cd "$repo"
 env -i PATH="$PATH" HOME="$work" TMPDIR="$work" \
   JOB_SEARCH_STAGE1_PG_DSN="postgresql://$admin:$password@127.0.0.1:$port/$database" \
   JOB_SEARCH_STAGE1_CLUSTER="$database" \
-  node --unhandled-rejections=strict --test --test-reporter=spec tests/external-source-stage1.test.mjs
+  node --unhandled-rejections=strict --test --test-reporter=spec "$suite"
