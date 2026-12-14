@@ -1,4 +1,9 @@
 import { VacancyFeedEmpty } from "@/components/vacancies/vacancy-feed-empty";
+import { ExternalPilotFeedNotice } from "@/components/vacancies/external-pilot-feed-notice";
+import { ExternalPilotFixtureCard, JobicySnapshotCard } from "@/components/vacancies/external-pilot-vacancy-card";
+import { externalFilterSource, externalIdentity, isExternalFixtureEnabled, mixVisibleVacancies, visiblePilotRows } from "@/features/vacancies/external-pilot-feed";
+import { JobicySnapshotNotice } from "@/components/vacancies/jobicy-snapshot-notice";
+import { hasJobicySnapshotSlot, jobicyFilterSource, projectJobicyFirstSlice, type JobicySnapshotView } from "@/features/vacancies/jobicy-snapshot-view";
 import { VacancyFeedPagination } from "@/components/vacancies/vacancy-feed-pagination";
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import { vacancyFeedEmptyMode } from "@/features/vacancies/feed-empty";
@@ -18,6 +23,7 @@ import {
   listApplicationsByVacancyIds,
 } from "@/server/services/application-service";
 import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service";
+import { getJobicyPilotVacancies } from "@/server/connectors/external-source-stage3/jobicy-pilot-runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +31,34 @@ function FacetLabel({ value }: { value: string }) {
   return <JobText en={formatVacancyFacetLabel(value, false)} uk={formatVacancyFacetLabel(value, true)} />;
 }
 
-export default async function VacanciesPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>>; }) {
+type VacanciesPageProps = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function VacanciesPage(props: VacanciesPageProps) {
+  const pilot = await getJobicyPilotVacancies();
+  return renderVacanciesPage(props, pilot.snapshot, pilot.allowRefresh, pilot.allowDetails);
+}
+
+async function renderVacanciesPage(
+  { searchParams }: VacanciesPageProps,
+  jobicySnapshot: JobicySnapshotView | null,
+  // Independent server capability: verified owner + mounted explicit write pilot.
+  jobicyRefreshAllowed = false,
+  // An authorized, mounted cache-only GET capability; independent of writes.
+  jobicyDetailsAllowed = false,
+) {
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const search = typeof params.search === "string" ? params.search : undefined;
   const qaType = typeof params.qaType === "string" ? params.qaType : undefined;
   const experienceLevel = typeof params.experienceLevel === "string" ? params.experienceLevel : undefined;
   const workFormat = typeof params.workFormat === "string" ? params.workFormat : undefined;
-  const source = typeof params.source === "string" ? params.source : undefined;
+  const incomingSource = typeof params.source === "string" ? params.source : undefined;
+  const jobicyEnabled = hasJobicySnapshotSlot(jobicySnapshot);
+  const requestedSource = jobicyEnabled ? jobicyFilterSource(incomingSource) : incomingSource;
+  const externalFixtureEnabled = !jobicyEnabled && isExternalFixtureEnabled(process.env);
+  const externalEnabled = jobicyEnabled || externalFixtureEnabled;
+  const requestedExternal = externalFilterSource(requestedSource);
+  const externalSource = externalEnabled ? requestedExternal : null;
+  const source = requestedExternal && !externalEnabled ? undefined : requestedSource;
   const onlyRelevant = params.onlyRelevant === "true";
   const sort = typeof params.sort === "string" && params.sort === "oldest" ? "oldest" : "newest";
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
@@ -40,9 +67,24 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   const pageParam = typeof params.page === "string" ? Number(params.page) : 1;
   const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
+  const canShowExternal = externalEnabled && (!source || source === "all" || externalSource !== null);
+  // The legacy synthetic opt-in is unchanged. Both view-only slices leave the
+  // native page window, counts, saved/application lookups and statuses alone.
+  const fixture = externalFixtureEnabled && canShowExternal && page === 1 ? await import("@/features/vacancies/external-pilot-fixtures") : null;
+  const previews = fixture ? fixture.makePilotFixturePreviews(qaType)
+    .filter((preview) => !externalSource || preview.scope.source === externalSource) : [];
+  const externalFilters = { source, search, qaType, experienceLevel, workFormat, onlyRelevant };
+  const jobicySlice = jobicyEnabled && canShowExternal && page === 1
+    ? projectJobicyFirstSlice(jobicySnapshot, externalFilters, Date.now()) : null;
+  const jobicyDetailFence = jobicyDetailsAllowed === true && jobicySnapshot?.kind === "ready" && jobicySlice?.state === "ready"
+    ? jobicySnapshot.fence : null;
+  const externalRows = jobicySlice?.rows ?? (fixture
+    ? visiblePilotRows(previews, externalFilters, fixture.pilotFixtureAsOf)
+    : []);
+
   const hiddenIdsPromise = listHiddenVacancyIds();
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
+    externalSource ? Promise.resolve([]) : hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
@@ -50,7 +92,10 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   ]);
   const hasMore = vacancyItems.length > visibleLimit;
   const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
-  const [cachedResumeMatches, applicationsMap, relatedStatuses] = await Promise.all([
+  const displayRows = mixVisibleVacancies(visibleVacancies, externalRows, sort);
+  const incompleteExternal = previews.some((preview) => ["partial", "stale", "outage", "backoff"].includes(preview.state));
+  const [cachedResumeMatches, applicationsMap, relatedStatuses] = externalSource
+    ? [new Map(), new Map(), new Map()] as const : await Promise.all([
     listCachedResumeMatchesForVacancies(visibleVacancies),
     listApplicationsByVacancyIds(visibleVacancies.map((item) => item.id)),
     findRelatedVacancyStatuses(visibleVacancies, appliedIds, hiddenIds),
@@ -73,15 +118,17 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
-        title={<JobText en="Relevant Vacancies" uk="Релевантні вакансії" />}
-        description={<JobText en="Browse new vacancies, compare them with your resume, and save interesting opportunities." uk="Переглядайте нові вакансії, порівнюйте їх із резюме та зберігайте цікаві можливості." />}
-        meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span></>}
+        title={canShowExternal ? <JobText en="Vacancies" uk="Вакансії" /> : <JobText en="Relevant Vacancies" uk="Релевантні вакансії" />}
+        description={canShowExternal
+          ? <JobText en="Browse and filter vacancies. Resume matching and application tracking are available only for listings in the database." uk="Переглядайте й фільтруйте вакансії. Порівняння з резюме та облік відгуків доступні лише для вакансій у базі." />
+          : <JobText en="Browse new vacancies, compare them with your resume, and save interesting opportunities." uk="Переглядайте нові вакансії, порівнюйте їх із резюме та зберігайте цікаві можливості." />}
+        meta={<>{canShowExternal ? <span className="text-sm font-medium text-muted-foreground"><JobText en="Vacancies in the database:" uk="Вакансії в базі:" /></span> : null}<span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span></>}
       />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="contents xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1 xl:grid xl:content-start xl:gap-4 xl:self-start">
           <div className="order-1 xl:order-none">
-            <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} />
+            <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
           </div>
           <aside className="order-3 grid content-start gap-4 xl:order-none">
             <Card size="sm">
@@ -101,7 +148,17 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           </aside>
         </div>
         <div id="vacancy-list" className="order-2 grid min-w-0 content-start scroll-mt-24 gap-3 xl:order-none xl:col-start-1 xl:row-start-1">
-          {visibleVacancies.length > 0 ? visibleVacancies.map((vacancyRow) => {
+          {jobicySlice ? <JobicySnapshotNotice state={jobicySlice.state} showRefresh={jobicyRefreshAllowed === true} />
+            : canShowExternal && !jobicyEnabled ? <ExternalPilotFeedNotice previews={previews} firstPage={page === 1} externalOnly={externalSource !== null} /> : null}
+          {displayRows.length > 0 ? displayRows.map((row) => {
+            if (row.kind === "external") {
+              const key = externalIdentity(row.value.job);
+              if (!jobicySlice) return <ExternalPilotFixtureCard key={key} row={row.value} />;
+              const description = jobicySlice.fullDetails.get(row.value.job.externalId) ?? null;
+              return <JobicySnapshotCard key={key} row={row.value} description={description}
+                detailFence={description ? null : jobicyDetailFence} />;
+            }
+            const vacancyRow = row.value;
             const vacancy = { ...vacancyRow };
             delete vacancy.matchDescription;
             const application = applicationsMap.get(vacancy.id);
@@ -136,14 +193,23 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
                 isHidden={hiddenIds.includes(vacancy.id)}
               />
             );
-          }) : (
+          }) : jobicySlice && externalSource ? null : externalSource && page === 1 ? (
+            <Card size="sm">
+              <CardHeader>
+                <CardTitle>{incompleteExternal ? <JobText uk="Немає результатів для показу" en="No results available to show" />
+                  : <JobText uk="Немає зовнішніх вакансій для цих фільтрів" en="No external vacancies for these filters" />}</CardTitle>
+                <CardDescription>{incompleteExternal ? <JobText uk="Перегляд може бути неповним. Виберіть інше джерело або поверніться пізніше." en="This preview may be incomplete. Choose another source or return later." />
+                  : <JobText uk="Змініть фільтри або виберіть інше джерело." en="Change the filters or choose another source." />}</CardDescription>
+              </CardHeader>
+            </Card>
+          ) : (
             <VacancyFeedEmpty
               mode={vacancyFeedEmptyMode(page, { search, qaType, experienceLevel, workFormat, source, onlyRelevant })}
               firstPageHref={buildVacanciesUrl(1)}
             />
           )}
 
-          {hasMore || page > 1 ? (
+          {!externalSource && (hasMore || page > 1) ? (
             <div className="flex flex-col items-center gap-3 pt-3">
               <p className="text-sm text-muted-foreground">{visibleVacancies.length > 0 ? `${(page - 1) * visibleLimit + 1}–${(page - 1) * visibleLimit + visibleVacancies.length}` : "0"}</p>
               <VacancyFeedPagination
