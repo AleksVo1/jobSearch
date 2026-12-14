@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRightIcon, ArrowUpRightIcon, BookOpenIcon, BriefcaseBusinessIcon, FileCheck2Icon, FileTextIcon, RefreshCwIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon, ArrowUpRightIcon, BookOpenIcon, FileCheck2Icon, SparklesIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,41 +8,31 @@ import { getVacancyStats, listVacancySummaries } from "@/server/services/vacancy
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { getActiveResumeBuilderSummary } from "@/server/services/resume-builder-service";
-import { hasActiveResume } from "@/server/services/resume-service";
 import { LearningProgress } from "@/components/dashboard/learning-progress";
 import { JobDate, JobText } from "@/components/common/job-text";
+import { countActiveStages, loadWorkspaceData, workspaceValue } from "@/features/dashboard/workspace-metrics";
 import { safeExternalHref } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 const DASHBOARD_DATA_TIMEOUT_MS = 4_000;
 
-async function dashboardData<T>(name: string, load: () => Promise<T>, fallback: T): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      Promise.resolve().then(load),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => reject(new Error(`Timed out after ${DASHBOARD_DATA_TIMEOUT_MS}ms`)), DASHBOARD_DATA_TIMEOUT_MS);
-      }),
-    ]);
-  } catch (error) {
-    console.error(`Dashboard data unavailable: ${name}`, error);
-    return fallback;
-  } finally {
-    if (timeout) clearTimeout(timeout);
-  }
-}
-
 export default async function DashboardPage() {
-  const [stats, applications, parser, activeResume, builder, vacancies] = await Promise.all([
-    dashboardData("vacancy stats", () => getVacancyStats(), { total: 0, relevant: 0, remote: 0, fresh24h: 0 }),
-    dashboardData("applications", () => listApplications(), []),
-    dashboardData("source status", () => getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
-    dashboardData("active resume status", () => hasActiveResume(), false),
-    dashboardData("resume builder", () => getActiveResumeBuilderSummary(), null),
-    dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, limit: 12 }), []),
+  const [statsResult, applicationsResult, parserResult, builderResult, vacanciesResult] = await Promise.all([
+    loadWorkspaceData(getVacancyStats, DASHBOARD_DATA_TIMEOUT_MS),
+    loadWorkspaceData(listApplications, DASHBOARD_DATA_TIMEOUT_MS),
+    loadWorkspaceData(getParserOverview, DASHBOARD_DATA_TIMEOUT_MS),
+    loadWorkspaceData(getActiveResumeBuilderSummary, DASHBOARD_DATA_TIMEOUT_MS),
+    loadWorkspaceData(() => listVacancySummaries({ onlyRelevant: true, limit: 12 }), DASHBOARD_DATA_TIMEOUT_MS),
   ]);
-  const matches = await dashboardData("resume matches", () => listCachedResumeMatchesForVacancies(vacancies), new Map());
+  const stats = statsResult.kind === "ready" ? statsResult.data : null;
+  const applications = applicationsResult.kind === "ready" ? applicationsResult.data : [];
+  const parser = parserResult.kind === "ready" ? parserResult.data : null;
+  const builder = builderResult.kind === "ready" ? builderResult.data : null;
+  const vacancies = vacanciesResult.kind === "ready" ? vacanciesResult.data : [];
+  const matchesResult = vacancies.length
+    ? await loadWorkspaceData(() => listCachedResumeMatchesForVacancies(vacancies), DASHBOARD_DATA_TIMEOUT_MS)
+    : null;
+  const matches = matchesResult?.kind === "ready" ? matchesResult.data : new Map();
   const topJobs = vacancies.map((vacancy) => {
     const cardVacancy = { ...vacancy };
     delete cardVacancy.matchDescription;
@@ -50,119 +40,61 @@ export default async function DashboardPage() {
   })
     .sort((a, b) => b.score - a.score).slice(0, 3);
   const active = applications.filter((item) => ["no_response", "screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).slice(0, 4);
-  const activeCount = applications.filter((item) => ["screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).length;
-  const atsScore = builder?.atsScore ?? null;
-  const lastSync = parser.runs[0]?.startedAt;
-  const now = new Date();
-  const ago = lastSync ? Math.max(1, Math.round((now.getTime() - lastSync.getTime()) / 60000)) : null;
-  const configuredSources = parser.statuses.filter((s) => s.configured).map((s) => s.name).join(" · ");
+  const lastSync = parser?.runs[0]?.startedAt;
+  const syncDate = lastSync?.toISOString();
+  const unavailable = <JobText uk="Дані недоступні" en="Data unavailable" />;
+  const cards = [
+    { title: ["Нові вакансії за 24 години", "New vacancies in the past 24 hours"], metric: workspaceValue(stats?.fresh24h, statsResult.kind === "unavailable"), detail: ["Усі нові записи у стрічці", "All new entries in the feed"], empty: ["За 24 години нових вакансій немає", "No new vacancies in the past 24 hours"], action: ["Переглянути вакансії", "Browse vacancies"], href: "/vacancies" },
+    { title: ["Записи про відгуки", "Recorded applications"], metric: workspaceValue(applications.length, applicationsResult.kind === "unavailable"), detail: ["Записи, які ви внесли в трекер", "Entries you added to the tracker"], empty: ["Ви ще не додали відгуків", "No applications recorded yet"], action: ["Відкрити трекер", "Open tracker"], href: "/applications" },
+    { title: ["Активні етапи відбору", "Active hiring stages"], metric: workspaceValue(countActiveStages(applications), applicationsResult.kind === "unavailable"), detail: ["Скринінги, співбесіди й тестові завдання", "Screenings, interviews and test tasks"], empty: ["Активних етапів немає", "No active stages"], action: ["Відкрити трекер", "Open tracker"], href: "/applications" },
+    { title: ["ATS-оцінка в конструкторі", "Resume builder ATS score"], metric: workspaceValue(builder?.atsScore, builderResult.kind === "unavailable"), detail: ["Результат перевірки в конструкторі", "Result from a resume builder check"], empty: ["Оцінки ще немає", "No score yet"], action: ["Відкрити конструктор", "Open resume builder"], href: "/resume-builder", score: true },
+  ];
 
   return (
     <div className="w-full min-w-0 space-y-5 pb-8">
-      <header className="flex min-w-0 flex-col justify-between gap-4 border-b border-border/70 pb-5 xl:flex-row xl:items-center">
+      <header className="flex min-w-0 flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-center">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-            <JobText uk="Ваш пошук роботи" en="Your job search" />
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-            <JobText uk="Робочий простір" en="Workspace" />
-          </h1>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span className={parser.healthySources ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-amber-500"} />
-            {ago ? (
-              <JobText uk={`Синхронізовано ${ago} хв тому`} en={`Synced ${ago}m ago`} />
-            ) : (
-              <JobText uk="Синхронізацію ще не запускали" en="No sync runs yet" />
-            )}
-            <span className="text-border">·</span>
-            {configuredSources || <JobText uk="Немає активних джерел" en="No active sources" />}
-          </p>
+          <h1 className="wrap-anywhere text-2xl font-semibold tracking-tight sm:text-3xl"><JobText uk="Робочий простір" en="Workspace" /></h1>
+          <p className="mt-2 text-sm text-muted-foreground"><JobText uk="Знаходьте вакансії та переглядайте прогрес відгуків." en="Find vacancies and review your applications." /></p>
         </div>
-        <div className="grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:flex sm:flex-wrap">
-          <Link
-            href="/sources"
-            className={buttonVariants({ variant: "outline", className: "w-full min-w-0 justify-center sm:w-auto" })}
-          >
-            <RefreshCwIcon />
-            <span className="truncate"><JobText uk="Оновити джерела" en="Sync sources" /></span>
-          </Link>
-          <Link
-            href="/resume-builder"
-            className={buttonVariants({ variant: "outline", className: "w-full min-w-0 justify-center sm:w-auto" })}
-          >
-            <FileTextIcon />
-            <span className="truncate"><JobText uk="Конструктор резюме" en="Resume Builder" /></span>
-          </Link>
-          <Link
-            href="/vacancies"
-            className={buttonVariants({ className: "w-full min-w-0 justify-center min-[440px]:col-span-2 sm:col-span-1 sm:w-auto" })}
-          >
-            <span className="truncate"><JobText uk="Переглянути вакансії" en="Browse vacancies" /></span>
-            <ArrowRightIcon />
-          </Link>
-        </div>
+        <Link href="/vacancies" className={buttonVariants({ className: "h-auto min-h-11 w-fit max-w-full whitespace-normal py-2" })}>
+          <JobText uk="Переглянути вакансії" en="Browse vacancies" /><ArrowRightIcon aria-hidden="true" />
+        </Link>
       </header>
 
-      <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            key: "new-vacancies",
-            ukLabel: "Нові вакансії",
-            enLabel: "New vacancies",
-            value: stats.fresh24h,
-            ukDetail: `разом ${stats.relevant} релевантних`,
-            enDetail: `${stats.relevant} relevant total`,
-            icon: BriefcaseBusinessIcon,
-            href: "/vacancies",
-          },
-          {
-            key: "applications",
-            ukLabel: "Відгуки",
-            enLabel: "Applications",
-            value: applications.length,
-            ukDetail: `${applications.filter((x) => x.responseStatus !== "no_response").length} відповідей`,
-            enDetail: `${applications.filter((x) => x.responseStatus !== "no_response").length} replies`,
-            icon: ArrowUpRightIcon,
-            href: "/applications",
-          },
-          {
-            key: "active-stages",
-            ukLabel: "Активні етапи",
-            enLabel: "Active stages",
-            value: activeCount,
-            ukDetail: "скринінги, співбесіди й тестові",
-            enDetail: "screenings, interviews, and tasks",
-            icon: SparklesIcon,
-            href: "/applications",
-          },
-          {
-            key: "ats-score",
-            ukLabel: "ATS-оцінка резюме",
-            enLabel: "Resume ATS score",
-            value: atsScore == null ? "—" : `${atsScore}/100`,
-            ukDetail: activeResume ? "Активне резюме" : builder ? "Чернетка конструктора" : "Додайте резюме для оцінки",
-            enDetail: activeResume ? "Active resume" : builder ? "Builder draft" : "Add a resume to score",
-            icon: FileCheck2Icon,
-            href: "/resume",
-          },
-        ].map((kpi) => (
-          <Link href={kpi.href} key={kpi.key} className="block min-w-0">
-            <Card className="h-full rounded-xl shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-                  <span className="min-w-0 truncate"><JobText uk={kpi.ukLabel} en={kpi.enLabel} /></span>
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/8 text-primary">
-                    <kpi.icon className="size-4" />
-                  </span>
-                </div>
-                <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{kpi.value}</p>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  <JobText uk={kpi.ukDetail} en={kpi.enDetail} />
-                </p>
-              </CardContent>
-            </Card>
-          </Link>
-        ))}
+      <section aria-labelledby="workspace-overview" className="grid min-w-0 gap-3">
+        <h2 id="workspace-overview" className="font-semibold"><JobText uk="Ваш огляд" en="Your overview" /></h2>
+        <div className="grid min-w-0 gap-3 min-[540px]:grid-cols-2 xl:grid-cols-4">
+          {cards.map(({ title: [uk, en], metric, detail, empty, href, action, score }) => (
+            <article key={en} className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 text-card-foreground wrap-anywhere">
+              <h3 className="font-semibold"><JobText uk={uk} en={en} /></h3>
+              <p className="text-2xl font-semibold tabular-nums" aria-hidden={metric.kind !== "ready" ? true : undefined}>
+                {metric.kind === "ready" ? `${metric.value}${score ? "/100" : ""}` : "—"}
+              </p>
+              <p className="mb-1 text-sm text-muted-foreground">
+                {metric.kind === "unavailable" ? unavailable : metric.kind === "missing" || (!score && metric.value === 0)
+                  ? <JobText uk={empty[0]} en={empty[1]} /> : <JobText uk={detail[0]} en={detail[1]} />}
+              </p>
+              <Link href={href} className={buttonVariants({ variant: "outline", className: "mt-auto h-auto min-h-11 w-fit max-w-full whitespace-normal py-2" })}>
+                <JobText uk={action[0]} en={action[1]} />
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="workspace-sources" className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
+        <div>
+          <h2 id="workspace-sources" className="font-semibold"><JobText uk="Стан джерел" en="Source status" /></h2>
+          <p className="text-sm text-muted-foreground">
+            {parserResult.kind === "unavailable" ? unavailable : syncDate
+              ? <><JobText uk="Остання спроба синхронізації:" en="Latest sync attempt:" /> <time dateTime={syncDate}>{syncDate.slice(0, 16).replace("T", " ")} UTC</time></>
+              : <JobText uk="В історії немає спроб синхронізації" en="No sync attempts in history" />}
+          </p>
+        </div>
+        <Link href="/sources" className={buttonVariants({ variant: "outline", className: "h-auto min-h-11 max-w-full whitespace-normal py-2" })}>
+          <JobText uk="Переглянути джерела" en="View sources" />
+        </Link>
       </section>
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -173,7 +105,7 @@ export default async function DashboardPage() {
                 <JobText uk="Топ релевантних вакансій" en="Top relevant vacancies" />
               </CardTitle>
               <Link href="/vacancies" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary">
-                <JobText uk={`Усі ${stats.relevant}`} en={`All ${stats.relevant}`} /> <ArrowRightIcon className="inline size-4" />
+                <JobText uk={stats ? `Усі ${stats.relevant}` : "Усі вакансії"} en={stats ? `All ${stats.relevant}` : "All vacancies"} /> <ArrowRightIcon className="inline size-4" />
               </Link>
             </CardHeader>
             <CardContent className="divide-y px-4 sm:px-5">
@@ -198,7 +130,7 @@ export default async function DashboardPage() {
                           </Badge>
                         ) : (
                           <Badge variant="outline">
-                            <JobText uk="Щойно додано" en="Just added" />
+                            <JobText uk="Збіг не показано" en="Match not shown" />
                           </Badge>
                         )}
                         {vacancy.salaryMin || vacancy.salaryMax ? (
@@ -234,7 +166,7 @@ export default async function DashboardPage() {
                 );
               }) : (
                 <p className="py-7 text-sm text-muted-foreground">
-                  <JobText uk="Релевантних вакансій поки немає. Оновіть джерела." en="No relevant vacancies yet. Sync your sources." />
+                  {vacanciesResult.kind === "unavailable" ? unavailable : <JobText uk="Релевантних вакансій поки немає." en="No relevant vacancies yet." />}
                 </p>
               )}
             </CardContent>
@@ -273,7 +205,7 @@ export default async function DashboardPage() {
                 </div>
               )) : (
                 <p className="py-4 text-sm text-muted-foreground">
-                  <JobText uk="Активних відгуків поки немає." en="No active applications yet." />
+                  {applicationsResult.kind === "unavailable" ? unavailable : <JobText uk="Активних відгуків поки немає." en="No active applications yet." />}
                 </p>
               )}
             </CardContent>

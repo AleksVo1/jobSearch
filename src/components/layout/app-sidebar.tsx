@@ -20,6 +20,7 @@ import {
   Settings2Icon,
 } from "lucide-react";
 
+import { WorkspacePreferencesFields } from "@/components/layout/workspace-preferences";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { useLanguage } from "@/components/providers/language-provider";
 import {
@@ -126,7 +127,7 @@ export function AppSidebar() {
             <p className="truncate text-sm font-medium tracking-[-0.015em] text-sidebar-foreground">{t("header.title")}</p>
             <p className="truncate text-xs text-muted-foreground">{language === "uk" ? "Пошук роботи для QA" : "Job search for QA"}</p>
           </div>
-          <SidebarTrigger className="shrink-0 group-data-[collapsible=icon]:hidden" />
+          <SidebarTrigger aria-label={language === "uk" ? "Закрити меню" : "Close navigation"} className="size-11 shrink-0 group-data-[collapsible=icon]:hidden md:size-9" />
         </div>
       </SidebarHeader>
 
@@ -137,7 +138,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:px-1">
-        <ThemeSwitcher />
+        {isMobile ? <details className="p-2"><summary className="flex min-h-11 cursor-pointer items-center">{language === "uk" ? "Вигляд інтерфейсу" : "Display preferences"}</summary><WorkspacePreferencesFields /></details> : <ThemeSwitcher />}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
