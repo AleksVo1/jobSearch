@@ -4,6 +4,25 @@ import { createServer } from "node:http";
 import { build } from "esbuild";
 import puppeteer from "puppeteer-core";
 
+const documentId = "11111111-1111-4111-8111-111111111111";
+const versionId = "22222222-2222-4222-8222-222222222222";
+const timestamp = "2026-01-01T00:00:00.000Z";
+function saveReceipt(write) {
+  const { title, templateId, data } = write.data;
+  const audit = { ownerKey: "fixture", createdAt: timestamp, updatedAt: timestamp };
+  return JSON.stringify({ document: {
+    document: { ...audit, id: documentId, title, templateId, status: "draft", targetRole: null,
+      atsScore: null, activeVersionId: versionId, lastAtsCheckId: null },
+    activeVersion: { ...audit, id: versionId, documentId, versionName: "Draft save", source: "manual",
+      vacancyId: null, data },
+  } });
+}
+const categories = ["parseability", "contact", "structure", "content", "impact", "optimization"]
+  .map(id => ({ id, label: id, score: 90, weight: 10, passedChecks: 4, totalChecks: 4 }));
+const checks = categories.flatMap(({ id }) => Array.from({ length: 4 }, (_, i) => ({
+  id: id + i, category: id, label: id + i, status: "pass", message: "Fixture", recommendation: null,
+})));
+
 // Isolated editor: no database writes, real personal data or paid AI calls.
 const bundle = await build({
   stdin: { resolveDir: process.cwd(), loader: "tsx", contents: `
@@ -49,7 +68,7 @@ try {
     if (new URL(request.url()).origin !== "http://127.0.0.1:"+server.address().port) return void request.abort();
     if (workspace && request.method() === "PUT") { writes.push({ request, data: JSON.parse(request.postData()) }); return; }
     if (workspace && request.url().endsWith("/layout-analysis")) return void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ analysis: { pageCount: 1 } }) });
-    if (workspace && request.url().endsWith("/ats-check")) return void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ atsCheck: { score: 90, status: "excellent", summary: "Test ATS snapshot", goodPoints: [], issues: [], improvements: [], detectedSkills: [], id: null, resumeId: "11111111-1111-4111-8111-111111111111", extractedTextPreview: null, missingRecommendedSkills: [], parsedDataPreview: { emailFound: false, phoneFound: false, linksFound: false, summaryFound: true, skillsFound: false, experienceFound: false, educationFound: false, bulletInspection: [] }, inputHash: "synthetic-ats-check", createdAt: null, updatedAt: null, analysis: { version: "fixture", categories: [], checks: [], metrics: { wordCount: 10, estimatedPages: 1, quantifiedBulletCount: 0, bulletCount: 0, actionVerbBulletCount: 0, detectedKeywordCount: 0 } } } }) });
+    if (workspace && request.url().endsWith("/ats-check")) return void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ atsCheck: { score: 90, status: "excellent", summary: "Test ATS snapshot", goodPoints: [], issues: [], improvements: [], detectedSkills: [], id: null, resumeId: "11111111-1111-4111-8111-111111111111", extractedTextPreview: null, missingRecommendedSkills: [], parsedDataPreview: { emailFound: false, phoneFound: false, linksFound: false, summaryFound: true, skillsFound: false, experienceFound: false, educationFound: false, bulletInspection: [] }, inputHash: "synthetic-ats-check", createdAt: null, updatedAt: null, analysis: { version: "fixture", categories, checks, metrics: { wordCount: 10, estimatedPages: 1, quantifiedBulletCount: 0, bulletCount: 0, actionVerbBulletCount: 0, detectedKeywordCount: 0 } } } }) });
     if (!request.url().endsWith("/ai/bullet")) return void request.continue();
     aiRequest = JSON.parse(request.postData());
     const respond = () => request.respond({ status: mode === "error" ? 503 : 200, contentType: "application/json", body: JSON.stringify(mode === "error" ? { error: "Test AI unavailable" } : { variants: [1, 2, 3].map(i => ({ label: `Choice ${i}`, text: `Documented 32 defects with API checks variant ${i}.` })) }) });
@@ -107,30 +126,45 @@ try {
   const summary = 'textarea[placeholder^="Manual QA Engineer with experience"]';
   await page.waitForSelector(summary);
   await page.type(summary, "Old snapshot");
-  await page.waitForFunction(() => document.body.textContent.includes("Saving draft..."));
+  await page.waitForSelector('[data-draft-state="saving"]');
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(writes.length, 1);
   await page.type(summary, " latest change");
   await new Promise(resolve => setTimeout(resolve, 1350));
   assert.equal(writes.length, 1, "New writes must wait for the pending save");
-  await writes[0].request.respond({ status: 200, contentType: "application/json", body: "{}" });
+  await writes[0].request.respond({ status: 200, contentType: "application/json", body: saveReceipt(writes[0]) });
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(writes.length, 2);
   assert.equal(writes[1].data.data.summary, "Old snapshot latest change");
-  assert.equal(await page.evaluate(() => document.body.textContent.includes("Draft saved")), false, "Older save must not mark the newer draft saved");
+  assert.equal(await page.$('[data-draft-state="saved"]'), null, "Older save must not mark the newer draft saved");
   await writes[1].request.respond({ status: 200, contentType: "application/json", body: "{}" });
-  await page.waitForFunction(() => document.body.textContent.includes("Draft saved"));
-  await page.locator('button[aria-label="Actions"]').click();
-  await page.waitForFunction(() => [...document.querySelectorAll("button")].some(el => el.textContent.includes("Run ATS Check")));
-  await clickText("Run ATS Check");
+  await page.waitForSelector('[data-draft-state="error"]');
+  await clickText("Retry save");
+  await page.waitForSelector('[data-draft-state="saving"]');
+  await page.locator("#resume-actions").click();
+  await page.waitForSelector('[role="dialog"]');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')]
+    .find(el => el.textContent.includes("Saving"))?.disabled), true);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.activeElement.id === "resume-actions");
+  assert.equal(writes.length, 3);
+  await writes[2].request.respond({ status: 200, contentType: "application/json", body: saveReceipt(writes[2]) });
+  await page.waitForSelector('[data-draft-state="saved"]');
+  await page.locator("#resume-actions").click();
+  await page.waitForSelector('[role="dialog"]');
+  await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] button')]
+    .find(el => el.textContent.includes("Run ATS check")).click());
+  await page.waitForFunction(() => document.activeElement.id === "resume-tab-ats");
+  assert.equal(await page.$eval("#resume-panel-ats", panel => panel.hidden), false);
+  assert.equal(await page.$eval("#resume-panel-edit", panel => panel.hidden), true);
   await page.waitForFunction(() => document.body.textContent.includes("Test ATS snapshot"));
   await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find(el => el.textContent.trim() === "Edit").click());
   await page.type(summary, " updated after ATS");
   await page.evaluate(() => [...document.querySelectorAll('button')].find(element => element.textContent.trim() === "ATS").click());
-  await page.waitForFunction(() => document.body.textContent.includes("Текст або шаблон змінено"));
+  await page.waitForFunction(() => document.body.textContent.includes("The resume or template changed"));
   assert.equal(await page.evaluate(() => document.body.textContent.includes("Test ATS snapshot")), false);
   assert.deepEqual(errors, []);
-  console.log("Workspace UI checks passed: serialized autosave, newest snapshot, ATS invalidation");
+  console.log("Workspace UI checks passed: serialized autosave, receipts/retry, focus, newest snapshot, ATS invalidation");
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
