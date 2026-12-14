@@ -7,6 +7,53 @@ const origin = process.env.SEO_TEST_ORIGIN;
 const mode = process.env.SEO_TEST_MODE;
 const publicOrigin = "https://job-searches.vercel.app";
 
+const title = "JobSearch | Job Search and Application Tracker";
+const description = "Browse job listings, check your resume for ATS readability, track applications, and prepare for interviews.";
+const canonical = `${publicOrigin}/`;
+const shareImage = `${publicOrigin}/jobsearch-mark.jpeg`;
+
+function headTags(head, tag) {
+  return [...head.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "giu"))]
+    .map(match => Object.fromEntries(
+      [...match[0].matchAll(/([\w:-]+)="([^"]*)"/gu)].map(([, key, value]) => [key, value]),
+    ));
+}
+
+function assertHomeMetadata(html) {
+  const head = html.split(/<\/head>/iu, 1)[0];
+  assert.match(head, /<html\b[^>]*\blang="en"/iu);
+  assert.deepEqual([...head.matchAll(/<title>([^<]+)<\/title>/gu)].map(match => match[1]), [title]);
+  const links = headTags(head, "link");
+  assert.deepEqual(links.filter(link => link.rel === "canonical").map(link => link.href), [canonical]);
+  assert.equal(links.some(link => link.hreflang), false, "There is no separately indexable locale URL");
+
+  const meta = headTags(head, "meta");
+  for (const [key, expected] of Object.entries({
+    description,
+    "og:type": "website",
+    "og:url": canonical,
+    "og:site_name": "JobSearch",
+    "og:locale": "en_US",
+    "og:title": title,
+    "og:description": description,
+    "og:image": shareImage,
+    "og:image:width": "512",
+    "og:image:height": "512",
+    "og:image:alt": "JobSearch logo",
+    "twitter:card": "summary",
+    "twitter:title": title,
+    "twitter:description": description,
+    "twitter:image": shareImage,
+    "twitter:image:alt": "JobSearch logo",
+  })) {
+    assert.deepEqual(
+      meta.filter(item => item.property === key || item.name === key).map(item => item.content),
+      [expected],
+      key,
+    );
+  }
+}
+
 test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
   skip: !origin,
 }, async () => {
@@ -24,7 +71,19 @@ test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
   const home = await get("/");
   assert.equal(home.status, 200);
   assert.equal(/\bnoindex\b/.test(home.headers.get("x-robots-tag") ?? ""), !published);
-  await home.text();
+  assertHomeMetadata(await home.text());
+
+  const campaign = await get("/?utm_source=seo-check");
+  assert.equal(campaign.status, 200);
+  assert.equal(/\bnoindex\b/.test(campaign.headers.get("x-robots-tag") ?? ""), !published);
+  assertHomeMetadata(await campaign.text());
+
+  const cardImage = await get("/jobsearch-mark.jpeg");
+  assert.equal(cardImage.status, 200);
+  assert.match(cardImage.headers.get("content-type") ?? "", /^image\/jpeg\b/);
+  const jpeg = new Uint8Array(await cardImage.arrayBuffer());
+  assert.deepEqual([...jpeg.subarray(0, 2)], [0xff, 0xd8]);
+  assert.ok(jpeg.length > 1024);
 
   for (const [path, statuses] of [
     ["/auth", [200]],

@@ -27,8 +27,8 @@ test("the landing response is English and declares only its real canonical URL",
   const html = await response.text();
   const head = html.match(/<head>([\s\S]*?)<\/head>/i)?.[1] ?? "";
   assert.match(html, /<html\b[^>]*lang="en"/);
-  assert.match(head, /<title>JobSearch \| IT and QA Job Search Workspace<\/title>/);
-  assert.match(head, /<meta name="description" content="Find IT and QA vacancies/);
+  assert.match(head, /<title>JobSearch \| Job Search and Application Tracker<\/title>/);
+  assert.match(head, /<meta name="description" content="Browse job listings/);
   assert.deepEqual(
     [...head.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map((match) => match[1]),
     [canonical],
