@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
+import { LandingSession } from "@/components/public-landing/session";
+import { isPublicPage } from "@/lib/workspace-theme";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { LanguageProvider } from "@/components/providers/language-provider";
@@ -15,8 +17,14 @@ export function AppShellFrame({ children, userEmail, authEnabled }: { children: 
     return <LanguageProvider><main id="main-content" className="grid min-h-svh place-items-center bg-background p-4 sm:p-8">{children}</main></LanguageProvider>;
   }
 
-  if (pathname === "/") {
-    return <LanguageProvider><main id="main-content" className="min-h-svh bg-slate-50">{children}</main></LanguageProvider>;
+  if (isPublicPage(pathname)) {
+    return (
+      <LanguageProvider>
+        <LandingSession value={{ authEnabled, signedIn: authEnabled && Boolean(userEmail) }}>
+          {children}
+        </LandingSession>
+      </LanguageProvider>
+    );
   }
 
   return <LanguageProvider>

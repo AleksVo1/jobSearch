@@ -1,139 +1,63 @@
-"use client";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import Link from "next/link";
-import Image from "next/image";
-import { ArrowRightIcon, ArrowUpRightIcon, BellRingIcon, BookOpenCheckIcon, BriefcaseBusinessIcon, CheckIcon, ChevronRightIcon, FileCheck2Icon, FileTextIcon, Globe2Icon, ListChecksIcon, MenuIcon, SearchCheckIcon, SendIcon, SparklesIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { DocumentPage } from "@/components/landing-preview/document-page";
+import { FAQ } from "@/components/landing-preview/faq";
+import type { HomeContent } from "@/components/landing-preview/home-layout";
+import { copy, type Locale } from "@/components/landing-preview/routes";
+import { LandingFrame } from "@/components/public-landing/landing-frame";
+import "@/components/landing-preview/assets/landing.css";
+import "@/components/public-landing/public.css";
 
-import { useLanguage } from "@/components/providers/language-provider";
-import { HeaderAccountActions } from "@/components/layout/header-account-actions";
-import { LanguageSwitcher } from "@/components/layout/language-switcher";
+// The only files read are two small, reviewed caption tracks. Reading them
+// once per process keeps the transcript in the first server-rendered response.
+function readCues(locale: Locale) {
+  const path = join(process.cwd(), "public/landing-v5", `story-${locale}.vtt`);
+  return readFileSync(path, "utf8").trim().split(/\r?\n\r?\n/).slice(1).map(block => {
+    const [timing, ...lines] = block.split(/\r?\n/);
+    return { time: timing.slice(3, 8), text: lines.join(" ") };
+  });
+}
 
-const modules = [
-  { icon: SearchCheckIcon, href: "/vacancies", label: ["Модуль 01 · Агрегатор вакансій", "Module 01 · Vacancy feed"], title: ["Лише релевантні ролі з прозорою оцінкою AI Match", "Relevant roles with transparent AI Match scoring"], description: ["Переглядайте вакансії з DOU, Djinni та Robota.ua, фільтруйте за стеком і форматом роботи та швидко оцінюйте відповідність своєму профілю.", "Browse roles from DOU, Djinni, and Robota.ua, filter by stack and work format, and assess how well each role fits your profile."], bullets: [["Єдина стрічка з фільтрами за напрямом, рівнем і джерелом", "One feed with filters for QA focus, seniority, and source"], ["Видимий AI Match у списку вакансій", "AI Match surfaced in the vacancy list"], ["Зберігайте цікаве та приховуйте зайве", "Save promising roles and hide irrelevant ones"]], preview: [
-    { title: ["QA-інженер з автоматизації (Senior)", "Senior QA Automation Engineer"], detail: ["Djinni · Віддалено · Автоматизація", "Djinni · Remote · Automation"] },
-    { title: ["Мобільний QA · FinTech", "Mobile QA Engineer · FinTech"], detail: ["DOU · Мобільні застосунки · Віддалено", "DOU · Mobile · Remote"] },
-    { title: ["QA-інженер (Middle) · API та веб", "Middle QA Engineer · API & Web"], detail: ["Robota.ua · API · Гібридно", "Robota.ua · API · Hybrid"] },
-  ] },
-  { icon: FileCheck2Icon, href: "/resume", label: ["Модуль 02 · ATS-аудит і резюме", "Module 02 · Resume and ATS"], title: ["Підготуйте резюме до відбору ще до відгуку", "Make your resume application-ready before you apply"], description: ["Перевірте читабельність для ATS, знайдіть прогалини та зіставте резюме з вимогами конкретної вакансії.", "Check ATS readability, find gaps, and compare your resume with the requirements of a specific vacancy."], bullets: [["Аналіз структури, ключових слів і досвіду", "Review structure, keywords, and experience"], ["Конкретні підказки для покращення", "Actionable suggestions for improvement"], ["Експорт і редагування у конструкторі", "Export and edit in Resume Builder"]], preview: [
-    { title: ["Структура резюме", "Resume structure"], detail: ["Перевірено", "Reviewed"] },
-    { title: ["Ключові слова", "Keywords"], detail: ["Потребує уваги", "Needs attention"] },
-    { title: ["Відповідність вакансії", "Vacancy match"], detail: ["Порівняння доступне", "Comparison available"] },
-  ] },
-  { icon: ListChecksIcon, href: "/applications", label: ["Модуль 03 · Відгуки та аналітика", "Module 03 · Applications and insights"], title: ["Бачте реальний рух пошуку, а не набір вкладок", "See job-search progress, not a pile of browser tabs"], description: ["Зберігайте відгуки, статуси, нотатки й наступні кроки в одному місці та відстежуйте перехід між етапами.", "Keep applications, statuses, notes, and next steps together while tracking movement through each stage."], bullets: [["Швидке оновлення статусу й нотаток", "Update statuses and notes quickly"], ["Історія відповідей і запланованих дій", "Response history and planned follow-ups"], ["Аналітика етапів воронки", "Application-stage insights"]], preview: [
-    { title: ["Відгук надіслано", "Application sent"], detail: ["У процесі", "In progress"] },
-    { title: ["Скринінг із рекрутером", "Recruiter screening"], detail: ["Очікує", "Pending"] },
-    { title: ["Технічна співбесіда", "Technical interview"], detail: ["Наступний крок", "Next step"] },
-  ] },
-  { icon: BookOpenCheckIcon, href: "/qa-knowledge-base", label: ["Модуль 04 · Підготовка QA", "Module 04 · QA preparation"], title: ["Практикуйтеся регулярно, а не лише перед інтерв’ю", "Practise consistently, not only before an interview"], description: ["Підтримуйте технічну форму короткими сесіями: теорія QA, SQL, англійська та симуляція ISTQB CTFL.", "Stay interview-ready with short sessions in QA theory, SQL, English, and ISTQB CTFL practice."], bullets: [["База знань і тренажер співбесіди QA", "QA knowledge base and interview trainer"], ["SQL-задачі з інтерактивним редактором", "SQL exercises with an interactive editor"], ["English Coach та симуляція іспиту ISTQB", "English Coach and ISTQB exam simulation"]], preview: [
-    { title: ["База знань QA", "QA knowledge base"], detail: ["Повторення", "Review"] },
-    { title: ["Тренажер SQL", "SQL trainer"], detail: ["Практика", "Practice"] },
-    { title: ["English Coach · ISTQB CTFL", "English Coach · ISTQB CTFL"], detail: ["Підготовка", "Preparation"] },
-  ] },
-];
+function publicHome(locale: Locale): HomeContent {
+  const { services, home, ui, video } = copy[locale];
+  return {
+    home, video, cues: readCues(locale),
+    ui: { browse: ui.browse, features: ui.features },
+    services: {
+      ...services,
+      file: {
+        ...services.file,
+        description: locale === "uk"
+          ? "Завантажте PDF для перевірки ATS або створіть резюме в конструкторі й збережіть його як PDF. Якщо вакансія підтримує порівняння, звірте активне резюме з вимогами."
+          : "Upload a PDF for an ATS check, or build a resume and export it as a PDF. On supported listings, compare your active resume with the job requirements.",
+      },
+      track: {
+        ...services.track,
+        description: locale === "uk"
+          ? "Оновлюйте статус відгуку й додавайте нотатки, коли роботодавець відповідає. Позначка про відгук допомагає вести облік, але нічого не надсилає."
+          : services.track.description,
+      },
+    },
+  };
+}
 
-const faqs = [
-  [["Чи підходить ATS-резюме для міжнародних компаній?", "Do ATS-ready resumes work for international companies?"], ["Конструктор створює резюме зі зрозумілою структурою та стандартними заголовками. Перед відгуком можна перевірити файл і порівняти його з вимогами вакансії.", "The builder creates resumes with a clear structure and standard headings. You can check the file and compare it with a vacancy before applying."]],
-  [["Звідки надходять вакансії?", "Where do the vacancies come from?"], ["Стрічка збирає оголошення з підключених джерел, зокрема DOU, Djinni та Robota.ua. Доступні джерела й вакансії залежать від поточних налаштувань.", "The feed collects listings from connected sources, including DOU, Djinni, and Robota.ua. Available sources and listings depend on current configuration."]],
-  [["Чи можна імпортувати готове резюме?", "Can I import an existing resume?"], ["Так. Завантажте PDF у розділі перевірки резюме або імпортуйте його в конструктор, щоб продовжити роботу з наявним документом.", "Yes. Upload a PDF in the resume review or import it into Resume Builder to continue working with your existing document."]],
-  [["Чи зберігаються відгуки та навчальний прогрес?", "Are applications and learning progress saved?"], ["Відгуки та результати тренажерів зберігаються у відповідних розділах акаунта. Деякі вправи також зберігають локальний прогрес у браузері.", "Applications and trainer results are saved in their respective account sections. Some exercises also keep progress locally in your browser."]],
-];
+const content = { en: publicHome("en"), uk: publicHome("uk") };
+type PublicPage = "home" | "about" | "faq";
 
-export function DashboardLanding({ userEmail, authEnabled }: { userEmail: string | null; authEnabled: boolean }) {
-  const { language } = useLanguage();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const en = language === "en";
-  const t = (uk: string, english: string) => en ? english : uk;
-  const sectionLinks = [["#problem", t("Переваги", "Why JobSearch")], ["#features", t("Можливості", "Features")], ["#workflow", t("Як це працює", "How it works")], ["#faq", t("Поширені запитання", "FAQ")]];
-  const closeMenu = () => setMenuOpen(false);
+function PublicContent({ page, locale }: { page: PublicPage; locale: Locale }) {
+  return page === "home" ? <FAQ locale={locale} published />
+    : <DocumentPage page={page} locale={locale} published />;
+}
 
-  return <div className="bg-slate-50 text-slate-900">
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:h-[72px] lg:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 font-bold tracking-tight"><Image src="/jobsearch-mark.jpeg" alt="" width={36} height={36} className="size-9 rounded-xl object-cover" priority /><span>JobSearch</span></Link>
-        <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex">{sectionLinks.map(([href, label]) => <a key={href} href={href} className="transition-colors hover:text-blue-700">{label}</a>)}</nav>
-        <div className="hidden items-center gap-2 sm:flex"><LanguageSwitcher /><HeaderAccountActions userEmail={userEmail} authEnabled={authEnabled} /><Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">{t("Робочий простір", "Workspace")}<ArrowRightIcon className="size-4" /></Link></div>
-        <button type="button" aria-label={menuOpen ? t("Закрити меню", "Close menu") : t("Відкрити меню", "Open menu")} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="grid size-10 place-items-center rounded-lg border border-slate-200 sm:hidden">{menuOpen ? <XIcon className="size-4" /> : <MenuIcon className="size-4" />}</button>
-      </div>
-      {menuOpen && <nav className="grid gap-1 border-t border-slate-200 bg-white p-4 sm:hidden">{sectionLinks.map(([href,label]) => <a key={href} href={href} onClick={closeMenu} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{label}</a>)}<div className="mt-2 flex items-center justify-between gap-2"><LanguageSwitcher /><HeaderAccountActions userEmail={userEmail} authEnabled={authEnabled} /></div><Link href="/dashboard" onClick={closeMenu} className="mt-2 grid h-10 place-items-center rounded-lg bg-blue-600 text-sm font-semibold text-white">{t("Перейти в робочий простір →", "Go to workspace →")}</Link></nav>}
-    </header>
-
-    <main>
-      <section className="px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-8 lg:px-8">
-        <div className="mx-auto max-w-7xl overflow-hidden rounded-[1.5rem] border border-blue-200/20 bg-[radial-gradient(ellipse_at_80%_0%,rgba(59,130,246,.43),transparent_42%),linear-gradient(125deg,#0b1947_0%,#173694_54%,#1d4ed8_100%)] p-5 text-white shadow-[0_28px_70px_-42px_rgba(15,23,42,.8)] sm:p-9 lg:p-12">
-          <div className="grid items-center gap-9 lg:grid-cols-[1.05fr_.95fr] lg:gap-12">
-            <div><span className="inline-flex items-center gap-2 rounded-full border border-blue-200/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-100"><SparklesIcon className="size-3.5" />{t("AI-платформа пошуку роботи та кар’єри в IT", "AI-powered IT job search and career workspace")}</span><h1 className="mt-5 max-w-2xl text-[2.25rem] leading-[1.08] font-bold tracking-[-.04em] text-balance sm:text-5xl lg:text-[3.4rem]">{t("Знаходьте сильні IT-вакансії, проходьте ATS і забирайте офери швидше.", "Find stronger IT roles, get past ATS, and move toward offers faster.")}</h1><p className="mt-5 max-w-2xl text-base leading-7 text-blue-100 sm:text-lg sm:leading-8">{t("Замість десятків вкладок, ручних таблиць і відгуків без відповіді — єдиний робочий простір. Збирайте релевантні вакансії, перевіряйте резюме та ведіть пошук від першого кроку до співбесіди.", "Replace scattered tabs, manual spreadsheets, and unanswered applications with one workspace. Find relevant roles, review your resume, and manage the search from discovery to interview.")}</p><div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/dashboard" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-blue-950 shadow-sm transition hover:bg-blue-50">{t("Перейти в робочий простір", "Open workspace")}<ArrowRightIcon className="size-4" /></Link><Link href="/vacancies" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/5 px-5 text-sm font-semibold text-white transition hover:bg-white/10">{t("Переглянути вакансії", "Browse vacancies")}<ArrowUpRightIcon className="size-4" /></Link></div><div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-blue-100 sm:text-sm"><span>✓ {t("Безкоштовний старт", "Start for free")}</span><span>✓ DOU · Djinni · Robota.ua</span><span>✓ {t("ATS-перевірка та PDF", "ATS review and PDF")}</span></div></div>
-            <div className="relative mx-auto w-full max-w-[550px] rounded-2xl border border-white/60 bg-white text-slate-900 shadow-2xl shadow-blue-950/35"><div className="flex items-center justify-between gap-2 rounded-t-2xl border-b border-slate-200 bg-slate-100 px-3 py-2.5 text-[10px] text-slate-500 sm:px-4 sm:text-xs"><span className="flex gap-1.5"><i className="size-2.5 rounded-full bg-red-300"/><i className="size-2.5 rounded-full bg-amber-300"/><i className="size-2.5 rounded-full bg-emerald-300"/></span><span className="rounded-full bg-blue-100 px-2 py-1 font-semibold text-blue-700">{t("Робочий простір", "Workspace")}</span></div><div className="p-3.5 sm:p-5"><div className="mb-4 flex items-start justify-between gap-2"><div><h2 className="text-sm font-bold sm:text-base">{t("Ваш робочий простір", "Your workspace")}</h2><p className="mt-1 text-[10px] text-slate-500 sm:text-xs">{t("Інструменти пошуку та підготовки в одному місці", "Job search and preparation, connected")}</p></div><span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 sm:text-[10px]">{t("На старті", "Ready")}</span></div><div className="grid grid-cols-3 gap-2">{[[BriefcaseBusinessIcon,t("Вакансії", "Vacancies"),"24"],[SendIcon,t("Відгуки", "Applications"),"08"],[FileCheck2Icon,"ATS","—"]].map(([Icon,label,value]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 sm:p-3"><Icon className="size-4 text-blue-600"/><p className="mt-2 text-[10px] text-slate-500 sm:text-xs">{String(label)}</p><p className="text-base font-bold sm:text-lg">{String(value)}</p></div>)}</div><div className="mt-3 space-y-2">{[[SearchCheckIcon,t("Вакансії та AI Match", "Vacancies and AI Match"),"92%", "bg-emerald-50 text-emerald-700"],[FileTextIcon,t("Резюме й ATS-перевірка", "Resume and ATS review"),"ATS", "bg-blue-50 text-blue-700"],[BookOpenCheckIcon,t("Підготовка до співбесіди", "Interview preparation"),"4", "bg-violet-50 text-violet-700"]].map(([Icon,title,badge,cls]) => <div key={String(title)} className="flex items-center gap-2.5 rounded-xl border border-slate-200 p-2.5 sm:gap-3 sm:p-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-100"><Icon className="size-4 text-slate-600"/></span><span className="min-w-0 flex-1 truncate text-[11px] font-semibold sm:text-xs">{String(title)}</span><span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold sm:text-[10px] ${String(cls)}`}>{String(badge)}</span></div>)}</div><div className="mt-3 flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-[10px] font-medium text-blue-800 sm:text-xs"><BellRingIcon className="size-3.5 shrink-0"/>{t("Вакансії, резюме та відгуки пов’язані в одному процесі", "Vacancies, resumes, and applications in one workflow")}</div></div></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="px-4 pb-16 sm:px-6 lg:px-8"><div className="mx-auto grid max-w-7xl gap-3 sm:grid-cols-2 xl:grid-cols-4">{[[BriefcaseBusinessIcon,t("Вакансії", "Vacancies"),t("Мультиджерельна стрічка", "Multi-source feed"),t("Знаходьте ролі з підключених джерел в одному списку.", "Explore roles from connected sources in one feed."),"bg-blue-50 text-blue-700"],[FileCheck2Icon,"ATS",t("Адаптація резюме", "Resume readiness"),t("Перевірка структури, ключових слів і відповідності ролі.", "Review structure, keywords, and fit for the role."),"bg-emerald-50 text-emerald-700"],[ListChecksIcon,t("Контроль", "Tracking"),t("Єдина воронка відгуків", "Application pipeline"),t("Статуси, відповіді та наступні кроки поруч.", "Statuses, replies, and next steps stay together."),"bg-violet-50 text-violet-700"],[Globe2Icon,t("Практика", "Practice"),t("Щоденна підготовка", "Daily preparation"),t("QA, SQL, англійська та ISTQB в одному наборі.", "QA, SQL, English, and ISTQB in one toolkit."),"bg-amber-50 text-amber-700"]].map(([Icon,badge,title,desc,style]) => <article key={String(title)} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${String(style)}`}><Icon className="size-3.5"/>{String(badge)}</span><h2 className="mt-3 font-semibold tracking-tight">{String(title)}</h2><p className="mt-1.5 text-sm leading-6 text-slate-600">{String(desc)}</p></article>)}</div></section>
-
-      <section id="problem" className="scroll-mt-20 border-y border-slate-200 bg-white px-4 py-16 sm:px-6 sm:py-20 lg:px-8"><div className="mx-auto max-w-7xl"><div className="mx-auto mb-10 max-w-3xl text-center"><p className="text-xs font-bold tracking-[.14em] text-blue-700 uppercase">{t("Чому звичайний пошук забирає місяці", "Why job searches drag on")}</p><h2 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{t("Проблема не у вашому досвіді — проблема в хаотичному процесі", "The problem is rarely your experience. It is the fragmented process.")}</h2><p className="mt-4 text-base leading-7 text-slate-600">{t("Розрізнені інструменти й непомітні ATS-фільтри забирають час. JobSearch поєднує пошук, підготовку та відстеження в одному зрозумілому процесі.", "Scattered tools and invisible ATS filters cost time. JobSearch connects discovery, preparation, and follow-through in one clear workflow.")}</p></div><div className="grid gap-4 lg:grid-cols-2">{[[t("Без системи", "Without a system"),t("Пошук роботи перетворюється на нескінченний список справ", "A job search becomes an endless list of loose tasks"),[t("Щоденний перегляд тих самих вакансій на різних сайтах", "Rechecking the same roles across multiple sites"),t("Одне резюме для всіх ролей і невідомі причини відмов", "One resume for every role and unclear reasons for rejection"),t("Загублені статуси та забуті наступні кроки", "Lost statuses and forgotten follow-ups"),t("Підготовка відкладається до запрошення на співбесіду", "Preparation gets postponed until an interview invite")],"bg-rose-50 text-rose-700"],[t("З JobSearch", "With JobSearch"),t("Керований процес від вакансії до співбесіди", "A guided process from vacancy to interview"),[t("Єдина стрічка з джерел і фільтрів, що важливі саме вам", "One vacancy feed with the sources and filters that matter"),t("ATS-аудит і порівняння резюме з конкретною роллю", "ATS review and resume comparison for a specific role"),t("Відгуки, відповіді та наступні дії в одному трекері", "Applications, replies, and next steps in one tracker"),t("Коротка щоденна практика для технічних інтерв’ю", "Short daily practice for technical interviews")],"bg-emerald-50 text-emerald-700"]].map(([badge,title,items,style], cardIndex) => <article key={String(badge)} className={`rounded-3xl border p-6 sm:p-8 ${cardIndex === 1 ? "border-blue-300 bg-blue-50/40" : "border-slate-200 bg-slate-50"}`}><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${String(style)}`}>{String(badge)}</span><h3 className="mt-4 text-xl font-bold tracking-tight">{String(title)}</h3><ul className="mt-5 space-y-4">{(items as string[]).map(item => <li key={item} className="flex gap-3 text-sm leading-6 text-slate-700"><span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${String(style)}`}>{cardIndex === 1 ? <CheckIcon className="size-3.5"/> : <span className="text-xs">×</span>}</span>{item}</li>)}</ul></article>)}</div></div></section>
-
-      <section id="features" className="scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <div className="mb-10 max-w-3xl">
-            <p className="text-xs font-bold tracking-[.14em] text-blue-700 uppercase">{t("Можливості платформи", "Platform features")}</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t("Чотири модулі, які працюють як єдиний механізм", "Four modules that work as one system")}</h2>
-            <p className="mt-4 leading-7 text-slate-600">{t("Знайдена вакансія стає відправною точкою для перевірки резюме, відгуку та подальшої підготовки.", "A vacancy can lead directly to a resume review, a tracked application, and focused preparation.")}</p>
-          </div>
-          <div className="space-y-4">
-            {modules.map((item, index) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.href} className="grid min-w-0 grid-cols-1 items-center gap-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm [overflow-wrap:anywhere] sm:p-7 lg:grid-cols-2 lg:gap-10 lg:p-9">
-                  <div className={`min-w-0 ${index % 2 === 1 ? "lg:order-2" : ""}`}>
-                    <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
-                      <Icon className="size-4 shrink-0" /><span className="min-w-0">{item.label[en ? 1 : 0]}</span>
-                    </span>
-                    <h3 className="mt-4 text-2xl font-bold tracking-tight text-balance">{item.title[en ? 1 : 0]}</h3>
-                    <p className="mt-3 text-sm leading-7 text-slate-600 sm:text-base">{item.description[en ? 1 : 0]}</p>
-                    <ul className="mt-4 space-y-2.5">
-                      {item.bullets.map((bullet) => <li key={bullet[en ? 1 : 0]} className="flex gap-2.5 text-sm leading-6 text-slate-700">
-                        <CheckIcon className="mt-1 size-4 shrink-0 text-blue-600" /><span className="min-w-0">{bullet[en ? 1 : 0]}</span>
-                      </li>)}
-                    </ul>
-                    <Link href={item.href} className="mt-5 inline-flex max-w-full items-center gap-2 text-sm font-bold text-blue-700 hover:text-blue-800">
-                      <span className="min-w-0">{t("Дізнатися більше", "Explore module")}</span><ArrowRightIcon className="size-4 shrink-0" />
-                    </Link>
-                  </div>
-                  <div className={`min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-5 ${index % 2 === 1 ? "lg:order-1" : ""}`}>
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <span className="min-w-0 text-xs font-bold tracking-wide text-slate-500 uppercase">{t("Попередній перегляд", "Product preview")}</span>
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-500">{String(index + 1).padStart(2, "0")} / 04</span>
-                    </div>
-                    <div data-native-i18n className="space-y-2.5">
-                      {item.preview.map(({ title, detail }, i) => <div key={title[1]} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
-                        <span className={`grid size-8 place-items-center rounded-lg ${i === 0 ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"}`}>{i === 0 ? <Icon className="size-4" /> : <ChevronRightIcon className="size-4" />}</span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-semibold text-slate-800 sm:text-sm">{title[en ? 1 : 0]}</span>
-                          <span className="mt-1 block text-[10px] text-slate-500">{detail[en ? 1 : 0]}</span>
-                        </span>
-                        <span className={`col-start-2 max-w-full justify-self-start rounded-full px-2 py-1 text-[9px] font-bold sm:col-start-auto ${i === 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{i === 0 ? t("Активне", "Active") : t("Доступно", "Available")}</span>
-                      </div>)}
-                    </div>
-                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-blue-100/70 p-3 text-[11px] leading-5 text-blue-900">
-                      <SparklesIcon className="size-4 shrink-0" /><span className="min-w-0">{t("Контекст не губиться між кроками", "Your context stays connected between steps")}</span>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section id="workflow" className="scroll-mt-20 border-y border-slate-200 bg-white px-4 py-16 sm:px-6 sm:py-20 lg:px-8"><div className="mx-auto max-w-7xl"><div className="mx-auto mb-9 max-w-3xl text-center"><p className="text-xs font-bold tracking-[.14em] text-blue-700 uppercase">{t("Швидкий старт", "Get started")}</p><h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t("Від першого входу до сильного відгуку", "From first sign-in to a stronger application")}</h2></div><div className="grid gap-3 md:grid-cols-3">{[[FileTextIcon,t("Імпортуйте резюме й перевірте ATS", "Import your resume and run an ATS review"),t("Завантажте поточне резюме або створіть нове. Отримайте зрозумілий список пунктів для перевірки.", "Upload your current resume or create one. Get a clear list of items to review.")],[BriefcaseBusinessIcon,t("Оберіть відповідні вакансії", "Find roles that fit"),t("Відфільтруйте стрічку, звірте вимоги з резюме та відкрийте вакансії, що відповідають вашій цілі.", "Filter the feed, compare requirements with your resume, and focus on roles aligned with your goals.")],[SendIcon,t("Відстежуйте й готуйтеся", "Track and prepare"),t("Фіксуйте етапи відгуку та регулярно практикуйте теми, потрібні для наступної розмови.", "Track application stages and practise the topics you need for the next conversation.")]].map(([Icon,title,desc],i)=><article key={String(title)} className="rounded-2xl border border-slate-200 p-5 sm:p-6"><span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">{t("Крок", "Step")} 0{i+1}</span><Icon className="mt-5 size-6 text-blue-700"/><h3 className="mt-3 font-bold">{String(title)}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{String(desc)}</p></article>)}</div></div></section>
-
-      <section className="px-4 py-16 sm:px-6 sm:py-20 lg:px-8"><div className="mx-auto max-w-7xl"><div className="mb-8 text-center"><p className="text-xs font-bold tracking-[.14em] text-blue-700 uppercase">{t("Для кого створено", "Built for your next move")}</p><h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t("Підлаштовується під ваш рівень і кар’єрну ціль", "Supports your experience level and career goals")}</h2></div><div className="grid gap-3 md:grid-cols-3">{[["Middle / Senior QA",t("Більше релевантних можливостей", "More relevant opportunities"),t("Фільтруйте за стеком і форматом, адаптуйте резюме під конкретну роль та стежте за конверсією відгуків.", "Filter by stack and work format, tailor your resume to a role, and follow application outcomes."),"bg-blue-50 text-blue-700"],[t("Початківці та світчери", "Junior & Switchers"),t("Структурований старт в IT", "A more structured start in IT"),t("Впорядкуйте резюме, повторіть базу QA та практикуйте SQL у своєму темпі.", "Organize your resume, revisit QA fundamentals, and practise SQL at your pace."),"bg-emerald-50 text-emerald-700"],[t("Віддалена робота", "Global Remote"),t("Впевненість для міжнародних команд", "Confidence for international teams"),t("Працюйте з англомовними матеріалами, міжнародними вакансіями та English Coach.", "Use English-language materials, explore international roles, and practise with English Coach."),"bg-violet-50 text-violet-700"]].map(([badge,title,desc,style])=><article key={String(badge)} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${String(style)}`}>{String(badge)}</span><h3 className="mt-5 text-lg font-bold">{String(title)}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{String(desc)}</p></article>)}</div></div></section>
-
-      <section id="faq" className="scroll-mt-20 border-y border-slate-200 bg-white px-4 py-16 sm:px-6 sm:py-20 lg:px-8"><div className="mx-auto max-w-5xl"><div className="mb-8"><p className="text-xs font-bold tracking-[.14em] text-blue-700 uppercase">{t("Поширені запитання", "FAQ")}</p><h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t("Відповіді перед стартом", "Questions before you start")}</h2></div><div className="grid gap-3 md:grid-cols-2">{faqs.map(([question,answer])=><article key={question[en?1:0]} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5"><h3 className="font-bold leading-6">{question[en?1:0]}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{answer[en?1:0]}</p></article>)}</div></div></section>
-
-      <section className="px-4 py-10 sm:px-6 sm:py-14 lg:px-8"><div className="mx-auto flex max-w-7xl flex-col gap-6 rounded-3xl bg-[linear-gradient(120deg,#0f172a,#1e3a8a)] p-6 text-white sm:p-10 lg:flex-row lg:items-center lg:justify-between"><div className="max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-blue-100"><SparklesIcon className="size-3.5"/>{t("Почніть сьогодні", "Start today")}</span><h2 className="mt-4 text-3xl font-bold tracking-tight text-balance sm:text-4xl">{t("Перетворіть пошук роботи на чітку систему", "Turn your job search into a clear, connected system")}</h2><p className="mt-3 leading-7 text-blue-100">{t("Перейдіть у робочий простір, перевірте резюме та зробіть наступний крок у пошуку роботи.", "Open your workspace, review your resume, and take the next step in your job search.")}</p></div><div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col"><Link href="/dashboard" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-slate-950 hover:bg-blue-50">{t("Відкрити робочий простір", "Open workspace")}<ArrowRightIcon className="size-4"/></Link><Link href="/resume-builder" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/30 px-5 text-sm font-semibold text-white hover:bg-white/10">{t("Створити резюме", "Build a resume")}<ArrowUpRightIcon className="size-4"/></Link></div></div></section>
-    </main>
-
-    <footer className="border-t border-slate-200 bg-white px-4 py-9 sm:px-6 lg:px-8"><div className="mx-auto max-w-7xl"><div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]"><div><Link href="/" className="inline-flex items-center gap-2.5 font-bold"><Image src="/jobsearch-mark.jpeg" alt="" width={32} height={32} className="size-8 rounded-lg object-cover" />JobSearch</Link><p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">{t("Єдиний простір для пошуку IT-вакансій, роботи з резюме, відгуків і підготовки QA-інженерів.", "One workspace for IT vacancies, resumes, applications, and QA interview preparation.")}</p></div>{[[t("Продукт", "Product"),[["/dashboard",t("Робочий простір", "Workspace")],["/vacancies",t("Вакансії", "Vacancies")],["/resume",t("ATS-перевірка", "Resume review")],["/resume-builder",t("Конструктор резюме", "Resume Builder")]]],[t("Підготовка", "Preparation"),[["/qa-knowledge-base",t("База знань QA", "QA knowledge base")],["/sql-trainer",t("Тренажер SQL", "SQL Trainer")],["/english-learning","English Coach"],["/istqb","ISTQB CTFL 4.0"]]],[t("Акаунт", "Account"),[["/applications",t("Відгуки", "Applications")],["/sources",t("Джерела вакансій", "Vacancy sources")],["/settings",t("Налаштування", "Settings")]]]].map(([heading,links])=><div key={String(heading)}><h3 className="text-sm font-bold">{String(heading)}</h3><div className="mt-3 grid gap-2.5">{(links as string[][]).map(([href,label])=><Link key={href} href={href} className="text-sm text-slate-600 hover:text-blue-700">{label}</Link>)}</div></div>)}</div><div className="mt-8 flex flex-col gap-2 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between"><span>© 2026 JobSearch</span><span>{t("Створено для продуманого пошуку роботи", "Built for a more intentional job search")}</span></div></div></footer>
-  </div>;
+export function DashboardLanding({ page = "home" }: { page?: PublicPage }) {
+  // Only render these public fragments. Never pass the preview dictionaries
+  // (which also contain unpublished policies and contact copy) to a client.
+  return (
+    <LandingFrame
+      page={page} content={page === "home" ? content : undefined}
+      en={<PublicContent page={page} locale="en" />}
+      uk={<PublicContent page={page} locale="uk" />}
+    />
+  );
 }

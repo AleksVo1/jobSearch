@@ -64,7 +64,12 @@ function DocumentBody({ locale, page }: { locale: Locale; page: DocumentName }) 
   );
 }
 
-export function DocumentPage({ locale, page }: { locale: Locale; page: DocumentName | "faq" }) {
+type DocumentProps = { locale: Locale } & (
+  | { published: true; page: "about" | "faq" }
+  | { published?: false; page: DocumentName | "faq" }
+);
+
+export function DocumentPage({ locale, page, published }: DocumentProps) {
   const { docs, meta, ui } = copy[locale];
   const heading = page === "faq"
     ? { title: ui.faqTitle, deck: meta.faq.description, kicker: "JobSearch" }
@@ -75,7 +80,7 @@ export function DocumentPage({ locale, page }: { locale: Locale; page: DocumentN
       <div className="page-mast">
         <div className="shell">
           <nav className="crumb" aria-label={ui.crumb}>
-            <a href={route(locale)}>{ui.home}</a>
+            <a href={published ? "/" : route(locale)}>{ui.home}</a>
             <span aria-hidden="true">/</span>
             <span aria-current="page">{heading.title}</span>
           </nav>
@@ -90,7 +95,7 @@ export function DocumentPage({ locale, page }: { locale: Locale; page: DocumentN
           </div>
         </div>
       </div>
-      {page === "faq" ? <FAQ locale={locale} full /> : <DocumentBody locale={locale} page={page} />}
+      {page === "faq" ? <FAQ locale={locale} full published={published} /> : <DocumentBody locale={locale} page={page} />}
     </>
   );
 }

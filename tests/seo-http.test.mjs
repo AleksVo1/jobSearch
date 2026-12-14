@@ -78,6 +78,27 @@ test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
   assert.equal(/\bnoindex\b/.test(campaign.headers.get("x-robots-tag") ?? ""), !published);
   assertHomeMetadata(await campaign.text());
 
+  for (const [path, title] of [
+    ["/about", "About JobSearch | How It Works"],
+    ["/faq", "Frequently Asked Questions | JobSearch"],
+  ]) {
+    const response = await get(path + "?utm_source=seo-check");
+    assert.equal(response.status, 200);
+    assert.equal(/\bnoindex\b/.test(response.headers.get("x-robots-tag") ?? ""), !published);
+    const html = await response.text();
+    const head = html.split(/<\/head>/iu, 1)[0];
+    assert.deepEqual([...head.matchAll(/<title>([^<]+)<\/title>/gu)].map(match => match[1]), [title]);
+    const links = headTags(head, "link");
+    assert.deepEqual(links.filter(link => link.rel === "canonical").map(link => link.href), [publicOrigin + path]);
+    assert.equal(links.some(link => link.hreflang), false);
+    const meta = headTags(head, "meta");
+    assert.deepEqual(meta.filter(item => item.property === "og:url").map(item => item.content), [publicOrigin + path]);
+    assert.equal(meta.find(item => item.name === "twitter:title")?.content, title);
+    assert.equal(html.match(/<main\b/g)?.length, 1);
+    assert.equal(html.match(/<h1\b/g)?.length, 1);
+    assert.doesNotMatch(html, /\/preview\/landing|draft privacy policy|prototype includes|contact channel has not been confirmed/iu);
+  }
+
   const cardImage = await get("/jobsearch-mark.jpeg");
   assert.equal(cardImage.status, 200);
   assert.match(cardImage.headers.get("content-type") ?? "", /^image\/jpeg\b/);
@@ -119,6 +140,6 @@ test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
   assert.match(xml, /<urlset\s[^>]+>/);
   assert.deepEqual(
     [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
-    published ? [`${publicOrigin}/`] : [],
+    published ? [`${publicOrigin}/`, `${publicOrigin}/about`, `${publicOrigin}/faq`] : [],
   );
 });

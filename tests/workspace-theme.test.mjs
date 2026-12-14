@@ -8,7 +8,10 @@ test("the explicit and system settings resolve only in the workspace", () => {
     ["dark", false, true], ["light", true, false], ["system", true, true], ["system", false, false],
   ]) {
     assert.equal(isWorkspaceDark(preference, prefersDark, "/vacancies"), expected);
-    assert.equal(isWorkspaceDark(preference, prefersDark, "/"), false);
+    for (const path of ["/", "/about", "/faq"]) {
+      assert.equal(isWorkspaceDark(preference, prefersDark, path), false);
+    }
+    assert.equal(isWorkspaceDark(preference, prefersDark, "/faq/private"), expected);
   }
   assert.equal(parseWorkspaceTheme("unexpected"), "system");
 });
@@ -17,6 +20,7 @@ test("the pre-hydration script resolves the same settings, including blocked sto
   for (const [stored, prefersDark, pathname, expected] of [
     ["dark", false, "/hr-agent", true], ["light", true, "/hr-agent", false],
     ["system", true, "/hr-agent", true], ["dark", true, "/", false],
+    ["dark", true, "/about", false], ["system", true, "/faq", false],
     [null, true, "/hr-agent", true], ["invalid", false, "/hr-agent", false],
   ]) {
     let actual;

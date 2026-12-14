@@ -1,4 +1,4 @@
-// Use exact local Next builds only. Optional LANDING_COMPARE_ORIGIN must be the unpatched release.
+// Use a local Next production build only. Exercise both sides of the mobile cutoff.
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import test from "node:test";
@@ -6,12 +6,12 @@ import puppeteer from "puppeteer-core";
 
 const configured = process.env.LANDING_TEST_ORIGIN;
 const executablePath = process.env.LANDING_CHROMIUM_PATH;
-const widths = [320, 360, 390, 430, 1280];
+const widths = [320, 360, 390, 430, 768, 850, 851, 960, 1280, 1440];
 const labels = {
-  en: { module: "Module 01 · Vacancy feed", open: "Open menu", status: ["Active", "Available"] },
-  uk: { module: "Модуль 01 · Агрегатор вакансій", open: "Відкрити меню", status: ["Активне", "Доступно"] },
+  en: { module: "Job feed", open: "Menu" },
+  uk: { module: "Стрічка вакансій", open: "Меню" },
 };
-const isMobile = (width) => width < 640;
+const isMobile = (width) => width <= 850;
 
 function localOrigin(raw) {
   const url = new URL(raw);
@@ -36,13 +36,13 @@ async function observe(page, origin, width, lang) {
     document.querySelector("#features article")?.textContent.includes(text), { timeout: 15_000 }, lang, labels[lang].module);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   if (isMobile(width)) {
-    const menu = await page.$(`header button[aria-label="${labels[lang].open}"]`);
+    const menu = await page.$(`header summary[aria-label="${labels[lang].open}"]`);
     assert.ok(menu, "Localized mobile menu is present");
     await menu.click();
-    await page.waitForSelector("header > nav a[href='#features']", { visible: true, timeout: 5_000 });
+    await page.waitForSelector("header .mobileNav a[href='#features']", { visible: true, timeout: 5_000 });
   }
 
-  const data = await page.evaluate(({ mobile, status }) => {
+  const data = await page.evaluate(() => {
     const viewport = document.documentElement.clientWidth;
     const root = document.querySelector("main")?.parentElement;
     const features = document.getElementById("features");
@@ -88,47 +88,40 @@ async function observe(page, origin, width, lang) {
     }
     if (getComputedStyle(root).overflowX !== "visible") errors.push({ label: "blanket landing overflow clipping" });
     if (document.documentElement.classList.contains("dark")) errors.push({ label: "landing picked up workspace dark theme" });
-    if (cards.length !== 4) errors.push({ label: "module count", actual: cards.length });
+    if (cards.length !== 5) errors.push({ label: "module count", actual: cards.length });
 
     cards.forEach((card, i) => {
       const label = `module ${i + 1}`;
-      const [copy, preview] = card.children;
       const cardBox = card.getBoundingClientRect();
       const bounds = { left: Math.max(0, cardBox.left), right: Math.min(viewport, cardBox.right) };
       checkBox(card, screen, label);
-      checkBox(copy, bounds, label + " copy box");
-      checkBox(preview, bounds, label + " preview box");
-      checkText(card, bounds, label + " visible copy/preview");
-      const click = copy.querySelector("a");
-      if (!click) errors.push({ label: label + " CTA absent" });
-      else checkBox(click, bounds, label + " CTA");
-      const copyBox = copy.getBoundingClientRect();
-      const previewBox = preview.getBoundingClientRect();
-      if (mobile ? previewBox.top + 1 < copyBox.bottom : (i % 2 === 0 ? previewBox.left < copyBox.right - 1 : copyBox.left < previewBox.right - 1)) {
-        errors.push({ label: label + " wrong responsive order" });
-      }
-      const rows = [...preview.querySelector("[data-native-i18n]").children];
-      if (rows.length !== 3) errors.push({ label: label + " preview row count", actual: rows.length });
-      rows.forEach((row, j) => {
-        checkBox(row, bounds, label + " row " + (j + 1));
-        const [icon, text, badge] = row.children;
-        const rowBounds = row.getBoundingClientRect();
-        for (const cell of [icon, text, badge]) checkBox(cell, rowBounds, label + " row cell");
-        if (badge.textContent.trim() !== status[j === 0 ? 0 : 1]) errors.push({ label: label + " wrong status label" });
-      });
+      checkText(card, bounds, label + " visible text");
+      const links = [...card.querySelectorAll(".service-links a")];
+      if (!links.length) errors.push({ label: label + " CTA absent" });
+      links.forEach(link => checkBox(link, bounds, label + " CTA"));
     });
+    const video = document.querySelector(".video-shell");
+    checkBox(video, screen, "video");
+    for (const control of document.querySelectorAll(".video-languages button, .video-start, .actions a, footer a")) {
+      checkBox(control, screen, "public action");
+    }
+    for (const section of document.querySelectorAll(".faqGroup, .demo-copy, .copy, footer")) {
+      checkText(section, screen, "public copy");
+    }
+    if (!getComputedStyle(header).backdropFilter.includes("blur")) errors.push({ label: "glass styling absent" });
+    if (document.querySelectorAll("main").length !== 1) errors.push({ label: "wrong main count" });
 
     const anchors = [...header.querySelectorAll("nav a[href^='#']")].filter(isVisible);
-    const expected = ["#problem", "#features", "#workflow", "#faq"];
+    const expected = ["#features", "#workflow", "#faq"];
     if (anchors.map(a => a.getAttribute("href")).join() !== expected.join()) errors.push({ label: "missing navigation anchors" });
     for (const control of [...header.querySelectorAll("a, button, select")].filter(isVisible)) checkBox(control, screen, "navigation control");
     checkText(header, screen, "navigation text");
-    if (!expected.every(href => document.getElementById(href.slice(1)))) errors.push({ label: "missing anchor targets" });
+    if (!["#problem", ...expected].every(href => document.getElementById(href.slice(1)))) errors.push({ label: "missing anchor targets" });
     return { width: viewport, scrollWidth: document.documentElement.scrollWidth, errors, background: getComputedStyle(root).backgroundColor };
-  }, { mobile: isMobile(width), status: labels[lang].status });
+  });
   if (isMobile(width)) {
-    await page.locator("header > nav a[href='#features']").click();
-    await page.waitForFunction(() => location.hash === "#features", { timeout: 5_000 });
+    await page.locator("header .mobileNav a[href='#features']").click();
+    await page.waitForFunction(() => location.hash === "#features" && !document.querySelector(".mobile-menu").open, { timeout: 5_000 });
   }
   return { ...data, lang };
 }
@@ -136,8 +129,7 @@ async function observe(page, origin, width, lang) {
 test("public landing renders full module rows, controls and navigation before/after 320px reflow", { skip: !configured }, async () => {
   assert.ok(executablePath, "Point LANDING_CHROMIUM_PATH at installed Chromium");
   const candidate = localOrigin(configured);
-  const baseline = process.env.LANDING_COMPARE_ORIGIN ? localOrigin(process.env.LANDING_COMPARE_ORIGIN) : null;
-  const origins = new Set([candidate.origin, baseline?.origin]);
+  const origins = new Set([candidate.origin]);
   const browser = await puppeteer.launch({
     executablePath, headless: true,
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--disable-component-update", "--no-proxy-server"],
@@ -150,28 +142,21 @@ test("public landing renders full module rows, controls and navigation before/af
     await page.setRequestInterception(true);
     page.on("request", (request) => {
       const url = new URL(request.url());
-      const allowed = origins.has(url.origin) && (url.pathname === "/" || url.pathname.startsWith("/_next/") ||
+      if (url.protocol === "data:" && request.resourceType() === "image") return void request.continue().catch(() => {});
+      const allowed = origins.has(url.origin) && (url.pathname === "/" || url.pathname.startsWith("/_next/") || url.pathname === "/landing-v5/OFL.txt" ||
         ["/jobsearch-mark.jpeg", "/favicon.ico"].includes(url.pathname));
       void (allowed ? request.continue() : request.abort()).catch(() => {});
     });
     const matrix = {};
-    for (const [name, origin] of [["before", baseline], ["after", candidate]]) {
-      if (!origin) continue;
-      matrix[name] = [];
-      for (const width of widths) for (const lang of Object.keys(labels)) {
-        matrix[name].push(await observe(page, origin, width, lang));
-      }
+    matrix.after = [];
+    for (const width of widths) for (const lang of Object.keys(labels)) {
+      matrix.after.push(await observe(page, candidate, width, lang));
     }
     if (process.env.LANDING_REFLOW_REPORT) writeFileSync(process.env.LANDING_REFLOW_REPORT, JSON.stringify(matrix, null, 2));
     assert.deepEqual(exceptions, []);
     for (const row of matrix.after) {
       assert.equal(row.scrollWidth, row.width, JSON.stringify(row));
       assert.deepEqual(row.errors, [], JSON.stringify(row));
-    }
-    if (matrix.before) {
-      assert.ok(matrix.before.some(row => isMobile(row.width) && row.errors.some(error =>
-        error.label === "module 1 visible copy/preview")), "Confirm the original feature text was actually clipped, not just an overflow style difference");
-      assert.deepEqual(matrix.after.map(x => x.background), matrix.before.map(x => x.background), "Keep the public landing light theme unchanged");
     }
   } finally { await browser.close(); }
 });

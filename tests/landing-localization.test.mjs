@@ -1,6 +1,6 @@
-// Run against a local Next production build (next build, then next start) with:
-// LANDING_TEST_ORIGIN=http://127.0.0.1:3020 LANDING_CHROMIUM_PATH=/usr/bin/chromium node --test tests/landing-localization.test.mjs
+// Use a local Next production build only. No user accounts or live services.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import puppeteer from "puppeteer-core";
 
@@ -12,10 +12,11 @@ function localOrigin() {
   const origin = new URL(configuredOrigin);
   assert.equal(origin.protocol, "http:");
   assert.ok(["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname), "Use a local Next instance.");
+  assert.equal(origin.href, origin.origin + "/");
   return origin;
 }
 
-test("the landing response is English and declares only its real canonical URL", {
+test("the English homepage has one real canonical and no review-only content", {
   skip: !configuredOrigin,
 }, async () => {
   const origin = localOrigin();
@@ -23,7 +24,7 @@ test("the landing response is English and declares only its real canonical URL",
     signal: AbortSignal.timeout(60_000),
   });
   assert.equal(response.status, 200);
-
+  assert.match(response.headers.get("cache-control") ?? "", /private/);
   const html = await response.text();
   const head = html.match(/<head>([\s\S]*?)<\/head>/i)?.[1] ?? "";
   assert.match(html, /<html\b[^>]*lang="en"/);
@@ -34,17 +35,43 @@ test("the landing response is English and declares only its real canonical URL",
     [canonical],
   );
   assert.doesNotMatch(head, /\bhreflang=/i);
-
-  const visibleDocument = html
+  assert.doesNotMatch(html, /\/preview\/landing|draft privacy policy|prototype includes|макет для погодження|draft terms of use/iu);
+  const visible = html
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
-  for (const english of ["Resume structure", "Comparison available", "Application sent", "Technical interview", "SQL trainer"]) {
-    assert.ok(visibleDocument.includes(english), english);
+  for (const english of ["Your job search,", "with fewer tabs", "Browse jobs", "Application tracker", "Interview preparation", "Fictional data"]) {
+    assert.ok(visible.includes(english), english);
   }
-  assert.doesNotMatch(visibleDocument, /\p{Script=Cyrillic}/u);
+  assert.equal(visible.match(/<main\b/g)?.length, 1);
+  assert.equal(visible.match(/<h1\b/g)?.length, 1);
+  assert.equal(visible.match(/<article\b/g)?.length, 5);
+  assert.doesNotMatch(visible, /\bQA\b|ISTQB|<video\b|autoplay/);
+  const footer = visible.slice(visible.indexOf("<footer"));
+  assert.doesNotMatch(footer, /href="\/(?:vacancies|resume-builder|applications|hr-agent|contact|terms|privacy)"/);
 });
 
-test("the locale switch localizes demos, persists the preference, and preserves canonical metadata", {
+test("serve only the approved video-only exports, seekable in both locales", {
+  skip: !configuredOrigin,
+}, async () => {
+  const origin = localOrigin();
+  for (const [locale, digest] of [
+    ["uk", "693d8f728b1697cd9ba7c53d6f38ee9fa338b2abe074d12d0233a6e81cbd1cf1"],
+    ["en", "e259cc35f565a10e7447dc4b0b0c3812ab4c91da0a42a1b17bf34defb205452c"],
+  ]) {
+    const file = new URL("/landing-v5/story-" + locale + ".mp4", origin);
+    const response = await fetch(file);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "video/mp4");
+    const clip = Buffer.from(await response.arrayBuffer());
+    assert.equal(createHash("sha256").update(clip).digest("hex"), digest);
+    const probe = await fetch(file, { headers: { Range: "bytes=0-1" } });
+    assert.equal(probe.status, 206);
+    assert.equal(probe.headers.get("content-range"), "bytes 0-1/" + clip.length);
+    assert.deepEqual(Buffer.from(await probe.arrayBuffer()), clip.subarray(0, 2));
+  }
+});
+
+test("both localizations, video, captions, fallback and public documents work in the browser", {
   skip: !configuredOrigin,
 }, async () => {
   const origin = localOrigin();
@@ -52,52 +79,77 @@ test("the locale switch localizes demos, persists the preference, and preserves 
   const browser = await puppeteer.launch({
     executablePath: browserPath,
     headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking", "--no-proxy-server"],
   });
-
   try {
     const page = await browser.newPage();
-    await page.setViewport({ width: 1280, height: 850 });
+    await page.setViewport({ width: 390, height: 850 });
     await page.setRequestInterception(true);
-    page.on("request", (request) => {
+    const requests = [], unhandled = [], unexpected = [];
+    page.on("request", request => {
       const url = new URL(request.url());
-      const localLandingAsset = url.origin === origin.origin && (
-        url.pathname === "/" ||
-        url.pathname.startsWith("/_next/") ||
-        ["/jobsearch-mark.jpeg", "/favicon.ico"].includes(url.pathname)
+      if (url.protocol === "data:" && request.resourceType() === "image") return void request.continue().catch(() => {});
+      const allowed = url.origin === origin.origin && (
+        ["/", "/faq", "/about", "/jobsearch-mark.jpeg", "/favicon.ico"].includes(url.pathname) ||
+        url.pathname.startsWith("/_next/") || url.pathname.startsWith("/landing-v5/")
       );
-      void (localLandingAsset ? request.continue() : request.abort());
+      if (allowed) requests.push(url.pathname);
+      else unexpected.push(url.pathname);
+      void (allowed ? request.continue() : request.abort()).catch(() => {});
     });
-    const unhandled = [];
-    page.on("pageerror", (error) => unhandled.push(error.message));
+    page.on("pageerror", error => unhandled.push(error.message));
+    const visible = async (selector, text) => page.waitForFunction((selector, text) => {
+      const el = document.querySelector(selector);
+      return el?.getBoundingClientRect().width > 0 && el.innerText.includes(text);
+    }, { timeout: 10_000 }, selector, text);
 
-    await page.goto(origin.href, { waitUntil: "networkidle0", timeout: 60_000 });
-    await page.waitForFunction(() => document.documentElement.lang === "en" &&
-      document.body.innerText.includes("Resume structure"));
-    assert.deepEqual(await page.select("select", "uk"), ["uk"]);
-    await page.waitForFunction(() => document.documentElement.lang === "uk" &&
-      document.body.innerText.includes("Структура резюме"));
+    await page.setJavaScriptEnabled(false);
+    await page.goto(origin.href, { waitUntil: "load" });
+    assert.ok(await page.$eval("h1", el => el.getBoundingClientRect().width > 0));
+    assert.equal(await page.$eval(".video-start", el => el.pathname), "/landing-v5/story-en.mp4");
+    assert.equal(await page.$$eval("noscript a", els => els.some(a => a.pathname === "/landing-v5/story-uk.mp4")), true);
+    await page.setJavaScriptEnabled(true);
+    await page.reload({ waitUntil: "networkidle0" });
+    await visible("h1", "Your job search");
+    assert.equal(requests.some(path => /\.(mp4|vtt)$/.test(path)), false);
 
-    assert.equal(await page.evaluate(() => localStorage.getItem("job-search-language")), "uk");
-    const ua = await page.evaluate(() => document.body.innerText);
-    for (const text of ["Структура резюме", "Відгук надіслано", "Тренажер SQL", "Віддалено", "Поширені запитання"]) {
-      assert.ok(ua.includes(text), text);
+    for (const lang of ["uk", "en"]) {
+      const ua = lang === "uk";
+      await page.click(ua ? ".nav .lang" : ".video-languages button[lang=en]");
+      await visible("h1", ua ? "Пошук роботи" : "Your job search");
+      await page.waitForFunction(lang => document.documentElement.lang === lang, {}, lang);
+      assert.equal(await page.evaluate(() => localStorage.getItem("job-search-language")), lang);
+      assert.equal(await page.$("video"), null);
+      assert.equal(await page.$eval(".video-start", el => el.pathname), "/landing-v5/story-" + lang + ".mp4");
+      assert.equal(await page.$$eval(".demo-transcript li", els => els.length), 7);
+      assert.equal(await page.$eval("link[rel=canonical]", el => el.href), canonical);
+      assert.equal((await page.$$("link[hreflang]")).length, 0);
+      assert.doesNotMatch(await page.evaluate(() => document.body.innerText), ua ? /Application tracker|Your job search/ : /Стрічка вакансій|Пошук роботи/);
+      if (ua) {
+        await page.reload({ waitUntil: "networkidle0" });
+        await visible("h1", "Пошук роботи");
+      } else {
+        await visible("[data-video-reset]", "Video language changed");
+      }
+      await page.click(".video-start");
+      await page.waitForFunction(lang => {
+        const player = document.querySelector("video");
+        return player?.currentTime > 0 && player.textTracks[0].language === lang &&
+          player.textTracks[0].cues?.length === 7 && player.textTracks[0].mode === "showing";
+      }, { timeout: 12_000 }, lang);
+      assert.ok(await page.$eval("video", el => el.playsInline && el.controls && !el.autoplay && Math.abs(el.duration - 28.7) < 0.1));
     }
-    assert.doesNotMatch(ua, /Resume structure|Application sent|SQL trainer|Remote · Automation/);
-    assert.equal(await page.$eval('link[rel="canonical"]', (link) => link.href), canonical);
-    assert.equal((await page.$$('link[hreflang]')).length, 0);
 
-    await page.reload({ waitUntil: "networkidle0", timeout: 60_000 });
-    await page.waitForFunction(() => document.documentElement.lang === "uk" &&
-      document.body.innerText.includes("Відгук надіслано"));
-
-    assert.deepEqual(await page.select("select", "en"), ["en"]);
-    await page.waitForFunction(() => document.documentElement.lang === "en" &&
-      document.body.innerText.includes("Application sent"));
-    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /\p{Script=Cyrillic}/u);
-    assert.equal(await page.evaluate(() => localStorage.getItem("job-search-language")), "en");
+    await page.click("footer a[href='/about']");
+    await visible("h1", "About Us");
+    await page.click(".nav .lang");
+    await visible("h1", "Про нас");
+    await page.click("footer a[href='/faq']");
+    await visible("h1", "Поширені запитання");
+    assert.equal(await page.$$eval(".faq-grid details", els => els.length), 10);
+    await page.click(".faq-grid summary");
+    await visible(".faq-grid details[open] p", "Стрічка");
     assert.deepEqual(unhandled, []);
-  } finally {
-    await browser.close();
-  }
+    assert.deepEqual(unexpected, []);
+  } finally { await browser.close(); }
 });
