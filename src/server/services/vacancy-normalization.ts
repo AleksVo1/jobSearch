@@ -81,13 +81,17 @@ function detectWorkFormatInText(text: string): WorkFormat {
   if (!text.trim()) return "unknown";
   const cleaned = text
     .replace(/\b(?:no|not|non)[-\s]+remote\b/gi, " ")
-    .replace(/\bremote\s+(?:debugging|access|desktop|server|teams?|colleagues?)\b/gi, " ");
+    .replace(/\bremote\s+(?:debugging|access|desktop|server|teams?|colleagues?)\b/gi, " ")
+    .replace(/(?<!\p{L})(?:не(?: передбачен\p{L}*)?|без|немає) (?:віддален|дистанційн)\p{L}*/gu, " ")
+    .replace(/(?:віддален|дистанційн)\p{L}* (?:робот\p{L}* |формат )?(?:не передбачен\p{L}*|немає|неможлив\p{L}*)/gu, " ")
+    .replace(/(?:віддален|дистанційн)\p{L}* (?:діагностик|налагодж|доступ|керуван|підключен)\p{L}*/gu, " ");
 
   if (HYBRID_PATTERNS.some((pattern) => cleaned.includes(pattern))) {
     return "hybrid";
   }
 
-  const hasRemote = REMOTE_PATTERNS.some((pattern) => cleaned.includes(pattern));
+  // A substring match also treats "віддаленого налагодження" as "віддалено".
+  const hasRemote = countWordBoundaryMatches(cleaned, REMOTE_PATTERNS) > 0;
   const hasOffice = OFFICE_PATTERNS.some((pattern) => cleaned.includes(pattern));
 
   if (hasRemote && hasOffice) return "hybrid";
@@ -96,12 +100,25 @@ function detectWorkFormatInText(text: string): WorkFormat {
   return "unknown";
 }
 
+function requiresOfficeVisits(description: string) {
+  return description.split(/[.!?;]/u).some((clause) => {
+    if (!/\boffice\b|офіс/u.test(clause)) return false;
+    if (/\b(?:no|not|optional)\b|не ?обов[’ʼ']язков|за бажанням/u.test(clause)) return false;
+    return /\bmandatory (?:visits? to (?:the )?)?office\b|\boffice (?:visits?|attendance|presence) (?:is |are )?(?:required|mandatory)\b/u.test(clause)
+      || /\b(?:in (?:the )?)?office (?:once|twice|[1-7] days?) (?:a|per) week\b/u.test(clause)
+      || /офісі? (?:двічі|раз|[1-7] (?:день|дні|днів)) на тиждень/u.test(clause)
+      || /обов[’ʼ']язков\p{L}* (?:візит\p{L}* до офісу|присутність [ву] офісі|відвідуван\p{L}* офісу)/u.test(clause);
+  });
+}
+
 export function normalizeWorkFormat(...values: Array<string | null | undefined>) {
   const [location, title, ...rest] = values;
   const primary = detectWorkFormatInText(buildHaystack(location, title));
-  if (primary !== "unknown") return primary;
+  if (primary !== "unknown" && primary !== "remote") return primary;
 
-  return detectWorkFormatInText(buildHaystack(...rest));
+  const description = buildHaystack(...rest);
+  if (primary === "remote") return requiresOfficeVisits(description) ? "hybrid" : "remote";
+  return detectWorkFormatInText(description);
 }
 
 const SALARY_CURRENCY_CODES: Array<[RegExp, string]> = [
@@ -182,9 +199,21 @@ export function buildVacancyContentHash(raw: RawVacancy) {
   return createHash("sha256").update(normalizedPayload).digest("hex");
 }
 
+// Match the position, not e.g. a recruiter describing a role they hire for.
+function hasUkrainianQaRole(title: string | null | undefined, text: string) {
+  const role = /^(?:(?:junior|middle|senior|lead) )?(?:тестувальник (?:пз|програмного забезпечення)|інженер з тестування(?: пз)?)(?=$| *[(,/–—-])/iu;
+  const normalizedTitle = cleanText(title);
+  if (!role.test(normalizedTitle)) return false;
+  const hasSoftwareEvidence = /тестування (?:api|веб|мобільн)|\b(?:postman|selenium|playwright|cypress|appium)\b/u.test(text);
+  const namesSoftware = /пз|програмного забезпечення/iu.test(normalizedTitle);
+  return hasSoftwareEvidence || (namesSoftware && /(?:ручне|регресійне|функціональне) тестування|тест[- ]кейси/u.test(text));
+}
+
 export function inferQaType(...values: Array<string | null | undefined>) {
   const haystack = buildHaystack(...values);
-  const hasManual = countPatternMatches(haystack, QA_MANUAL_PATTERNS) > 0;
+  const localizedRole = hasUkrainianQaRole(values[0], haystack);
+  const hasManual = countPatternMatches(haystack, QA_MANUAL_PATTERNS) > 0
+    || (localizedRole && haystack.includes("ручне тестування"));
   const hasAutomation = countPatternMatches(haystack, QA_AUTOMATION_PATTERNS) > 0;
 
   if (hasManual && hasAutomation) {
@@ -197,6 +226,7 @@ export function inferQaType(...values: Array<string | null | undefined>) {
 
   if (
     hasManual ||
+    localizedRole ||
     countPatternMatches(haystack, QA_PRIMARY_PATTERNS) > 0 ||
     haystack.includes(" qa ")
   ) {
@@ -254,9 +284,11 @@ export function calculateQaRelevance(
   const [title, ...rest] = values;
   const titleText = cleanText(title).toLowerCase();
   const haystack = buildHaystack(title, ...rest);
-  const primaryMatches = countPatternMatches(haystack, QA_PRIMARY_PATTERNS);
+  const localizedRole = hasUkrainianQaRole(title, haystack);
+  const primaryMatches = countPatternMatches(haystack, QA_PRIMARY_PATTERNS) + Number(localizedRole);
   const automationMatches = countPatternMatches(haystack, QA_AUTOMATION_PATTERNS);
-  const manualMatches = countPatternMatches(haystack, QA_MANUAL_PATTERNS);
+  const manualMatches = countPatternMatches(haystack, QA_MANUAL_PATTERNS)
+    + Number(localizedRole && (!automationMatches || haystack.includes("ручне тестування")));
   const engineeringMatches = countPatternMatches(haystack, QA_ENGINEERING_PATTERNS);
   const negativeMatches = countWordBoundaryMatches(titleText, QA_NEGATIVE_PATTERNS);
 
@@ -270,7 +302,7 @@ export function calculateQaRelevance(
   const boundedScore = Math.max(0, Math.min(100, score));
   const hasQaSignal =
     primaryMatches > 0 || automationMatches > 0 || manualMatches > 0;
-  const hasEngineeringSignal = engineeringMatches > 0;
+  const hasEngineeringSignal = engineeringMatches > 0 || localizedRole;
   const isRelevant =
     boundedScore >= 35 && hasQaSignal && (hasEngineeringSignal || primaryMatches >= 2);
 

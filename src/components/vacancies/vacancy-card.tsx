@@ -108,6 +108,7 @@ export function VacancyCard({
 
 export function VacancyCardWithActions({
   vacancy,
+  detailsHref,
   score,
   application,
   applicationAction,
@@ -115,6 +116,7 @@ export function VacancyCardWithActions({
   relatedStatus,
 }: {
   vacancy: VacancyRecord | VacancySummary;
+  detailsHref?: string;
   score?: number;
   application?: ApplicationButtonState | null;
   applicationAction?: ReactNode;
@@ -142,6 +144,7 @@ export function VacancyCardWithActions({
     {visibilityError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{visibilityError}</p>}
     <VacancyCardBase
       vacancy={vacancy}
+      detailsHref={detailsHref}
       score={score}
       actions={actions}
       application={application}
@@ -152,12 +155,14 @@ export function VacancyCardWithActions({
 
 function VacancyCardBase({
   vacancy,
+  detailsHref = `/vacancies/${vacancy.id}`,
   score,
   actions,
   application,
   relatedStatus,
 }: {
   vacancy: VacancyCardRecord;
+  detailsHref?: string;
   score?: number;
   actions?: ReactNode;
   application?: ApplicationButtonState | null;
@@ -187,7 +192,7 @@ function VacancyCardBase({
     <Card className="overflow-hidden border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
       <CardHeader className="gap-2 px-4 pb-2 pt-4 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
-          <CardTitle className="min-w-0 flex-1 text-base leading-snug text-slate-950 sm:text-lg"><Link href={`/vacancies/${vacancy.id}`} className="hover:underline">{vacancy.title}</Link></CardTitle>
+          <CardTitle className="min-w-0 flex-1 text-base leading-snug text-slate-950 sm:text-lg"><Link href={detailsHref} className="hover:underline">{vacancy.title}</Link></CardTitle>
           {hasResumeMatch && <div className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", matchQuality?.className)}>{matchQuality?.label} · {score}%</div>}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -214,7 +219,7 @@ function VacancyCardBase({
           <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
             <span className="mr-auto whitespace-nowrap text-sm font-semibold text-slate-900 md:mr-2">{salaryText}</span>
           {actions}
-          <Link href={`/vacancies/${vacancy.id}`} aria-label="Деталі вакансії" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href={detailsHref} aria-label="Деталі вакансії" className={buttonVariants({ variant: "outline", size: "sm" })}>
             Деталі
           </Link>
           {externalVacancyUrl ? (

@@ -96,6 +96,60 @@ assert.equal(
   "remote"
 );
 
+// 4a. Ukrainian work arrangements: explicit labels, not negations or tooling.
+for (const [label, expected] of [
+  ["Дистанційно", "remote"],
+  ["Одеса (дистанційна робота)", "remote"],
+  ["ДИСТАНЦІЙНИЙ ФОРМАТ", "remote"],
+  ["Віддалено", "remote"],
+  ["Є можливість віддаленої роботи", "remote"],
+  ["Працюємо у дистанційному форматі", "remote"],
+  ["Не передбачена дистанційна робота", "unknown"],
+  ["Не передбачено віддаленої роботи", "unknown"],
+  ["Віддалена робота не передбачена", "unknown"],
+  ["Без дистанційної роботи", "unknown"],
+  ["Офіс у Києві. Не передбачено віддаленої роботи", "office"],
+  ["Досвід віддаленого налагодження та віддалений доступ", "unknown"],
+  ["Віддалена діагностика", "unknown"],
+  ["Experience with remote debugging. No remote work.", "unknown"],
+]) {
+  assert.equal(normalizeWorkFormat(label), expected, label);
+}
+
+// A mandatory visit disqualifies a remote-only label; optional benefits do not.
+for (const [description, expected] of [
+  ["Hybrid: mandatory office in Kyiv twice a week.", "hybrid"],
+  ["Обов’язкові візити до офісу в Києві двічі на тиждень.", "hybrid"],
+  ["Візити до офісу не обов'язкові.", "remote"],
+  ["Office visits are not required.", "remote"],
+  ["Microsoft Office required.", "remote"],
+  ["Два дні вдома, офіс двічі на тиждень.", "hybrid"],
+  ["In the office twice a week.", "hybrid"],
+  ["Optional office twice a week.", "remote"],
+]) {
+  assert.equal(normalizeWorkFormat("Remote, Ukraine", "QA Engineer", description), expected, description);
+}
+
+// 4b. The Ukrainian title is a signal only for the role itself, not when mentioned in the description.
+const uaDescription = "Ручне тестування мобільного застосунку. Тестування API, Postman, SQL.";
+const uaJob = mapDouVacancy({
+  title: "Тестувальник ПЗ в Acme, Дистанційно",
+  link: "https://example.invalid/ua-qa",
+  description: uaDescription,
+});
+assert.equal(uaJob.isRelevant, true);
+assert.equal(uaJob.qaType, "manual");
+assert.equal(uaJob.workFormat, "remote");
+assert.equal(calculateQaRelevance("Інженер з тестування", uaDescription).isRelevant, true);
+assert.equal(calculateQaRelevance("Тестувальник ПЗ", "Функціональне тестування").isRelevant, true);
+assert.equal(calculateQaRelevance("Тестувальник ПЗ", "Тестування API").isRelevant, true);
+assert.equal(calculateQaRelevance("Інженер з тестування", "Ручне тестування побутової техніки").isRelevant, false);
+assert.equal(calculateQaRelevance("Тестувальник ПЗ", "").isRelevant, false);
+assert.equal(calculateQaRelevance("Тестувальник ПЗ", "Capital building").isRelevant, false);
+assert.equal(calculateQaRelevance("Рекрутер", "Тестувальник ПЗ. " + uaDescription).isRelevant, false);
+assert.equal(calculateQaRelevance("Тестувальник обладнання", uaDescription).isRelevant, false);
+assert.equal(inferQaType("Тестувальник ПЗ", "Playwright, API, SQL"), "automation");
+
 // 5. Djinni JSON-LD baseSalary USD extraction
 const djinniSalary = normalizeSalary({
   source: "djinni",

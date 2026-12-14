@@ -48,7 +48,8 @@ export default async function NotificationsPage({ searchParams }: { searchParams
       <NotificationIntro unread={unreadCount} total={allItems.length} />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <div id="notification-list" className="grid content-start scroll-mt-24 gap-3">
+        <aside className="self-start xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1"><NotificationFilters search={search} status={status} sort={sort} /></aside>
+        <div id="notification-list" className="grid content-start scroll-mt-24 gap-3 xl:col-start-1 xl:row-start-1">
         {items.length > 0 ? items.map((item) => (
           <NotificationCard key={item.id} notification={item} markReadAction={markReadAction} hideAction={hideAction} />
         )) : (
@@ -57,7 +58,6 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
         {filtered.length > 10 ? <div className="flex items-center justify-center gap-2 pt-2">{page > 1 ? <Link href={buildUrl(page - 1)} aria-label="Previous" className={buttonVariants({ variant: "outline" })}>←</Link> : null}<NotificationPageLabel page={page} total={Math.ceil(filtered.length / 10)} />{page * 10 < filtered.length ? <Link href={buildUrl(page + 1)} aria-label="Next" className={buttonVariants({ variant: "outline" })}>→</Link> : null}</div> : null}
         </div>
-        <aside className="self-start xl:sticky xl:top-24"><NotificationFilters search={search} status={status} sort={sort} /></aside>
       </section>
     </div>
   );

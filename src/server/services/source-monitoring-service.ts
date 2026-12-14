@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { parserErrors, parserRuns, vacancies } from "@/lib/db/schema";
 import { vacancyOwnedBy } from "@/server/services/vacancy-access";
+import { displayedRunStatus } from "./displayed-run-status";
 
 type SourceMode = "api" | "direct" | "planned";
 type SourceState = "healthy" | "warning" | "error" | "idle" | "planned";
@@ -94,8 +95,6 @@ const sourceDefinitions: SourceDefinition[] = [
   },
 ];
 
-const PARSER_RUN_STALE_AFTER_MS = 5 * 60 * 1000;
-
 function isMissingOperationalTablesError(error: unknown) {
   if (!(error instanceof Error)) {
     return false;
@@ -152,7 +151,7 @@ function deriveSourceState(input: {
   return "idle" satisfies SourceState;
 }
 
-export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$inferSelect)[]; errors: (typeof parserErrors.$inferSelect)[] }): Promise<SourceStatusItem[]> {
+export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$inferSelect)[]; errors: (typeof parserErrors.$inferSelect)[]; now?: number }): Promise<SourceStatusItem[]> {
   const db = getDb();
 
   try {
@@ -170,10 +169,11 @@ export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$
         .groupBy(vacancies.source),
     ]);
 
+    const now = snapshot?.now ?? Date.now();
     return sourceDefinitions.map((definition) => {
       const latestRun = runs.find((item) => item.source === definition.source) ?? null;
-      const latestRunIsStale = latestRun?.status === "running" && Date.now() - latestRun.startedAt.getTime() >= PARSER_RUN_STALE_AFTER_MS;
-      const latestRunStatus = latestRunIsStale ? "failed" : latestRun?.status ?? null;
+      const latestRunStatus = latestRun ? displayedRunStatus(latestRun, now) : null;
+      const latestRunIsStale = latestRun?.status === "running" && latestRunStatus === "failed";
       const latestError = errors.find((item) => item.source === definition.source) ?? null;
       const lastSuccessRun = runs.find((item) => item.source === definition.source && (item.status === "success" || (item.status === "partial" && (item.createdCount > 0 || item.updatedCount > 0 || item.acceptedCount > 0)))) ?? null;
       const countEntry = counts.find((item) => item.source === definition.source) ?? null;
@@ -228,12 +228,19 @@ export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$
   }
 }
 
+function visibleParserRuns(runs: (typeof parserRuns.$inferSelect)[], limit: number, now: number) {
+  return runs
+    .filter((run) => isSupportedSource(String(run.source)))
+    .slice(0, limit)
+    .map((run) => ({ ...run, status: displayedRunStatus(run, now) })) as ParserRunListItem[];
+}
+
 export async function listRecentParserRuns(limit = 20): Promise<ParserRunListItem[]> {
   const db = getDb();
 
   try {
     const runs = await db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(limit * 3);
-    return runs.filter((item) => isSupportedSource(String(item.source))).slice(0, limit) as ParserRunListItem[];
+    return visibleParserRuns(runs, limit, Date.now());
   } catch (error) {
     if (isMissingOperationalTablesError(error)) {
       return [];
@@ -270,10 +277,10 @@ export async function getParserOverview() {
   } catch (error) {
     if (!isMissingOperationalTablesError(error)) throw error;
   }
-  const recentRuns = allRuns.filter((item) => isSupportedSource(String(item.source))) as ParserRunListItem[];
+  const now = Date.now();
   const recentErrors = allErrors.filter((item) => isSupportedSource(String(item.source))) as ParserErrorListItem[];
-  const statuses = await listSourceStatuses({ runs: allRuns, errors: allErrors });
-  const runs = recentRuns.slice(0, 8);
+  const statuses = await listSourceStatuses({ runs: allRuns, errors: allErrors, now });
+  const runs = visibleParserRuns(allRuns, 8, now);
   const errors = recentErrors.slice(0, 8);
 
   return {

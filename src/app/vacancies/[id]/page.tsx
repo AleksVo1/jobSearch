@@ -13,6 +13,8 @@ import { ApplicationActionButton } from "@/components/applications/application-a
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { JobText } from "@/components/common/job-text";
+import { resolveVacancyListReturn } from "@/features/vacancies/list-navigation";
 import { formatVacancySource } from "@/features/vacancies/types";
 import { cn, safeExternalHref } from "@/lib/utils";
 import { CoverLetterBlock } from "@/components/vacancies/cover-letter-block";
@@ -51,10 +53,13 @@ function formatSalary(minValue: string | null, maxValue: string | null, currency
 
 export default async function VacancyDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  const listReturn = resolveVacancyListReturn((await searchParams)?.fromList);
   const vacancy = await getVacancyById(id);
   if (!vacancy) {
     notFound();
@@ -77,7 +82,11 @@ export default async function VacancyDetailsPage({
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
-      <Link href="/vacancies" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950">← Назад до вакансій</Link>
+      <Link href={listReturn.href} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950">
+        {listReturn.hidden
+          ? <JobText uk="← Назад до прихованих" en="← Back to hidden jobs" />
+          : <JobText uk="← Назад до вакансій" en="← Back to vacancies" />}
+      </Link>
 
       <Card className="bg-white">
         <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
