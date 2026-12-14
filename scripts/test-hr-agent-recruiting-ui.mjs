@@ -70,6 +70,11 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="resume-evidence-audit"]').innerText.includes("Skill without a recognized example of use"));
   assert.equal(auditRequests[0].resumeId, resumeId); assert.equal(auditRequests[0].selectedVacancyId, jobId);
   assert.equal(auditRequests[0].resumeBuilderDocumentId, undefined);
+  await button("4 · Case bank");
+  assert(!await page.evaluate(() => document.body.innerText.includes("Skill without a recognized example of use")), "Audit is hidden on a different step");
+  await button("2 · Resume audit");
+  assert(await page.evaluate(() => document.body.innerText.includes("Skill without a recognized example of use")), "A completed audit must survive navigation to the case bank and back");
+  assert.equal(auditRequests.length, 1, "Reopening the audit must not reissue the request");
   failAudit = true; await button("Refresh resume audit");
   await page.waitForFunction(() => document.querySelector('[data-testid="resume-evidence-audit"]').innerText.includes("Audit source unavailable."));
   assert(!(await page.$eval('[data-testid="resume-evidence-audit"]', n => n.innerText)).includes("Skill without a recognized example of use")); failAudit = false;

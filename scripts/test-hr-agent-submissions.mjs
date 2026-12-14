@@ -10,25 +10,27 @@ const types=load("../src/features/resume-builder/types.ts");mocks["@/features/re
 const schemas=load("../src/features/resume-builder/schemas.ts");mocks["@/features/resume-builder/schemas"]=schemas;
 const recruiting=load("../src/features/hr-agent/recruiting.ts");mocks["./recruiting"]=recruiting;mocks["@/features/hr-agent/recruiting"]=recruiting;
 const hrSkills=load("../src/features/hr-agent/hr-skills.ts");mocks["./hr-skills"]=hrSkills;mocks["@/features/hr-agent/hr-skills"]=hrSkills;
-mocks["@/lib/auth/identity"]={resolveOwnerKey:async key=>key??"default",getCurrentIdentity:async()=>({authenticated:false,ownerKey:"default",anonymousOwnerKey:null,user:null})};
+const fixtureOwner="user:"+uuid(900);
+let activeOwner=fixtureOwner;
+mocks["@/lib/auth/identity"]={resolveOwnerKey:async key=>key??activeOwner,getCurrentIdentity:async()=>({authenticated:activeOwner!=="default",ownerKey:activeOwner,anonymousOwnerKey:null,user:activeOwner==="default"?null:{id:uuid(900)}})};
 const text=load("../src/features/hr-agent/text.ts");mocks["./text"]=text;
 const audit=load("../src/features/hr-agent/resume-audit.ts");mocks["@/features/hr-agent/resume-audit"]=audit;
 const domain=load("../src/features/hr-agent/submissions.ts");mocks["@/features/hr-agent/submissions"]=domain;
 const docId=uuid(1),v1=uuid(2),v2=uuid(3),jobId=uuid(4),pdfId=uuid(5);
 const original=schemas.resumeBuilderDataSchema.parse({...structuredClone(types.emptyResumeBuilderData),personalInfo:{...types.emptyResumeBuilderData.personalInfo,jobTitle:"QA Engineer"},summary:"QA Engineer with experience in API testing.",skills:{tools:["Postman"]},workExperience:[{id:"job1",company:"Actual employer",position:"QA Engineer",startDate:"2024-01",isCurrent:true,bullets:["Tested API with Postman."]}]});
-let current={document:{id:docId,title:"Original CV",templateId:"ats-classic"},activeVersion:{id:v1,data:original,vacancyId:jobId}},pdf={id:pdfId,ownerKey:"default",fileName:"Actual.pdf",fileUrl:"https://example.test/actual.pdf",fileSizeBytes:100,extractedText:"Original uploaded QA resume text. API testing using Postman."};
+let current={document:{id:docId,title:"Original CV",templateId:"ats-classic"},activeVersion:{id:v1,data:original,vacancyId:jobId}},pdf={id:pdfId,ownerKey:fixtureOwner,fileName:"Actual.pdf",fileUrl:"https://example.test/actual.pdf",fileSizeBytes:100,extractedText:"Original uploaded QA resume text. API testing using Postman."};
 let job={id:jobId,title:"QA Engineer",companyName:"Employer",description:"Requirements: API testing and SQL. Follow defects through retesting.",vacancyUrl:"https://example.test/job",sourcePayload:{}},failSource=false;
 mocks["./resume-builder-service"]={getResumeBuilderDocumentById:async id=>{if(failSource)throw Error("PRIVATE_SOURCE_ERROR");return id===docId?current:null;}};
 mocks["./resume-service"]={getResumeById:async id=>id===pdfId?pdf:null,ensureResumeExtractedText:async()=>"Extracted QA resume text with enough content."};
 mocks["./vacancy-query-service"]={getVacancyById:async id=>id===jobId?job:null};
 const table=name=>Object.assign({name},Object.fromEntries(["id","ownerKey","documentId","vacancyId","requestId","requestHash","snapshot","createdAt","applicationId","contentHash","source"].map(key=>[key,{table:name,key}])));
-const tables={applicationSubmissionSnapshots:table("snapshots"),applications:table("apps"),resumeBuilderVersions:table("versions"),vacancies:table("jobs")};mocks["@/lib/db/schema"]=tables;
-let rows={snapshots:[],apps:[],versions:[{id:v1,documentId:docId,ownerKey:"default",data:original,vacancyId:jobId,createdAt:new Date(),updatedAt:new Date()}],jobs:[]},next=1000,failSnapshot=false,failDDL=true,ddl=0,helperInputs=[];
+const tables={applicationSubmissionSnapshots:table("snapshots"),applications:table("apps"),resumeBuilderVersions:table("versions"),userVacancies:table("userVacancies"),vacancies:table("jobs")};mocks["@/lib/db/schema"]=tables;
+let rows={snapshots:[],apps:[],versions:[{id:v1,documentId:docId,ownerKey:fixtureOwner,data:original,vacancyId:jobId,createdAt:new Date(),updatedAt:new Date()}],jobs:[],userVacancies:[]},next=1000,failSnapshot=false,failDDL=true,ddl=0,helperInputs=[];
 mocks["drizzle-orm"]={and:(...args)=>args,eq:(column,value)=>({column,value}),desc:column=>column,sql:(strings,...values)=>({strings,values})};
 const match=(row,c)=>!c?true:Array.isArray(c)?c.every(x=>match(row,x)):row[c.column.key]===c.value;
 const db={
  select(fields){let name,where,max=Infinity;const chain={from(t){name=t.name;return chain;},where(c){where=c;return chain;},limit(n){max=n;return chain;},orderBy(){return chain;},then(resolve,reject){let result=rows[name].filter(x=>match(x,where)).slice(0,max).map(x=>structuredClone(x));if(fields)result=result.map(x=>Object.fromEntries(Object.entries(fields).map(([k,c])=>[k,x[c.key]])));return Promise.resolve(result).then(resolve,reject);}};return chain;},
- insert(t){let input,ran=false,result;const run=()=>{if(ran)return result;if(t.name==="snapshots"&&failSnapshot)throw Error("PRIVATE_INSERT_ERROR");ran=true;const row={id:uuid(next++),createdAt:new Date(),...structuredClone(input)};rows[t.name].push(row);result=[row];return result;};return{values(value){input=value;return this;},returning(){return Promise.resolve().then(run);},then(resolve,reject){return Promise.resolve().then(run).then(resolve,reject);}};},
+ insert(t){let input,ran=false,result,ignoreConflict=false;const run=()=>{if(ran)return result;if(t.name==="snapshots"&&failSnapshot)throw Error("PRIVATE_INSERT_ERROR");ran=true;if(ignoreConflict&&t.name==="userVacancies"&&rows.userVacancies.some(row=>row.ownerKey===input.ownerKey&&row.vacancyId===input.vacancyId))return result=[];const row={id:uuid(next++),createdAt:new Date(),...structuredClone(input)};rows[t.name].push(row);result=[row];return result;};return{values(value){input=value;return this;},onConflictDoNothing(){ignoreConflict=true;return this;},returning(){return Promise.resolve().then(run);},then(resolve,reject){return Promise.resolve().then(run).then(resolve,reject);}};},
  async execute(query){if(query.strings.join("").includes("CREATE")){ddl++;if(failDDL){failDDL=false;throw Error("PRIVATE_DDL_ERROR");}}return[];},
  async transaction(fn){const before=structuredClone(rows);try{return await fn(db);}catch(error){rows=before;throw error;}}
 };mocks["@/lib/db"]={getDb:()=>db};
@@ -41,7 +43,12 @@ assert(!domain.captureSubmissionSchema.safeParse({...selection,requestId:uuid(6)
 assert.equal(domain.submissionAnswerSchema.parse({question:"API question",answer:"  SELECT *\n  FROM example;\n"}).answer,"  SELECT *\n  FROM example;\n","Archive must preserve final answer whitespace");
 const source=await service.loadHrSubmissionContext(selection);assert.equal(source.context.resume.versionId,v1);assert.equal(source.resume.templateId,"ats-classic");assert(!("data"in source.context.resume));assert.equal(source.resume.data.summary,original.summary);
 const input={...selection,requestId:uuid(10),reviewHash:source.context.reviewHash,sentAt:"2026-10-01T12:00:00Z",confirmed:true,answers:[{question:"How do you test API?",answer:"I compared the response using Postman."}]};
-await assert.rejects(()=>service.captureHrSubmission(input));const captured=await service.captureHrSubmission(input);assert(ddl>1);assert.equal(captured.replayed,false);assert.equal(rows.snapshots.length,1);assert.equal(helperInputs[0].preserveExisting,true);assert.equal(captured.snapshot.resume.versionId,v1);assert(!("data"in captured.snapshot.resume));
+await assert.rejects(()=>service.captureHrSubmission(input));const captured=await service.captureHrSubmission(input);assert(ddl>1);assert.equal(captured.replayed,false);assert.equal(rows.snapshots.length,1);
+assert.equal(rows.userVacancies.length,1);assert.equal(rows.userVacancies[0].ownerKey,fixtureOwner);assert.equal(rows.userVacancies[0].vacancyId,jobId);
+activeOwner="default";
+await assert.rejects(()=>service.captureHrSubmission({...input,requestId:uuid(700)}),e=>e.code==="invalid_input");
+activeOwner=fixtureOwner;
+assert.equal(rows.snapshots.length,1);assert.equal(rows.userVacancies.length,1);assert.equal(helperInputs[0].preserveExisting,true);assert.equal(captured.snapshot.resume.versionId,v1);assert(!("data"in captured.snapshot.resume));
 const savedText=captured.snapshot.resume.text;current.activeVersion={...current.activeVersion,id:v2,data:{...original,summary:"Edited after submission."}};
 const replay=await service.captureHrSubmission({...input,language:"en"});assert.equal(replay.replayed,true);assert.equal(replay.snapshot.id,captured.snapshot.id);assert.equal(replay.snapshot.resume.text,savedText);const afterReload=await service.captureHrSubmission({...input,requestId:uuid(80),language:"en",sentAt:new Date(input.sentAt).toISOString()});assert.equal(afterReload.snapshot.id,captured.snapshot.id);assert.equal(rows.snapshots.length,1,"The same submitted content must not duplicate after a reload");
 await assert.rejects(()=>service.captureHrSubmission({...input,answers:[{question:"Different question",answer:"Changed"}]}),e=>e.code==="conflict");

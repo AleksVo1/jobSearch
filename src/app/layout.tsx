@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { SiteAccessGate } from "@/components/layout/site-access-gate";
+import { WorkspaceThemeEffect } from "@/components/providers/workspace-theme";
+import { workspaceThemeBootstrap } from "@/lib/workspace-theme";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   hasSiteAccess,
@@ -41,12 +43,17 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       data-type="software"
       data-radius="soft"
       data-buttons="solid"
       className="font-sans"
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: workspaceThemeBootstrap }} />
+      </head>
       <body className="antialiased">
+        <WorkspaceThemeEffect />
         <TooltipProvider>
           <SiteAccessGate gateEnabled={gateEnabled} initialUnlocked={initialUnlocked}>
             <AppShell>{children}</AppShell>

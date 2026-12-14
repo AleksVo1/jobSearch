@@ -20,10 +20,12 @@ import {
   Settings2Icon,
 } from "lucide-react";
 
+import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { useLanguage } from "@/components/providers/language-provider";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -134,6 +136,9 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
+      <SidebarFooter className="border-t border-sidebar-border p-2 group-data-[collapsible=icon]:px-1">
+        <ThemeSwitcher />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

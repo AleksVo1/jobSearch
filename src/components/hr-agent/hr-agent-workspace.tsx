@@ -69,20 +69,50 @@ export function HrAgentWorkspace() {
   const [useAi, setUseAi] = useState(true);
   const [draftLanguage, setDraftLanguage] = useState<HrAgentLanguage>("en");
 
-  async function load() {
-    setLoading(true); setError("");
-    try { const data = await requestJson(contextUrl, undefined, language); setContext(data); setContextSelection(resumeBuilderDocumentId); setContextLanguage(language); if (!initialized.current) { setLinkedinUrl(data.resume?.linkedinUrl || ""); initialized.current = true; } setError(""); setNotice(""); }
-    catch (e) { setError(e instanceof Error ? e.message : t("Не вдалося завантажити дані.")); }
-    finally { setLoading(false); }
-  }
+  const contextKey = JSON.stringify([contextUrl, language]);
+  const contextScope = useRef<{ key: string; controller: AbortController | null } | null>(null);
+  const load = useCallback(async (showLoading = true) => {
+    const scope = contextScope.current;
+    // An old action (for example, an ATS check completing after a locale
+    // change) must not start a fresh request for an abandoned selection.
+    if (!scope || scope.key !== contextKey) return false;
+    scope.controller?.abort();
+    const controller = new AbortController();
+    scope.controller = controller;
+    const isCurrent = () => contextScope.current === scope && scope.controller === controller && !controller.signal.aborted;
+    if (showLoading) { setLoading(true); setError(""); }
+
+    try {
+      const data = await requestJson(contextUrl, { signal: controller.signal }, language);
+      if (!isCurrent()) return false;
+      setContext(data);
+      setContextSelection(resumeBuilderDocumentId);
+      setContextLanguage(language);
+      if (!initialized.current) {
+        setLinkedinUrl(data.resume?.linkedinUrl || "");
+        initialized.current = true;
+      }
+      setError(""); setNotice("");
+      return true;
+    } catch (e) {
+      if (isCurrent()) setError(e instanceof Error ? e.message : t("Не вдалося завантажити дані."));
+      return false;
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
+  }, [contextKey, contextUrl, language, resumeBuilderDocumentId, setError, setNotice, t]);
+
   useEffect(() => {
-    let cancelled = false;
-    requestJson(contextUrl, undefined, language).then(data => {
-      if (!cancelled) { setContext(data); setContextSelection(resumeBuilderDocumentId); setContextLanguage(language); if (!initialized.current) { setLinkedinUrl(data.resume?.linkedinUrl || ""); initialized.current = true; } setError(""); setNotice(""); }
-    }).catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : t("Не вдалося завантажити дані.")); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [language, t, setError, setNotice, contextUrl, resumeBuilderDocumentId]);
+    const scope = { key: contextKey, controller: null as AbortController | null };
+    contextScope.current = scope;
+    void Promise.resolve().then(() => {
+      if (contextScope.current === scope) return load(false);
+    });
+    return () => {
+      scope.controller?.abort();
+      if (contextScope.current === scope) contextScope.current = null;
+    };
+  }, [contextKey, load]);
 
   useEffect(() => {
     if (!normalizedLinkedinUrl) return;
@@ -109,7 +139,7 @@ export function HrAgentWorkspace() {
     setBusy(true); setError(""); setNotice("");
     try {
       if (context.resume.source === "uploaded") await requestJson(`/api/resume/${context.resume.id}/ats-check`, { method: "POST" }, language);
-      await load();
+      if (!await load()) return;
       setAnalysis(null);
       setNotice(t("ATS-звіт оновлено. HR Agent використовує результат для цього резюме."));
     } catch { setError(t("Не вдалося прочитати ATS-звіт. Оновіть дані або повторіть перевірку.")); }
@@ -170,7 +200,7 @@ export function HrAgentWorkspace() {
       <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-blue-900">{t("Почніть із цих трьох кроків")}</h2>
       <ol className="grid gap-2.5 md:grid-cols-3"><li className="rounded-xl bg-white/80 p-3 leading-5">{t("1. Перевірте вибране резюме у блоці 02. LinkedIn можна додати окремо.")}</li><li className="rounded-xl bg-white/80 p-3 leading-5">{t("2. Оберіть вакансію або вставте її повний опис у блоці 03.")}</li><li className="rounded-xl bg-white/80 p-3 leading-5">{t("3. Відкрийте Рентген, перевірте резюме в аудиті, додайте кейс і підготуйте відповідь роботодавцю.")}</li></ol>
     </section>
-    {loading || (contextSelection !== resumeBuilderDocumentId && !error) ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={load}>{t("Завантажити повторно")}</Button> : null}
+    {loading || (contextSelection !== resumeBuilderDocumentId && !error) ? <p role="status" className="flex items-center gap-2"><LoaderCircleIcon className="size-4 animate-spin" />{t("Завантаження джерел…")}</p> : !context ? <Button onClick={() => { void load(); }}>{t("Завантажити повторно")}</Button> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
     <div className="grid items-start gap-4 xl:grid-cols-3">
@@ -226,7 +256,7 @@ export function HrAgentWorkspace() {
           </>}
           {context.resume.atsState !== "ready" && <Button disabled={busy || loading} onClick={refreshAts}>{t("Перевірити ATS зараз")}</Button>}
         </>}
-        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={loading || busy} onClick={load}>{t("Оновити дані резюме")}</Button><Link href="/resume" className={buttonVariants({ variant: "outline" })}>{t("Моє резюме")}</Link></div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={loading || busy} onClick={() => { void load(); }}>{t("Оновити дані резюме")}</Button><Link href="/resume" className={buttonVariants({ variant: "outline" })}>{t("Моє резюме")}</Link></div>
       </CardContent></Card>
       <Card><CardHeader><CardTitle>{t("03 · Цільова вакансія")}</CardTitle></CardHeader><CardContent className="space-y-4">
         <p className="text-sm leading-6 text-slate-600">{t("Оберіть посаду, на яку хочете податися. Тоді покажемо потрібні навички, чернетку листа й теми для підготовки.")}</p>

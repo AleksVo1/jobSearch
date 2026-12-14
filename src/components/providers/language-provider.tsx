@@ -222,16 +222,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<AppLanguage>("en");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    const timeoutId = window.setTimeout(() => {
-      if (saved === "en" || saved === "uk") setLanguageState(saved);
-    }, 0);
+    let saved: string | null;
+    try { saved = window.localStorage.getItem(STORAGE_KEY); }
+    catch { return; }
+    if (saved !== "en" && saved !== "uk") return;
+    const timeoutId = window.setTimeout(() => setLanguageState(saved), 0);
     return () => window.clearTimeout(timeoutId);
   }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
-    window.localStorage.setItem(STORAGE_KEY, language);
+    // The initial SSR language is only a rendering fallback. Persist explicit
+    // selections below, so effect replay cannot overwrite the saved locale.
 
     let cancelled = false;
     let observer: MutationObserver | null = null;
@@ -279,7 +281,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LanguageContextValue>(() => ({
     language,
     setLanguage: (nextLanguage) => {
-      window.localStorage.setItem(STORAGE_KEY, nextLanguage);
+      try { window.localStorage.setItem(STORAGE_KEY, nextLanguage); } catch {}
       setLanguageState(nextLanguage);
     },
     t: (key) => translations[language][key] ?? translations.en[key] ?? key,

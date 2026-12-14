@@ -13,6 +13,8 @@ const builderData = {
 };
 const vacancy = { id: "11111111-1111-4111-8111-111111111111", title: "QA Engineer", companyName: "Example", description: "SQL, API, Playwright, JavaScript", source: "dou", vacancyUrl: "https://example.org/job", publishedAt: null };
 const alternateBuilderId = "33333333-3333-4333-8333-333333333333";
+const archivedBuilderId = "44444444-4444-4444-8444-444444444444";
+const missingBuilderId = "55555555-5555-4555-8555-555555555555";
 const alternateBuilderData = { ...builderData, summary: "Automation QA with Cypress and JavaScript experience.", personalInfo: { ...builderData.personalInfo, jobTitle: "Automation QA" }, skills: { automation: ["Cypress", "JavaScript"] }, workExperience: [], projects: [] };
 let activeResumeReads = 0;
 let uploadedResume = null;
@@ -36,6 +38,24 @@ const modelOutput = {
   },
   recommendations: [{ section: "About", recommendation: "Виділіть API testing.", evidence: builderData.summary }],
 };
+const initialBuilderSummaries = [
+  { id: "builder", status: "active", title: "Default builder" },
+  { id: alternateBuilderId, status: "draft", title: "Automation draft" },
+];
+let recentBuilderSummaries = initialBuilderSummaries;
+let builderListUnavailable = false;
+let builderReadUnavailable = false;
+let activeBuilderId = "builder";
+const loadBuilderFixture = id => {
+  if (builderReadUnavailable) throw Error("Builder record unavailable");
+  const document = [
+    ...initialBuilderSummaries,
+    { id: archivedBuilderId, status: "archived", title: "Archived fixture" },
+    ...recentBuilderSummaries,
+  ].find(item => item.id === id);
+  if (!document) return null;
+  return { document: { ...document, atsScore: 75 }, activeVersion: { data: id === alternateBuilderId ? alternateBuilderData : builderData } };
+};
 const mocks = {
   "@/env": { getAiEnv: () => { if(configFailure) throw new Error("missing key"); return { OPENAI_MODEL: requestedTestModel, OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }; } },
   "@/server/services/resume-service": { getActiveResume: async () => { activeResumeReads++; return uploadedResume; }, getResumeById: async id => uploadedResume?.id === id ? uploadedResume : null, ensureResumeExtractedText: async () => "Uploaded resume SQL API text" },
@@ -44,7 +64,14 @@ const mocks = {
     getLatestAtsCheckForResume: async (id) => { assert.equal(id, uploadedResume.id); return latestUploadedAts; },
   },
   "@/server/services/resume-builder-ats-service": { runAtsCheckForResumeBuilder: input => input.documentId === alternateBuilderId ? { ...builderAts, score: 92, detectedSkills: ["Cypress", "JavaScript"] } : builderAts },
-  "@/server/services/resume-builder-service": { listResumeBuilderDocuments: async () => [{ id: "builder", status: "active", title: "Default builder" }, { id: alternateBuilderId, status: "draft", title: "Automation draft" }], getResumeBuilderDocumentById: async id => ({ document: { id, title: id === alternateBuilderId ? "Automation draft" : "Active resume", atsScore: 75 }, activeVersion: { data: id === alternateBuilderId ? alternateBuilderData : builderData } }) },
+  "@/server/services/resume-builder-service": {
+    listResumeBuilderDocuments: async () => {
+      if (builderListUnavailable) throw Error("Builder list unavailable");
+      return recentBuilderSummaries;
+    },
+    getResumeBuilderDocumentById: async id => loadBuilderFixture(id),
+    getActiveResumeBuilderDocument: async () => activeBuilderId ? loadBuilderFixture(activeBuilderId) : null,
+  },
   "@/server/services/vacancy-query-service": { listVacancies: async () => [vacancy], getVacancyById: async () => null },
   "@/server/services/application-service": { listApplications: async () => applicationRecords },
   openai: { __esModule: true, default: class { chat = { completions: { parse: async (payload) => { aiCalls++; if (providerFailure) throw providerFailure; if (shouldFailAi) throw new Error("offline"); aiPayload = payload; const emitted = structuredClone(modelOutput); const context = JSON.parse(payload.messages[1].content); if (context.resumeSources) {
@@ -90,7 +117,58 @@ const source = readFileSync(new URL("../src/server/services/hr-agent-service.ts"
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const sandboxModule = { exports: {} };
 vm.runInNewContext(compiled, { module: sandboxModule, exports: sandboxModule.exports, require: (id) => mocks[id] ?? require(id), console: { info() {} }, setTimeout, clearTimeout, Date, URL });
-const { analyzeHrAgent, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, validateHrAgentDraftLanguage, normalizeHrAgentDraftTechnology, validateHrAgentPitch, getHrAgentAiResponseFormat } = sandboxModule.exports;
+const { analyzeHrAgent, getHrAgentSources, getHrAgentContext, hrAgentInputSchema, validateHrAgentDraft, validateHrAgentDraftLanguage, normalizeHrAgentDraftTechnology, validateHrAgentPitch, getHrAgentAiResponseFormat } = sandboxModule.exports;
+
+// These records are valid, but only the 20 most recent documents are in the dropdown query.
+recentBuilderSummaries = Array.from({ length: 20 }, (_, index) => ({
+  id: `latest-${index}`, status: "draft", title: `Recent draft ${index + 1}`,
+}));
+const sourceCases = {
+  "explicit": async () => {
+    const selected = await getHrAgentSources("en", alternateBuilderId);
+    assert.equal(selected.context.resume.id, alternateBuilderId);
+    assert.equal(selected.context.resume.atsScore, 92);
+    assert.equal(selected.builderRecord.document.id, alternateBuilderId);
+    assert.equal(selected.context.builderResumes.filter(item => item.id === alternateBuilderId).length, 1);
+  },
+  "default": async () => {
+    const selected = await getHrAgentContext("en");
+    assert.equal(selected.resume.id, "builder", "An older active resume must precede the latest draft");
+    assert.equal(selected.resume.source, "builder");
+    assert(selected.builderResumes.some(item => item.id === "builder"));
+  },
+  "no-active": async () => {
+    activeBuilderId = null;
+    try {
+      const selected = await getHrAgentContext("en");
+      assert.equal(selected.resume.id, "latest-0", "The latest draft is a fallback only when no resume is active");
+    } finally { activeBuilderId = "builder"; }
+  },
+  "list-error": async () => {
+    builderListUnavailable = true;
+    try {
+      const selected = await getHrAgentContext("en", alternateBuilderId);
+      assert.equal(selected.resume.id, alternateBuilderId);
+      assert(selected.warnings.some(warning => warning.includes("Resume Builder")));
+      const automatic = await getHrAgentContext("en");
+      assert.equal(automatic.resume.id, "builder", "A failed dropdown does not block the separate active document");
+      assert.equal(automatic.builderResumes.length, 1);
+    } finally { builderListUnavailable = false; }
+  },
+  "missing": async () => {
+    await assert.rejects(() => getHrAgentContext("en", missingBuilderId), /HR_RESUME_NOT_FOUND/);
+    await assert.rejects(() => getHrAgentContext("en", archivedBuilderId), /HR_RESUME_NOT_FOUND/);
+  },
+  "lookup-error": async () => {
+    builderReadUnavailable = true;
+    try {
+      await assert.rejects(() => getHrAgentContext("en", alternateBuilderId), /HR_RESUME_UNAVAILABLE/);
+    } finally { builderReadUnavailable = false; }
+  },
+};
+for (const run of Object.values(sourceCases)) await run();
+recentBuilderSummaries = initialBuilderSummaries;
+console.log("HR resume sources passed: uncapped selected and active IDs, draft fallback, list outages and safe lookup errors.");
 
 const strictSchema = getHrAgentAiResponseFormat().json_schema.schema;
 let strictObjects = 0;
@@ -224,7 +302,7 @@ assert.equal(selectedAnalysis.metrics.targetMatch, 25, "Matching must use the se
 assert.equal(selectedAnalysis.tailored.summary, "", "Raw CV summary is not a generated tailored draft");
 assert(selectedAnalysis.audit.find(item => item.section === "About").suggested.includes(alternateBuilderData.summary));
 assert.equal((await getHrAgentContext("en")).resume.id, "uploaded-resume", "An HR Agent selection must not change the active resume");
-await assert.rejects(() => getHrAgentContext("en", "44444444-4444-4444-8444-444444444444"), /HR_RESUME_NOT_FOUND/);
+await assert.rejects(() => getHrAgentContext("en", missingBuilderId), /HR_RESUME_NOT_FOUND/);
 assert.equal(hrAgentInputSchema.safeParse({ resumeBuilderDocumentId: "invalid" }).success, false);
 latestUploadedAts = currentUploadedAts;
 currentUploadedAts = null;

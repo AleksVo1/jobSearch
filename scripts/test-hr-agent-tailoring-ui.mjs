@@ -46,6 +46,12 @@ try{
  await check('[data-testid="hr-tailor-panel"] fieldset input[type=checkbox]',1);
  await click("Prepare before and after");await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("Save a separate version"));
  assert.equal(inputs.at(-1).resumeBuilderDocumentId,builderId);assert.equal(inputs.at(-1).caseLinks[0].confirmed,true);assert.equal(inputs.at(-1).caseLinks[0].bulletIndex,0);
+ const generationCalls = inputs.length;
+ await click("4 · Case bank");
+ assert(!await page.evaluate(() => document.body.innerText.includes("Save a separate version for this company")), "Tailoring is hidden on a different step");
+ await click("3 · Resume tailoring");
+ assert(await page.evaluate(() => document.body.innerText.includes("Save a separate version for this company")), "The reviewed tailoring preview must survive navigation to the case bank and back");
+ assert.equal(inputs.length, generationCalls, "Reopening the preview must not regenerate it");
  const saveButton=await findButton("Save a separate version");assert.equal(await saveButton.evaluate(n=>n.disabled),true,"No changes are reviewed by default");
  await check('[data-testid="hr-tailor-panel"] article input[type=checkbox]');failSave=true;await click("Save a separate version");
  await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("Save temporarily unavailable."));
@@ -57,7 +63,7 @@ try{
  await page.evaluate(()=>localStorage.setItem("job-search-language","uk"));await page.reload({waitUntil:"networkidle0"});await selectContaining(jobId);await selectContaining(builderId);await click("3 · Адаптація резюме");await click("Завантажити пункти для адаптації");
  await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("Посада й компанія"));await check('[data-testid="hr-tailor-panel"] fieldset input[type=checkbox]');
  // The shared draft language is changed explicitly; interface language alone must not change it.
- const draftSelect=await page.evaluateHandle(()=>[...document.querySelectorAll("label")].find(n=>n.textContent.includes("Мова самопрезентації, листа та чернеток"))?.querySelector("select"));await draftSelect.asElement().select("uk");await click("Підготувати порівняння");await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("Інженер із тестування"));assert.equal(inputs.at(-1).draftLanguage,"uk");
+ await page.select("#hr-draft-language","uk");await click("Підготувати порівняння");await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("Інженер із тестування"));assert.equal(inputs.at(-1).draftLanguage,"uk");
  await page.setViewport({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  if(process.env.HR_TAILOR_SCREENSHOT)await(await page.$('[data-testid="hr-tailor-panel"]')).screenshot({path:process.env.HR_TAILOR_SCREENSHOT});
  aiConfigured=false;await page.reload({waitUntil:"networkidle0"});await selectContaining(jobId);await click("3 · Адаптація резюме");await click("Завантажити пункти для адаптації");await page.waitForFunction(()=>document.querySelector('[data-testid="hr-tailor-panel"]').innerText.includes("AI на цьому сервері не налаштовано"));

@@ -71,7 +71,9 @@ export function HrRecruitingWorkspace({ resume, selectedVacancyId, externalVacan
   const [analysisState, setAnalysis] = useState<{ key: string; value: HrJobXray } | null>(null);
   const [answerState, setAnswer] = useState<{ key: string; value: HrPrescreenAnswer } | null>(null);
   const sourceKey = JSON.stringify([selectedVacancyId, selectedVacancyId ? "" : externalVacancyText?.trim(), resume?.id, resume?.source, resume?.updatedAt, language]);
-  const answerKey = JSON.stringify([sourceKey, draftLanguage, question.trim(), selectedCaseIds, cases.map(item => [item.id, item.updatedAt])]);
+  const caseVersions = cases.map(item => [item.id, item.updatedAt]);
+  const reviewsKey = JSON.stringify([sourceKey, caseVersions]);
+  const answerKey = JSON.stringify([sourceKey, draftLanguage, question.trim(), selectedCaseIds, caseVersions]);
   const analysis = analysisState?.key === sourceKey ? analysisState.value : null;
   const answer = answerState?.key === answerKey ? answerState.value : null;
   const hasJob = !!selectedVacancyId || (externalVacancyText?.trim().length ?? 0) >= 40;
@@ -137,9 +139,13 @@ export function HrRecruitingWorkspace({ resume, selectedVacancyId, externalVacan
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
     {casesError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><p>{casesError}</p><Button variant="outline" size="sm" onClick={loadCases}>{t("Повторити завантаження кейсів", "Reload cases")}</Button></div>}
-    {step !== 5 && <div role="tabpanel" id={`recruiting-panel-${step}`} aria-labelledby={`recruiting-tab-${step}`} className="space-y-4">
-      {step === 4 && <HrTailorPanel input={jobInput} sourceKey={JSON.stringify([sourceKey, cases.map(item => [item.id, item.updatedAt])])} ready={hasJob && !!resume} loading={loading || !!busy} aiConfigured={aiConfigured} cases={cases} draftLanguage={draftLanguage} onSaved={value => setSavedCopy({ key: copyKey, value })} onTrack={() => setStep(5)} />}
-      {step === 3 && <HrResumeAuditPanel input={jobInput} sourceKey={JSON.stringify([sourceKey, cases.map(item => [item.id, item.updatedAt])])} ready={hasJob && !!resume} loading={loading || !!busy} />}
+    <div role="tabpanel" id="recruiting-panel-3" aria-labelledby="recruiting-tab-3" hidden={step !== 3}>
+      <HrResumeAuditPanel input={jobInput} sourceKey={reviewsKey} ready={hasJob && !!resume} loading={loading || !!busy} />
+    </div>
+    <div role="tabpanel" id="recruiting-panel-4" aria-labelledby="recruiting-tab-4" hidden={step !== 4}>
+      <HrTailorPanel input={jobInput} sourceKey={reviewsKey} ready={hasJob && !!resume} loading={loading || !!busy} aiConfigured={aiConfigured} cases={cases} draftLanguage={draftLanguage} onSaved={value => setSavedCopy({ key: copyKey, value })} onTrack={() => setStep(5)} />
+    </div>
+    {step !== 3 && step !== 4 && step !== 5 && <div role="tabpanel" id={`recruiting-panel-${step}`} aria-labelledby={`recruiting-tab-${step}`} className="space-y-4">
       {step === 0 && <>
         {!aiConfigured && <p className="text-sm text-amber-900">{t("Для Рентгену потрібне налаштоване AI. Банк кейсів працює без AI.", "Job X-Ray requires configured AI. The case bank works without AI.")}</p>}
         {!hasJob && <p className="text-sm text-slate-600">{t("Оберіть вакансію з бази або вставте її повний опис (від 40 символів) у блоці 03.", "Select a saved job or paste its full description (at least 40 characters) in section 03.")}</p>}

@@ -55,6 +55,7 @@
 }
 
 :root {
+    color-scheme: light;
     --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
     --background: #f4f5f7;
@@ -100,6 +101,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: oklch(0.19 0.03 255);
     --foreground: oklch(0.97 0.01 240);
     --card: oklch(0.24 0.03 255);
@@ -118,6 +120,12 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 16%);
     --ring: oklch(0.7 0.12 230);
+    --success: #15382b;
+    --success-foreground: #8adeb7;
+    --warning: #3d2c16;
+    --warning-foreground: #f6cd80;
+    --info: #132d49;
+    --info-foreground: #a7d2ff;
     --chart-1: oklch(0.74 0.12 235);
     --chart-2: oklch(0.72 0.11 185);
     --chart-3: oklch(0.7 0.14 150);

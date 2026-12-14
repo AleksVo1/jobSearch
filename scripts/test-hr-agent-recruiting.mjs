@@ -56,6 +56,7 @@ for (const schema of [hrXrayModelSchema, hrPrescreenModelSchema]) {
 let configFailure = false, providerFailure = null, wrongEvidence = false, badMetrics = false, badSentence = false;
 let calls = 0, xrayCalls = 0, answerCalls = 0, capturedAnswerPayload;
 let cases = [];
+let mockPrescreenDraft = null;
 let resumeText = "QA Engineer\nAPI testing using Postman.\nSQL queries for data validation.";
 const context = () => ({ resume: { id, text: resumeText, source: "uploaded", updatedAt: "2026-10-30T00:00:00Z" }, vacancies: [{ id, title: "Manual QA Engineer", description: "Requirements\nAPI testing using Postman.\nSQL for data validation.\nResponsibilities\nTrack defects and follow up on reported issues.", companyName: "Example" }] });
 mocks["@/env"] = { getAiEnv: () => { if(configFailure) throw new Error("SECRET_KEY_CONFIGURATION"); return { OPENAI_MODEL: "gpt-5.4-mini", OPENAI_API_KEY: "SECRET_KEY", OPENAI_TIMEOUT_MS: 1000 }; } };
@@ -74,9 +75,34 @@ mocks.openai = { __esModule:true, default:class { chat={completions:{parse:async
  calls++; if(providerFailure)throw providerFailure; const input=JSON.parse(payload.messages[1].content);
  if(payload.response_format.json_schema.name==="hr_job_xray") { xrayCalls++; return {model:"actual-model",choices:[{message:{parsed:{summary:"API testing and following up on defects.",knockoutFactors:[{requirement:"API testing",sourceId:"vacancy_3",note:"Explicit job requirement; automated rejection policy unknown.",resumeSourceIds:["resume_2"]}],hiddenPains:[{hypothesis:"The team may need consistent defect follow-up.",sourceId:wrongEvidence?"invented":"vacancy_6",verifyQuestion:"Who follows a defect after it is reported?"}],criteria:[{criterion:"API testing",priority:"must",sourceId:"vacancy_3",resumeSourceIds:["resume_2"]},{criterion:"SQL validation",priority:"must",sourceId:"vacancy_4",resumeSourceIds:[]},{criterion:"Defect follow-up",priority:"must",sourceId:"vacancy_6",resumeSourceIds:[]}],positioning:[{advice:"Discuss the API checks you actually performed.",vacancySourceId:"vacancy_3",resumeSourceIds:["resume_2"]}]}}}]}; }
  answerCalls++;capturedAnswerPayload=input; const sourceIds=input.caseSources.map(item=>item.id);
- return {model:"actual-model",choices:[{message:{parsed:{status:"ready",shortAnswer:badSentence?Array.from({length:21},()=>"word").join(" ")+".":`I use SQL to check calculation results. I compared the API response with stored data. I found ${badMetrics?"99":"2"} defects.`,longAnswer:"I start by checking the expected calculation with SQL. I compare it with the API response using Postman. In this case, I found 2 defects. I reported the calculation difference and checked the corrected response with the developer. The team corrected both defects before release.",evidenceSourceIds:wrongEvidence?["invented"]:sourceIds}}}]};
+ return {model:"actual-model",choices:[{message:{parsed:{status:"ready",shortAnswer:mockPrescreenDraft ?? (badSentence?Array.from({length:21},()=>"word").join(" ")+".":`I use SQL to check calculation results. I compared the API response with stored data. I found ${badMetrics?"99":"2"} defects.`),longAnswer:mockPrescreenDraft ?? "I start by checking the expected calculation with SQL. I compare it with the API response using Postman. In this case, I found 2 defects. I reported the calculation difference and checked the corrected response with the developer. The team corrected both defects before release.",evidenceSourceIds:wrongEvidence?["invented"]:sourceIds}}}]};
 }}};} };
 const service = load("../src/server/services/hr-agent-recruiting-service.ts");
+// Lead HR NEG-01..05 plus direct-use, conservative fallback and uncertainty controls.
+const toolPolarityCases = [
+  ["NEG-01", "I used SQL to check checkout records.", "I did not use SQL. I reviewed the checkout records in the app.", false],
+  ["NEG-02", "Я використовував SQL у перевірці оплати.", "Під час перевірки оплати я не використовував SQL.", false],
+  ["NEG-03", "I used SQL to validate the API response.", "I did not use SQL for UI checks. I used SQL to validate the API response.", true],
+  ["NEG-04", "Verified data with SQL and checked API responses with Postman.", "Used not only SQL for data validation but also Postman for checking API responses.", true],
+  ["NEG-05", "Я використовував SQL для звірки даних у базі.", "Не використовував SQL для перевірки інтерфейсу. Звірив дані в базі через SQL.", true],
+  ["EN contraction", "Used GraphQL for verification.", "I didn’t use GraphQL in this case.", false],
+  ["UA feminine", "Застосувала Postman для перевірки відповіді.", "Для цих перевірок я не застосовувала Postman.", false],
+  ["EN preserves no", "I did not use SQL in this case.", "I did not use SQL.", true],
+  ["UA preserves no", "Я не використовувала SQL у цьому кейсі.", "Під час перевірки я не використовувала SQL.", true],
+  ["EN uncertainty", "I cannot confirm whether SQL was needed.", "I did not use SQL.", true],
+  ["UA uncertainty", "Я не знаю, чи був потрібен SQL.", "Я не використовував SQL.", true],
+  ["Other actor", "A colleague used SQL.", "I did not use SQL. A colleague used SQL.", true],
+  ["Positive paraphrase", "I used Postman to verify the API response.", "Compared the API response in Postman.", true],
+  ["Only the cited tool", "I used Postman to check the calculation.", "I did not use SQL. I tested the calculation in Postman.", true],
+  ["EN qualifier", "I used SQL to check the data.", "I did not use SQL only for reporting; I also used it to verify data.", true],
+  ["UA qualifier", "Я використовував SQL для звірки даних.", "Я не використовував SQL лише для звітів; я також звіряв дані.", true],
+  ["Mixed evidence", "I used SQL to check the data.", "I did not use SQL during smoke testing. I used SQL to check the data.", true],
+];
+assert.deepEqual(toolPolarityCases.map(([label, draft, evidence]) => {
+  try { service.validateHrCaseAnswer(draft, evidence); return [label, true]; }
+  catch (error) { assert.match(error.message, /^Unsupported tool use$/); return [label, false]; }
+}), toolPolarityCases.map(([label, , , allowed]) => [label, allowed]));
+
 const input = hrXrayInputSchema.parse({ selectedVacancyId:id,language:"en" });
 const prescreen = hrPrescreenInputSchema.parse({ selectedVacancyId:id,question:"How do you investigate API calculation defects?",draftLanguage:"en",language:"en" });
 configFailure=true;
@@ -148,6 +174,33 @@ for (const route of [xrayRoute, prescreenRoute]) {
   const response=await route.POST(new Request("http://localhost/api/hr-agent?language=en",{method:"POST",body:brokenBody,duplex:"half"}));
   assert.equal(response.status,400);assert(!JSON.stringify(await response.json()).includes("PRIVATE_REQUEST_FAILURE"));
 }
+
+// Prescreen must not expose contradicted text as a copyable answer.
+configFailure = false;
+for (const [language, scenario] of [["en", toolPolarityCases[0]], ["uk", toolPolarityCases[1]]]) {
+  const [, draft, action] = scenario;
+  cases = [{ id: caseId, title: "Synthetic checkout", category: "api_backend", situation: "Checkout checks.", action,
+    result: language === "en" ? "The check was documented." : "Перевірку задокументовано.",
+    keywords: ["SQL"], updatedAt: "2026-10-30" }];
+  mockPrescreenDraft = draft;
+  const request = () => new Request("http://localhost/api/hr-agent/prescreen", { method: "POST", body: JSON.stringify({
+    ...prescreen, language, draftLanguage: language, caseIds: [caseId],
+  }) });
+  const response = await prescreenRoute.POST(request());
+  assert.equal(response.status, 422);
+  const rejected = await response.json();
+  assert.equal(rejected.code, "validation");
+  assert.equal(rejected.answer, undefined);
+  assert(!JSON.stringify(rejected).includes(draft));
+
+  mockPrescreenDraft = language === "en" ? "I did not use SQL." : "Я не використовував SQL.";
+  cases[0].updatedAt = "2026-10-31";
+  const responseWithEvidence = await prescreenRoute.POST(request());
+  assert.equal(responseWithEvidence.status, 200);
+  assert.equal((await responseWithEvidence.json()).answer.shortAnswer, mockPrescreenDraft);
+}
+mockPrescreenDraft = null;
+console.log("HR tool-use polarity checks passed in EN and UK: contradicted drafts are blocked; honest negation and uncertainty are retained.");
 
 // The prefilter may bridge languages/categories, but a job-only match must not override the question.
 const ownershipStory = {id:"33333333-3333-4333-8333-333333333333",title:"Доведення виправлення до релізу",category:"process_leadership",situation:"Після реєстрації дефекту перевірка виправлення залишалася без відповідального.",action:"Самостійно уточнив статус у розробника, відтворив проблему та довів виправлення до перевірки перед релізом.",result:"Виправлення перевірено до публікації релізу.",keywords:["самостійність","доведення до результату"],createdAt:"2026-10-30",updatedAt:"2026-10-30"};

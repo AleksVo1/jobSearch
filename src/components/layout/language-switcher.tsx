@@ -1,9 +1,25 @@
 "use client";
 
+import { NativeSelect } from "@/components/ui/native-select";
 import { useLanguage, type AppLanguage } from "@/components/providers/language-provider";
 
-export function LanguageSwitcher() {
+export function LanguageSwitcher({ workspace = false }: { workspace?: boolean } = {}) {
   const { language, setLanguage, t } = useLanguage();
+
+  if (workspace) {
+    return (
+      <NativeSelect
+        aria-label={t("language.label")}
+        value={language}
+        onChange={(event) => setLanguage(event.target.value as AppLanguage)}
+        containerClassName="shrink-0"
+        compact
+      >
+        <option value="en">EN</option>
+        <option value="uk">UA</option>
+      </NativeSelect>
+    );
+  }
 
   return (
     <label className="relative flex h-10 shrink-0 items-center rounded-lg border border-border bg-card px-2 text-xs font-medium text-muted-foreground sm:h-9" title={t("language.label")}>

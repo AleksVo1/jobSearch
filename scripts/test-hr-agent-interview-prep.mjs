@@ -64,4 +64,34 @@ const bounded = buildHrInterviewPrep({ title: "QA", description: long, language:
 assert(bounded.topics.find(item => item.key === "sql").jobEvidence.includes("SQL")); assert(bounded.topics.every(item => item.jobEvidence.length <= 350));
 const tagOnly = buildHrInterviewPrep({ title: "QA", description: "Use SQL queries.", language: "en", cases: [{ ...cases[0], action: "I wrote a document.", result: "The document was reviewed.", keywords: ["SQL", "API"] }] });
 assert(!tagOnly.behavioralQuestions.flatMap(item => item.caseHints).some(item => item.id === "case-api"), "Tags alone must not become case evidence");
+const seniorityScenarios = [
+  ["Junior QA Engineer", "You report to the QA Lead. Pair with Senior engineers. Test checkout APIs.", "en", "junior"],
+  ["QA Engineer", "Collaborate with the QA Lead and practice API testing.", "en", "unspecified"],
+  ["QA Engineer (reports to the QA Lead)", "Check checkout APIs.", "en", "unspecified"],
+  ["QA Engineer", "QA Lead not required. Minimum 5+ years of industry experience.", "en", "unspecified"],
+  ["Інженер із тестування", "Долучайтеся до аналізу наслідків дефектів.", "uk", "unspecified"],
+  ["Інженер із тестування", "Ви звітуватимете тімліду й перевірятимете відповіді API.", "uk", "unspecified"],
+  ["Тестувальник — аналіз наслідків", "Перевірка змін вебзастосунку.", "uk", "unspecified"],
+  ["Молодший інженер із тестування", "Працюватимете з тімлідом.", "uk", "junior"],
+  ["QA Lead", "Mentor junior testers and plan the verification scope.", "en", "lead_staff"],
+  ["QA Automation Lead", "Coordinate test coverage across squads.", "en", "lead_staff"],
+  ["Lead SDET", "Design testing infrastructure for releases.", "en", "lead_staff"],
+  ["Staff QA Engineer", "Collaborate with the QA Lead.", "en", "lead_staff"],
+  ["Тімлід команди тестування", "Відповідальність за QA у продукті.", "uk", "lead_staff"],
+  ["Лід команди тестування", "Підтримка команди.", "uk", "lead_staff"],
+  ["Старший інженер із тестування", "Звітуватимете керівнику QA.", "uk", "senior"],
+  ["Middle QA Engineer", "Reports to the QA Lead.", "en", "middle"],
+];
+assert.deepEqual(
+  seniorityScenarios.map(([title, description, language]) => [title, buildHrInterviewPrep({ title, description, language, cases: [] }).detectedSeniority]),
+  seniorityScenarios.map(([title, , , expected]) => [title, expected]),
+  "Interview seniority describes the hiring role, not a colleague, a years threshold or a substring",
+);
+const juniorWithApi = buildHrInterviewPrep({
+  title: "Junior QA Engineer",
+  description: "You report to the QA Lead. Test checkout APIs with Postman.",
+  language: "en",
+  cases: [],
+});
+assert(juniorWithApi.topics.some(item => item.key === "api"), "Keep using the job description for technical topics");
 console.log("Interview prep passed: deterministic 5 technical/3 behavioral practice questions, original case facts, real SQL exercise IDs, JOIN/GROUP BY priority, no-SQL/NoSQL boundaries, bilingual topics, bounded original quotes, missing-stack uncertainty and valid knowledge links.");

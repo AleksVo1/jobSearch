@@ -327,6 +327,27 @@ export function detectHrTargetSeniority(text: string): HrSeniorityLevel {
   return "unspecified";
 }
 
+const ROLE_TITLE_LEVELS: [HrSeniorityLevel, RegExp][] = [
+  ["lead_staff", /(?<![\p{L}\p{N}])(?:staff|principal|head of|director|engineering manager|test manager|(?:qa(?: automation)?|test|tech|team|sdet) lead|lead (?:qa|test|automation|sdet)|(?:тех|тім)[ -]?лід(?:ка)?|qa[- ]лід(?:ка)?|лід(?:ка)? (?:qa|команди|тестування)|керівник (?:команди|відділу|групи) тестування)(?![\p{L}\p{N}])/iu],
+  ["senior", /(?<![\p{L}\p{N}])(?:senior|sr\.?|старш(?:ий|а)|сеньйор)(?![\p{L}\p{N}])/iu],
+  ["middle", /(?<![\p{L}\p{N}])(?:middle|mid[- ]level|мідл|середнього рівня)(?![\p{L}\p{N}])/iu],
+  ["junior", /(?<![\p{L}\p{N}])(?:junior|jr\.?|trainee|intern|entry[- ]level|джуніор|стажер(?:ка)?|молодш(?:ий|а))(?![\p{L}\p{N}])/iu],
+];
+
+function detectHrTitleSeniority(title: string): HrSeniorityLevel {
+  // The title describes the vacancy. Lines about the manager and experience in
+  // the rest of the description are not seniority evidence for this role.
+  const role = title.normalize("NFKC").replace(/\s+/gu, " ").split(
+    /\b(?:report(?:s|ing)? to|mentored by|supervised by|work(?:ing)? (?:with|under))\b|звіт(?:ує|уватиме|уватимете)|підпорядк/iu,
+    1,
+  )[0];
+  const matches = ROLE_TITLE_LEVELS.flatMap(([level, pattern]) => {
+    const index = role.search(pattern);
+    return index < 0 ? [] : [{ index, level }];
+  });
+  return matches.sort((a, b) => a.index - b.index)[0]?.level ?? "unspecified";
+}
+
 function seniorityGuidance(level: HrSeniorityLevel): string {
   switch (level) {
     case "lead_staff":
@@ -347,11 +368,14 @@ export function routeHrSkills(input: {
   workflow: HrSkillWorkflow;
   language?: HrAgentLanguage;
   maxRoleSkills?: number;
+  targetTitle?: string;
 }): HrRoutedSkillsResult {
   const language = input.language ?? "uk";
   const maxRoleSkills = input.maxRoleSkills ?? 2;
   const text = input.text || "";
-  const seniority = detectHrTargetSeniority(text);
+  const seniority = input.targetTitle === undefined
+    ? detectHrTargetSeniority(text)
+    : detectHrTitleSeniority(input.targetTitle);
 
   const byId = new Map(HR_SKILLS_REGISTRY.map(skill => [skill.id, skill]));
   const selected: { skill: HrSkillDefinition; reason: string }[] = [];
