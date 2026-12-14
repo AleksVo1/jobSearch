@@ -4,11 +4,11 @@ import {
   Link,
   Page,
   StyleSheet,
-  Text,
   View,
 } from "@react-pdf/renderer";
 
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { getPdfFonts, ResumeText as Text } from "./pdf-fonts";
 
 // Disable mid-word hyphenation (e.g. "docu-mentation", "market-places") so ATS parsers index intact keywords.
 Font.registerHyphenationCallback((word) => [word]);
@@ -48,14 +48,15 @@ function ensureHttpUrl(url: string) {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-function createStyles(isCompact: boolean) {
+function createStyles(isCompact: boolean, resume: ResumeBuilderData) {
+  const { regular, bold } = getPdfFonts(resume);
   return StyleSheet.create({
     page: {
       paddingTop: isCompact ? 28 : 34,
       paddingBottom: isCompact ? 34 : 40,
       paddingHorizontal: isCompact ? 32 : 38,
       fontSize: isCompact ? 10 : 10.5,
-      fontFamily: "Helvetica",
+      fontFamily: regular,
       color: "#1f2937",
       lineHeight: isCompact ? 1.35 : 1.42,
     },
@@ -67,14 +68,14 @@ function createStyles(isCompact: boolean) {
     },
     name: {
       fontSize: isCompact ? 23 : 26,
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       color: "#1b365d",
       lineHeight: 1.08,
       marginBottom: isCompact ? 7 : 9,
     },
     jobTitle: {
       fontSize: isCompact ? 10.5 : 11.5,
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       color: "#1f2937",
       lineHeight: 1.2,
       marginBottom: isCompact ? 6 : 8,
@@ -112,7 +113,7 @@ function createStyles(isCompact: boolean) {
       marginBottom: isCompact ? 4 : 5,
       borderBottomWidth: 1,
       borderBottomColor: "#cbd5e1",
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
     },
     paragraph: {
       fontSize: isCompact ? 10 : 10.5,
@@ -121,7 +122,7 @@ function createStyles(isCompact: boolean) {
       marginBottom: isCompact ? 2.5 : 4,
     },
     groupedLabel: {
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       fontSize: isCompact ? 9.8 : 10.2,
       color: "#1f2937",
     },
@@ -142,7 +143,7 @@ function createStyles(isCompact: boolean) {
       flex: 1,
     },
     itemTitle: {
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       fontSize: isCompact ? 10 : 10.5,
       color: "#1f2937",
     },
@@ -152,7 +153,7 @@ function createStyles(isCompact: boolean) {
     },
     itemDates: {
       fontSize: isCompact ? 9.4 : 9.8,
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       color: "#4b5563",
     },
     bullet: {
@@ -192,7 +193,7 @@ export function ResumeBuilderPdfDocument({
   resume: ResumeBuilderData;
 }) {
   const isCompact = resume.layout.density === "compact";
-  const styles = createStyles(isCompact);
+  const styles = createStyles(isCompact, resume);
   const summaryText = resume.summary.trim();
   const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
     .map((value) => value.trim())
