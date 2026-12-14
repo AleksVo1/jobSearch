@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/providers/language-provider";
+import { externalFilterSource, externalSourceOptions, pilotProvider } from "@/features/vacancies/external-pilot-feed";
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import {
   experienceLevels,
@@ -25,6 +26,8 @@ interface VacancyFiltersProps {
   source?: string;
   sort?: string;
   basePath?: string;
+  externalPilotEnabled?: boolean;
+  externalJobicyOnly?: boolean;
 }
 
 const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground";
@@ -49,6 +52,10 @@ function FilterSelect({
 }) {
   const normalizedOptions = includeAll ? ["all", ...options] : options;
   const { language } = useLanguage();
+  const labelFor = (option: string) => {
+    const provider = name === "source" ? externalFilterSource(option) : null;
+    return provider ? pilotProvider(provider) : formatVacancyFacetLabel(option, language === "uk");
+  };
   const initialValue = value ?? defaultValue ?? normalizedOptions[0] ?? "";
   const [selected, setSelected] = React.useState(initialValue);
   const [open, setOpen] = React.useState(false);
@@ -114,7 +121,7 @@ function FilterSelect({
           filterControlClassName
         )}
       >
-        <span id={valueId} className="min-w-0 flex-1 break-words py-1 text-left leading-5">{formatVacancyFacetLabel(selected, language === "uk")}</span>
+        <span id={valueId} className="min-w-0 flex-1 break-words py-1 text-left leading-5">{labelFor(selected)}</span>
         <ChevronDownIcon className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
@@ -138,7 +145,7 @@ function FilterSelect({
                     active && "bg-primary text-primary-foreground hover:bg-primary"
                   )}
                 >
-                  <span className="min-w-0 flex-1 break-words pr-1">{formatVacancyFacetLabel(option, language === "uk")}</span>
+                  <span className="min-w-0 flex-1 break-words pr-1">{labelFor(option)}</span>
                   {active ? <CheckIcon className="size-4 shrink-0" /> : null}
                 </button>
               );
@@ -158,6 +165,8 @@ export function VacancyFilters({
   source,
   sort,
   basePath = "/vacancies",
+  externalPilotEnabled = false,
+  externalJobicyOnly = false,
 }: VacancyFiltersProps) {
   const { language } = useLanguage();
   const uk = language === "uk";
@@ -181,7 +190,7 @@ export function VacancyFilters({
       <FilterSelect name="qaType" value={qaType} label={uk ? "Напрям" : "Type"} options={[...qaTypes]} />
       <FilterSelect name="experienceLevel" value={experienceLevel} label={uk ? "Досвід" : "Experience"} options={[...experienceLevels]} />
       <FilterSelect name="workFormat" value={workFormat} label={uk ? "Формат роботи" : "Work Format"} options={[...workFormats]} />
-      <FilterSelect name="source" value={source} label={uk ? "Джерело" : "Source"} options={[...vacancySources]} />
+      <FilterSelect name="source" value={source} label={uk ? "Джерело" : "Source"} options={externalPilotEnabled ? [...vacancySources, ...(externalJobicyOnly ? ["external-jobicy"] : externalSourceOptions)] : [...vacancySources]} />
       <FilterSelect
         name="sort"
         value={sort}
