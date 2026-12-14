@@ -9,11 +9,11 @@ import {
   Rect,
   StyleSheet,
   Svg,
-  Text,
   View,
 } from "@react-pdf/renderer";
 
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import { getPdfFonts, ResumeText as Text } from "./pdf-fonts";
 
 function joinParts(values: Array<string | null | undefined>) {
   return values.map((value) => value?.trim()).filter(Boolean).join(" | ");
@@ -41,13 +41,14 @@ function formatDateRange(item: {
   return [start, end].filter(Boolean).join(" - ");
 }
 
-function createStyles(isCompact: boolean) {
+function createStyles(isCompact: boolean, resume: ResumeBuilderData) {
+  const { regular, bold } = getPdfFonts(resume);
   return StyleSheet.create({
     page: {
       paddingTop: isCompact ? 26 : 32,
       paddingBottom: isCompact ? 28 : 34,
       paddingHorizontal: isCompact ? 28 : 34,
-      fontFamily: "Helvetica",
+      fontFamily: regular,
       fontSize: isCompact ? 9.1 : 9.8,
       lineHeight: isCompact ? 1.26 : 1.36,
       color: "#0f172a",
@@ -77,7 +78,7 @@ function createStyles(isCompact: boolean) {
     },
     name: {
       fontSize: isCompact ? 26 : 32,
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       lineHeight: 1.12,
       marginBottom: isCompact ? 6 : 8,
     },
@@ -157,7 +158,7 @@ function createStyles(isCompact: boolean) {
       textTransform: "uppercase",
       letterSpacing: 1,
       color: "#475569",
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
     },
     body: {
       fontSize: isCompact ? 9.1 : 9.8,
@@ -171,7 +172,7 @@ function createStyles(isCompact: boolean) {
     },
     itemTitle: {
       fontSize: isCompact ? 9.3 : 10,
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       marginBottom: 3,
     },
     itemMeta: {
@@ -201,7 +202,7 @@ function createStyles(isCompact: boolean) {
     },
     skillLabel: {
       fontSize: isCompact ? 8.9 : 9.4,
-      fontFamily: "Helvetica-Bold",
+      fontFamily: bold,
       marginBottom: 3,
     },
     iconLine: {
@@ -310,7 +311,7 @@ export function ResumeBuilderModernTwoColumnPdfDocument({
   resume: ResumeBuilderData;
 }) {
   const isCompact = resume.layout.density === "compact";
-  const styles = createStyles(isCompact);
+  const styles = createStyles(isCompact, resume);
   const showPhoto = resume.layout.showPhotoInPdf && resume.personalInfo.photoUrl.trim();
   const summary = resume.summary.trim();
   const fullName = [resume.personalInfo.firstName, resume.personalInfo.lastName]
