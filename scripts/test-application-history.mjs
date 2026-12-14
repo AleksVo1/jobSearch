@@ -67,8 +67,8 @@ const archivedEvents = [
   evt(3, "milestone", "technical"), // filtered-out application
 ];
 const summary = (apps, events) => ({ ...buildApplicationProgress(apps, events, now).counts });
-const expected = (interviews, completedInterviews, testTasks, completedTestTasks) =>
-  ({ interviews, completedInterviews, testTasks, completedTestTasks });
+const expected = (interviews, completedInterviews, testTasks, completedTestTasks, completedScreenings = 0) =>
+  ({ interviews, completedInterviews, testTasks, completedTestTasks, completedScreenings });
 assert.deepEqual(summary(archivedApps, archivedEvents), expected(1, 0, 2, 0));
 assert.deepEqual(summary([archivedApps[1]], archivedEvents), expected(0, 0, 1, 0));
 const completed = [...archivedEvents, evt(1, "milestone", "technical"), evt(1, "milestone", "test_task")];
@@ -93,6 +93,29 @@ assert.deepEqual(summary(Array.from({ length: 502 }, (_, i) => app(i + 1)), [
   evt(502, "status", null, undefined, "test_task"),
 ]), expected(1, 0, 1, 0), "Do not limit history to the visible page or an arbitrary row cap");
 assert.deepEqual(summary([], archivedEvents), expected(0, 0, 0, 0));
+
+// A recorded HR screening is evidence of a conversation. A screening
+// status, generic invitation, or note is not a completed HR or technical call.
+const interviewer = { ...app(1, "rejected"), notes: "HR and technical completed" };
+const taskOnly = app(2, "offer");
+const screening = evt(1, "milestone", "screening");
+const sameAppTechnical = evt(1, "milestone", "technical", "2026-10-03T12:00:00Z");
+const assigned = evt(2, "status", null, undefined, "test_task");
+assert.deepEqual(summary([interviewer, taskOnly], [assigned]), expected(0, 0, 1, 0));
+assert.deepEqual(summary([interviewer, taskOnly], [assigned, screening]), expected(1, 0, 1, 0, 1));
+assert.deepEqual(summary([interviewer, taskOnly], [
+  assigned, screening, screening, sameAppTechnical, sameAppTechnical,
+]), expected(1, 1, 1, 0, 1));
+assert.deepEqual(summary([interviewer, taskOnly], [
+  assigned, evt(1, "status", null, undefined, "screening"),
+]), expected(0, 0, 1, 0));
+assert.deepEqual(summary([interviewer, taskOnly], [
+  assigned, evt(1, "status", null, undefined, "interview_scheduled"),
+]), expected(1, 0, 1, 0));
+assert.deepEqual(summary([interviewer, taskOnly], [
+  assigned, evt(1, "milestone", "screening", applied), evt(1, "milestone", "technical", "2026-09-30T12:00:00Z"),
+]), expected(1, 0, 1, 0, 1));
+assert.deepEqual(summary([taskOnly], [assigned, screening, sameAppTechnical]), expected(0, 0, 1, 0));
 
 const cohort = [app(1, "screening"), app(2, "interview_scheduled"), app(3, "offer")];
 const screeningB = evt(2, "milestone", "screening");
@@ -174,6 +197,16 @@ assert.equal(statusOnlyMature.matured.screenings, 0);
 assert.equal(statusOnlyMature.statusSignals.screenInProgress, 15);
 
 assert(!domain.applicationMilestoneInputSchema.safeParse({requestId:uuid(1),stage:"technical",occurredAt:applied,confirmed:false}).success);
+const receiptExpected = { applicationId: uuid(1), stage: "screening", occurredAt: "2026-10-02T12:00:42.000Z" };
+const receipt = { id: uuid(2), kind: "milestone", ...receiptExpected, recordedAt: now.toISOString(), fromStatus: "screening", toStatus: "screening" };
+assert(domain.isMatchingApplicationMilestoneReceipt(receipt, receiptExpected));
+for (const wrong of [
+  null, { ...receipt, id: undefined }, { ...receipt, id: "not-an-id" }, { ...receipt, recordedAt: undefined },
+  { ...receipt, recordedAt: "unknown" }, { ...receipt, occurredAt: undefined },
+  { ...receipt, occurredAt: "2026-10-02T12:00:43.000Z" }, { ...receipt, applicationId: uuid(3) },
+  { ...receipt, stage: "technical" }, { ...receipt, kind: "status" },
+]) assert(!domain.isMatchingApplicationMilestoneReceipt(wrong, receiptExpected));
+
 let apps=[],events=[],saved=[],next=1000,failDDL=true,failEvent=false,ddl=0,exists=true,failQueries=false,locks=[];
 const table=name=>Object.assign({name},Object.fromEntries(["id","ownerKey","vacancyId","applicationDate","responseStatus","responseDate","notes","createdAt","updatedAt","applicationId","kind","stage","fromStatus","toStatus","requestId","occurredAt","recordedAt"].map(key=>[key,{table:name,key}])));
 const tables={applications:table("apps"),applicationPipelineEvents:table("events"),savedVacancies:table("saved"),vacancies:table("vacancies")};mocks["@/lib/db/schema"]=tables;
