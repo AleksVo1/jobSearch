@@ -14,16 +14,17 @@ function field(formData: FormData, name: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function authError(message: string): never {
-  redirect(`/auth?error=${encodeURIComponent(message)}`);
+// Keep provider internals and submitted data out of the URL. Only fixed
+// feedback codes cross the redirect; the UI localizes them in both languages.
+function authError(code: string, signup = false): never {
+  redirect(`/auth?error=${encodeURIComponent(code)}${signup ? "&mode=signup" : ""}`);
 }
 
-function authProviderError(error: { code?: string; message: string; status?: number }) {
-  if (error.code === "over_email_send_rate_limit" || error.status === 429) {
-    return "Ліміт листів Supabase вичерпано. Зачекайте приблизно годину або налаштуйте власний SMTP.";
-  }
-
-  return error.message;
+function authProviderError(error: { code?: string; status?: number }) {
+  if (error.code === "over_email_send_rate_limit") return "email-limit";
+  if (error.status === 429) return "rate-limit";
+  if (error.code === "email_not_confirmed") return "unverified";
+  return "auth-failed";
 }
 
 function matchesSecret(value: string, expected: string) {
@@ -39,13 +40,13 @@ async function guardAuthAction(bucket: string) {
     rateLimitByIpOnly: true,
     requireAuthIfConfigured: false,
   });
-  if (response) authError("Забагато спроб. Зачекайте хвилину та повторіть.");
+  if (response) authError("rate-limit", bucket === "sign-up");
 }
 
 export async function signInAction(formData: FormData) {
   await guardAuthAction("sign-in");
   const supabase = await createSupabaseServerClient();
-  if (!supabase) authError("Авторизація ще не налаштована.");
+  if (!supabase) authError("unavailable");
 
   const email = field(formData, "email");
   const password = field(formData, "password");
@@ -57,7 +58,7 @@ export async function signInAction(formData: FormData) {
 export async function signUpAction(formData: FormData) {
   await guardAuthAction("sign-up");
   const supabase = await createSupabaseServerClient();
-  if (!supabase) authError("Авторизація ще не налаштована.");
+  if (!supabase) authError("unavailable", true);
 
   const email = field(formData, "email");
   const password = field(formData, "password");
@@ -67,9 +68,9 @@ export async function signUpAction(formData: FormData) {
     password,
     options: appUrl ? { emailRedirectTo: `${appUrl}/auth/callback` } : undefined,
   });
-  if (error) authError(authProviderError(error));
+  if (error) authError(authProviderError(error), true);
   if (data.session) redirect("/auth/claim");
-  redirect(`/auth?message=${encodeURIComponent("Перевірте email і підтвердьте реєстрацію.")}`);
+  redirect("/auth?message=confirm-email");
 }
 
 export async function signOutAction() {
@@ -82,15 +83,15 @@ export async function signOutAction() {
 export async function claimAnonymousDataAction(formData: FormData) {
   await guardAuthAction("claim");
   const identity = await getCurrentIdentity();
-  if (!identity.authenticated) authError("Спочатку увійдіть у профіль.");
+  if (!identity.authenticated) authError("sign-in-required");
   if (field(formData, "confirm") !== "yes") {
-    redirect(`/auth/claim?error=${encodeURIComponent("Потрібне підтвердження перенесення.")}`);
+    redirect("/auth/claim?error=consent");
   }
 
   const legacyCode = field(formData, "legacyCode");
   const configuredLegacyCode = process.env.LEGACY_DATA_CLAIM_CODE?.trim();
   if (legacyCode && (!configuredLegacyCode || !matchesSecret(legacyCode, configuredLegacyCode))) {
-    redirect(`/auth/claim?error=${encodeURIComponent("Невірний код перенесення історичних даних.")}`);
+    redirect("/auth/claim?error=code");
   }
   const sourceOwnerKey = legacyCode ? "default" : identity.anonymousOwnerKey;
 
@@ -101,8 +102,8 @@ export async function claimAnonymousDataAction(formData: FormData) {
   try {
     await claimOwnerData(sourceOwnerKey, identity.ownerKey);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Не вдалося перенести дані.";
-    redirect(`/auth/claim?error=${encodeURIComponent(message)}`);
+    const conflict = error instanceof Error && error.message === "Ці гостьові дані вже перенесено до іншого профілю.";
+    redirect(conflict ? "/auth/claim?error=claimed" : "/auth/claim?error=failed");
   }
   redirect("/dashboard?dataClaimed=1");
 }

@@ -1,36 +1,129 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRightIcon, BriefcaseBusinessIcon, FileTextIcon, LogOutIcon, Settings2Icon, ShieldCheckIcon, WandSparklesIcon } from "lucide-react";
+import { type ReactNode, useSyncExternalStore } from "react";
+import { useFormStatus } from "react-dom";
+import {
+  BadgeCheckIcon, BriefcaseBusinessIcon, CalendarDaysIcon, ChevronRightIcon, CircleAlertIcon,
+  FileTextIcon, FileUpIcon, LanguagesIcon, LogOutIcon, MonitorIcon, Settings2Icon,
+} from "lucide-react";
+
 import { signOutAction } from "@/app/auth/actions";
 import { useLanguage } from "@/components/providers/language-provider";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useWorkspaceTheme } from "@/components/providers/workspace-theme";
+import { useAccountText } from "./auth-frame";
+import styles from "./account.module.css";
 
-export function AccountPageContent({ email, createdAt, emailConfirmed, atsScore, hasResume, resumeAvailable, applicationCount, replyCount, hasDraft }: {
-  email: string | null; createdAt: string | null; emailConfirmed: boolean; atsScore: number | null; hasResume: boolean; resumeAvailable: boolean; applicationCount: number | null; replyCount: number | null; hasDraft: boolean | null;
+type Summary = {
+  resumeAvailable: boolean;
+  hasResume: boolean;
+  hasUploads: boolean;
+  atsScore: number | null;
+  applicationCount: number | null;
+  replyCount: number | null;
+  hasDraft: boolean | null;
+};
+
+// A streamed boundary can hydrate after the workspace has already restored Ukrainian.
+// Its first render must still match the English SSR snapshot. Context drives later updates.
+const subscribe = () => () => {};
+export function AccountShortcuts({ summary }: { summary?: Summary }) {
+  const { language } = useLanguage();
+  const locale = useSyncExternalStore(subscribe, () => language, () => "en" as const);
+  const t = (uk: string, en: string) => locale === "uk" ? uk : en;
+  const unknown = t("Дані недоступні", "Data unavailable");
+  const loading = t("Завантажуємо…", "Loading…");
+  const resume = !summary ? loading : !summary.resumeAvailable ? unknown
+    : !summary.hasUploads ? t("Резюме ще не завантажено", "No resume uploaded")
+    : !summary.hasResume ? t("Активного резюме немає", "No active resume")
+    : summary.atsScore === null ? t("Оцінки ATS ще немає", "No ATS score yet")
+    : t("Оцінка ATS: ", "ATS score: ") + summary.atsScore + "/100";
+  const applications = !summary ? loading : summary.applicationCount === null || summary.replyCount === null ? unknown
+    : summary.applicationCount === 0 ? t("Відгуків ще немає", "No applications yet")
+    : t("Відгуки: ", "Applications: ") + summary.applicationCount + t(" · Відповіді: ", " · Replies: ") + summary.replyCount;
+  const builder = !summary ? loading : summary.hasDraft === null ? unknown
+    : summary.hasDraft ? t("Є збережене резюме", "Saved resume available") : t("Створіть перше резюме", "Create your first resume");
+  const items = [
+    { href: "/resume", icon: FileTextIcon, label: t("Моє резюме", "My resume"), text: resume },
+    { href: "/applications", icon: BriefcaseBusinessIcon, label: t("Відгуки", "Applications"), text: applications },
+    { href: "/resume-builder", icon: FileUpIcon, label: t("Конструктор резюме", "Resume builder"), text: builder },
+  ];
+  return (
+    <div aria-busy={!summary} data-native-i18n>
+      {items.map(({ href, icon: Icon, label, text }) => (
+        <Link key={href} href={href} prefetch={false} className={styles.shortcut}>
+          <span><Icon size={20} aria-hidden="true" /></span>
+          <span>{label}<small>{text}</small></span>
+          <ChevronRightIcon aria-hidden="true" size={17} />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function SignOut() {
+  const { pending } = useFormStatus();
+  const t = useAccountText();
+  return <button className={styles.button} type="submit" disabled={pending} aria-busy={pending}>
+    <LogOutIcon size={17} aria-hidden="true" />{pending ? t("Виходимо…", "Signing out…") : t("Вийти", "Sign out")}
+  </button>;
+}
+
+export function AccountPageContent({ email, createdAt, emailConfirmed, children }: {
+  email: string | null;
+  createdAt: string | null;
+  emailConfirmed: boolean;
+  children: ReactNode;
 }) {
   const { language } = useLanguage();
-  const uk = language === "uk";
-  const t = (ua: string, en: string) => uk ? ua : en;
-  const date = createdAt && !Number.isNaN(Date.parse(createdAt)) ? new Intl.DateTimeFormat(uk ? "uk-UA" : "en-GB", { dateStyle: "long" }).format(new Date(createdAt)) : null;
-  const initials = (email?.split("@")[0] ?? "?").slice(0, 2).toUpperCase();
-  const unknown = t("Дані недоступні", "Data unavailable");
-  const shortcuts = [
-    { href: "/resume", icon: FileTextIcon, title: t("Моє резюме", "My resume"), summary: !resumeAvailable ? unknown : atsScore !== null ? `ATS ${atsScore}/100` : hasResume ? t("Резюме активне · ATS не перевірено", "Resume active · ATS not checked") : t("Резюме ще не завантажено", "No resume uploaded") },
-    { href: "/applications", icon: BriefcaseBusinessIcon, title: t("Мої відгуки", "My applications"), summary: applicationCount === null ? unknown : `${applicationCount} ${t("надіслано", "sent")} · ${replyCount} ${t("відповідей", "replies")}` },
-    { href: "/resume-builder", icon: WandSparklesIcon, title: t("Конструктор резюме", "Resume builder"), summary: hasDraft === null ? unknown : hasDraft ? t("Збережене резюме доступне", "Saved resume available") : t("Створіть перше резюме", "Create your first resume") },
-  ];
+  const t = useAccountText();
+  const theme = useWorkspaceTheme();
+  const date = createdAt && Number.isFinite(Date.parse(createdAt))
+    ? new Intl.DateTimeFormat(language === "uk" ? "uk-UA" : "en-GB", { dateStyle: "long", timeZone: "UTC" }).format(new Date(createdAt))
+    : t("Невідомо", "Unknown");
+  const initials = Array.from(email?.split("@")[0] || "?").slice(0, 2).join("").toUpperCase();
   const rows = [
-    ["Email", email ?? t("Не вказано", "Not provided")],
-    [t("Дата реєстрації", "Registration date"), date ?? t("Невідомо", "Unknown")],
-    [t("Підтвердження email", "Email verification"), emailConfirmed ? t("Підтверджено", "Confirmed") : t("Не підтверджено", "Not confirmed")],
-    [t("Мова інтерфейсу", "Interface language"), uk ? "Українська (UA)" : "English (EN)"],
+    { icon: CalendarDaysIcon, label: t("Дата реєстрації", "Joined"), value: date },
+    { icon: LanguagesIcon, label: t("Мова інтерфейсу", "Interface language"), value: t("Українська", "English") },
+    { icon: MonitorIcon, label: t("Тема", "Theme"), value: theme === "system" ? t("Як у системі", "System") : theme === "dark" ? t("Темна", "Dark") : t("Світла", "Light") },
   ];
-  return <div className="mx-auto w-full max-w-4xl space-y-5" data-native-i18n>
-    <section className="border-b border-border pb-5"><p className="text-sm font-medium text-primary">{t("Профіль", "Profile")}</p><h2 className="mt-1 text-3xl tracking-tight">{t("Особистий кабінет", "Account")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("Керуйте обліковим записом і даними пошуку роботи.", "Manage your account and job-search data.")}</p></section>
-    <Card><CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div className="flex min-w-0 items-center gap-3"><div aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-800">{initials}</div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p title={email ?? undefined} className="max-w-full truncate font-semibold">{email ?? t("Обліковий запис", "Account")}</p><span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800">{t("Захищена сесія", "Secure session")}</span></div>{date ? <p className="mt-1 text-xs text-muted-foreground">{t("У системі з", "Member since")} {date}</p> : null}</div></div><div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0"><Link href="/settings" className={buttonVariants({ variant: "outline" })}><Settings2Icon data-icon="inline-start" />{t("Налаштування", "Settings")}</Link><form action={signOutAction}><Button variant="outline" type="submit" className="w-full"><LogOutIcon data-icon="inline-start" />{t("Вийти", "Sign out")}</Button></form></div></CardContent></Card>
-    <div className="grid gap-3 sm:grid-cols-3">{shortcuts.map((item) => <Link key={item.href} href={item.href} className="group rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-blue-300"><div className="flex items-center justify-between"><span className="rounded-lg bg-blue-50 p-2 text-blue-700"><item.icon className="size-5" /></span><ArrowRightIcon className="size-4 text-slate-400 group-hover:text-blue-700" /></div><h3 className="mt-4 font-semibold">{item.title}</h3><p className="mt-1 text-xs leading-5 text-slate-600">{item.summary}</p></Link>)}</div>
-    <div className="grid gap-4 md:grid-cols-2"><Card><CardHeader><CardTitle>{t("Дані облікового запису", "Account details")}</CardTitle><CardDescription>{t("Інформація про ваш акаунт", "Your account information")}</CardDescription></CardHeader><CardContent><dl className="divide-y divide-slate-100">{rows.map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-3 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="max-w-full break-all text-right font-medium">{value}</dd></div>)}</dl></CardContent></Card><Card><CardHeader><CardTitle>{t("Безпека та сесія", "Security and session")}</CardTitle><CardDescription>{t("Керування доступом", "Access management")}</CardDescription></CardHeader><CardContent className="space-y-3"><div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900"><ShieldCheckIcon className="size-4 shrink-0" />{t("Серверна сесія активна", "Server session is active")}</div><p className="text-sm leading-6 text-muted-foreground">{t("Для входу використовується Supabase Auth. Вийти з поточної сесії можна кнопкою вгорі.", "Sign-in is managed by Supabase Auth. Use the button above to end this session.")}</p></CardContent></Card></div>
-  </div>;
+  return (
+    <div className={styles.profile} data-native-i18n>
+      <h1>{t("Мій профіль", "My profile")}</h1>
+      <section className={styles.identity}>
+        <div className={styles.avatar} aria-hidden="true">{initials}</div>
+        <div className={styles.who}>
+          <h2><bdi>{email || t("Мій акаунт", "My account")}</bdi></h2>
+          <span className={styles.verification} data-verified={emailConfirmed}>
+            {emailConfirmed ? <BadgeCheckIcon size={17} aria-hidden="true" /> : <CircleAlertIcon size={17} aria-hidden="true" />}
+            {emailConfirmed ? t("Пошту підтверджено", "Email verified") : t("Пошту не підтверджено", "Email not verified")}
+          </span>
+        </div>
+        <Link className={styles.button} href="/settings" prefetch={false}>
+          <Settings2Icon size={17} aria-hidden="true" />{t("Налаштування", "Settings")}
+        </Link>
+      </section>
+      <div className={styles.panels}>
+        <section>
+          <h2>{t("Дані акаунта", "Account details")}</h2>
+          <dl>
+            {rows.map(({ icon: Icon, label, value }) => (
+              <div key={label} className={styles.row}>
+                <dt><Icon aria-hidden="true" size={19} />{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section>
+          <h2>{t("Швидкий доступ", "Quick access")}</h2>
+          {children}
+        </section>
+      </div>
+      <div className={styles.session}>
+        <span>{t("Сеанс активний", "Session active")}</span>
+        <form action={signOutAction}><SignOut /></form>
+      </div>
+    </div>
+  );
 }
