@@ -8,6 +8,7 @@ function load(path){const mod={exports:{}};const code=ts.transpileModule(readFil
 mocks["@/lib/db/errors"]=load("../src/lib/db/errors.ts");
 const constants=load("../src/features/applications/constants.ts");mocks["./constants"]=constants;mocks["@/features/applications/constants"]=constants;
 const domain=load("../src/features/applications/pipeline.ts");mocks["@/features/applications/pipeline"]=domain;
+const { buildApplicationProgress } = load("../src/features/applications/progress.ts");
 const uuid=n=>`${String(n).padStart(8,"0")}-1111-4111-8111-111111111111`;
 const now=new Date("2026-11-02T15:00:00.000Z"),applied="2026-10-01T12:00:00.000Z";
 const app=(n,status="no_response")=>({id:uuid(n),applicationDate:applied,responseStatus:status});
@@ -53,6 +54,45 @@ const formerlyInvited = domain.buildApplicationPipelineDiagnostics([app(1, "reje
 ], now);
 assert.equal(formerlyInvited.statusSignals.interviewInvitations, 0, "Status signals describe current status, not historical transitions");
 assert.equal(formerlyInvited.statusSignals.screenInProgress, 0);
+
+// An invitation or a task remains in the filtered history even when the
+// application moves to another status. This must not change the funnel above.
+const archivedApps = [app(1, "rejected"), app(2, "offer")];
+const archivedEvents = [
+  evt(1, "created", "applied", applied, "interview_scheduled"),
+  evt(1, "status", null, undefined, "test_task"),
+  evt(1, "status", null, undefined, "rejected"),
+  evt(2, "baseline", null, undefined, "test_task"),
+  evt(2, "status", null, undefined, "offer"),
+  evt(3, "milestone", "technical"), // filtered-out application
+];
+const summary = (apps, events) => ({ ...buildApplicationProgress(apps, events, now).counts });
+const expected = (interviews, completedInterviews, testTasks, completedTestTasks) =>
+  ({ interviews, completedInterviews, testTasks, completedTestTasks });
+assert.deepEqual(summary(archivedApps, archivedEvents), expected(1, 0, 2, 0));
+assert.deepEqual(summary([archivedApps[1]], archivedEvents), expected(0, 0, 1, 0));
+const completed = [...archivedEvents, evt(1, "milestone", "technical"), evt(1, "milestone", "test_task")];
+assert.deepEqual(summary(archivedApps, [...completed, ...completed].reverse()), expected(1, 1, 2, 1));
+assert.deepEqual(summary([app(1, "withdrawn")], completed), expected(1, 1, 1, 1));
+assert.deepEqual(summary([app(1, "interview_scheduled"), app(2, "test_task")], []), expected(1, 0, 1, 0));
+assert.deepEqual(summary([app(1, "screening"), app(2, "offer")], []), expected(0, 0, 0, 0));
+assert.deepEqual(summary([app(1, "offer")], [
+  { ...evt(1, "status", null, undefined, "offer"), fromStatus: "interview_scheduled" },
+]), expected(1, 0, 0, 0));
+assert.deepEqual(summary([app(1)], [
+  evt(1, "milestone", "technical"), evt(1, "milestone", "test_task"),
+]), expected(1, 1, 1, 1));
+assert.deepEqual(summary([{ ...app(1), applicationDate: "2026-10-03T00:00:00Z" }], [
+  evt(1, "created", "applied", applied, "interview_scheduled"),
+  evt(1, "milestone", "technical"), // before corrected application date
+  evt(1, "milestone", "test_task", "not-a-date"),
+  evt(1, "status", null, "2027-01-01T00:00:00Z", "test_task"),
+]), expected(1, 0, 0, 0));
+assert.deepEqual(summary(Array.from({ length: 502 }, (_, i) => app(i + 1)), [
+  evt(501, "status", null, undefined, "interview_scheduled"),
+  evt(502, "status", null, undefined, "test_task"),
+]), expected(1, 0, 1, 0), "Do not limit history to the visible page or an arbitrary row cap");
+assert.deepEqual(summary([], archivedEvents), expected(0, 0, 0, 0));
 
 const cohort = [app(1, "screening"), app(2, "interview_scheduled"), app(3, "offer")];
 const screeningB = evt(2, "milestone", "screening");
@@ -170,6 +210,12 @@ const secondOwner = await service.upsertApplication({ ...input, responseStatus: 
 await historyService.recordApplicationMilestone(secondOwner.id, {
   ...milestone, requestId: uuid(74), stage: "screening",
 }, "fixture-owner-b");
+const ownSnapshot = await historyService.getApplicationPipelineSnapshot("default");
+assert(!ownSnapshot.events.some(e => e.applicationId === secondOwner.id));
+assert.equal(summary([created, secondOwner], ownSnapshot.events).completedInterviews, 1);
+const otherSnapshot = await historyService.getApplicationPipelineSnapshot("fixture-owner-b");
+assert(!otherSnapshot.events.some(e => e.applicationId === created.id));
+assert.equal(summary([created, secondOwner], otherSnapshot.events).completedInterviews, 0);
 const ownDiagnostics = await historyService.getApplicationPipelineDiagnostics("default");
 const otherDiagnostics = await historyService.getApplicationPipelineDiagnostics("fixture-owner-b");
 assert.equal(ownDiagnostics.observed.screening, 0, "One owner's confirmed screening does not enter the other owner's cohort");
@@ -199,6 +245,8 @@ const successResponse = await getDiagnostics("en");
 assert.equal(successResponse.status, 200);
 assert.equal(successResponse.headers.get("cache-control"), "no-store");
 const successPayload = await successResponse.json();
+assert.deepEqual(Object.keys(successPayload), ["diagnostics"]);
+assert(!Object.hasOwn(successPayload.diagnostics, "events"), "Do not send raw history to the dashboard or diagnostics API");
 assert.equal(successPayload.diagnostics.observed.screening, 0, "The default request does not see the second owner's milestone");
 assert.equal(successPayload.diagnostics.totals.eligible, 0);
 assert.equal(successPayload.diagnostics.transitions[0].rate, null);
