@@ -1,7 +1,9 @@
+import { browserFixtureArgs, loopbackTarget } from "./qa-browser-loopback.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
 
+const target = loopbackTarget(process.argv[2] || "http://localhost:3006/hr-agent");
 const executablePath = process.env.BROWSER_EXECUTABLE_PATH || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
 if (!executablePath) throw new Error("Set BROWSER_EXECUTABLE_PATH to run the recruiting UI smoke test.");
 const resumeId = "11111111-1111-4111-8111-111111111111";
@@ -13,7 +15,7 @@ const context = { ai: { configured: true, model: "configured-model" }, builderRe
 const analysis = { id: "analysis-id", inputHash: "hash", promptVersion: "test", generatedAt: new Date().toISOString(), language: "en", model: "test", vacancy: { id: jobId, title: "QA Engineer" }, resume: { id: resumeId, source: "uploaded", updatedAt: context.resume.updatedAt }, verdict: "review_required", summary: "Verify API behavior and follow defects through retesting.", knockoutFactors: [{ requirement: "API testing", evidence: "Requirements: API testing.", candidateStatus: "unknown", note: "Confirm the scope with the recruiter." }], hiddenPains: [{ hypothesis: "The team may need ownership of defect retesting.", evidence: "Follow issues through retesting.", verifyQuestion: "Who follows fixes through retesting?" }], criteria: [{ criterion: "API testing", priority: "must", weight: 100, evidence: "Requirements: API testing.", candidateEvidence: "QA Engineer with API testing experience", candidateStatus: "supported" }], positioning: [{ advice: "Show how you retested a fix.", vacancyEvidence: "Follow issues through retesting.", resumeEvidence: "API testing experience" }], warnings: ["This is not the employer's internal scorecard."] };
 const answer = { status: "ready", question: "How do you investigate an API defect?", shortAnswer: "I compare the API response with the expected result. I documented the mismatch and retested the fix.", longAnswer: "I investigate the response and compare it with the expected result. In this case, I documented the mismatch in Postman. I reported the exact steps and retested the corrected response. The fix was verified before the release.", selectedCaseIds: [caseId], evidence: [{ caseId, field: "action", quote: "I compared the response in Postman and documented the mismatch." }, { caseId, field: "result", quote: "The fix was verified before the release." }], reason: null, generatedAt: new Date().toISOString(), model: "test", draftLanguage: "en", inputHash: "hash" };
 const audit = { version: "test", generatedAt: new Date().toISOString(), inputHash: "audit-hash", language: "en", resume: { id: resumeId, title: "Selected QA.pdf", source: "uploaded", updatedAt: null }, vacancy: { id: jobId, title: "QA Engineer" }, skills: [{ skill: "SQL", priority: "must", status: "skills_only", jobEvidence: "SQL for data validation.", resumeEvidence: "SQL, Postman", caseSuggestions: [] }], top: { targetTitle: "QA Engineer", titleFound: true, yearsEvidence: "3 years", summary: "QA Engineer with 3 years of experience.", summaryInWindow: true, preview: ["QA Engineer", "Summary", "QA Engineer with 3 years of experience."], prioritySkills: [{ skill: "SQL", inSummary: false }], firstBullets: [{ text: "Tested API in Postman.", skills: [] }] }, impact: { total: 1, complete: 0, quantified: 0, ratio: 0, bullets: [{ text: "Tested API in Postman.", line: 10, action: true, tool: true, result: false, quantified: false }] }, parser: { mode: "extracted_text", headings: ["summary", "skills", "experience"], missingHeadings: ["education"], suspiciousLines: [], corruptedCharacters: 0, dateFormats: ["MM/YYYY"], preview: "QA Engineer\nSummary\nSkills: SQL\nExperience\n- Tested API in Postman." }, warnings: ["limited_vocabulary", "text_layout"] };
-const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
+const browser = await puppeteer.launch({ executablePath, headless: true, args: browserFixtureArgs });
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -21,8 +23,10 @@ try {
   await page.evaluateOnNewDocument(() => { if (!localStorage.getItem("job-search-language")) localStorage.setItem("job-search-language", "en"); });
   await page.setRequestInterception(true);
   page.on("request", request => {
-    const path = new URL(request.url()).pathname;
-    if (!path.startsWith("/api/hr-agent")) return void request.continue();
+    const url = new URL(request.url());
+    if (url.origin !== target.origin) return void request.abort();
+    const path = url.pathname;
+    if (!path.startsWith("/api/hr-agent")) return void (path.startsWith("/api/") ? request.abort() : request.continue());
     const body = request.postData() ? JSON.parse(request.postData()) : null;
     let status = 200, output;
     if (path === "/api/hr-agent") output = context;
@@ -44,7 +48,7 @@ try {
     void request.respond({ status, contentType: "application/json", body: JSON.stringify(output) });
   });
   await page.setViewport({ width: 1440, height: 1000 });
-  await page.goto(process.argv[2] || "http://localhost:3006/hr-agent", { waitUntil: "networkidle0" });
+  await page.goto(target.href, { waitUntil: "networkidle0" });
   async function button(text) {
     await page.waitForFunction(text => [...document.querySelectorAll("button")].some(n => n.textContent.includes(text) && !n.disabled), {}, text);
     for (const element of await page.$$("button")) if ((await element.evaluate(n => n.textContent)).includes(text)) { await element.evaluate(n => n.scrollIntoView({ block: "center", behavior: "instant" })); await element.click(); return; }

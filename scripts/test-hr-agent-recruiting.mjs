@@ -57,8 +57,9 @@ let configFailure = false, providerFailure = null, wrongEvidence = false, badMet
 let calls = 0, xrayCalls = 0, answerCalls = 0, capturedAnswerPayload;
 let cases = [];
 let mockPrescreenDraft = null;
+let xrayEvidenceFixture = null;
 let resumeText = "QA Engineer\nAPI testing using Postman.\nSQL queries for data validation.";
-const context = () => ({ resume: { id, text: resumeText, source: "uploaded", updatedAt: "2026-10-30T00:00:00Z" }, vacancies: [{ id, title: "Manual QA Engineer", description: "Requirements\nAPI testing using Postman.\nSQL for data validation.\nResponsibilities\nTrack defects and follow up on reported issues.", companyName: "Example" }] });
+const context = () => ({ resume: resumeText === null ? null : { id, text: resumeText, source: "uploaded", updatedAt: "2026-10-30T00:00:00Z" }, vacancies: [{ id, title: "Manual QA Engineer", description: xrayEvidenceFixture?.description ?? "Requirements\nAPI testing using Postman.\nSQL for data validation.\nResponsibilities\nTrack defects and follow up on reported issues.", companyName: "Example" }] });
 mocks["@/env"] = { getAiEnv: () => { if(configFailure) throw new Error("SECRET_KEY_CONFIGURATION"); return { OPENAI_MODEL: "gpt-5.4-mini", OPENAI_API_KEY: "SECRET_KEY", OPENAI_TIMEOUT_MS: 1000 }; } };
 mocks["@/server/services/hr-agent-service"] = { getHrAgentContext: async () => context(), validateHrAgentDraftLanguage: (text, language) => { if(language === "en" && /[ІіЇїЄєҐґ]/.test(text)) throw new Error("Wrong language"); } };
 mocks["@/server/services/hr-agent-case-service"] = { listHrUserCases: async () => cases, getHrUserCase: async id => cases.find(item=>item.id===id)??null };
@@ -73,6 +74,21 @@ mocks["@/features/ai/cover-letter-grounding"] = sourceModule.exports;
 mocks["@/features/ai/prompt-policy"] = load("../src/features/ai/prompt-policy.ts");
 mocks.openai = { __esModule:true, default:class { chat={completions:{parse:async payload=>{
  calls++; if(providerFailure)throw providerFailure; const input=JSON.parse(payload.messages[1].content);
+ if (payload.response_format.json_schema.name === "hr_job_xray" && xrayEvidenceFixture) {
+   xrayCalls++;
+   const fixture = xrayEvidenceFixture;
+   const sourceId = input.vacancySources.find(source => source.text === fixture.requirement)?.id;
+   assert(sourceId, "Use the real job evidence ID in the model fixture");
+   const resumeSourceIds = input.resumeSources.map(source => source.id);
+   const parsed = {
+     summary: fixture.requirement,
+     criteria: [{ criterion: fixture.criterion ?? fixture.requirement, priority: "must", sourceId, resumeSourceIds }],
+     knockoutFactors: [{ requirement: fixture.requirement, note: "Check the documented evidence.", sourceId, resumeSourceIds }],
+     hiddenPains: [],
+     positioning: resumeSourceIds.length ? [{ advice: fixture.advice, vacancySourceId: sourceId, resumeSourceIds }] : [],
+   };
+   return { model: "actual-model", choices: [{ message: { parsed } }] };
+ }
  if(payload.response_format.json_schema.name==="hr_job_xray") { xrayCalls++; return {model:"actual-model",choices:[{message:{parsed:{summary:"API testing and following up on defects.",knockoutFactors:[{requirement:"API testing",sourceId:"vacancy_3",note:"Explicit job requirement; automated rejection policy unknown.",resumeSourceIds:["resume_2"]}],hiddenPains:[{hypothesis:"The team may need consistent defect follow-up.",sourceId:wrongEvidence?"invented":"vacancy_6",verifyQuestion:"Who follows a defect after it is reported?"}],criteria:[{criterion:"API testing",priority:"must",sourceId:"vacancy_3",resumeSourceIds:["resume_2"]},{criterion:"SQL validation",priority:"must",sourceId:"vacancy_4",resumeSourceIds:[]},{criterion:"Defect follow-up",priority:"must",sourceId:"vacancy_6",resumeSourceIds:[]}],positioning:[{advice:"Discuss the API checks you actually performed.",vacancySourceId:"vacancy_3",resumeSourceIds:["resume_2"]}]}}}]}; }
  answerCalls++;capturedAnswerPayload=input; const sourceIds=input.caseSources.map(item=>item.id);
  return {model:"actual-model",choices:[{message:{parsed:{status:"ready",shortAnswer:mockPrescreenDraft ?? (badSentence?Array.from({length:21},()=>"word").join(" ")+".":`I use SQL to check calculation results. I compared the API response with stored data. I found ${badMetrics?"99":"2"} defects.`),longAnswer:mockPrescreenDraft ?? "I start by checking the expected calculation with SQL. I compare it with the API response using Postman. In this case, I found 2 defects. I reported the calculation difference and checked the corrected response with the developer. The team corrected both defects before release.",evidenceSourceIds:wrongEvidence?["invented"]:sourceIds}}}]};
@@ -200,6 +216,96 @@ for (const [language, scenario] of [["en", toolPolarityCases[0]], ["uk", toolPol
   assert.equal((await responseWithEvidence.json()).answer.shortAnswer, mockPrescreenDraft);
 }
 mockPrescreenDraft = null;
+// Valid citation IDs are not proof of commercial Python test automation.
+const evidenceScenarios = [
+  ["Postman EN is not Python", "en", "Verified web checkout records using Postman.", "not_demonstrated"],
+  ["Postman UA is not Python", "uk", "Перевіряв записи оплат у Postman.", "not_demonstrated"],
+  ["Paid Python test work EN", "en", "Maintained Python checkout automation in a paid product QA role.", "supported"],
+  ["Commercial Python test work UA", "uk", "Використовувала Python для автоматизації тестування оплати в комерційному продукті.", "supported"],
+  ["Python skill mention is not work experience", "en", "Skills: Python, Postman, test automation.", "not_demonstrated"],
+  ["Noncommercial experience is not commercial", "en", "Used Python for test automation in a non-commercial course.", "not_demonstrated"],
+  ["Negated usage UA is not experience", "uk", "Я не використовував Python для автоматизації тестів у комерційному проєкті.", "not_demonstrated"],
+  ["Python and separate manual QA are not Python automation", "en", "Used Python to analyze data in a commercial job. Manually verified API responses.", "not_demonstrated"],
+  ["Dated work section establishes context EN", "en", "Work Experience\nQA Engineer · Fixture Labs (2024–2026)\nAutomated checkout regression tests with Python.", "supported"],
+  ["Dated work section establishes context UA", "uk", "Досвід роботи\nІнженер із тестування · Fixture Labs (2024–2026)\nАвтоматизувала регресійні тести за допомогою Python.", "supported"],
+  ["Projects section is not dated employment", "uk", "Особисті проєкти\nІнженер із тестування (2024–2026)\nАвтоматизувала регресійні тести за допомогою Python.", "not_demonstrated"],
+  ["Role and date on separate lines EN", "en", "Work Experience\nQA Engineer · Fixture Labs\n2024–2026\nAutomated checkout regression tests with Python.", "supported"],
+  ["Undated role cannot inherit the previous role’s date", "en", "Work Experience\nQA Engineer · Fixture Labs (2020–2022)\nVerified records with Postman.\nQA Tester · Course Project\nAutomated checkout regression tests with Python.", "not_demonstrated"],
+  ["Internship below a job is not confirmed employment", "en", "Work Experience\nQA Engineer · Fixture Labs (2020–2022)\nVerified records with Postman.\nQA Intern · Fixture Lab\nAutomated checkout regression tests with Python.", "not_demonstrated"],
+  ["Job citation remains authoritative when the model drops Python", "en", "Verified checkout records with Postman.", "not_demonstrated", { criterion: "Commercial QA automation" }],
+  ["Without Python EN is negative", "en", "Built commercial test automation without Python.", "not_demonstrated"],
+  ["Without Python UA is negative", "uk", "Автоматизувала комерційні тести без використання Python.", "not_demonstrated"],
+  ["Decimal 0.5 cannot meet two years", "en", "Used Python for 0.5 years of commercial test automation.", "not_demonstrated", { years: true }],
+  ["Duration in another role is unrelated", "en", "Used Python for commercial test automation after spending 2 years in product support.", "not_demonstrated", { years: true }],
+  ["UA decimal comma is not parsed as the final digit", "uk", "Автоматизувала тести на Python у комерційному проєкті протягом 0,5 року.", "not_demonstrated", { years: true }],
+  ["UA 2,5 years of Python work in scope", "uk", "Автоматизувала тести на Python у комерційному проєкті протягом 2,5 року.", "supported", { years: true }],
+  ["Direct 2.5 years in scope meets a two-year requirement", "en", "Used Python for 2.5 years of commercial test automation.", "supported", { years: true }],
+  ["Months do not stand in for years", "en", "Used Python for 2 months of commercial test automation.", "not_demonstrated", { years: true }],
+  ["Course project cannot inherit the previous work period", "uk", "Досвід роботи\nІнженер із тестування · Fixture Labs (2024–2026)\nПеревіряла оплату вручну.\nНавчальні проєкти\nАвтоматизувала регресійні тести за допомогою Python.", "not_demonstrated"],
+  ["Designed test automation is a valid action", "en", "Designed Python test automation for a commercial checkout product.", "supported"],
+  ["Worded two years is not six months EN", "en", "Used Python for 6 months of commercial test automation.", "not_demonstrated", { requirement: "At least two years of commercial Python test automation are required." }],
+  ["Java testing plus Python documentation is not Python testing", "en", "Wrote commercial test automation using Java and reviewed unrelated Python documentation.", "not_demonstrated"],
+  ["Not using Python is explicit negative evidence", "en", "Built commercial test automation, not using Python.", "not_demonstrated"],
+  ["Python OR Java not supported by Postman", "en", "Verified checkout records using Postman.", "not_demonstrated", { alternative: true, requirement: "Commercial test automation using Python or Java is required." }],
+  ["Unspecified use of one of two languages is inconclusive", "en", "Automated regression tests using Python or Java in a paid QA role.", "not_demonstrated", { alternative: true, requirement: "Commercial test automation using Python or Java is required." }],
+  ["Python-only qualifies for Python OR Java EN", "en", "Automated regression tests with Python in a paid QA role.", "supported", { alternative: true, requirement: "Commercial test automation using Python or Java is required." }],
+  ["Java-only qualifies for Java OR Python UA", "uk", "Автоматизував регресійні перевірки на Java у комерційному продукті.", "supported", { alternative: true, requirement: "Потрібен комерційний досвід автоматизації тестів на Java або Python." }],
+  ["Only Java cannot satisfy both Python AND Java", "en", "Automated regression tests with Java in a paid QA role.", "not_demonstrated", { alternative: true, requirement: "Commercial test automation using Python and Java is required." }],
+  ["Direct evidence for both technology requirements qualifies", "en", "Automated regression tests using both Python and Java in a paid QA role.", "supported", { alternative: true, requirement: "Commercial test automation using Python and Java is required." }],
+  ["One year in words, EN positive", "en", "Used Python for one year of commercial test automation.", "supported", { requirement: "At least one year of commercial Python test automation is required." }],
+  ["Two years in words, EN positive", "en", "Used Python for two years of commercial test automation.", "supported", { requirement: "At least two years of commercial Python test automation are required." }],
+  ["Один рік / одного року, UA positive", "uk", "Автоматизувала регресійні тести за допомогою Python у комерційному продукті протягом одного року.", "supported", { requirement: "Потрібен один рік комерційного досвіду автоматизації тестів на Python." }],
+  ["Два роки / двох років, UA positive", "uk", "Розробила автоматизацію тестування на Python у комерційному продукті протягом двох років.", "supported", { requirement: "Потрібно два роки комерційного досвіду автоматизації тестування на Python." }],
+  ["Два роки is not six months UA", "uk", "Розробила автоматизацію тестування на Python у комерційному продукті протягом 6 місяців.", "not_demonstrated", { requirement: "Потрібно два роки комерційного досвіду автоматизації тестування на Python." }],
+  ["Unparsed worded threshold does not silently disappear", "en", "Used Python for six months of commercial test automation.", "not_demonstrated", { requirement: "Three years of commercial Python test automation are required." }],
+  ["Duration from a separate Java action cannot transfer to Python", "en", "I used Java for 2 years of commercial test automation and developed Python test automation for 2 weeks.", "not_demonstrated", { years: true }],
+  ["Two years of Python work stays valid next to a short Java action", "en", "I used Python for 2 years of commercial test automation and developed Java test automation for 2 weeks.", "supported", { years: true, quote: "I used Python for 2 years of commercial test automation" }],
+  ["A teammate’s use of Python is not candidate evidence", "en", "Automated testing for a commercial project using Postman alongside a teammate using Python.", "not_demonstrated"],
+  ["Candidate Python work is valid next to teammate Java work", "en", "Automated regression tests using Python on a paid QA project alongside a teammate using Java.", "supported", { quote: "Automated regression tests using Python on a paid QA project" }],
+  ["Comma-separated Python data task does not support Java automation claim", "en", "Used Python to extract logs, wrote commercial test automation using Java.", "not_demonstrated"],
+  ["No CV preserves unknown", "uk", null, "unknown"],
+];
+const originalResumeText = resumeText;
+const evidenceResults = [];
+for (const [label, language, quote, , options = {}] of evidenceScenarios) {
+  const requirement = options.requirement ?? (language === "en"
+    ? (options.years ? "At least 2 years of commercial Python test automation are required." : "Commercial Python test automation is required.")
+    : (options.years ? "Вимагається щонайменше 2 роки комерційного досвіду автоматизації тестування на Python." : "Вимагається комерційний досвід автоматизації тестування на Python."));
+  const description = `${language === "en" ? "Requirements" : "Вимоги"}\n${requirement}\nVerify checkout and record the results using existing test documentation.`;
+  xrayEvidenceFixture = {
+    description, requirement,
+    criterion: options.criterion ?? (language === "en" ? "Python test automation" : "Автоматизація тестування на Python"),
+    advice: language === "en" ? "Discuss your commercial Python test automation." : "Опишіть комерційний досвід автоматизації тестування на Python.",
+  };
+  resumeText = quote;
+  const payload = { selectedVacancyId: id, language };
+  const outcome = evidenceResults.length < 2
+    ? await xrayRoute.POST(new Request("http://localhost/api/hr-agent/xray", { method: "POST", body: JSON.stringify(payload) }))
+      .then(async response => { assert.equal(response.status, 200); return (await response.json()).analysis; })
+    : await service.analyzeHrJob(payload);
+  assert.equal(outcome.criteria[0].priority, "must", label);
+  if (options.alternative) {
+    assert.equal(outcome.criteria[0].criterion, requirement, "Show the authoritative OR/AND requirement instead of one model-selected language");
+    assert.equal(outcome.knockoutFactors[0].requirement, requirement);
+    if (outcome.positioning.length && /\bor\b|або/u.test(requirement)) {
+      assert.doesNotMatch(outcome.positioning[0].advice, /Python|Java/, "Advice must not narrow a supported OR to an unsupported language");
+    }
+  }
+  assert(stored.has(outcome.inputHash), "Persist the response after evaluating the evidence");
+  const callsBeforeRepeat = xrayCalls;
+  const replay = await service.analyzeHrJob(payload);
+  assert.equal(xrayCalls, callsBeforeRepeat, "Reuse the new guarded analysis");
+  assert.equal(replay.id, outcome.id);
+  evidenceResults.push([label, outcome.criteria[0].candidateStatus, outcome.criteria[0].candidateEvidence, outcome.knockoutFactors[0].candidateStatus, outcome.verdict, outcome.positioning.length]);
+}
+assert.deepEqual(evidenceResults, evidenceScenarios.map(([label, , quote, expected, options = {}]) => {
+  const proven = expected === "supported";
+  return [label, expected, proven ? options.quote ?? quote.split("\n").at(-1) : null, proven ? "supported" : "unknown", proven ? "worth_reviewing" : "review_required", proven ? 1 : 0];
+}));
+resumeText = originalResumeText;
+xrayEvidenceFixture = null;
+console.log("X-Ray evidence checks passed: matched and unmatched commercial Python citations in EN/UA; unknown without CV; cache preserves the reviewed result.");
+
 console.log("HR tool-use polarity checks passed in EN and UK: contradicted drafts are blocked; honest negation and uncertainty are retained.");
 
 // The prefilter may bridge languages/categories, but a job-only match must not override the question.

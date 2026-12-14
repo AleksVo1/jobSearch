@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
 import {
   ArrowUpRightIcon,
   Building2Icon,
@@ -10,6 +9,9 @@ import {
   MapPinIcon,
 } from "lucide-react";
 
+import { JobDate, JobText } from "@/components/common/job-text";
+import { useLanguage } from "@/components/providers/language-provider";
+import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,7 +20,7 @@ import { formatVacancySource } from "@/features/vacancies/types";
 import { cn, safeExternalHref } from "@/lib/utils";
 import type { vacancies } from "@/lib/db/schema";
 import type { VacancySummary } from "@/server/services/vacancy-query-service";
-import { VacancyVisibilityButton } from "@/components/vacancies/vacancy-visibility-button";
+import { VacancyVisibilityButton, VacancyVisibilityError } from "@/components/vacancies/vacancy-visibility-button";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
 type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "publishedAt" | "discoveredAt" | "description"> & {
@@ -28,37 +30,17 @@ type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "compan
 };
 const NEW_VACANCY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-function formatBadgeValue(value: string) {
-  switch (value) {
-    case "unknown":
-      return "Not specified";
-    case "mixed":
-      return "Manual + Automation";
-    case "remote":
-      return "Remote";
-    case "office":
-      return "Office";
-    case "hybrid":
-      return "Hybrid";
-    default:
-      return value
-        .split("_")
-        .map((item) => item.charAt(0).toUpperCase() + item.slice(1))
-        .join(" ");
-  }
-}
-
 function getMatchQuality(score: number) {
   if (score >= 90) {
-    return { label: "Strong Match", className: "bg-emerald-100 text-emerald-700" };
+    return { label: "Strong Match", uk: "Висока відповідність", className: "bg-success text-success-foreground" };
   }
   if (score >= 70) {
-    return { label: "Good Match", className: "bg-sky-100 text-sky-700" };
+    return { label: "Good Match", uk: "Хороша відповідність", className: "bg-info text-info-foreground" };
   }
   if (score >= 50) {
-    return { label: "Partial Match", className: "bg-amber-100 text-amber-700" };
+    return { label: "Partial Match", uk: "Часткова відповідність", className: "bg-warning text-warning-foreground" };
   }
-  return { label: "Low Match", className: "bg-slate-200 text-slate-700" };
+  return { label: "Low Match", uk: "Низька відповідність", className: "bg-muted text-muted-foreground" };
 }
 
 function formatSalary(vacancy: VacancyCardRecord) {
@@ -85,7 +67,7 @@ function formatSalary(vacancy: VacancyCardRecord) {
     currency = /\bUSD\b|\$/i.test(rawSalary) ? "USD" : /\bEUR\b|€/i.test(rawSalary) ? "EUR" : /\bUAH\b|грн|₴/i.test(rawSalary) ? "UAH" : /\bGBP\b|£/i.test(rawSalary) ? "GBP" : currency;
   }
 
-  if (!min && !max) return rawSalary || "Зарплату не вказано";
+  if (!min && !max) return rawSalary || null;
   const formatAmount = (amount: number) => new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(amount);
   const symbol = currency === "USD" ? "$" : currency === "EUR" ? "€" : currency === "UAH" ? "₴" : currency === "GBP" ? "£" : "";
   const lower = min ?? max!;
@@ -124,7 +106,7 @@ export function VacancyCardWithActions({
   relatedStatus?: { applied: boolean; hidden: boolean };
 }) {
   const [visible, setVisible] = useState(true);
-  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+  const [visibilityError, setVisibilityError] = useState(false);
   if (!visible) return null;
 
   const actions = (
@@ -134,14 +116,15 @@ export function VacancyCardWithActions({
       <VacancyVisibilityButton
         vacancyId={vacancy.id}
         initiallyHidden={isHidden}
-        onOptimisticChange={() => { setVisibilityError(null); setVisible(false); }}
-        onFailure={message => { setVisible(true); setVisibilityError(message); }}
+        nativeLabel
+        onOptimisticChange={() => { setVisibilityError(false); setVisible(false); }}
+        onFailure={() => { setVisible(true); setVisibilityError(true); }}
       />
     </>
   );
 
   return <div className="space-y-2">
-    {visibilityError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{visibilityError}</p>}
+    {visibilityError && <VacancyVisibilityError />}
     <VacancyCardBase
       vacancy={vacancy}
       detailsHref={detailsHref}
@@ -168,8 +151,9 @@ function VacancyCardBase({
   application?: ApplicationButtonState | null;
   relatedStatus?: { applied: boolean; hidden: boolean };
 }) {
-  const hasResumeMatch = typeof score === "number";
-  const matchQuality = hasResumeMatch ? getMatchQuality(score) : null;
+  const { language } = useLanguage();
+  const uk = language === "uk";
+  const matchQuality = typeof score === "number" ? getMatchQuality(score) : null;
   const publishedAt = vacancy.publishedAt ?? vacancy.discoveredAt;
   const [computedIsNew, setComputedIsNew] = useState<boolean>(vacancy.isNew ?? false);
 
@@ -186,45 +170,45 @@ function VacancyCardBase({
   const externalVacancyUrl = safeExternalHref(vacancy.vacancyUrl);
   const descriptionPreview = vacancy.description
     ? vacancy.description.replace(/\s+/g, " ").trim().slice(0, 150)
-    : "No description provided yet.";
+    : null;
 
   return (
-    <Card className="overflow-hidden border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+    <Card className="shadow-sm transition-shadow hover:shadow-md">
       <CardHeader className="gap-2 px-4 pb-2 pt-4 sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <CardTitle className="min-w-0 flex-1 text-base leading-snug text-slate-950 sm:text-lg"><Link href={detailsHref} className="hover:underline">{vacancy.title}</Link></CardTitle>
-          {hasResumeMatch && <div className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", matchQuality?.className)}>{matchQuality?.label} · {score}%</div>}
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <CardTitle data-native-i18n className="w-full min-w-0 text-base leading-snug text-card-foreground [overflow-wrap:anywhere] sm:w-auto sm:flex-1 sm:text-lg"><Link href={detailsHref} className="rounded-sm hover:underline focus-visible:underline">{vacancy.title}</Link></CardTitle>
+          {matchQuality && <div data-native-i18n className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", matchQuality.className)}>{uk ? matchQuality.uk : matchQuality.label} · {score}%</div>}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge className="rounded-full bg-slate-950 text-white hover:bg-slate-950">{formatVacancySource(vacancy.source)}</Badge>
-          {isNew && <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Нова</Badge>}
-          {application && <Badge className="rounded-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">Відгук · {format(new Date(application.applicationDate), "dd MMM yyyy")}</Badge>}
-          {relatedStatus?.applied && <Badge className="rounded-full bg-sky-100 text-sky-800 hover:bg-sky-100">Можливий дублікат: відгук</Badge>}
-          {relatedStatus?.hidden && <Badge className="rounded-full bg-amber-100 text-amber-900 hover:bg-amber-100">Дублікат приховано</Badge>}
-          <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.qaType)}</Badge>
-          <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.experienceLevel)}</Badge>
-          <Badge variant="outline" className="rounded-full border-slate-200 bg-slate-50 text-slate-700">{formatBadgeValue(vacancy.workFormat)}</Badge>
+        <div data-native-i18n className="flex flex-wrap items-center gap-1.5">
+          <Badge className="rounded-full bg-accent text-accent-foreground">{formatVacancySource(vacancy.source)}</Badge>
+          {isNew && <Badge className="rounded-full bg-success text-success-foreground">{uk ? "Нова" : "New"}</Badge>}
+          {application && <Badge className="rounded-full bg-success text-success-foreground"><JobText uk="Відгук" en="Applied" /> · <JobDate date={new Date(application.applicationDate)} /></Badge>}
+          {relatedStatus?.applied && <Badge className="rounded-full bg-info text-info-foreground">{uk ? "Можливий дублікат: відгук" : "Possible duplicate: applied"}</Badge>}
+          {relatedStatus?.hidden && <Badge className="rounded-full bg-warning text-warning-foreground">{uk ? "Дублікат приховано" : "Duplicate hidden"}</Badge>}
+          <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.qaType, uk)}</Badge>
+          <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.experienceLevel, uk)}</Badge>
+          <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.workFormat, uk)}</Badge>
         </div>
       </CardHeader>
       <CardContent className="px-4 pb-4 pt-0 sm:px-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
-              <span className="inline-flex items-center gap-1.5"><Building2Icon className="size-3.5" />{vacancy.companyName}</span><span>·</span>
-              <span className="inline-flex items-center gap-1.5"><MapPinIcon className="size-3.5" />{vacancy.locationNormalized ?? "Локацію не вказано"}</span><span>·</span>
-              <span className="inline-flex items-center gap-1.5"><Clock3Icon className="size-3.5" />{publishedAt ? format(publishedAt, "dd MMM") : "Дату не вказано"}</span>
+            <div data-native-i18n className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              <span className="inline-flex min-w-0 items-start gap-1.5"><Building2Icon className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{vacancy.companyName}</span></span><span>·</span>
+              <span className="inline-flex min-w-0 items-start gap-1.5"><MapPinIcon className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{vacancy.locationNormalized ?? (uk ? "Локацію не вказано" : "Location not specified")}</span></span><span>·</span>
+              <span className="inline-flex items-center gap-1.5"><Clock3Icon className="size-3.5" />{publishedAt ? <JobDate date={publishedAt} pattern="dd MMM" /> : uk ? "Дату не вказано" : "Date not specified"}</span>
             </div>
-            <p className="text-sm leading-5 text-slate-700">{descriptionPreview}{vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 150 ? "…" : ""}</p>
+            <p data-native-i18n className="text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{descriptionPreview ?? (uk ? "Опис не надано." : "No description provided.")}{vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 150 ? "…" : ""}</p>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 md:justify-end">
-            <span className="mr-auto whitespace-nowrap text-sm font-semibold text-slate-900 md:mr-2">{salaryText}</span>
+            <span data-native-i18n className="mr-auto min-w-0 text-sm font-semibold text-card-foreground [overflow-wrap:anywhere] md:mr-2">{salaryText ?? (uk ? "Зарплату не вказано" : "Salary not specified")}</span>
           {actions}
-          <Link href={detailsHref} aria-label="Деталі вакансії" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Деталі
+          <Link data-native-i18n href={detailsHref} aria-label={uk ? "Деталі вакансії" : "Vacancy details"} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            {uk ? "Деталі" : "Details"}
           </Link>
           {externalVacancyUrl ? (
-            <a href={externalVacancyUrl} target="_blank" rel="noopener noreferrer" aria-label="Відкрити вакансію" className={buttonVariants({ size: "sm" })}>
-              Відкрити
+            <a data-native-i18n href={externalVacancyUrl} target="_blank" rel="noopener noreferrer" aria-label={uk ? "Відкрити вакансію" : "Open vacancy"} className={buttonVariants({ size: "sm" })}>
+              {uk ? "Відкрити" : "Open"}
               <ArrowUpRightIcon data-icon="inline-end" />
             </a>
           ) : null}

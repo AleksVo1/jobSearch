@@ -9,8 +9,8 @@ export function PageIntro({
   meta,
   className,
 }: {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   actions?: ReactNode;
   meta?: ReactNode;
   className?: string;
