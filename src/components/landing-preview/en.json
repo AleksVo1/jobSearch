@@ -1,0 +1,491 @@
+{
+  "meta": {
+    "faq": {
+      "title": "Frequently Asked Questions | JobSearch",
+      "description": "Find answers about browsing jobs, reviewing your resume, drafting cover letters, tracking applications and preparing for interviews in JobSearch."
+    },
+    "about": {
+      "title": "About JobSearch | How It Works",
+      "description": "See how JobSearch helps you find a role, prepare a resume and cover letter, and track your application."
+    },
+    "contact": {
+      "title": "Contact JobSearch | What to Include",
+      "description": "How to prepare a question, bug report, suggestion or personal data request about JobSearch."
+    },
+    "terms": {
+      "title": "Terms of Use | JobSearch",
+      "description": "Draft terms of use for JobSearch, for review."
+    },
+    "privacy": {
+      "title": "Privacy Policy | JobSearch",
+      "description": "Draft privacy policy for JobSearch, for review."
+    },
+    "home": {
+      "title": "JobSearch | Job Search and Application Tracker",
+      "description": "Filter jobs, compare your resume with job requirements, draft cover letters and track applications in JobSearch."
+    }
+  },
+  "ui": {
+    "skip": "Skip to content",
+    "nav": "Main navigation",
+    "menu": "Menu",
+    "mobile": "Mobile navigation",
+    "features": "Features",
+    "workflow": "How it works",
+    "faq": "FAQ",
+    "signin": "Sign in",
+    "browse": "Browse jobs",
+    "faqShort": "FAQ",
+    "faqTitle": "Frequently Asked Questions",
+    "faqTopics": "FAQ topics",
+    "home": "Home",
+    "crumb": "Breadcrumb",
+    "review": "For review",
+    "onPage": "On this page",
+    "sections": "Page sections",
+    "form": "Go to the form",
+    "example": "Example report · fictional",
+    "footerAbout": "About JobSearch",
+    "footerDocs": "Service documents",
+    "docs": "Documents",
+    "footerNote": "Job listings, resumes and application tracking in one workspace.",
+    "draft": "Design for review"
+  },
+  "home": {
+    "title": "Your job search,",
+    "emphasis": "with fewer tabs",
+    "deck": "Browse jobs, compare your resume with job requirements, and track applications in one place.",
+    "featuresTitle": "What you can do in JobSearch",
+    "featuresText": "Browse listings, prepare your materials or track your applications. Start with the step you need today.",
+    "pdf": "Review a PDF",
+    "faqTitle": "What to know before you start",
+    "faqText": "A few answers to get you started. Visit the FAQ page for the full list.",
+    "all": "All questions"
+  },
+  "video": {
+    "language": "Page and video language",
+    "label": "English JobSearch video tour",
+    "hero": "See how it works",
+    "eyebrow": "JobSearch demo",
+    "title": "Know what to lead with when you apply",
+    "lead": "See what your resume demonstrates for one role, what’s missing and which example to bring to the interview.",
+    "details": "What the video shows",
+    "play": "Watch in English",
+    "playA11y": "Play the English recording",
+    "disclosure": "Fictional data and prepared samples of the analysis and letter. No application is sent.",
+    "reset": "Video language changed. The new recording starts from the beginning.",
+    "failed": "The video could not play. Try again or open the separate MP4."
+  },
+  "services": {
+    "search": {
+      "label": "Job feed",
+      "title": "Narrow down the listings worth opening",
+      "description": "Filter jobs by source, seniority and work arrangement. Open a listing to check the requirements and how to apply.",
+      "note": "Check location and terms with the employer before applying.",
+      "cta": "Browse jobs"
+    },
+    "file": {
+      "label": "Resume and ATS",
+      "title": "Review your file before sending it",
+      "description": "Upload a PDF for an ATS check, or build a resume and export it as a PDF. On a job listing, you can also compare your active resume with the role requirements.",
+      "note": "The suggestions can help estimate how readable your resume is to an ATS. They do not guarantee screening results.",
+      "cta": "Open resume builder"
+    },
+    "edit": {
+      "label": "Cover letter",
+      "title": "Draft a letter for a specific role",
+      "description": "For a supported listing, draft a letter based on your active resume. Add an example from your experience and check every claim before sending.",
+      "note": "A draft is not an application. The service does not send it to the employer automatically.",
+      "cta": "Choose a job"
+    },
+    "track": {
+      "label": "Application tracker",
+      "title": "Keep track of replies and next steps",
+      "description": "Update the status and add notes when you hear back. Marking a job as applied helps you keep records, but does not send anything.",
+      "note": "Track applications you made outside the JobSearch feed as well.",
+      "cta": "Open application tracker"
+    },
+    "chat": {
+      "label": "Interview preparation",
+      "title": "Review the requirements before your next conversation",
+      "description": "Use HR Agent to review the requirements, compare them with your experience and pick topics to prepare.",
+      "note": "Use the suggestions as a study plan, not a prediction of the employer’s questions.",
+      "cta": "Open HR Agent"
+    }
+  },
+  "faqs": [
+    {
+      "label": "Jobs",
+      "questions": [
+        {
+          "question": "Where do job listings come from?",
+          "answer": "The feed shows listings from connected sources. The selection depends on availability and service settings. When known, the source is shown on the listing card.",
+          "link": ""
+        },
+        {
+          "question": "How do I find remote jobs?",
+          "answer": "Filter by work arrangement. Then check where the employer accepts applicants from: remote does not always mean worldwide.",
+          "link": ""
+        },
+        {
+          "question": "How do I check if a job is still open?",
+          "answer": "When a listing links to its source, open the original. The employer or source may update its status before it changes in the feed.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "Resumes and cover letters",
+      "questions": [
+        {
+          "question": "Can I review an existing resume?",
+          "answer": "Yes. Upload a PDF in the resume review section. Or create a new PDF in the resume builder.",
+          "link": ""
+        },
+        {
+          "question": "What does the ATS review check?",
+          "answer": "An ATS is an applicant tracking system. The review helps estimate how readable your resume is and what to clarify. It does not test a specific employer’s system or guarantee screening results.",
+          "link": ""
+        },
+        {
+          "question": "How do I draft a cover letter?",
+          "answer": "Open a specific listing and create a draft when the tool is available. Verify any claims about your experience and send the letter yourself using the listing’s instructions.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "Applications and interviews",
+      "questions": [
+        {
+          "question": "Does JobSearch apply for me?",
+          "answer": "No. Drafting a letter or marking a job as applied does not contact the employer. Follow the application instructions in the listing.",
+          "link": ""
+        },
+        {
+          "question": "Where do I track employer replies?",
+          "answer": "Record a status and a note in Applications. This is your record of the conversation, not an automatic email sync.",
+          "link": ""
+        },
+        {
+          "question": "How can I prepare for an interview?",
+          "answer": "Open HR Agent to review job requirements and choose topics to practice. Check the suggestions against your experience and the listing.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "Service and data",
+      "questions": [
+        {
+          "question": "Are all tools always available?",
+          "answer": "Some tools depend on how you access the site, its configuration and whether required information, such as an active resume, is available.",
+          "link": ""
+        },
+        {
+          "question": "Where can I read about data use?",
+          "answer": "On the privacy page. It is intended to explain which data each feature needs and how to make a request. This prototype includes a draft only.",
+          "link": "privacy"
+        },
+        {
+          "question": "Where do I report a problem?",
+          "answer": "The Contact page explains what to include in a report. A contact channel will appear after it is confirmed. Do not include passwords or confidential documents.",
+          "link": "contact"
+        }
+      ]
+    }
+  ],
+  "docs": {
+    "about": {
+      "title": "About Us",
+      "kicker": "JobSearch overview",
+      "deck": "JobSearch helps you organize a job search: find a role, prepare your materials and keep track of what to do after you apply.",
+      "notice": "",
+      "intro": "",
+      "sections": [
+        {
+          "key": "purpose",
+          "title": "Why JobSearch exists",
+          "body": "Job listings, resume versions, draft letters and next steps often end up in different places. JobSearch brings them into one workspace, so you can return to an application and see what you’ve already done.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "audience",
+          "title": "Who it’s for",
+          "body": "If you’re considering several jobs, narrow the feed by source, seniority or work arrangement. If you already have a resume, review the PDF or compare your active resume with the role. If you’ve already applied, use the tracker to record replies and next steps.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "examples",
+          "title": "Three ways to use it",
+          "body": "",
+          "steps": [
+            {
+              "title": "Find a role and check the details",
+              "body": "Set your filters, open a listing and review the requirements. Before applying, check the original for availability, eligible locations and instructions."
+            },
+            {
+              "title": "Prepare a resume and cover letter",
+              "body": "Review your PDF or update a draft in the resume builder. If resume comparison and cover letter drafting are available for the listing, compare the role with your active resume and edit the letter before sending it."
+            },
+            {
+              "title": "Track an application and prepare for an interview",
+              "body": "After applying, record the date and status. When the employer replies, add a note or update the stage. Use HR Agent to review the job requirements and choose topics to practice."
+            }
+          ],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "limits",
+          "title": "What to keep in mind",
+          "body": "JobSearch doesn’t apply on your behalf or represent employers. The feed doesn’t cover the entire market. ATS checks and suggestions can help you prepare, but they don’t guarantee that you’ll be shortlisted, interviewed or offered a job. Verify facts in generated text.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        }
+      ]
+    },
+    "contact": {
+      "title": "Contact Us",
+      "kicker": "Contacting JobSearch",
+      "deck": "How to prepare a question about JobSearch, a bug report, feedback or a request about your personal data.",
+      "notice": "The contact channel has not been confirmed. You can try the form below, but messages are not sent.",
+      "intro": "",
+      "sections": [
+        {
+          "key": "topics",
+          "title": "What to get in touch about",
+          "body": "",
+          "steps": [],
+          "items": [
+            {
+              "title": "Product question",
+              "body": "Name the feature you need help with, such as uploading a PDF or tracking an application."
+            },
+            {
+              "title": "Technical issue",
+              "body": "Describe the action that failed or produced an unexpected result."
+            },
+            {
+              "title": "Feedback",
+              "body": "Tell us what you’d like to do more easily. For a new job source, include its name and a link to public documentation if available."
+            }
+          ],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "bug-report",
+          "title": "What to include in a bug report",
+          "body": "Include the page without tokens or personal parameters, your last two or three steps, what you expected and what happened, and your browser and device. Say whether you can reproduce it. If you add a screenshot, hide names, addresses, contact details and resume text.",
+          "steps": [],
+          "items": [],
+          "example": "Page: Applications. I opened an application, changed the status, clicked Save and refreshed. I expected the new status, but the old one returned. It happens again in Chrome on Android.",
+          "privacy": false
+        },
+        {
+          "key": "data",
+          "title": "Questions about personal data",
+          "body": "If you want to know what data is used, correct information or ask about deletion, note the type of request and the relevant section. Send it only through a verified channel once one is listed. The Privacy Policy in this preview is a draft.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": true
+        },
+        {
+          "key": "redaction",
+          "title": "What not to send",
+          "body": "Don’t include passwords, one-time codes, API keys, identity documents, your full resume or public links to private files. A description without personal data is usually enough to start.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of Use",
+      "kicker": "Service documents",
+      "deck": "Service access, third-party listings and the decisions you make yourself.",
+      "notice": "Draft for review. Not in effect. The operator, effective date, contact details and dispute resolution terms must be confirmed before publication.",
+      "intro": "JobSearch helps you find openings, prepare a resume and track what happens after you apply. These terms explain what the service does and which decisions are yours.",
+      "sections": [
+        {
+          "key": "section-1",
+          "title": "Your workspace",
+          "body": "Browse listings in the job feed and open the original posting. Use the builder to edit your resume and export it as a PDF. In Applications, add notes and record each stage of the hiring process. Some features depend on how the service is configured and whether you are signed in.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-2",
+          "title": "Accounts and guest access",
+          "body": "Use an email address you can access. Keep your password and sign-in links private. Sign out when you finish using a shared device. Before transferring guest data, check the destination email address on the confirmation screen. You can skip this step.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-3",
+          "title": "Job listings and applications",
+          "body": "Check the terms, deadline and availability in the original posting. An employer may change or close a listing before the feed updates. Drafting a letter or marking a job as applied for does not submit an application. To apply, follow the employer’s instructions and check for confirmation on the relevant site.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-4",
+          "title": "Resumes and other materials",
+          "body": "Only add material you have the right to use. Do not upload other people’s contact details without a valid basis, identity documents, passwords or confidential employer information. Keep your own copies of important documents. See the Privacy Policy for details about who can access files you upload.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-5",
+          "title": "Recommendations and resume scores",
+          "body": "The ATS check estimates how well your resume text can be read and how clearly it is structured. It does not report a score from an employer’s applicant tracking system. Job comparisons, interview suggestions and draft letters may contain errors. Verify facts, dates and skills before sending anything. A score does not guarantee an interview or a job offer.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-6",
+          "title": "Using the service responsibly",
+          "body": "Do not impersonate others, try to access someone else’s workspace or use the service to send spam. Respect the rights of listing owners and the terms of websites you visit. If something goes wrong in JobSearch, describe it through Contact Us without including passwords or full copies of documents.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        }
+      ]
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "kicker": "Service documents",
+      "deck": "The data categories this policy should explain and what must be verified before publication.",
+      "notice": "Draft for review. Not in effect. The data controller, contact details, legal bases, providers, processing locations, retention periods and effective date must be confirmed before publication.",
+      "intro": "This page explains what information JobSearch uses, who can open files by link and what happens when you use features powered by artificial intelligence.",
+      "sections": [
+        {
+          "key": "section-1",
+          "title": "Who can open a file",
+          "body": "When a resume, photo or exported PDF is stored in public Vercel Blob storage, anyone with the direct link can open it without signing in to JobSearch. Leave out unnecessary personal details. Only share links with people you want to see the document. Replacing the active resume does not automatically delete the old file.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-2",
+          "title": "Sign-in and guest data",
+          "body": "Supabase Auth handles email and password sign-in. Your email address, account ID and session data help identify your profile. In guest mode, a random identifier in your browser links you to records stored on the server. Transferring these records to an account requires separate confirmation.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-3",
+          "title": "What your workspace stores",
+          "body": "Depending on the features you use, the service stores resume text and versions, file links, analysis results, job listings, notes, hiring stages and drafts. This lets you return to documents, compare them with job requirements and review your application history. The service also processes IP addresses and request times to limit excessive requests.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-4",
+          "title": "AI and external services",
+          "body": "For some features, such as comparing a resume with a job, drafting a letter or analyzing your experience, JobSearch may send resume text, the job description and examples you enter to OpenAI. Speaking practice may involve sending audio. If the company outreach tool is available, it may send resume text and company details to Google Gemini to draft a message. This does not send an email to the employer.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-5",
+          "title": "Cookies and browser storage",
+          "body": "Cookies support sign-in sessions and guest access. Your browser stores the guest identifier for up to 365 days and the sidebar preference for up to 7 days. It may also remember language, theme and learning progress. Clearing these items may interrupt guest access but does not automatically delete records on the server.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-6",
+          "title": "Links to other sites",
+          "body": "When you open an original job posting or an external application form, that website handles your data under its own policies. Before sharing a resume, check the website address, who will receive your information and how it will be used.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        },
+        {
+          "key": "section-7",
+          "title": "Access, correction and deletion",
+          "body": "Once a verified channel is listed on Contact Us, you can use it to ask what personal data is processed or request a copy. Where applicable, you can ask us to correct or delete your information, or object to its use. Identify the record or document your request concerns. Do not send passwords, sign-in codes or a public resume link. You may also contact the appropriate data protection authority or seek a remedy in court.",
+          "steps": [],
+          "items": [],
+          "example": "",
+          "privacy": false
+        }
+      ]
+    }
+  },
+  "form": {
+    "heading": "Send us a message",
+    "intro": "Use the form to describe a question, issue or suggestion. This preview does not send messages.",
+    "name": "Name (optional)",
+    "mail": "Reply email address",
+    "topic": "Topic",
+    "message": "Message",
+    "privacy": "Use fictional details. Do not add passwords, access codes or documents.",
+    "send": "Send (preview)",
+    "clear": "Clear",
+    "unavailable": "Enable JavaScript to try this preview form. The form does not send anything.",
+    "mailHelp": "For this preview: test@example.com.",
+    "messageHelp": "Between 10 and 1,200 characters.",
+    "topics": [
+      {
+        "value": "",
+        "label": "Choose a topic"
+      },
+      {
+        "value": "question",
+        "label": "Question about JobSearch"
+      },
+      {
+        "value": "bug",
+        "label": "Technical issue"
+      },
+      {
+        "value": "feedback",
+        "label": "Feedback"
+      },
+      {
+        "value": "privacy",
+        "label": "Personal data"
+      },
+      {
+        "value": "other",
+        "label": "Other"
+      }
+    ]
+  }
+}
