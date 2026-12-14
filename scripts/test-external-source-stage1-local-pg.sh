@@ -4,7 +4,8 @@ umask 077
 case "${1-}" in
   '') suite=tests/external-source-stage1.test.mjs ;;
   jobicy-hosted) suite=tests/jobicy-hosted.test.mjs ;;
-  *) printf 'Expected no argument or jobicy-hosted\n' >&2; exit 2 ;;
+  jobicy-bootstrap) suite=tests/jobicy-preview-bootstrap.test.mjs ;;
+  *) printf 'Expected no argument, jobicy-hosted or jobicy-bootstrap\n' >&2; exit 2 ;;
 esac
 
 # Caller supplies existing binaries and an explicitly writable directory.
