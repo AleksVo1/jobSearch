@@ -36,7 +36,7 @@ async function mode() { return (await headers()).get(${JSON.stringify(modeHeader
 async function records() {
   const selected = await mode();
   if (selected === "status-only") return [{ ...declared[0], responseStatus: "offer" as const }];
-  if (selected === "archived" || selected === "completed") return [
+  if (["archived", "screening-only", "completed"].includes(selected ?? "")) return [
     ...Array.from({ length: 10 }, (_, i) => ({ id: "pending" + i, title: "Pending " + i, responseStatus: "no_response" as const })),
     { id: "archived-a", title: "Archived interview", responseStatus: "rejected" as const },
     { id: "archived-b", title: "Archived task", responseStatus: "offer" as const },
@@ -84,14 +84,20 @@ export async function getApplicationPipelineSnapshot() {
     add(record.id, "technical", "status", statusDate.toISOString());
   }
   if (selected.length > 3) {
+    const testMode = await mode();
     for (const [applicationId, toStatus] of [
       ["archived-a", "interview_scheduled"], ["archived-a", "test_task"],
       ["archived-a", "rejected"], ["archived-b", "test_task"], ["archived-b", "offer"],
     ] as const) {
+      if (testMode === "screening-only" && toStatus === "interview_scheduled") continue;
       events.push({ id: "stage-" + events.length, applicationId, kind: "status", stage: null, fromStatus: null, toStatus,
         occurredAt: statusDate.toISOString(), recordedAt: statusDate.toISOString() });
     }
-    if ((await mode()) === "completed") {
+    if (["screening-only", "completed"].includes(testMode ?? "")) {
+      add("archived-a", "screening", "milestone", "2025-05-03T11:00:00.000Z");
+      add("archived-a", "screening", "milestone", "2025-05-03T11:30:00.000Z");
+    }
+    if (testMode === "completed") {
       add("archived-a", "technical", "milestone", "2025-05-03T12:00:00.000Z");
       add("archived-a", "technical", "milestone", "2025-05-04T12:00:00.000Z");
       add("archived-a", "test_task", "milestone", "2025-05-05T12:00:00.000Z");
@@ -286,11 +292,21 @@ async function runScenario(origin, width, language) {
     const trail = '[data-testid="application-progress-trail"]';
     await checkCopy(page, trail, language === "uk" ? "Тестове завдання отримано" : "Test task received");
     assert.equal(await page.$eval(trail, a => a.getAttribute("href")), "/applications/archived-b");
+    await page.setExtraHTTPHeaders({ [modeHeader]: "screening-only" });
+    await open("?visible=20");
+    const getConfirmed = () => page.$eval(historySummary + " [data-confirmed=screening]", el => Number(el.innerText));
+    assert.equal(await getConfirmed(), 1, "Two HR milestones on one application count once");
+    assert.deepEqual(await getHistory(), [["interview", 1, 0], ["test_task", 2, 0]]);
+    assert.deepEqual(await getStages(), [1, 0, 0, 0]);
+    await checkCopy(page, trail, language === "uk" ? "HR-скринінг відбувся" : "HR screening completed");
+
     await page.setExtraHTTPHeaders({ [modeHeader]: "completed" });
     await open("?visible=20");
     assert.deepEqual(await getHistory(), [["interview", 1, 1], ["test_task", 2, 1]]);
-    assert.deepEqual(await getStages(), [0, 1, 1, 0]);
-    await checkCopy(page, trail, language === "uk" ? "Технічна співбесіда відбулася" : "Technical interview completed");
+    assert.equal(await getConfirmed(), 1);
+    assert.deepEqual(await getStages(), [1, 1, 1, 0]);
+    const archivedTrail = 'a[href="/applications/archived-a"]' + trail;
+    await checkCopy(page, archivedTrail, language === "uk" ? "Технічна співбесіда відбулася" : "Technical interview completed");
     await checkCopy(page, trail, language === "uk" ? "Тестове завдання виконано" : "Test task completed");
     assert.equal(await page.$eval(trail, a => a.getAttribute("href")), "/applications/archived-a");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);

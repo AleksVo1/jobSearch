@@ -7,6 +7,24 @@ export const applicationMilestoneInputSchema = z.object({
   requestId: z.string().uuid(), stage: z.enum(applicationMilestoneStages), occurredAt: z.string().datetime(), confirmed: z.literal(true), language: z.enum(["uk", "en"]).default("uk"),
 }).strict();
 export type ApplicationMilestoneInput = z.infer<typeof applicationMilestoneInputSchema>;
+const applicationMilestoneReceiptSchema = z.object({
+  id: z.string().uuid(),
+  applicationId: z.string().uuid(),
+  kind: z.literal("milestone"),
+  stage: z.enum(applicationMilestoneStages),
+  occurredAt: z.string().datetime(),
+  recordedAt: z.string().datetime(),
+});
+
+export function isMatchingApplicationMilestoneReceipt(
+  value: unknown,
+  expected: { applicationId: string; stage: ApplicationMilestoneStage; occurredAt: string },
+) {
+  const receipt = applicationMilestoneReceiptSchema.safeParse(value);
+  return receipt.success && receipt.data.applicationId === expected.applicationId
+    && receipt.data.stage === expected.stage && receipt.data.occurredAt === expected.occurredAt;
+}
+
 export interface ApplicationPipelineEvent {
   id: string; applicationId: string; kind: "created" | "status" | "baseline" | "milestone";
   stage: "applied" | ApplicationMilestoneStage | null;
