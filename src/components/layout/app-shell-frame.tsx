@@ -15,8 +15,8 @@ export function AppShellFrame({ children, userEmail, authEnabled }: { children: 
     return <LanguageProvider><main id="main-content" className="grid min-h-svh place-items-center bg-background p-4 sm:p-8">{children}</main></LanguageProvider>;
   }
 
-  if (pathname === "/" || /^\/features\/(job-feed|resume-ats|application-tracker|interview-prep)\/?$/.test(pathname)) {
-    return <LanguageProvider><main id="main-content" tabIndex={-1} className="min-h-svh bg-slate-50">{children}</main></LanguageProvider>;
+  if (pathname === "/") {
+    return <LanguageProvider><main id="main-content" className="min-h-svh bg-slate-50">{children}</main></LanguageProvider>;
   }
 
   return <LanguageProvider>
