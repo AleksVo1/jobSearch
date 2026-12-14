@@ -1,0 +1,20 @@
+<svg viewBox="0 0 480 576" aria-hidden="true" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="light" cx=".57" cy=".34" r=".65"><stop stop-color="#7accff" stop-opacity=".47"/><stop offset="1" stop-color="#85d5ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="paper" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#bfd5ff"/><stop offset=".38" stop-color="#e7f2ff"/><stop offset=".95" stop-color="#fff"/></linearGradient>
+<linearGradient id="fold" x1="0" y1=".1" x2="1" y2=".7"><stop stop-color="#4e80f8"/><stop offset=".3" stop-color="#71acfc"/><stop offset="1" stop-color="#e3f5ff"/></linearGradient>
+<linearGradient id="low" x1=".2" y1=".3" x2="1" y2=".4"><stop stop-color="#2238c8"/><stop offset="1" stop-color="#6394f4"/></linearGradient>
+<pattern id="dots" x="0" y="0" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r=".9" fill="#fff" opacity=".18"/></pattern>
+<filter id="shadow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<path fill="url(#light)" d="M0 0H480V576H0z"/><path fill="url(#dots)" d="M0 0H480V576H0z"/>
+<g fill="none" stroke="#c7ecff" stroke-width=".8" opacity=".27"><circle cx="237" cy="191" r="219"/><circle cx="237" cy="191" r="180"/><circle cx="237" cy="191" r="139"/><circle cx="237" cy="191" r="95"/></g>
+<g fill="none" stroke="#e9f6ff" stroke-width="1.5" opacity=".82" stroke-linecap="round" stroke-dasharray="4 7"><path d="M-35 254C83 269 118 309 84 338C46 370 9 315 71 301C126 288 165 297 206 251"/></g>
+<g transform="translate(-7 -1)"><path d="M89 191L375 70L318 304L237 258L193 292L180 217Z" fill="#0c0d8d" opacity=".55" filter="url(#shadow)" transform="translate(1 10)"/>
+<path d="M80 182L385 69L186 221Z" fill="url(#paper)"/><path d="M186 221L385 69L203 299Z" fill="url(#fold)"/>
+<path d="M203 299L215 233L385 69Z" fill="url(#low)"/><path d="M203 299L215 233L258 257Z" fill="#4467d6"/>
+<path d="M215 233L385 69L319 292Z" fill="url(#paper)"/>
+<path d="M81 182L385 69L319 292" stroke="#fff" stroke-width="1" fill="none" opacity=".95"/>
+<path d="M185 221L385 69L216 233" stroke="#fdfeff" stroke-width=".7" fill="none" opacity=".55"/></g>
+<g fill="#fff"><path d="M91 81L94 91L104 94L94 97L91 107L88 97L78 94L88 91Z" opacity=".86"/><path d="M387 301L390 310L399 313L390 316L387 325L384 316L375 313L384 310Z" opacity=".85"/><circle cx="426" cy="184" r="3.5"/><circle cx="134" cy="40" r="2.5"/><circle cx="102" cy="212" r="2.8"/></g>
+</svg>

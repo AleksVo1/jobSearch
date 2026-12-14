@@ -1,129 +1,127 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { useFormStatus } from "react-dom";
+import { ArrowLeftIcon, EyeIcon, EyeOffIcon, LockKeyholeIcon, MailCheckIcon, MailIcon } from "lucide-react";
 
 import { signInAction, signUpAction } from "@/app/auth/actions";
-import { useLanguage } from "@/components/providers/language-provider";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { AuthFrame, Notice, Submit, useAccountText } from "./auth-frame";
+import styles from "./account.module.css";
 
-const copy = {
-  uk: {
-    product: "Робочий простір пошуку роботи",
-    headline: "Синхронізація вакансій, резюме та прогресу",
-    description: "Увійдіть, щоб працювати з одного профілю на всіх пристроях. Після реєстрації система запропонує перенести гостьові дані.",
-    back: "Повернутися до сайту",
-    title: "Увійти або створити акаунт",
-    subtitle: "Використовуйте один акаунт на всіх пристроях.",
-    unavailable: "Авторизація стане доступною після додавання ключів Supabase.",
-    signIn: "Вхід",
-    signUp: "Реєстрація",
-    password: "Пароль",
-    signInSubmit: "Увійти",
-    signUpSubmit: "Створити акаунт",
-    claim: "Після підтвердження email система запропонує перенести гостьові дані.",
-  },
-  en: {
-    product: "Job Search Workspace",
-    headline: "Keep vacancies, resumes, and progress in sync",
-    description: "Sign in to use one profile across all your devices. After registration, you can transfer your guest data.",
-    back: "Back to the website",
-    title: "Sign in or create an account",
-    subtitle: "Use one account across all your devices.",
-    unavailable: "Authentication will be available after the Supabase keys are configured.",
-    signIn: "Sign in",
-    signUp: "Registration",
-    password: "Password",
-    signInSubmit: "Sign in",
-    signUpSubmit: "Create account",
-    claim: "After confirming your email, you can transfer your guest data.",
-  },
-} as const;
-
-const knownMessages: Record<string, { uk: string; en: string }> = {
-  "Авторизація ще не налаштована.": { uk: "Авторизація ще не налаштована.", en: "Authentication is not configured yet." },
-  "Перевірте email і підтвердьте реєстрацію.": { uk: "Перевірте email і підтвердьте реєстрацію.", en: "Check your email and confirm your registration." },
-  "Ліміт листів Supabase вичерпано. Зачекайте приблизно годину або налаштуйте власний SMTP.": {
-    uk: "Ліміт листів Supabase вичерпано. Зачекайте приблизно годину або налаштуйте власний SMTP.",
-    en: "The Supabase email limit has been reached. Wait about an hour or configure custom SMTP.",
-  },
-};
-
-function localizeMessage(message: string | undefined, language: "uk" | "en") {
-  if (!message) return null;
-  return knownMessages[message]?.[language] ?? message;
+function AuthError({ error, signup }: { error: string; signup: boolean }) {
+  const t = useAccountText();
+  switch (error) {
+    case "rate-limit":
+    case "Забагато спроб. Зачекайте хвилину та повторіть.":
+      return <Notice warning>{t("Забагато спроб. Спробуйте ще раз за хвилину.", "Too many attempts. Try again in a minute.")}</Notice>;
+    case "email-limit":
+      return <Notice warning>{t("Вичерпано ліміт листів. Спробуйте ще раз приблизно за годину.", "The email limit has been reached. Try again in about an hour.")}</Notice>;
+    case "confirmation":
+    case "Не вдалося підтвердити email.":
+      return <Notice>{t("Не вдалося підтвердити пошту. Перевірте посилання в листі.", "Couldn’t verify your email. Check the link in the email.")}</Notice>;
+    case "unverified":
+      return <Notice warning>{t("Підтвердьте електронну адресу за посиланням у листі.", "Verify your address using the link in the email.")}</Notice>;
+    case "sign-in-required":
+      return <Notice>{t("Спочатку увійдіть у профіль.", "Please sign in first.")}</Notice>;
+    case "unavailable":
+      return <Notice warning>{t("Вхід і реєстрація тимчасово недоступні.", "Sign-in and registration are temporarily unavailable.")}</Notice>;
+    default:
+      return <Notice>{signup
+        ? t("Не вдалося створити акаунт. Спробуйте ще раз.", "Couldn’t create an account. Please try again.")
+        : t("Не вдалося ввійти. Перевірте пошту й пароль.", "Couldn’t sign in. Check your email and password.")}</Notice>;
+  }
 }
 
-export function AuthPageContent({ configured, error, message }: { configured: boolean; error?: string; message?: string }) {
-  const { language, setLanguage } = useLanguage();
-  const text = copy[language];
-  const localizedError = localizeMessage(error, language);
-  const localizedMessage = localizeMessage(message, language);
-
+function Credentials({ signup, configured }: { signup: boolean; configured: boolean }) {
+  const t = useAccountText();
+  const { pending } = useFormStatus();
+  const [visible, setVisible] = useState(false);
+  const [badEmail, markEmail] = useState(false);
+  const [badPassword, markPassword] = useState(false);
   return (
-    <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[0.78fr_1.22fr]" data-native-i18n>
-      <section className="flex flex-col justify-between bg-[#111318] p-6 text-white sm:p-8">
+    <>
+      <fieldset disabled={!configured || pending} className={styles.fields}>
         <div>
-          <p className="text-sm font-medium text-blue-300">{text.product}</p>
-          <h2 className="mt-3 max-w-sm text-3xl font-medium leading-tight tracking-[-0.035em]">{text.headline}</h2>
-          <p className="mt-4 max-w-sm text-sm leading-6 text-slate-300">{text.description}</p>
-        </div>
-        <Link href="/dashboard" className="mt-10 text-sm font-medium text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">{text.back}</Link>
-      </section>
-      <section className="p-4 sm:p-6 lg:p-8">
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-medium tracking-[-0.025em]">{text.title}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{text.subtitle}</p>
+          <label className={styles.label} htmlFor="auth-email">{t("Електронна пошта", "Email")}</label>
+          <div className={styles.field}>
+            <MailIcon aria-hidden="true" size={18} />
+            <input
+              id="auth-email" type="email" name="email" required autoComplete="email"
+              autoCapitalize="none" spellCheck={false} placeholder="name@example.com"
+              aria-invalid={badEmail} aria-describedby={badEmail ? "email-error" : undefined}
+              onInvalid={() => markEmail(true)} onInput={() => markEmail(false)}
+            />
           </div>
-          <div className="inline-flex shrink-0 rounded-lg border border-border bg-muted p-0.5" aria-label={language === "uk" ? "Мова" : "Language"}>
-            {(["uk", "en"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setLanguage(option)}
-                className={`h-8 min-w-9 rounded-md px-2 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 ${language === option ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                aria-pressed={language === option}
-              >
-                {option === "uk" ? "UA" : "EN"}
-              </button>
-            ))}
+          {badEmail && <p className={styles.invalid} id="email-error">{t("Вкажіть повну адресу електронної пошти.", "Enter your full email address.")}</p>}
+        </div>
+        <div>
+          <label className={styles.label} htmlFor="auth-password">{t("Пароль", "Password")}</label>
+          <div className={styles.field}>
+            <LockKeyholeIcon aria-hidden="true" size={18} />
+            <input
+              id="auth-password" type={visible && !pending ? "text" : "password"}
+              name="password" minLength={8} required autoComplete={signup ? "new-password" : "current-password"}
+              autoCapitalize="none" spellCheck={false} aria-invalid={badPassword}
+              aria-describedby={signup || badPassword ? "password-hint" : undefined}
+              onInvalid={() => markPassword(true)} onInput={() => markPassword(false)}
+            />
+            {configured && <button
+              type="button" className={styles.eye} aria-controls="auth-password"
+              aria-label={visible ? t("Сховати пароль", "Hide password") : t("Показати пароль", "Show password")}
+              onClick={() => setVisible(value => !value)}
+            >
+              {visible && !pending ? <EyeOffIcon size={18} aria-hidden="true" /> : <EyeIcon size={18} aria-hidden="true" />}
+            </button>}
           </div>
+          {(signup || badPassword) && <p id="password-hint" className={badPassword ? styles.invalid : styles.hint}>{t("Щонайменше 8 символів.", "At least 8 characters.")}</p>}
         </div>
-        <div className="space-y-2">
-          {!configured ? <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{text.unavailable}</p> : null}
-          {localizedError ? <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{localizedError}</p> : null}
-          {localizedMessage ? <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{localizedMessage}</p> : null}
-        </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <AuthForm mode="sign-in" title={text.signIn} action={signInAction} submit={text.signInSubmit} passwordLabel={text.password} disabled={!configured} />
-          <AuthForm mode="sign-up" title={text.signUp} action={signUpAction} submit={text.signUpSubmit} passwordLabel={text.password} disabled={!configured} />
-        </div>
-        <p className="mt-5 text-sm leading-6 text-muted-foreground">{text.claim}</p>
-      </section>
-    </div>
+        <Submit
+          label={signup ? t("Створити акаунт", "Create account") : t("Увійти", "Sign in")}
+          working={signup ? t("Створюємо акаунт…", "Creating account…") : t("Входимо…", "Signing in…")}
+        />
+      </fieldset>
+      <p className={styles.switchMode}>
+        {signup ? t("Уже є акаунт?", "Already have an account?") : t("Ще немає акаунта?", "New to JobSearch?")}
+        {!pending && <Link href={signup ? "/auth" : "/auth?mode=signup"} prefetch={false}>
+          {signup ? t("Увійти", "Sign in") : t("Створити акаунт", "Create account")}
+        </Link>}
+      </p>
+    </>
   );
 }
 
-function AuthForm({ mode, title, action, submit, passwordLabel, disabled }: {
-  mode: "sign-in" | "sign-up";
-  title: string;
-  action: (formData: FormData) => Promise<void>;
-  submit: string;
-  passwordLabel: string;
-  disabled: boolean;
+export function AuthPageContent({ configured, error, signup, checkEmail }: {
+  configured: boolean;
+  signup: boolean;
+  error?: string;
+  checkEmail: boolean;
 }) {
+  const t = useAccountText();
+  if (configured && checkEmail && !error) {
+    return (
+      <AuthFrame view="signup">
+        <div className={styles.completion}>
+          <span><MailCheckIcon aria-hidden="true" size={31} /></span>
+          <h1>{t("Перевірте пошту", "Check your email")}</h1>
+          <p className={styles.sub}>{t("Щоб завершити реєстрацію, відкрийте лист і підтвердьте свою електронну адресу.", "Open the email and confirm your address to finish signing up.")}</p>
+          <Link href="/auth" className={styles.button}>
+            <ArrowLeftIcon aria-hidden="true" size={17} />{t("Повернутися до входу", "Back to sign in")}
+          </Link>
+        </div>
+      </AuthFrame>
+    );
+  }
   return (
-    <Card>
-      <CardHeader><CardTitle className="text-lg">{title}</CardTitle></CardHeader>
-      <CardContent>
-        <form action={action} className="grid gap-4">
-          <label className="grid gap-2 text-sm font-medium">Email<Input name="email" type="email" autoComplete="email" required disabled={disabled} /></label>
-          <label className="grid gap-2 text-sm font-medium">{passwordLabel}<Input name="password" type="password" autoComplete={mode === "sign-in" ? "current-password" : "new-password"} minLength={8} required disabled={disabled} /></label>
-          <Button type="submit" disabled={disabled}>{submit}</Button>
-        </form>
-      </CardContent>
-    </Card>
+    <AuthFrame view={signup ? "signup" : "login"}>
+      <h1>{signup ? t("Створіть акаунт", "Create an account") : t("З поверненням!", "Welcome back!")}</h1>
+      <p className={styles.sub}>{signup
+        ? t("Після реєстрації ви зможете перенести гостьові дані до свого профілю.", "After signing up, you can transfer your guest data to your profile.")
+        : t("Увійдіть, щоб продовжити пошук роботи.", "Sign in to continue your job search.")}</p>
+      {(!configured || error) && <AuthError error={configured && error ? error : "unavailable"} signup={signup} />}
+      <form key={signup ? "signup" : "login"} action={signup ? signUpAction : signInAction}>
+        <Credentials signup={signup} configured={configured} />
+      </form>
+    </AuthFrame>
   );
 }
