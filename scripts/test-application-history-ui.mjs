@@ -14,6 +14,7 @@ const browserPath = process.env.BROWSER_EXECUTABLE_PATH ||
   ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
 const modeHeader = "x-application-history-fixture";
 const diag = '[data-testid="pipeline-diagnostics"]';
+const historySummary = '[data-testid="application-stage-history"]';
 const outcomes = '[data-testid="application-outcomes"]';
 const fixtureMarker = "QA invited only (history UI fixture v2)";
 let next;
@@ -35,6 +36,11 @@ async function mode() { return (await headers()).get(${JSON.stringify(modeHeader
 async function records() {
   const selected = await mode();
   if (selected === "status-only") return [{ ...declared[0], responseStatus: "offer" as const }];
+  if (selected === "archived" || selected === "completed") return [
+    ...Array.from({ length: 10 }, (_, i) => ({ id: "pending" + i, title: "Pending " + i, responseStatus: "no_response" as const })),
+    { id: "archived-a", title: "Archived interview", responseStatus: "rejected" as const },
+    { id: "archived-b", title: "Archived task", responseStatus: "offer" as const },
+  ];
   return declared;
 }
 
@@ -61,7 +67,7 @@ export async function listApplications() {
 export async function listCachedResumeMatchesForVacancies(_vacancies: unknown[]) { return new Map(); }
 export async function ensureApplicationsSchema() {}
 
-export async function getApplicationPipelineDiagnostics() {
+export async function getApplicationPipelineSnapshot() {
   if ((await mode()) === "unavailable") throw new Error("Synthetic history source unavailable");
   const selected = await records();
   const input: ApplicationPipelineInput[] = selected.map(item => ({
@@ -77,7 +83,20 @@ export async function getApplicationPipelineDiagnostics() {
     add(record.id, "applied", "created", date.toISOString());
     add(record.id, "technical", "status", statusDate.toISOString());
   }
-  if (selected.length > 1) {
+  if (selected.length > 3) {
+    for (const [applicationId, toStatus] of [
+      ["archived-a", "interview_scheduled"], ["archived-a", "test_task"],
+      ["archived-a", "rejected"], ["archived-b", "test_task"], ["archived-b", "offer"],
+    ] as const) {
+      events.push({ id: "stage-" + events.length, applicationId, kind: "status", stage: null, fromStatus: null, toStatus,
+        occurredAt: statusDate.toISOString(), recordedAt: statusDate.toISOString() });
+    }
+    if ((await mode()) === "completed") {
+      add("archived-a", "technical", "milestone", "2025-05-03T12:00:00.000Z");
+      add("archived-a", "technical", "milestone", "2025-05-04T12:00:00.000Z");
+      add("archived-a", "test_task", "milestone", "2025-05-05T12:00:00.000Z");
+    }
+  } else if (selected.length > 1) {
     add("b", "screening", "milestone", "2025-05-04T12:00:00.000Z");
     add("b", "screening", "milestone", "2025-05-05T12:00:00.000Z");
     add("c", "screening", "milestone", "2025-05-04T12:00:00.000Z");
@@ -87,9 +106,13 @@ export async function getApplicationPipelineDiagnostics() {
   const diagnostics = buildApplicationPipelineDiagnostics(input, events, new Date("2025-12-01T12:00:00.000Z"));
   if ((await mode()) === "legacy-contract") {
     const { statusSignals: _removed, ...legacyWireShape } = diagnostics;
-    return legacyWireShape as ApplicationPipelineDiagnostics; // Test-only wire shape for an incomplete rollout.
+    return { diagnostics: legacyWireShape as ApplicationPipelineDiagnostics, events }; // Test-only wire shape for an incomplete rollout.
   }
-  return diagnostics;
+  return { diagnostics, events };
+}
+
+export async function getApplicationPipelineDiagnostics() {
+  return (await getApplicationPipelineSnapshot()).diagnostics;
 }
 `;
 
@@ -201,6 +224,8 @@ async function runScenario(origin, width, language) {
 
     const local = copy[language];
     const record = (status) => page.$eval(`${outcomes} [data-current-status="${status}"] dd`, el => Number(el.innerText));
+    const getHistory = () => page.$$eval(historySummary + " [data-history-stage]", nodes =>
+      nodes.map(el => [el.dataset.historyStage, Number(el.querySelector("strong").innerText), Number(el.querySelector("b").innerText)]));
     const getStages = () => page.$$eval(`${diag} [data-confirmed-stage] dd`, nodes => nodes.map(el => Number(el.innerText)));
     const getTransitions = () => page.$$eval(`${diag} [data-transition]`, nodes => nodes.map(el => ({
       id: el.getAttribute("data-transition"),
@@ -248,6 +273,29 @@ async function runScenario(origin, width, language) {
     assert.equal(await record("offer"), 0, "Excluded rows must not affect Outcomes.");
     assert.equal((await getTransitions())[0].value.startsWith("2 / 3"), true, "Filters must not affect confirmed conversion.");
 
+    await page.setExtraHTTPHeaders({ [modeHeader]: "archived" });
+    await open();
+    assert.equal(await page.$$eval("table tbody tr", rows => rows.length), 10);
+    assert.equal(await record("interview_scheduled"), 0);
+    assert.equal(await record("test_task"), 0);
+    assert.deepEqual(await getHistory(), [["interview", 1, 0], ["test_task", 2, 0]], "History includes filtered applications beyond page 1");
+    assert.deepEqual(await getStages(), [0, 0, 0, 0], "Historical status does not prove completion");
+    await checkCopy(page, historySummary, language === "uk" ? "Історія етапів" : "Application stage history");
+    await open("?status=offer");
+    assert.deepEqual(await getHistory(), [["interview", 0, 0], ["test_task", 1, 0]]);
+    const trail = '[data-testid="application-progress-trail"]';
+    await checkCopy(page, trail, language === "uk" ? "Тестове завдання отримано" : "Test task received");
+    assert.equal(await page.$eval(trail, a => a.getAttribute("href")), "/applications/archived-b");
+    await page.setExtraHTTPHeaders({ [modeHeader]: "completed" });
+    await open("?visible=20");
+    assert.deepEqual(await getHistory(), [["interview", 1, 1], ["test_task", 2, 1]]);
+    assert.deepEqual(await getStages(), [0, 1, 1, 0]);
+    await checkCopy(page, trail, language === "uk" ? "Технічна співбесіда відбулася" : "Technical interview completed");
+    await checkCopy(page, trail, language === "uk" ? "Тестове завдання виконано" : "Test task completed");
+    assert.equal(await page.$eval(trail, a => a.getAttribute("href")), "/applications/archived-a");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    await shot("archived-progress");
+
     await page.setExtraHTTPHeaders({ [modeHeader]: "status-only" });
     await open();
     assert.equal(await record("offer"), 1);
@@ -268,6 +316,8 @@ async function runScenario(origin, width, language) {
     await page.setExtraHTTPHeaders({ [modeHeader]: "unavailable" });
     await open();
     await checkCopy(page, diag + ' [role="alert"]', local.error);
+    assert.deepEqual(await getHistory(), [], "Do not display a false historical zero during an outage");
+    await checkCopy(page, historySummary + ' [role="alert"]', language === "uk" ? "Оновити сторінку" : "Reload page");
     assert.deepEqual(await getStages(), []);
     assert.deepEqual(await getTransitions(), []);
     assert.equal(await page.$$eval("table tbody tr", rows => rows.length), 3);
@@ -286,6 +336,14 @@ async function runScenario(origin, width, language) {
     await page.waitForSelector(diag + " [data-transition]");
     assert.equal((await getTransitions())[0].value.startsWith("2 / 3"), true);
     assert.equal(await page.$(diag + ' [role="alert"]'), null);
+    await page.setExtraHTTPHeaders({ [modeHeader]: "unavailable" });
+    await open("?status=interview_scheduled&visible=20");
+    const retryHistory = historySummary + ' [role="alert"] a';
+    assert.equal(await page.$eval(retryHistory, a => a.getAttribute("href")), "/applications?status=interview_scheduled&visible=20");
+    await page.setExtraHTTPHeaders({});
+    await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click(retryHistory)]);
+    await checkCopy(page, historySummary, language === "uk" ? "Історія етапів" : "Application stage history");
+    assert.deepEqual(await getHistory(), [["interview", 2, 0], ["test_task", 0, 0]]);
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ width, language, result: "PASS", expected: ["2/3", "1/2", "1/1"], browser: await browser.version(), diagnosticsGets: requests.length }));
   } finally {

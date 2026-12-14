@@ -114,12 +114,18 @@ export async function recordApplicationMilestone(applicationId: string, raw: App
     return { event: mapEvent(event), replayed: false };
   });
 }
-export async function getApplicationPipelineDiagnostics(ownerKey?: string) {
+// Server-only snapshot. The API returns diagnostics only, never the event list.
+export async function getApplicationPipelineSnapshot(ownerKey?: string) {
   ownerKey = await resolveOwnerKey(ownerKey);
   await ensureApplicationHistorySchema();
   return getDb().transaction(async tx => {
     const apps = await tx.select({ id: applications.id, applicationDate: applications.applicationDate, responseStatus: applications.responseStatus }).from(applications).where(eq(applications.ownerKey, ownerKey));
     const events = await tx.select().from(applicationPipelineEvents).where(eq(applicationPipelineEvents.ownerKey, ownerKey));
-    return buildApplicationPipelineDiagnostics(apps, events.map(mapEvent));
+    const history = events.map(mapEvent);
+    return { diagnostics: buildApplicationPipelineDiagnostics(apps, history), events: history };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+export async function getApplicationPipelineDiagnostics(ownerKey?: string) {
+  return (await getApplicationPipelineSnapshot(ownerKey)).diagnostics;
 }

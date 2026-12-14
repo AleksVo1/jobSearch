@@ -12,6 +12,7 @@ import { ActionMenu } from "@/components/common/action-menu";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
 import { ApplicationPipelineDiagnostics } from "@/components/applications/application-pipeline-diagnostics";
+import { ApplicationProgressSummary, ApplicationProgressTrail } from "@/components/applications/application-progress";
 import { ApplicationOutcomes } from "@/components/applications/application-outcomes";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
@@ -24,11 +25,12 @@ import { LoadMoreLink } from "@/components/common/load-more-link";
 import { PageIntro } from "@/components/common/page-intro";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { buildApplicationProgress } from "@/features/applications/progress";
 import { formatVacancySource } from "@/features/vacancies/types";
 import { safeExternalHref } from "@/lib/utils";
 import { listApplications } from "@/server/services/application-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
-import { getApplicationPipelineDiagnostics } from "@/server/services/application-history-service";
+import { getApplicationPipelineSnapshot } from "@/server/services/application-history-service";
 
 export const dynamic = "force-dynamic";
 
@@ -137,10 +139,11 @@ export default async function ApplicationsPage({
     return query ? `/applications?${query}` : "/applications";
   };
 
-  const [allApplications, initialDiagnostics] = await Promise.all([
+  const [allApplications, snapshot] = await Promise.all([
     listApplications(),
-    getApplicationPipelineDiagnostics().catch(() => null),
+    getApplicationPipelineSnapshot().catch(() => null),
   ]);
+  const initialDiagnostics = snapshot?.diagnostics ?? null;
   const filtered = allApplications.filter((item) => {
     if (
       search &&
@@ -163,6 +166,9 @@ export default async function ApplicationsPage({
     return true;
   });
 
+  const progress = snapshot
+    ? buildApplicationProgress(filtered, snapshot.events, new Date(snapshot.diagnostics.generatedAt))
+    : null;
   const visibleApplications = filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
   const matches = await listCachedResumeMatchesForVacancies(visibleApplications.map((item) => item.vacancy));
@@ -191,6 +197,7 @@ export default async function ApplicationsPage({
 
       <section className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card text-card-foreground sm:grid-cols-3 xl:order-2 xl:col-span-2 xl:grid-cols-6">
         <ApplicationKpiMetrics {...kpis} />
+        <ApplicationProgressSummary counts={progress?.counts ?? null} retryHref={buildUrl({})} />
       </section>
 
       <section className="contents">
@@ -273,6 +280,7 @@ export default async function ApplicationsPage({
                     <tbody role="rowgroup" className="block lg:table-row-group">
                       {visibleApplications.map((item) => {
                         const match = matches.get(item.vacancyId);
+                        const stages = progress?.byApplication.get(item.id);
                         const isManualPlaceholder = item.vacancy.vacancyUrl.startsWith("https://manual.local/");
                         const safeHref = isManualPlaceholder
                           ? `/applications/${item.id}`
@@ -297,6 +305,7 @@ export default async function ApplicationsPage({
                               <span aria-hidden="true" className="text-muted-foreground lg:hidden"><JobText uk="Статус відповіді" en="Response status" /></span>
                               <div className="min-w-0">
                                 <ApplicationStatusBadge status={item.responseStatus} />
+                                {stages && <ApplicationProgressTrail applicationId={item.id} progress={stages} status={item.responseStatus} />}
                                 {item.responseDate ? <span className="mt-1 block text-muted-foreground"><JobDate date={item.responseDate} /></span> : null}
                               </div>
                             </td>
