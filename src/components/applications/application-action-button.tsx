@@ -9,6 +9,7 @@ import {
   ApplicationTrackingFields,
   buildTrackingState,
 } from "@/components/applications/application-tracking-fields";
+import { JobText } from "@/components/common/job-text";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -36,6 +37,8 @@ const buildInitialFormState = buildTrackingState;
 export function ApplicationActionButton({
   vacancyId,
   application,
+  appliedClassName,
+  localizedTrigger = false,
   className,
   tone = "default",
   editLabel = "Edit",
@@ -44,6 +47,8 @@ export function ApplicationActionButton({
 }: {
   vacancyId: string;
   application?: ApplicationButtonState | null;
+  appliedClassName?: string;
+  localizedTrigger?: boolean;
   className?: string;
   tone?: "default" | "inverted";
   editLabel?: string;
@@ -164,15 +169,16 @@ export function ApplicationActionButton({
       variant={tone === "inverted" ? "outline" : "secondary"}
       size="sm"
       onClick={() => setOpen(true)}
+      data-native-i18n={localizedTrigger ? true : undefined}
       className={cn(
         tone === "inverted"
           ? "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
-          : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200",
+          : (appliedClassName ?? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"),
         className
       )}
     >
       <PencilLineIcon data-icon="inline-start" />
-      {triggerLabel ?? (editLabel === "Edit"
+      {triggerLabel ?? (localizedTrigger ? <JobText uk="Є відгук" en="Applied" /> : editLabel === "Edit"
         ? "Applied"
         : `Applied · ${format(new Date(currentApplication.applicationDate), "dd MMM yyyy")}`)}
     </Button>
@@ -182,6 +188,7 @@ export function ApplicationActionButton({
       variant="outline"
       size="sm"
       onClick={() => setOpen(true)}
+      data-native-i18n={localizedTrigger ? true : undefined}
       className={cn(
         tone === "inverted"
           ? "border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white"
@@ -190,7 +197,7 @@ export function ApplicationActionButton({
       )}
     >
       <BriefcaseBusinessIcon data-icon="inline-start" />
-      Mark as Applied
+      {localizedTrigger ? <JobText uk="Позначити як відгук" en="Mark as Applied" /> : "Mark as Applied"}
     </Button>
   );
 

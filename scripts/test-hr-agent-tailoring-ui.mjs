@@ -1,18 +1,20 @@
+import { browserFixtureArgs, loopbackTarget } from "./qa-browser-loopback.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
+const target=loopbackTarget(process.argv[2]||"http://localhost:3006/hr-agent");
 const executablePath=process.env.BROWSER_EXECUTABLE_PATH||["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome","/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync);
 if(!executablePath)throw Error("Set BROWSER_EXECUTABLE_PATH");
 const uploadId="11111111-1111-4111-8111-111111111111",builderId="22222222-2222-4222-8222-222222222222",jobId="33333333-3333-4333-8333-333333333333",caseId="44444444-4444-4444-8444-444444444444",previewId="55555555-5555-4555-8555-555555555555",savedId="66666666-6666-4666-8666-666666666666";
 let aiConfigured=true,mode="uploaded",failSave=false,inputs=[],saveInputs=[],contextInputs=[];
 const caseItem={id:caseId,title:"Actual API case",category:"api_backend",situation:"An API response was incorrect.",action:"I compared the response in Postman.",result:"The corrected response matched expectations.",keywords:["API"],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
-const browser=await puppeteer.launch({executablePath,headless:true,args:["--no-sandbox"]});
+const browser=await puppeteer.launch({executablePath,headless:true,args: browserFixtureArgs});
 try{
  const page=await browser.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.evaluateOnNewDocument(()=>{if(!localStorage.getItem("job-search-language"))localStorage.setItem("job-search-language","en");});
  await page.setRequestInterception(true);
  page.on("request",request=>{
-  const url=new URL(request.url()),path=url.pathname;if(!path.startsWith("/api/hr-agent"))return void request.continue();
+  const url=new URL(request.url()),path=url.pathname;if(url.origin!==target.origin)return void request.abort();if(!path.startsWith("/api/hr-agent"))return void (path.startsWith("/api/")?request.abort():request.continue());
   const body=request.postData()?JSON.parse(request.postData()):null;let status=200,data={};
   if(path==="/api/hr-agent"){
    mode=url.searchParams.get("resumeBuilderDocumentId")?"builder":"uploaded";
@@ -26,7 +28,7 @@ try{
   }
   void request.respond({status,contentType:"application/json",body:JSON.stringify(data)});
  });
- await page.setViewport({width:1440,height:1000});await page.goto(process.argv[2]||"http://localhost:3006/hr-agent",{waitUntil:"networkidle0"});
+ await page.setViewport({width:1440,height:1000});await page.goto(target.href,{waitUntil:"networkidle0"});
  async function findButton(text){await page.waitForFunction(text=>[...document.querySelectorAll("button")].some(n=>n.textContent.includes(text)),{},text);for(const item of await page.$$("button"))if((await item.evaluate(n=>n.textContent)).includes(text))return item;throw Error(text);}
  async function click(text){const item=await findButton(text);await item.evaluate(n=>n.scrollIntoView({block:"center"}));await item.click();}
  async function selectContaining(value,option){const element=await page.evaluateHandle(value=>[...document.querySelectorAll("select")].find(n=>[...n.options].some(o=>o.value===value)),value);await element.asElement().select(option??value);}

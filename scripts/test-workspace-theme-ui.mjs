@@ -1,12 +1,12 @@
+import { browserFixtureArgs, loopbackTarget } from "./qa-browser-loopback.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import puppeteer from "puppeteer-core";
 
-const target = new URL(process.argv[2] || "http://127.0.0.1:31326/hr-agent");
-assert(["127.0.0.1", "localhost"].includes(target.hostname), "Use a local app with fixture data.");
+const target = loopbackTarget(process.argv[2] || "http://127.0.0.1:31326/hr-agent");
 const executablePath = process.env.BROWSER_EXECUTABLE_PATH || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/chromium", "/usr/bin/google-chrome"].find(existsSync);
 assert(executablePath, "Set BROWSER_EXECUTABLE_PATH.");
-const browser = await puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
+const browser = await puppeteer.launch({ executablePath, headless: true, args: browserFixtureArgs });
 const appearance = 'button[aria-label="Appearance"]';
 const themeSelect = 'select[data-slot="native-select"][id]';
 const languageSelect = 'header select[data-slot="native-select"]';

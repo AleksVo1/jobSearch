@@ -12,6 +12,7 @@ import { ActionMenu } from "@/components/common/action-menu";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 
 import { ApplicationPipelineDiagnostics } from "@/components/applications/application-pipeline-diagnostics";
+import { ApplicationOutcomes } from "@/components/applications/application-outcomes";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
 import { ApplicationKpiMetrics } from "@/components/applications/application-kpi-metrics";
@@ -23,18 +24,11 @@ import { LoadMoreLink } from "@/components/common/load-more-link";
 import { PageIntro } from "@/components/common/page-intro";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  applicationStatusMeta,
-  type ApplicationResponseStatus,
-} from "@/features/applications/constants";
 import { formatVacancySource } from "@/features/vacancies/types";
 import { safeExternalHref } from "@/lib/utils";
 import { listApplications } from "@/server/services/application-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
-import {
-  getApplicationPipelineDiagnostics,
-  getApplicationProgressCounts,
-} from "@/server/services/application-history-service";
+import { getApplicationPipelineDiagnostics } from "@/server/services/application-history-service";
 
 export const dynamic = "force-dynamic";
 
@@ -43,11 +37,12 @@ function formatSource(source: string, manual = false) {
   return formatVacancySource(source);
 }
 
-function buildKpis(items: Awaited<ReturnType<typeof listApplications>>, interviews: number) {
+function buildKpis(items: Awaited<ReturnType<typeof listApplications>>) {
   const applicationsSent = items.length;
   const eligible = items.filter(item => item.responseStatus !== "withdrawn");
   const repliesReceived = eligible.filter((item) => item.responseStatus !== "no_response").length;
-  const offers = items.filter((item) => item.responseStatus === "offer").length;
+  const scheduledInterviews = items.filter((item) => item.responseStatus === "interview_scheduled").length;
+  const offerStatus = items.filter((item) => item.responseStatus === "offer").length;
   const responseRate = eligible.length > 0 ? Math.round((repliesReceived / eligible.length) * 100) : null;
 
   const responseTimes = eligible
@@ -63,8 +58,8 @@ function buildKpis(items: Awaited<ReturnType<typeof listApplications>>, intervie
   return {
     applicationsSent,
     repliesReceived,
-    interviews,
-    offers,
+    scheduledInterviews,
+    offerStatus,
     responseRate,
     averageResponseTime,
   };
@@ -171,25 +166,10 @@ export default async function ApplicationsPage({
 
   const visibleApplications = filtered.slice(0, visibleLimit);
   const hasMore = filtered.length > visibleLimit;
-  const [matches, progress] = await Promise.all([
-    listCachedResumeMatchesForVacancies(visibleApplications.map((item) => item.vacancy)),
-    getApplicationProgressCounts(filtered.map((item) => item.id)),
-  ]);
-  const kpis = buildKpis(filtered, progress.interviews);
+  const matches = await listCachedResumeMatchesForVacancies(visibleApplications.map((item) => item.vacancy));
+  const kpis = buildKpis(filtered);
   const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
   const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
-  const outcomeEntries = Object.entries(applicationStatusMeta).filter(([key]) => key !== "recruiter_replied").map(([key, meta]) => ({
-    key: key as ApplicationResponseStatus,
-    label: meta.label,
-    className: meta.chartClassName,
-    count: key === "screening"
-      ? progress.screenings
-      : key === "interview_scheduled"
-        ? progress.interviewInvitations
-        : key === "test_task"
-          ? progress.testTasks
-          : filtered.filter((item) => item.responseStatus === key).length,
-  })).concat({ key: "completed_interviews" as ApplicationResponseStatus, label: "Completed interviews", className: "bg-fuchsia-700", count: progress.interviews });
 
   if (allApplications.length === 0) {
     return (
@@ -258,24 +238,7 @@ export default async function ApplicationsPage({
           </CardContent>
         </Card>
 
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Application Outcomes</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid grid-cols-2 gap-1.5 text-xs">
-              {outcomeEntries.map((item) => (
-                <div key={item.key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className={`block size-2 shrink-0 rounded-full ${item.className}`} />
-                    <span className="line-clamp-2">{item.label}</span>
-                  </div>
-                  <span className="font-medium text-slate-900">{item.count}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <ApplicationOutcomes statuses={filtered.map(item => item.responseStatus)} />
         <div>
           <ApplicationPipelineDiagnostics initialDiagnostics={initialDiagnostics} />
         </div>

@@ -1,11 +1,10 @@
-import Link from "next/link";
-
 import { VacancyFeedEmpty } from "@/components/vacancies/vacancy-feed-empty";
+import { VacancyFeedPagination } from "@/components/vacancies/vacancy-feed-pagination";
+import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import { vacancyFeedEmptyMode } from "@/features/vacancies/feed-empty";
 import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
@@ -22,21 +21,8 @@ import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service"
 
 export const dynamic = "force-dynamic";
 
-function formatFacetLabel(value: string) {
-  switch (value) {
-    case "dou":
-      return "DOU";
-    case "djinni":
-      return "Djinni";
-    case "robota":
-      return "robota.ua";
-    case "unknown":
-      return "Not specified";
-    case "mixed":
-      return "Manual + Automation";
-    default:
-      return value.split("_").map((item) => item.charAt(0).toUpperCase() + item.slice(1)).join(" ");
-  }
+function FacetLabel({ value }: { value: string }) {
+  return <JobText en={formatVacancyFacetLabel(value, false)} uk={formatVacancyFacetLabel(value, true)} />;
 }
 
 export default async function VacanciesPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>>; }) {
@@ -87,8 +73,8 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
-        title="Relevant Vacancies"
-        description="Browse new vacancies, compare them with your resume, and save interesting opportunities."
+        title={<JobText en="Relevant Vacancies" uk="Релевантні вакансії" />}
+        description={<JobText en="Browse new vacancies, compare them with your resume, and save interesting opportunities." uk="Переглядайте нові вакансії, порівнюйте їх із резюме та зберігайте цікаві можливості." />}
         meta={<><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span></>}
       />
 
@@ -99,18 +85,18 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           </div>
           <aside className="order-3 grid content-start gap-4 xl:order-none">
             <Card size="sm">
-              <CardHeader className="pb-2"><CardTitle>Джерела</CardTitle><CardDescription>Кількість вакансій у базі.</CardDescription></CardHeader>
-              <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+              <CardHeader className="pb-2"><CardTitle><JobText en="Sources" uk="Джерела" /></CardTitle><CardDescription><JobText en="Vacancies in the database." uk="Кількість вакансій у базі." /></CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
             </Card>
 
             <Card size="sm">
-              <CardHeader className="pb-2"><CardTitle>Напрям QA</CardTitle><CardDescription>Розподіл за напрямами тестування.</CardDescription></CardHeader>
-              <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+              <CardHeader className="pb-2"><CardTitle><JobText en="QA direction" uk="Напрям QA" /></CardTitle><CardDescription><JobText en="Breakdown by testing type." uk="Розподіл за напрямами тестування." /></CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
             </Card>
 
             <Card size="sm">
-              <CardHeader className="pb-2"><CardTitle>Формат роботи</CardTitle><CardDescription>Віддалено, офіс або гібрид.</CardDescription></CardHeader>
-              <CardContent className="divide-y divide-border">{facets.workFormats.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+              <CardHeader className="pb-2"><CardTitle><JobText en="Work Format" uk="Формат роботи" /></CardTitle><CardDescription><JobText en="Remote, office or hybrid." uk="Віддалено, офіс або гібрид." /></CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.workFormats.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
             </Card>
           </aside>
         </div>
@@ -136,6 +122,8 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
                 applicationAction={
                   <ApplicationActionButton
                     vacancyId={vacancy.id}
+                    localizedTrigger
+                    appliedClassName="bg-success text-success-foreground hover:bg-[color-mix(in_oklch,var(--success),var(--success-foreground)_10%)]"
                     application={application ? {
                       vacancyId: application.vacancyId,
                       applicationDate: application.applicationDate.toISOString(),
@@ -158,13 +146,11 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
           {hasMore || page > 1 ? (
             <div className="flex flex-col items-center gap-3 pt-3">
               <p className="text-sm text-muted-foreground">{visibleVacancies.length > 0 ? `${(page - 1) * visibleLimit + 1}–${(page - 1) * visibleLimit + visibleVacancies.length}` : "0"}</p>
-              <nav aria-label="Vacancy pages" className="flex flex-wrap items-center justify-center gap-2">
-                {page > 1 && <Link href={buildVacanciesUrl(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>← Previous</Link>}
-                {page > 1 && <Link href={buildVacanciesUrl(page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>{page - 1}</Link>}
-                <span aria-current="page" className={buttonVariants({ variant: "secondary", size: "sm" })}>{page}</span>
-                {hasMore && <Link href={buildVacanciesUrl(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>{page + 1}</Link>}
-                {hasMore && <Link href={buildVacanciesUrl(page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>Next →</Link>}
-              </nav>
+              <VacancyFeedPagination
+                page={page}
+                previousHref={page > 1 ? buildVacanciesUrl(page - 1) : undefined}
+                nextHref={hasMore ? buildVacanciesUrl(page + 1) : undefined}
+              />
             </div>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+import { browserFixtureArgs } from "./qa-browser-loopback.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { build } from "esbuild";
@@ -14,11 +15,11 @@ const bundle = await build({
     function App() {
       const [draft, setDraft] = useState({ ...emptyResumeBuilderData, workExperience: [{ id: 'exp1', company: 'Test', position: 'QA', startDate: '2020', endDate: '2021', isCurrent: false, location: '', technologies: [], bullets: ['Tested APIs'] }] });
       useEffect(() => { window.testDraft = draft; }, [draft]);
-      return <ResumeBuilderEditorPanel documentId="11111111-1111-4111-8111-111111111111" resume={draft} onChange={setDraft} validationMessages={[]} />;
+      return <ResumeBuilderEditorPanel documentId="11111111-1111-4111-8111-111111111111" resume={draft} onChange={setDraft} validationMessages={[]} vacancyKeywords={[]} onAddVacancyKeyword={() => {}} />;
     }
     const root = createRoot(document.getElementById('root'));
     root.render(<App />);
-    window.mountWorkspace = () => root.render(<ResumeBuilderWorkspace documentId="11111111-1111-4111-8111-111111111111" templateId="ats-classic" title="Test draft" resume={emptyResumeBuilderData} />);
+    window.mountWorkspace = () => root.render(<ResumeBuilderWorkspace documentId="11111111-1111-4111-8111-111111111111" templateId="ats-classic" title="Test draft" resume={emptyResumeBuilderData} vacancyKeywords={[]} isComparisonSource={false} />);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
@@ -33,11 +34,11 @@ const server = createServer((request, response) => {
   response.end(request.url === "/bundle.js" ? bundle.outputFiles[0].contents : '<div id="root"></div><script src="/bundle.js"></script>');
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true });
+const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true, args: browserFixtureArgs });
 try {
   const page = await browser.newPage();
   const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
+  page.on("pageerror", error => { errors.push(error.message); console.error("Fixture page error:",error.message); });
   let aiRequest;
   let mode = "success";
   let delayed;
@@ -45,9 +46,10 @@ try {
   const writes = [];
   await page.setRequestInterception(true);
   page.on("request", request => {
+    if (new URL(request.url()).origin !== "http://127.0.0.1:"+server.address().port) return void request.abort();
     if (workspace && request.method() === "PUT") { writes.push({ request, data: JSON.parse(request.postData()) }); return; }
     if (workspace && request.url().endsWith("/layout-analysis")) return void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ analysis: { pageCount: 1 } }) });
-    if (workspace && request.url().endsWith("/ats-check")) return void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ atsCheck: { score: 90, status: "excellent", summary: "Test ATS snapshot", goodPoints: [], issues: [], improvements: [], detectedSkills: [], analysis: { categories: [], checks: [], metrics: { wordCount: 10, estimatedPages: 1, quantifiedBulletCount: 0, bulletCount: 0 } } } }) });
+    if (workspace && request.url().endsWith("/ats-check")) return void request.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ atsCheck: { score: 90, status: "excellent", summary: "Test ATS snapshot", goodPoints: [], issues: [], improvements: [], detectedSkills: [], id: null, resumeId: "11111111-1111-4111-8111-111111111111", extractedTextPreview: null, missingRecommendedSkills: [], parsedDataPreview: { emailFound: false, phoneFound: false, linksFound: false, summaryFound: true, skillsFound: false, experienceFound: false, educationFound: false, bulletInspection: [] }, inputHash: "synthetic-ats-check", createdAt: null, updatedAt: null, analysis: { version: "fixture", categories: [], checks: [], metrics: { wordCount: 10, estimatedPages: 1, quantifiedBulletCount: 0, bulletCount: 0, actionVerbBulletCount: 0, detectedKeywordCount: 0 } } } }) });
     if (!request.url().endsWith("/ai/bullet")) return void request.continue();
     aiRequest = JSON.parse(request.postData());
     const respond = () => request.respond({ status: mode === "error" ? 503 : 200, contentType: "application/json", body: JSON.stringify(mode === "error" ? { error: "Test AI unavailable" } : { variants: [1, 2, 3].map(i => ({ label: `Choice ${i}`, text: `Documented 32 defects with API checks variant ${i}.` })) }) });
@@ -67,8 +69,9 @@ try {
   await page.keyboard.type("API testing, ");
   assert.deepEqual(await page.evaluate(() => window.testDraft.skills.testing), ["API testing"]);
   assert.equal(await page.$eval(skills, element => element.value), "API testing, ");
-  await page.evaluate(() => document.querySelector("details").open = true);
-  const evidence = 'details textarea';
+  await page.locator('#resume-section-work-experience details > summary').click();
+  await page.locator('#resume-section-work-experience details details > summary').click();
+  const evidence = '#resume-section-work-experience details details textarea';
   await page.type(evidence, "Documented 32 defects");
   async function clickText(text) {
     await page.evaluate(text => {
@@ -117,12 +120,16 @@ try {
   assert.equal(await page.evaluate(() => document.body.textContent.includes("Draft saved")), false, "Older save must not mark the newer draft saved");
   await writes[1].request.respond({ status: 200, contentType: "application/json", body: "{}" });
   await page.waitForFunction(() => document.body.textContent.includes("Draft saved"));
+  await page.locator('button[aria-label="Actions"]').click();
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some(el => el.textContent.includes("Run ATS Check")));
   await clickText("Run ATS Check");
-  await new Promise(resolve => setTimeout(resolve, 100));
+  await page.waitForFunction(() => document.body.textContent.includes("Test ATS snapshot"));
+  await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].find(el => el.textContent.trim() === "Edit").click());
   await page.type(summary, " updated after ATS");
   await page.evaluate(() => [...document.querySelectorAll('button')].find(element => element.textContent.trim() === "ATS").click());
   await page.waitForFunction(() => document.body.textContent.includes("Текст або шаблон змінено"));
   assert.equal(await page.evaluate(() => document.body.textContent.includes("Test ATS snapshot")), false);
+  assert.deepEqual(errors, []);
   console.log("Workspace UI checks passed: serialized autosave, newest snapshot, ATS invalidation");
 } finally {
   await browser.close();

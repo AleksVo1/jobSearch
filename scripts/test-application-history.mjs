@@ -5,12 +5,14 @@ import vm from "node:vm";
 import ts from "typescript";
 const require=createRequire(import.meta.url),mocks={};
 function load(path){const mod={exports:{}};const code=ts.transpileModule(readFileSync(new URL(path,import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;vm.runInNewContext(code,{module:mod,exports:mod.exports,require:id=>Object.hasOwn(mocks,id)?mocks[id]:require(id),console,Date,Map,Set,Error,URL,Request,Response,TextDecoder});return mod.exports;}
+mocks["@/lib/db/errors"]=load("../src/lib/db/errors.ts");
 const constants=load("../src/features/applications/constants.ts");mocks["./constants"]=constants;mocks["@/features/applications/constants"]=constants;
 const domain=load("../src/features/applications/pipeline.ts");mocks["@/features/applications/pipeline"]=domain;
 const uuid=n=>`${String(n).padStart(8,"0")}-1111-4111-8111-111111111111`;
 const now=new Date("2026-11-02T15:00:00.000Z"),applied="2026-10-01T12:00:00.000Z";
 const app=(n,status="no_response")=>({id:uuid(n),applicationDate:applied,responseStatus:status});
-const evt=(n,kind,stage,date="2026-10-02T12:00:00.000Z",status="no_response")=>({id:uuid(n+100),applicationId:uuid(n),kind,stage,fromStatus:null,toStatus:status,occurredAt:date,recordedAt:date});
+let fixtureEventSequence = 100;
+const evt=(n,kind,stage,date="2026-10-02T12:00:00.000Z",status="no_response")=>({id:uuid(fixtureEventSequence++),applicationId:uuid(n),kind,stage,fromStatus:null,toStatus:status,occurredAt:date,recordedAt:date});
 const legacy=domain.buildApplicationPipelineDiagnostics([app(1,"offer"),app(2,"interview_scheduled"),app(3,"screening")],[],now);
 assert.equal(legacy.totals.eligible,0);assert.equal(legacy.totals.legacyExcluded,3);assert.equal(legacy.transitions[0].rate,null);assert.equal(legacy.observed.technical,0);
 const history=[evt(1,"created","applied",applied),evt(1,"milestone","offer")];
@@ -24,6 +26,113 @@ assert.equal(domain.buildApplicationPipelineDiagnostics(many.map(x=>({...x,appli
 const borderline=Array.from({length:21},(_,n)=>app(n+1));const borderlineEvents=borderline.map((_,n)=>evt(n+1,"created","applied",applied));const borderlineDiag=domain.buildApplicationPipelineDiagnostics(borderline,[...borderlineEvents,evt(1,"milestone","screening")],now);assert.equal(borderlineDiag.matured.rate,4.76);assert.equal(borderlineDiag.advice,"low_screening","Rounding must not hide a fraction below the internal 5% threshold");
 const futureApp=domain.buildApplicationPipelineDiagnostics([{...app(1),applicationDate:"2026-11-03T12:00:00Z"}],history,now);assert.equal(futureApp.totals.invalidDatesExcluded,1);assert.equal(futureApp.totals.eligible,0);assert.equal(futureApp.transitions[0].rate,null);
 const withdrawn=domain.buildApplicationPipelineDiagnostics([app(1,"withdrawn")],history,now);assert.equal(withdrawn.totals.withdrawnExcluded,1);assert.equal(withdrawn.observed.offer,0);
+
+const triples = diagnostics => Array.from(diagnostics.transitions, item => [item.fromCount, item.toCount, item.rate]);
+const zeroMilestones = { screening: 0, technical: 0, test_task: 0, offer: 0 };
+for (const status of ["screening", "interview_scheduled", "test_task", "offer"]) {
+  const statusHistory = [
+    evt(1, "created", "applied", applied, status),
+    evt(1, "status", null, undefined, status),
+  ];
+  const statusOnly = domain.buildApplicationPipelineDiagnostics([app(1, status)], statusHistory, now);
+  assert.deepEqual({ ...statusOnly.observed }, zeroMilestones, `${status} is not a completed milestone`);
+  assert.deepEqual({ ...statusOnly.cohortObserved }, zeroMilestones);
+  assert.deepEqual(triples(statusOnly), [[1, 0, 0], [0, 0, null], [0, 0, null]]);
+  assert.equal(statusOnly.matured.screenings, 0);
+  assert.deepEqual({ ...statusOnly.statusSignals }, {
+    screenInProgress: Number(status === "screening"),
+    interviewInvitations: Number(status === "interview_scheduled"),
+    testTaskStatus: Number(status === "test_task"),
+    offerStatus: Number(status === "offer"),
+  });
+}
+const formerlyInvited = domain.buildApplicationPipelineDiagnostics([app(1, "rejected")], [
+  evt(1, "created", "applied", applied, "screening"),
+  evt(1, "status", null, undefined, "interview_scheduled"),
+  evt(1, "status", null, "2026-10-04T12:00:00.000Z", "rejected"),
+], now);
+assert.equal(formerlyInvited.statusSignals.interviewInvitations, 0, "Status signals describe current status, not historical transitions");
+assert.equal(formerlyInvited.statusSignals.screenInProgress, 0);
+
+const cohort = [app(1, "screening"), app(2, "interview_scheduled"), app(3, "offer")];
+const screeningB = evt(2, "milestone", "screening");
+const explicitHistory = [
+  ...cohort.map((_, i) => evt(i + 1, "created", "applied", applied)),
+  evt(1, "status", null, undefined, "screening"),
+  evt(2, "status", null, "2026-10-03T12:00:00.000Z", "interview_scheduled"),
+  screeningB,
+  screeningB,
+  evt(2, "milestone", "screening", "2026-10-06T12:00:00.000Z"),
+  evt(3, "milestone", "screening"),
+  evt(3, "milestone", "technical", "2026-10-03T12:00:00.000Z"),
+  evt(3, "milestone", "test_task", "2026-10-04T12:00:00.000Z"),
+  evt(3, "milestone", "offer", "2026-10-05T12:00:00.000Z"),
+];
+const diagnosed = domain.buildApplicationPipelineDiagnostics(cohort, explicitHistory, now);
+assert.deepEqual(triples(diagnosed), [[3, 2, 66.67], [2, 1, 50], [1, 1, 100]]);
+assert.deepEqual({ ...diagnosed.observed }, { screening: 2, technical: 1, test_task: 1, offer: 1 });
+assert.deepEqual({ ...diagnosed.matured }, { applications: 3, screenings: 2, rate: 66.67 });
+assert.deepEqual(triples(domain.buildApplicationPipelineDiagnostics(cohort, [...explicitHistory].reverse(), now)), triples(diagnosed));
+
+const correctedDate = "2026-10-03T12:00:00.000Z";
+const corrected = { ...app(1), applicationDate: correctedDate };
+const bounded = domain.buildApplicationPipelineDiagnostics(
+  [
+    corrected,
+    app(2, "offer"), // Legacy: explicit milestones can be observed but not used for conversion.
+    app(3, "withdrawn"),
+    { ...app(4, "screening"), applicationDate: "not-a-date" },
+    { ...app(5, "interview_scheduled"), applicationDate: "2026-11-03T12:00:00.000Z" },
+    app(6), // Future / invalid created event cannot establish cohort membership.
+    app(7), // A later repeat can establish an otherwise out-of-order transition.
+  ],
+  [
+    evt(1, "created", "applied", applied),
+    evt(1, "milestone", "screening", "2026-10-02T12:00:00.000Z"),
+    { ...evt(1, "milestone", "screening", correctedDate), recordedAt: now.toISOString() },
+    evt(1, "milestone", "technical", correctedDate),
+    evt(1, "milestone", "test_task", "not-a-date"),
+    evt(1, "milestone", "offer", now.toISOString()),
+    evt(2, "milestone", "offer"),
+    evt(3, "created", "applied", applied),
+    evt(3, "milestone", "screening"),
+    evt(4, "created", "applied", applied),
+    evt(4, "milestone", "screening"),
+    evt(5, "created", "applied", applied),
+    evt(5, "milestone", "screening"),
+    evt(6, "created", "applied", "2026-11-03T12:00:00.000Z"),
+    evt(6, "created", "applied", "not-a-date"),
+    evt(6, "milestone", "technical", "2026-11-02T15:00:00.001Z"),
+    evt(7, "created", "applied", applied),
+    evt(7, "milestone", "technical"),
+    evt(7, "milestone", "technical", "2026-10-05T12:00:00.000Z"),
+    evt(7, "milestone", "screening", correctedDate),
+  ],
+  now,
+);
+assert.deepEqual({ ...bounded.totals }, { applications: 7, eligible: 2, legacyExcluded: 2, withdrawnExcluded: 1, invalidDatesExcluded: 2 });
+assert.deepEqual({ ...bounded.observed }, { screening: 2, technical: 2, test_task: 0, offer: 2 });
+assert.deepEqual({ ...bounded.cohortObserved }, { screening: 2, technical: 2, test_task: 0, offer: 1 });
+assert.deepEqual(triples(bounded), [[2, 2, 100], [2, 2, 100], [2, 1, 50]], "The cohort uses occurredAt, inclusive bounds and ordered pairs");
+assert.deepEqual({ ...bounded.statusSignals }, { screenInProgress: 0, interviewInvitations: 0, testTaskStatus: 0, offerStatus: 1 });
+const maturityBoundary = domain.buildApplicationPipelineDiagnostics([
+  { ...app(1), applicationDate: "2026-10-26T15:00:00.000Z" },
+  { ...app(2), applicationDate: "2026-10-26T15:00:00.001Z" },
+], [
+  evt(1, "created", "applied", applied),
+  evt(2, "created", "applied", applied),
+  evt(2, "milestone", "screening", now.toISOString()),
+], now);
+assert.deepEqual({ ...maturityBoundary.matured }, { applications: 1, screenings: 0, rate: 0 }, "A newer cohort's confirmed screening cannot enter the mature numerator");
+const statusOnlyMature = domain.buildApplicationPipelineDiagnostics(
+  many.map(item => ({ ...item, responseStatus: "screening" })),
+  [...starts, ...many.map((_, i) => evt(i + 1, "status", null, undefined, "screening"))],
+  now,
+);
+assert.equal(statusOnlyMature.advice, "low_screening");
+assert.equal(statusOnlyMature.matured.screenings, 0);
+assert.equal(statusOnlyMature.statusSignals.screenInProgress, 15);
+
 assert(!domain.applicationMilestoneInputSchema.safeParse({requestId:uuid(1),stage:"technical",occurredAt:applied,confirmed:false}).success);
 let apps=[],events=[],saved=[],next=1000,failDDL=true,failEvent=false,ddl=0,exists=true,failQueries=false,locks=[];
 const table=name=>Object.assign({name},Object.fromEntries(["id","ownerKey","vacancyId","applicationDate","responseStatus","responseDate","notes","createdAt","updatedAt","applicationId","kind","stage","fromStatus","toStatus","requestId","occurredAt","recordedAt"].map(key=>[key,{table:name,key}])));
@@ -37,7 +146,7 @@ function update(target){let values,condition;const run=()=>{const result=rows(ta
 let queue=Promise.resolve();
 const db={select,insert,update,delete(target){return{where(condition){if(target.name==="apps"){const removed=apps.filter(x=>matches(x,condition));apps=apps.filter(x=>!matches(x,condition));events=events.filter(x=>!removed.some(a=>a.id===x.applicationId));}else if(target.name==="saved")saved=saved.filter(x=>!matches(x,condition));return Promise.resolve();}};},async execute(query){const text=query.strings.join("?");if(failQueries)throw Error("PRIVATE_DB_ERROR");if(text.includes("to_regclass"))return[{existing:text.includes("saved_vacancies")?"saved_vacancies":exists?"applications":null}];if(text.includes("CREATE")){ddl++;if(failDDL){failDDL=false;throw Error("PRIVATE_DDL_ERROR");}if(text.includes('CREATE TABLE IF NOT EXISTS "applications"'))exists=true;return[];}if(text.includes("advisory")){locks.push(query.values[0]);return[];}if(text.includes('INSERT INTO "applications"')){for(const s of saved)if(!apps.some(a=>a.ownerKey===s.ownerKey&&a.vacancyId===s.vacancyId))apps.push({...s,applicationDate:s.createdAt,responseStatus:"no_response",responseDate:null,notes:null,updatedAt:s.createdAt});return[];}throw Error("Unexpected SQL "+text);},transaction(fn){const run=queue.then(async()=>{const snapshot=structuredClone({apps,events,saved});try{return await fn(db);}catch(error){apps=snapshot.apps;events=snapshot.events;saved=snapshot.saved;throw error;}});queue=run.catch(()=>{});return run;}};
 mocks["@/lib/db"]={getDb:()=>db};
-mocks["@/lib/auth/identity"]={resolveOwnerKey:async(ownerKey)=>ownerKey??"default"};
+mocks["@/lib/auth/identity"]={resolveOwnerKey:async(ownerKey)=>ownerKey??"default",getCurrentIdentity:async()=>({authenticated:false,ownerKey:"default"})};
 const historyService=load("../src/server/services/application-history-service.ts");mocks["@/server/services/application-history-service"]=historyService;
 await assert.rejects(()=>historyService.ensureApplicationHistorySchema());await historyService.ensureApplicationHistorySchema();const ddlAfter=ddl;await historyService.ensureApplicationHistorySchema();assert.equal(ddl,ddlAfter,"Schema reused after a failed attempt is retried successfully");
 const service=load("../src/server/services/application-service.ts");mocks["@/server/services/application-service"]=service;
@@ -57,6 +166,21 @@ await assert.rejects(()=>historyService.recordApplicationMilestone(created.id,{.
 await assert.rejects(()=>historyService.recordApplicationMilestone(created.id,{...milestone,requestId:uuid(73)},"foreign"),e=>e.message==="APPLICATION_HISTORY_NOT_FOUND");
 assert.equal((await historyService.listApplicationPipelineEvents(created.id,"foreign")).length,0);
 const diag=await historyService.getApplicationPipelineDiagnostics();assert.equal(diag.totals.eligible,1);assert.equal(diag.totals.legacyExcluded,1);assert.equal(diag.observed.technical,1);assert.equal(diag.observed.screening,0);
+const secondOwner = await service.upsertApplication({ ...input, responseStatus: "offer" }, "fixture-owner-b");
+await historyService.recordApplicationMilestone(secondOwner.id, {
+  ...milestone, requestId: uuid(74), stage: "screening",
+}, "fixture-owner-b");
+const ownDiagnostics = await historyService.getApplicationPipelineDiagnostics("default");
+const otherDiagnostics = await historyService.getApplicationPipelineDiagnostics("fixture-owner-b");
+assert.equal(ownDiagnostics.observed.screening, 0, "One owner's confirmed screening does not enter the other owner's cohort");
+assert.equal(ownDiagnostics.observed.technical, 1);
+assert.equal(ownDiagnostics.statusSignals.offerStatus, 0);
+assert.equal(otherDiagnostics.totals.eligible, 1);
+assert.equal(otherDiagnostics.observed.screening, 1);
+assert.equal(otherDiagnostics.observed.technical, 0);
+assert.equal(otherDiagnostics.statusSignals.offerStatus, 1);
+assert.equal(otherDiagnostics.observed.offer, 0);
+
 saved.push({id:uuid(80),ownerKey:"default",vacancyId:uuid(1),createdAt:new Date(applied)});await service.removeApplication(uuid(1));assert(!apps.some(a=>a.id===created.id));assert(!saved.some(a=>a.vacancyId===uuid(1)));assert(!events.some(e=>e.applicationId===created.id));
 // Verify first-time migration imports saved rows only while applications did not exist.
 const legacyImportService=load("../src/server/services/application-service.ts");exists=false;saved.push({id:uuid(81),ownerKey:"default",vacancyId:uuid(81),createdAt:new Date(applied)});await legacyImportService.ensureApplicationsSchema();assert(apps.some(a=>a.vacancyId===uuid(81)));apps=apps.filter(a=>a.vacancyId!==uuid(81));const coldStart=load("../src/server/services/application-service.ts");await coldStart.ensureApplicationsSchema();assert(!apps.some(a=>a.vacancyId===uuid(81)),"A later cold start must not resurrect a removed application from saved rows");
@@ -64,14 +188,35 @@ mocks["next/server"]={NextResponse:{json:(value,options)=>Response.json(value,op
 mocks["@/features/hr-agent/recruiting"]=load("../src/features/hr-agent/recruiting.ts");
 mocks["@/features/vacancies/types"]=load("../src/features/vacancies/types.ts");
 mocks["@/server/services/resume-match-service"]={getResumeMatchForVacancy:async()=>null};
-mocks["@/server/services/vacancy-query-service"]={createManualVacancy:async()=>null};
+mocks["@/lib/supabase/config"]={getSupabasePublicConfig:()=>null};
+mocks["@/lib/security/api-guard"]=load("../src/lib/security/api-guard.ts");
+mocks["@/server/services/vacancy-query-service"]={createManualVacancy:async()=>null,getVacancyById:async id=>({id})};
 const existingRoute=load("../src/app/api/applications/route.ts");
 const diagnosticsRoute=load("../src/app/api/applications/diagnostics/route.ts"),milestoneRoute=load("../src/app/api/applications/[id]/milestones/route.ts");
 const apiRequest=body=>new Request("https://example.test/api/applications/x/milestones?language=en",{method:"POST",body:typeof body==="string"?body:JSON.stringify(body)});const apiContext={params:Promise.resolve({id:legacyRow.id})};
-assert.equal((await diagnosticsRoute.GET(new Request("https://example.test/api/applications/diagnostics"))).status,200);
+const getDiagnostics = language => diagnosticsRoute.GET(new Request(`https://example.test/api/applications/diagnostics?language=${language}`));
+const successResponse = await getDiagnostics("en");
+assert.equal(successResponse.status, 200);
+assert.equal(successResponse.headers.get("cache-control"), "no-store");
+const successPayload = await successResponse.json();
+assert.equal(successPayload.diagnostics.observed.screening, 0, "The default request does not see the second owner's milestone");
+assert.equal(successPayload.diagnostics.totals.eligible, 0);
+assert.equal(successPayload.diagnostics.transitions[0].rate, null);
 assert.equal((await milestoneRoute.POST(apiRequest({...milestone,confirmed:false}),apiContext)).status,400);
 assert.equal((await milestoneRoute.POST(apiRequest("{"),apiContext)).status,400);
 assert.equal((await milestoneRoute.POST(apiRequest("ї".repeat(20_000)),apiContext)).status,413);
 assert.equal((await milestoneRoute.POST(apiRequest({...milestone,requestId:uuid(90),occurredAt:"2099-01-01T00:00:00.000Z"}),apiContext)).status,400);
-failQueries=true;let response=await diagnosticsRoute.GET(new Request("https://example.test/api/applications/diagnostics?language=en"));assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));response=await milestoneRoute.POST(apiRequest({...milestone,requestId:uuid(91)}),apiContext);assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));response=await existingRoute.POST(apiRequest({vacancyId:uuid(1),applicationDate:applied}));assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));response=await existingRoute.DELETE(apiRequest({vacancyId:uuid(1)}));assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));failQueries=false;
+failQueries = true;
+for (const [language, expected] of [["en", /unavailable/], ["uk", /недоступні/]]) {
+  const unavailable = await getDiagnostics(language);
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("cache-control"), "no-store");
+  const payload = await unavailable.json();
+  assert.equal(payload.code, "source_unavailable");
+  assert.match(payload.error, expected);
+  assert.doesNotMatch(payload.error, /PRIVATE/);
+  assert(!Object.hasOwn(payload, "diagnostics"), "Do not synthesize a zero-valued funnel on source failure");
+}
+let response=await milestoneRoute.POST(apiRequest({...milestone,requestId:uuid(91)}),apiContext);assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));response=await existingRoute.POST(apiRequest({vacancyId:uuid(1),applicationDate:applied}));assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));response=await existingRoute.DELETE(apiRequest({vacancyId:uuid(1)}));assert.equal(response.status,503);assert(!(await response.text()).includes("PRIVATE"));failQueries=false;
+assert.equal((await getDiagnostics("en")).status, 200, "A recovered source returns real diagnostics on retry");
 console.log("Application pipeline passed: explicit milestone-only conversions, partial legacy history, unknown predecessor stages, ordering, mature cohort heuristic, atomic upsert/history rollback, status deduplication, preserved existing data, request idempotency, dates/ownership, cascade deletion, no cold-start resurrection and safe bounded API errors.");

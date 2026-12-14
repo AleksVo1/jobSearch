@@ -19,53 +19,114 @@ export interface ApplicationPipelineInput {
 export interface ApplicationPipelineDiagnostics {
   generatedAt: string;
   totals: { applications: number; eligible: number; legacyExcluded: number; withdrawnExcluded: number; invalidDatesExcluded: number };
+  /** Confirmed milestones on active applications, including legacy records. */
   observed: Record<ApplicationMilestoneStage, number>;
+  /** Confirmed milestones on active applications with a recorded submission. */
   cohortObserved: Record<ApplicationMilestoneStage, number>;
+  /** Current statuses only; not completed milestones and not used in conversion. */
+  statusSignals: { screenInProgress: number; interviewInvitations: number; testTaskStatus: number; offerStatus: number };
   transitions: { id: "applied_screening" | "screening_technical" | "technical_offer"; fromCount: number; toCount: number; rate: number | null }[];
   matured: { applications: number; screenings: number; rate: number | null };
   advice: "low_screening" | "more_history" | "review_transitions";
 }
+
+type MilestoneBounds = { firstAt: number; lastAt: number };
+type ActiveApplication = {
+  appliedAt: number;
+  responseStatus: ApplicationResponseStatus;
+  submitted: boolean;
+  completed: Partial<Record<ApplicationMilestoneStage, MilestoneBounds>>;
+};
+
 const rate = (part: number, total: number) => total ? Math.round(part / total * 10_000) / 100 : null;
+const emptyStageCounts = (): Record<ApplicationMilestoneStage, number> => ({ screening: 0, technical: 0, test_task: 0, offer: 0 });
+const inOrder = (from?: MilestoneBounds, to?: MilestoneBounds) => Boolean(from && to && from.firstAt <= to.lastAt);
+function transition(id: ApplicationPipelineDiagnostics["transitions"][number]["id"], fromCount: number, toCount: number) {
+  return { id, fromCount, toCount, rate: rate(toCount, fromCount) };
+}
+
 export function buildApplicationPipelineDiagnostics(apps: ApplicationPipelineInput[], events: ApplicationPipelineEvent[], now = new Date()): ApplicationPipelineDiagnostics {
   const nowMs = now.getTime();
-  const notWithdrawn = apps.filter(app => app.responseStatus !== "withdrawn");
-  const active = notWithdrawn.filter(app => Number.isFinite(new Date(app.applicationDate).getTime()) && new Date(app.applicationDate).getTime() <= nowMs);
-  const byApplication = new Map<string, ApplicationPipelineEvent[]>();
-  for (const event of events) {
-    if (!Number.isFinite(Date.parse(event.occurredAt)) || Date.parse(event.occurredAt) > nowMs) continue;
-    const current = byApplication.get(event.applicationId) ?? [];
-    current.push(event); byApplication.set(event.applicationId, current);
+  const active = new Map<string, ActiveApplication>();
+  let withdrawnExcluded = 0;
+  let invalidDatesExcluded = 0;
+  for (const { id, applicationDate, responseStatus } of apps) {
+    if (responseStatus === "withdrawn") {
+      withdrawnExcluded++;
+      continue;
+    }
+    const appliedAt = new Date(applicationDate).getTime();
+    if (!Number.isFinite(appliedAt) || appliedAt > nowMs) {
+      invalidDatesExcluded++;
+      continue;
+    }
+    active.set(id, { appliedAt, responseStatus, submitted: false, completed: {} });
   }
-  // A created event proves the application was submitted even when it was
-  // entered with a later response status. Older records without history stay excluded.
-  const full = active.filter(app => (byApplication.get(app.id) ?? []).some(event => event.kind === "created"));
-  const reached = (app: ApplicationPipelineInput, stage: ApplicationMilestoneStage, after = new Date(app.applicationDate).getTime()) => {
-    const statuses: Record<ApplicationMilestoneStage, ApplicationResponseStatus[]> = {
-      screening: ["screening", "interview_scheduled", "test_task"],
-      technical: ["interview_scheduled"],
-      test_task: ["test_task"],
-      offer: ["offer"],
-    };
-    return (byApplication.get(app.id) ?? []).filter(event => {
-      if (Date.parse(event.occurredAt) < after) return false;
-      if (event.kind === "milestone" && event.stage === stage) return true;
-      return (event.kind === "created" || event.kind === "status") && statuses[stage].includes(event.toStatus!);
-    }).sort((a,b) => Date.parse(a.occurredAt)-Date.parse(b.occurredAt))[0];
-  };
-  const count = (items: ApplicationPipelineInput[], stage: ApplicationMilestoneStage) => items.filter(app => reached(app, stage)).length;
-  const screeningCount = count(full, "screening");
-  const technicalCount = count(full, "technical");
-  const technicalAfterScreening = full.filter(app => { const first = reached(app,"screening"); return first && reached(app,"technical",Date.parse(first.occurredAt)); }).length;
-  const offersAfterTechnical = full.filter(app => { const first = reached(app,"technical"); return first && reached(app,"offer",Date.parse(first.occurredAt)); }).length;
-  const matured = full.filter(app => nowMs - new Date(app.applicationDate).getTime() >= 7 * 86_400_000);
-  const maturedScreenings = count(matured,"screening");
-  const maturedRate = rate(maturedScreenings,matured.length);
+
+  for (const event of events) {
+    const app = active.get(event.applicationId);
+    if (!app) continue;
+    const occurredAt = Date.parse(event.occurredAt);
+    if (!Number.isFinite(occurredAt) || occurredAt > nowMs) continue;
+    if (event.kind === "created" && event.stage === "applied") {
+      // The submission fact survives a correction to the application's date.
+      app.submitted = true;
+      continue;
+    }
+    if (event.kind !== "milestone" || occurredAt < app.appliedAt) continue;
+    const stage = applicationMilestoneStages.find(value => value === event.stage);
+    if (!stage) continue;
+    const bounds = app.completed[stage];
+    app.completed[stage] = bounds
+      ? { firstAt: Math.min(bounds.firstAt, occurredAt), lastAt: Math.max(bounds.lastAt, occurredAt) }
+      : { firstAt: occurredAt, lastAt: occurredAt };
+  }
+
+  const observed = emptyStageCounts();
+  const cohortObserved = emptyStageCounts();
+  const statusSignals = { screenInProgress: 0, interviewInvitations: 0, testTaskStatus: 0, offerStatus: 0 };
+  let eligible = 0;
+  let technicalAfterScreening = 0;
+  let offersAfterTechnical = 0;
+  let maturedApplications = 0;
+  let maturedScreenings = 0;
+  for (const app of active.values()) {
+    if (app.responseStatus === "screening") statusSignals.screenInProgress++;
+    if (app.responseStatus === "interview_scheduled") statusSignals.interviewInvitations++;
+    if (app.responseStatus === "test_task") statusSignals.testTaskStatus++;
+    if (app.responseStatus === "offer") statusSignals.offerStatus++;
+
+    for (const stage of applicationMilestoneStages) {
+      if (!app.completed[stage]) continue;
+      observed[stage]++;
+      if (app.submitted) cohortObserved[stage]++;
+    }
+    if (!app.submitted) continue;
+    eligible++;
+
+    // Count each application once per independently confirmed pair. A repeat
+    // can establish chronological order even if an earlier event could not.
+    const { screening, technical, offer } = app.completed;
+    if (inOrder(screening, technical)) technicalAfterScreening++;
+    if (inOrder(technical, offer)) offersAfterTechnical++;
+    if (nowMs - app.appliedAt >= 7 * 86_400_000) {
+      maturedApplications++;
+      if (screening) maturedScreenings++;
+    }
+  }
+
   return {
-    generatedAt: now.toISOString(), totals: { applications: apps.length, eligible: full.length, legacyExcluded: active.length-full.length, withdrawnExcluded: apps.length-notWithdrawn.length, invalidDatesExcluded: notWithdrawn.length-active.length },
-    observed: { screening: count(active,"screening"), technical: count(active,"technical"), test_task: count(active,"test_task"), offer: count(active,"offer") },
-    cohortObserved: { screening: screeningCount, technical: technicalCount, test_task: count(full,"test_task"), offer: count(full,"offer") },
-    transitions: [{ id:"applied_screening",fromCount:full.length,toCount:screeningCount,rate:rate(screeningCount,full.length) },{ id:"screening_technical",fromCount:screeningCount,toCount:technicalAfterScreening,rate:rate(technicalAfterScreening,screeningCount) },{ id:"technical_offer",fromCount:technicalCount,toCount:offersAfterTechnical,rate:rate(offersAfterTechnical,technicalCount) }],
-    matured: { applications:matured.length,screenings:maturedScreenings,rate:maturedRate },
-    advice: matured.length>=15 && maturedScreenings / matured.length < 0.05 ? "low_screening" : full.length<15 ? "more_history" : "review_transitions",
+    generatedAt: now.toISOString(),
+    totals: { applications: apps.length, eligible, legacyExcluded: active.size - eligible, withdrawnExcluded, invalidDatesExcluded },
+    observed,
+    cohortObserved,
+    statusSignals,
+    transitions: [
+      transition("applied_screening", eligible, cohortObserved.screening),
+      transition("screening_technical", cohortObserved.screening, technicalAfterScreening),
+      transition("technical_offer", cohortObserved.technical, offersAfterTechnical),
+    ],
+    matured: { applications: maturedApplications, screenings: maturedScreenings, rate: rate(maturedScreenings, maturedApplications) },
+    advice: maturedApplications >= 15 && maturedScreenings / maturedApplications < 0.05 ? "low_screening" : eligible < 15 ? "more_history" : "review_transitions",
   };
 }

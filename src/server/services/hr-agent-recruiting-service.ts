@@ -109,10 +109,167 @@ async function loadJob(input: HrXrayInput) {
   return { context, selected, description, ...boundedSources, vacancy: { id: selected?.id ?? null, title: selected?.title ?? description.split("\n")[0].slice(0, 160) } };
 }
 
+const HR_XRAY_EVIDENCE_VERSION = "commercial-python-java-v4";
+const scopedStacks = {
+  python: "(?:python|пайтон(?:і|а|ом)?)",
+  java: "(?:java|джава|джав[іи])",
+} as const;
+type ScopedStack = keyof typeof scopedStacks;
+const stackWord = "(?<![\\p{L}\\p{N}])(?:" + Object.values(scopedStacks).join("|") + ")(?![\\p{L}\\p{N}])";
+const stackPattern = (stack: ScopedStack) => new RegExp("(?<![\\p{L}\\p{N}])" + scopedStacks[stack] + "(?![\\p{L}\\p{N}])", "iu");
+const allScopedStacks: ScopedStack[] = ["python", "java"];
+const automationWork = /\bautomat(?:e|ed|ing|ion)\b|автоматизац\p{L}*|автоматизува\p{L}*/iu;
+const testWork = /\b(?:tests?|testing|checks?|qa|sdet)\b|тест\p{L}*|перевір\p{L}*/iu;
+const commercialContext = /\b(?:commercial|paid)\b|комерційн\p{L}*|оплачуван\p{L}*/iu;
+const noncommercialContext = /\b(?:non[- ]?commercial|unpaid|hobby|personal project|volunteer(?:ing)?|intern(?:ship)?)\b|некомерційн\p{L}*|неоплачуван\p{L}*|особист\p{L}* про[єе]кт|волонтер\p{L}*|стаж(?:ер|уван)\p{L}*/iu;
+const ownActionVerbs = "(?:used|wrote|built|created|implemented|developed|designed|maintained|automated|використовува(?:в|ла|ли)|використа(?:в|ла|ли)|розроб(?:ив|ила|или)|створи(?:в|ла|ли)|спроєктува(?:в|ла|ли)|автоматизува(?:в|ла|ли)|підтримува(?:в|ла|ли))";
+const automationAction = new RegExp("(?:^|\\bi\\s+|(?<![\\p{L}\\p{N}])я\\s+)" + ownActionVerbs + "(?![\\p{L}\\p{N}])", "iu");
+const otherActor = /(?<!\p{L})(?:colleague|teammate|team member|another (?:engineer|tester|developer)|колег\p{L}*|інш\p{L}* (?:інженер|тестувальник|розробник)\p{L}*)(?!\p{L})/iu;
+const evidenceClauses = (text: string) => text.split(/\r?\n|(?<=[.!?])\s+|;\s*/u).map(part => part.replace(/^\s*(?:[-–—•*]|\d+[.)])\s+/u, "").trim()).filter(Boolean);
+const evidenceKey = (text: string) => text.normalize("NFKC").replace(/\s+/gu, " ").trim();
+
+type AutomationRequirement = { stacks: ScopedStack[]; mode: "any" | "all" | "review"; durationMonths: number };
+
+function scopedAutomationRequirement(claim: string, jobQuote: string): AutomationRequirement | null {
+  const relevant = (text: string) => evidenceClauses(text).filter(clause =>
+    allScopedStacks.some(stack => stackPattern(stack).test(clause)) && automationWork.test(clause)
+    && testWork.test(clause) && commercialContext.test(clause)
+  );
+  const sourceClauses = relevant(jobQuote);
+  // Never confirm a technology the model added that the authoritative quote doesn't establish.
+  if (!sourceClauses.length) return relevant(claim).length ? { stacks: [], mode: "review", durationMonths: 0 } : null;
+  if (sourceClauses.length !== 1) return { stacks: [], mode: "review", durationMonths: 0 };
+  const scope = sourceClauses[0];
+  const stacks = allScopedStacks.filter(stack => stackPattern(stack).test(scope));
+  const mentions = [...scope.matchAll(new RegExp(stackWord, "giu"))];
+  const bareJoin = mentions.length === 2
+    ? scope.slice(mentions[0].index + mentions[0][0].length, mentions[1].index).trim()
+    : "";
+  const hasAlternative = /(?:\bor\b|\beither\b|(?<!\p{L})(?:або|чи)(?!\p{L}))/iu.test(scope);
+  let mode: AutomationRequirement["mode"] = "all";
+  if (stacks.length === 2) {
+    mode = /^(?:or|або|чи)$/iu.test(bareJoin) ? "any"
+      : /^(?:and|та|і|й)$/iu.test(bareJoin) && !hasAlternative ? "all" : "review";
+  } else if (hasAlternative) mode = "review";
+
+  const duration = explicitDuration(scope);
+  if (!duration.length && /\b(?:years?|months?)\b|\b(?:weeks?|days?|hours?)\b|(?<!\p{L})(?:рік|рок(?:и|ів|у)?|місяц\p{L}*|тиж\p{L}*|годин\p{L}*)(?!\p{L})/iu.test(scope)) mode = "review";
+  return { stacks, mode, durationMonths: Math.max(0, ...duration.map(value => value.months)) };
+}
+
+function datedEmploymentClauses(resumeText: string) {
+  const headings = /^(?:experience|work experience|professional experience|employment(?: history)?|досвід|досвід роботи|професійний досвід|трудовий досвід)$/iu;
+  const endOfEmployment = /^(?:skills|technical skills|summary|education|projects|personal projects|side projects|(?:academic|course|training) projects|volunteer experience|certifications|languages|навички|технічні навички|освіта|про[єе]кти|(?:особисті|навчальні|курсові) про[єе]кти|волонтерський досвід|волонтерство|сертифікати|мови)$/iu;
+  const role = /\b(?:qa|engineer|developer|tester|analyst|sdet)\b|інженер\p{L}*|тестувальник\p{L}*|розробник\p{L}*/iu;
+  const dates = /(?:19|20)\d{2}(?:[-./]\d{1,2})?\s*(?:[-–—]|\bto\b|до)\s*(?:(?:19|20)\d{2}|present|current|дотепер|теперішн)/iu;
+  let inWork = false, datedRole = false, priorRoleTitle = false;
+  const clauses = new Map<string, boolean>();
+  for (const line of resumeText.split(/\r?\n/u)) {
+    const heading = line.trim().replace(/^[#*\s]+|[:*\s]+$/gu, "");
+    if (headings.test(heading)) { inWork = true; datedRole = false; priorRoleTitle = false; continue; }
+    if (endOfEmployment.test(heading)) { inWork = false; datedRole = false; priorRoleTitle = false; continue; }
+    const roleTitle = inWork && role.test(heading) && !automationAction.test(heading)
+      && !/^\s*(?:[-•*]\s|\d+[.)]\s|i\s|я\s)/iu.test(line) && !noncommercialContext.test(heading);
+    if (inWork && dates.test(line)) datedRole = (roleTitle || priorRoleTitle && /^\s*(?:19|20)\d{2}/u.test(line)) && !noncommercialContext.test(line);
+    else if (roleTitle || (inWork && noncommercialContext.test(line) && !automationAction.test(heading))) datedRole = false;
+    priorRoleTitle = roleTitle;
+    for (const clause of evidenceClauses(line)) {
+      const key = evidenceKey(clause);
+      // If the same phrase occurs outside a dated job, don't infer the source.
+      clauses.set(key, (clauses.get(key) ?? true) && inWork && datedRole);
+    }
+  }
+  return clauses;
+}
+
+const durationWords: Record<string, number> = {
+  one: 1, two: 2, один: 1, одного: 1, одна: 1, однієї: 1, одну: 1,
+  два: 2, двох: 2, дві: 2, двома: 2,
+};
+
+function explicitDuration(text: string) {
+  return [...text.matchAll(/(?<![\p{L}\p{N}.,])(\d+(?:[.,]\d+)?|one|two|один|одного|одна|однієї|одну|два|двох|дві|двома)\+?\s*(years?|months?|рік|рок(?:и|ів|у)?|місяц\p{L}*)(?!\p{L})/giu)]
+    .map(match => ({
+      months: (durationWords[match[1].toLowerCase()] ?? Number(match[1].replace(",", "."))) * (/^(?:year|рік|рок)/iu.test(match[2]) ? 12 : 1),
+      start: match.index,
+      end: match.index + match[0].length,
+    }));
+}
+
+function automationDuration(clause: string) {
+  return explicitDuration(clause).filter(duration => {
+    const before = clause.slice(0, duration.start).trimEnd();
+    const after = clause.slice(duration.end).trimStart();
+    const contextBefore = before.split(/,|\b(?:after|before|following|while|and then)\b|(?<!\p{L})(?:після|перед)(?!\p{L})/iu).at(-1) ?? "";
+    return /^(?:of\s+(?:commercial\s+)?(?:(?:python|java)\s+)?(?:test automation|automated testing)|(?:комерційн\p{L}*\s+)?(?:досвіду\s+)?автоматизац\p{L}*\s+тест\p{L}*)(?!\p{L})/iu.test(after)
+      || (/(?:\bfor|(?<!\p{L})(?:протягом|упродовж))$/iu.test(contextBefore)
+        && automationWork.test(contextBefore) && testWork.test(contextBefore));
+  }).map(duration => duration.months);
+}
+
+function evidenceActions(clause: string) {
+  // A new finite action after a comma or conjunction starts a separate proof span.
+  const actionBoundary = new RegExp(
+    "(?:\\s*,\\s*|\\s+(?:and then|and|but|then|while|а|і|й|та|але|потім)\\s+)"
+    + "(?=(?:(?:i|я)\\s+)?(?:" + ownActionVerbs
+    + "|tested|verified|reviewed|read|studied|documented|checked|перевір\\p{L}*|переглян\\p{L}*|вивча\\p{L}*|опис\\p{L}*)(?!\\p{L}))",
+    "iu",
+  );
+  const actorBoundary = /(?:\b(?:alongside|with|while|whereas|together with)\s+(?:(?:a|my|our|the)\s+)?(?:colleague|teammate|team member|another (?:engineer|tester|developer))\b|(?<!\p{L})(?:(?:разом|поруч)\s+(?:з|із|зі)|тоді як|поки)\s+(?:колег\p{L}*|інш\p{L}+\s+(?:інженер|тестувальник|розробник)\p{L}*))/iu;
+  return clause.split(actionBoundary)
+    .map(fragment => fragment.split(actorBoundary, 1)[0].replace(/[\s,]+$/u, "").trim())
+    .filter(fragment => fragment && !otherActor.test(fragment));
+}
+
+function linksToolToAutomation(action: string, stack: ScopedStack) {
+  // "I used Python or Java" doesn't demonstrate which tool the candidate used.
+  if (new RegExp(stackWord + "\\s+(?:or|або|чи)\\s+" + stackWord, "iu").test(action)) return false;
+  const technology = scopedStacks[stack] + "(?![\\p{L}\\p{N}])";
+  const negated = new RegExp("(?:\\b(?:without|no|not\\s+(?:using|with)|did not use|never used)\\s+(?:using\\s+)?|(?<!\\p{L})(?:без\\s+(?:використання\\s+)?|не\\s+використовува\\p{L}*\\s+))" + technology, "iu");
+  const documentation = new RegExp(technology + "\\s+(?:documentation|docs|tutorials?|документац\\p{L}*|підручник\\p{L}*)(?!\\p{L})", "iu");
+  if (negated.test(action) || documentation.test(action)) return false;
+
+  // Only direct tool attachment or a language modifier of the automation phrase.
+  const linkedLists = new RegExp(
+    "(?:\\b(?:using|used|use|with|in|via)\\s+|(?<!\\p{L})(?:на|мовою|за допомогою|використовува\\p{L}*|використа\\p{L}*)\\s+)(?:both\\s+)?("
+    + stackWord + "(?:\\s+(?:and|та|і|й)\\s+" + stackWord + ")?)",
+    "giu",
+  );
+  if ([...action.matchAll(linkedLists)].some(match => stackPattern(stack).test(match[1]))) return true;
+  return new RegExp(
+    "(?<![\\p{L}\\p{N}])" + technology
+    + "\\s+(?:(?:checkout|regression|release|api|ui|e2e|test)\\s+){0,3}(?:automation|automated\\s+tests?)(?!\\p{L})",
+    "iu",
+  ).test(action);
+}
+
+function matchCommercialAutomationEvidence(quotes: string[], employment: Map<string, boolean>, requirement: AutomationRequirement) {
+  if (requirement.mode === "review") return null;
+  const proofByStack = new Map<ScopedStack, string>();
+  for (const clause of quotes.flatMap(evidenceClauses)) {
+    for (const action of evidenceActions(clause)) {
+      if (!automationWork.test(action) || !testWork.test(action) || !automationAction.test(action)
+        || noncommercialContext.test(action)
+        || !(commercialContext.test(action) || employment.get(evidenceKey(clause)) === true)) continue;
+      if (requirement.durationMonths > 0) {
+        // Multiple technologies left in one unresolved action can't establish
+        // that its duration belongs to the required stack.
+        const mentionedStacks = allScopedStacks.filter(stack => stackPattern(stack).test(action));
+        if (mentionedStacks.length !== 1 || Math.max(0, ...automationDuration(action)) < requirement.durationMonths) continue;
+      }
+      for (const stack of requirement.stacks) {
+        if (!proofByStack.has(stack) && linksToolToAutomation(action, stack)) proofByStack.set(stack, action);
+      }
+    }
+  }
+  const complete = requirement.mode === "any" ? proofByStack.size > 0 : proofByStack.size === requirement.stacks.length;
+  return complete ? [...new Set(proofByStack.values())].join("\n") : null;
+}
+
 export async function analyzeHrJob(input: HrXrayInput, preparedJob?: Awaited<ReturnType<typeof loadJob>>): Promise<HrJobXray> {
   const job = preparedJob ?? await loadJob(input);
   const env = getConfig();
-  const inputHash = hash({ pipeline: "xray", version: HR_RECRUITING_VERSION, model: env.OPENAI_MODEL, language: input.language, vacancy: job.vacancy, sources: job.vacancySources, resume: job.context.resume && { id: job.context.resume.id, updatedAt: job.context.resume.updatedAt, source: job.context.resume.source, text: job.context.resume.text } });
+  const inputHash = hash({ pipeline: "xray", version: HR_RECRUITING_VERSION, evidenceVersion: HR_XRAY_EVIDENCE_VERSION, model: env.OPENAI_MODEL, language: input.language, vacancy: job.vacancy, sources: job.vacancySources, resume: job.context.resume && { id: job.context.resume.id, updatedAt: job.context.resume.updatedAt, source: job.context.resume.source, text: job.context.resume.text } });
   const memory = cached<HrJobXray>(inputHash);
   if (memory) { console.info("hr-recruiting-pipeline", { pipeline: "xray", stage: "cache", success: true, cacheHit: true, requestedModel: env.OPENAI_MODEL, actualModel: memory.model, inputHash, promptVersion: HR_RECRUITING_VERSION }); return memory; }
   let storageUnavailable = false;
@@ -128,24 +285,53 @@ export async function analyzeHrJob(input: HrXrayInput, preparedJob?: Awaited<Ret
     try {
       if (!result.criteria.length || result.criteria.length > 8 || result.hiddenPains.length > 3 || result.positioning.length > 3 || result.knockoutFactors.length > 5 || result.summary.length > 1800) throw new Error("Invalid bounds");
       const evidence = (id: string) => resolveHrSource(id, job.vacancySources);
-      const resumeEvidence = (ids: string[]) => { if (ids.length > 5) throw new Error("Invalid bounds"); return ids.map(id => resolveHrSource(id, job.resumeSources)).join("\n"); };
+      const employment = datedEmploymentClauses(job.context.resume?.text ?? "");
+      const resumeEvidence = (claim: string, jobQuote: string, ids: string[]) => {
+        if (ids.length > 5) throw new Error("Invalid bounds");
+        const quotes = ids.map(id => resolveHrSource(id, job.resumeSources));
+        const requirement = scopedAutomationRequirement(claim, jobQuote);
+        return requirement ? matchCommercialAutomationEvidence(quotes, employment, requirement) : quotes.join("\n") || null;
+      };
       result.criteria.forEach(item => { item.priority = hrRequirementPriority(item.sourceId, job.vacancySources, item.priority); });
       result.knockoutFactors = result.knockoutFactors.filter(item => hrRequirementPriority(item.sourceId, job.vacancySources, "must") === "must");
       if (result.hiddenPains.some(item => /previous (?:engineer|employee|specialist)|попередн(?:ій|ього) (?:інженер|спеціаліст)|звільни/i.test(item.hypothesis))) throw new Error("Invented employer history");
       const weights = distributeHrCriterionWeights(result.criteria.map(item => item.priority));
       const criteria: HrJobXray["criteria"] = result.criteria.map((item, index) => {
-        const candidateEvidence = resumeEvidence(item.resumeSourceIds) || null;
-        return { criterion: item.criterion, priority: item.priority, weight: weights[index], evidence: evidence(item.sourceId), candidateEvidence, candidateStatus: candidateEvidence ? "supported" : job.context.resume ? "not_demonstrated" : "unknown" };
+        const jobQuote = evidence(item.sourceId);
+        const candidateEvidence = resumeEvidence(item.criterion, jobQuote, item.resumeSourceIds);
+        const scope = scopedAutomationRequirement(item.criterion, jobQuote);
+        const criterion = scope && scope.stacks.length > 1 ? jobQuote : item.criterion;
+        return { criterion, priority: item.priority, weight: weights[index], evidence: jobQuote, candidateEvidence, candidateStatus: candidateEvidence ? "supported" : job.context.resume ? "not_demonstrated" : "unknown" };
       });
+      const knockoutFactors = result.knockoutFactors.map(item => {
+        const jobQuote = evidence(item.sourceId);
+        const proven = resumeEvidence(item.requirement, jobQuote, item.resumeSourceIds);
+        const scope = scopedAutomationRequirement(item.requirement, jobQuote);
+        const note = !proven && scope
+          ? choose(input.language, "Бракує даних, щоб підтвердити роботу з потрібною технологією або тривалість такого досвіду.", "There isn’t enough evidence to confirm use of the required technology or the length of that experience.")
+          : item.note;
+        return { requirement: scope && scope.stacks.length > 1 ? jobQuote : item.requirement, evidence: jobQuote, candidateStatus: proven ? "supported" as const : "unknown" as const, note };
+      });
+      const pendingScopedRequirement = knockoutFactors.some(item => item.candidateStatus === "unknown"
+        && scopedAutomationRequirement(item.requirement, item.evidence));
       const analysis: HrJobXray = {
         id: randomUUID(), inputHash, promptVersion: HR_RECRUITING_VERSION, generatedAt: new Date().toISOString(), language: input.language, model, vacancy: job.vacancy,
         resume: job.context.resume ? { id: job.context.resume.id, source: job.context.resume.source, updatedAt: job.context.resume.updatedAt } : null,
-        verdict: criteria.filter(item => item.priority === "must").length > 0 && criteria.filter(item => item.priority === "must").every(item => item.candidateStatus === "supported") ? "worth_reviewing" : "review_required",
+        verdict: !pendingScopedRequirement && criteria.filter(item => item.priority === "must").length > 0 && criteria.filter(item => item.priority === "must").every(item => item.candidateStatus === "supported") ? "worth_reviewing" : "review_required",
         summary: result.summary,
-        knockoutFactors: result.knockoutFactors.map(item => ({ requirement: item.requirement, evidence: evidence(item.sourceId), candidateStatus: resumeEvidence(item.resumeSourceIds) ? "supported" : "unknown", note: item.note })),
+        knockoutFactors,
         hiddenPains: result.hiddenPains.map(item => ({ hypothesis: item.hypothesis, evidence: evidence(item.sourceId), verifyQuestion: item.verifyQuestion })),
         criteria,
-        positioning: result.positioning.filter(item => item.resumeSourceIds.length > 0).map(item => ({ advice: item.advice, vacancyEvidence: evidence(item.vacancySourceId), resumeEvidence: resumeEvidence(item.resumeSourceIds) })),
+        positioning: result.positioning.flatMap(item => {
+          if (!item.resumeSourceIds.length) return [];
+          const vacancyEvidence = evidence(item.vacancySourceId);
+          const candidateEvidence = resumeEvidence(item.advice, vacancyEvidence, item.resumeSourceIds);
+          const scope = scopedAutomationRequirement(item.advice, vacancyEvidence);
+          const advice = scope?.mode === "any"
+            ? choose(input.language, "Наведіть приклад автоматизації з технологією, яку підтверджує цитата з резюме.", "Discuss your automation example using the technology shown in the resume quote.")
+            : item.advice;
+          return candidateEvidence ? [{ advice, vacancyEvidence, resumeEvidence: candidateEvidence }] : [];
+        }),
         activeSkills: routedSkills.activeSkills,
         detectedSeniority: routedSkills.seniority,
         warnings: [choose(input.language, "Це інтерпретація вакансії, а не внутрішня картка роботодавця чи оцінка ATS. Гіпотези перевірте з рекрутером.", "This interprets the job description; it is not the employer's internal scorecard or an ATS rating. Verify hypotheses with the recruiter."), choose(input.language, "Ваги 60/30/10 — внутрішня схема пріоритезації; вони не відомі від роботодавця. Відсутність доказу в резюме не означає відсутність навички.", "The 60/30/10 weights are an internal prioritization heuristic, not employer-provided weights. Missing resume evidence does not prove a missing skill.")],

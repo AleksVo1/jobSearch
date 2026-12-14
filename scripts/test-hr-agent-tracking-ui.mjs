@@ -1,3 +1,4 @@
+import { browserFixtureArgs, loopbackTarget } from "./qa-browser-loopback.mjs";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {createRequire} from "node:module";
@@ -6,15 +7,16 @@ import ts from "typescript";
 import puppeteer from "puppeteer-core";
 const require=createRequire(import.meta.url);function load(path,mocks={}){const mod={exports:{}};vm.runInNewContext(ts.transpileModule(readFileSync(new URL(path,import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:mod,exports:mod.exports,require:id=>mocks[id]??require(id)});return mod.exports;}
 const sql=load("../src/features/sql-trainer/exercises.ts"),prepDomain=load("../src/features/hr-agent/interview-prep.ts",{"../sql-trainer/exercises":sql});
+const target=loopbackTarget(process.argv[2]||"http://localhost:3006");
 const exe=process.env.BROWSER_EXECUTABLE_PATH||["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome","/usr/bin/chromium","/usr/bin/google-chrome"].find(existsSync);if(!exe)throw Error("Set BROWSER_EXECUTABLE_PATH");
 const uuid=n=>`${String(n).padStart(8,"0")}-1111-4111-8111-111111111111`,builderId=uuid(1),v1=uuid(2),jobId=uuid(3),appId=uuid(4),copyId=uuid(5),v2=uuid(6),previewId=uuid(7);
 const description="Requirements\nSQL queries, LEFT JOIN and GROUP BY for checking data. API testing using Postman.\nResponsibilities\nDocument mismatches and follow defects through retesting.";
 let archives=[],handoffs=[],milestoneCalls=[],events=[],statusCalls=[],failCapture=true,failMilestone=true,sourceText="Archived QA resume: tested API using Postman.",status="no_response";
 const app={id:appId,vacancyId:jobId,applicationDate:"2026-10-01T10:00:37.123Z",responseStatus:status,responseDate:null,notes:"Preserve this note"};
-const browser=await puppeteer.launch({executablePath:exe,headless:true,args:["--no-sandbox"]});
+const browser=await puppeteer.launch({executablePath:exe,headless:true,args: browserFixtureArgs});
 try{
  const page=await browser.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.evaluateOnNewDocument(()=>{if(!localStorage.getItem("job-search-language"))localStorage.setItem("job-search-language","en");});await page.setRequestInterception(true);
- page.on("request",r=>{const u=new URL(r.url()),path=u.pathname;if(!path.startsWith("/api/hr-agent")&&!path.startsWith("/api/applications"))return void r.continue();let code=200,data={};const body=r.postData()?JSON.parse(r.postData()):null;
+ page.on("request",r=>{const u=new URL(r.url()),path=u.pathname;if(u.origin!==target.origin)return void r.abort();if(!path.startsWith("/api/hr-agent")&&!path.startsWith("/api/applications"))return void (path.startsWith("/api/")?r.abort():r.continue());let code=200,data={};const body=r.postData()?JSON.parse(r.postData()):null;
  const resume={id:body?.resumeBuilderDocumentId||builderId,title:body?.resumeBuilderDocumentId===copyId?"Tailored copy":"Original QA",source:"builder"};
  const context={sourceHash:"b".repeat(64),resume,summary:"QA Engineer with API testing experience.",vacancy:{id:jobId,title:"QA Engineer",company:"Employer"},jobs:[{id:"role1",position:"QA Engineer",company:"Actual employer",startDate:"2024-01",endDate:"",isCurrent:true,bullets:["Tested API with Postman."]}],canSave:true};
  if(path==="/api/hr-agent")data={ai:{configured:true,model:"test"},builderResumes:[{id:builderId,title:"Original QA"}],resume:{...resume,id:builderId,title:"Original QA",source:"builder",text:sourceText,updatedAt:"2026-10-01",atsState:"missing",ats:null,atsScore:null,builderDocumentId:builderId,linkedinUrl:""},vacancies:[{id:jobId,title:"QA Engineer",companyName:"Employer",description,source:"djinni",url:"https://example.test/job"}],applications:{total:0,noResponse:0,replied:0,rejected:0,offers:0,responseRate:null,recommendations:[]},appliedVacancyIds:archives.length?[jobId]:[],warnings:[]};
@@ -34,7 +36,7 @@ try{
  async function click(text){const b=await button(text);await b.evaluate(x=>x.scrollIntoView({block:"center"}));await b.click();}
  async function field(label,value){const h=await page.evaluateHandle(label=>[...document.querySelectorAll("label")].find(n=>n.textContent.includes(label)&&n.getClientRects().length>0)?.querySelector("input,select,textarea"),label);const n=h.asElement();assert(n,label);if(await n.evaluate(n=>n.tagName==="SELECT"))await n.select(value);else{await n.evaluate(n=>n.scrollIntoView({block:"center"}));await n.click();await n.evaluate(n=>n.select());await n.type(value);}}
  async function check(selector,index=0){const x=(await page.$$(selector))[index];await x.evaluate(n=>n.scrollIntoView({block:"center"}));await x.click();}
- const base=process.argv[2]||"http://localhost:3006";await page.setViewport({width:1440,height:1000});await page.goto(base+"/hr-agent",{waitUntil:"networkidle0"});await field("Job from Database",jobId);await click("6 · Record submission");await click("Review the resume to archive");await page.waitForFunction(()=>document.querySelector('[data-testid="hr-submission-panel"]').innerText.includes("Version:"));
+ const base=target.origin;await page.setViewport({width:1440,height:1000});await page.goto(base+"/hr-agent",{waitUntil:"networkidle0"});await field("Job from Database",jobId);await click("6 · Record submission");await click("Review the resume to archive");await page.waitForFunction(()=>document.querySelector('[data-testid="hr-submission-panel"]').innerText.includes("Version:"));
  await click("Add a question and answer");await field("Question 1","How do you test an API?");await field("Sent answer","This is the final wording I actually sent.");
  await click("5 · Pre-screening");await click("6 · Record submission");assert.equal(await page.$eval('[data-testid="hr-submission-panel"] textarea',n=>n.value),"How do you test an API?","Tab changes must retain final answers");
  assert.equal(await(await button("Save the submission snapshot")).evaluate(n=>n.disabled),true);await check('[data-testid="hr-submission-panel"] input[type=checkbox]');
