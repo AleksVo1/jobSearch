@@ -45,13 +45,13 @@ export function BulletAiEditor({ documentId, resume, experienceId, bulletIndex, 
   }
 
   return <div className="mt-3 space-y-3">
-    <label className="block text-xs text-slate-700">Підтверджені деталі саме для цього пункту: кількість тестів, дефектів, пристроїв або фактичний результат.
-      <textarea className="mt-1 block w-full rounded border border-slate-200 p-2" maxLength={1000} disabled={pending} value={evidence}
+    <label className="block text-xs text-foreground">Підтверджені деталі саме для цього пункту: кількість тестів, дефектів, пристроїв або фактичний результат.
+      <textarea className="mt-1 block w-full min-w-0 max-w-full resize-y rounded border border-input bg-background p-2 text-foreground" maxLength={1000} disabled={pending} value={evidence}
         onChange={(event) => { setEvidence(event.target.value); setResult(null); setError(null); }} />
     </label>
     <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => void generate()}>{pending ? "Генеруємо..." : "Покращити через AI"}</Button>
-    {error ? <p role="alert" className="text-xs text-rose-700">{error}</p> : null}
-    {result?.variants.map((variant, index) => <div key={index} className="space-y-2 rounded border border-sky-200 bg-sky-50 p-3 text-sm text-slate-800">
+    {error ? <p role="alert" className="text-xs text-foreground">{error}</p> : null}
+    {result?.variants.map((variant, index) => <div key={index} className="space-y-2 rounded border border-border bg-info p-3 text-sm text-foreground">
       <p className="font-medium">{variant.label}</p><p>{variant.text}</p>
       <Button type="button" size="sm" variant="outline" onClick={() => onApply(variant.text)}>Застосувати цей варіант</Button>
     </div>)}

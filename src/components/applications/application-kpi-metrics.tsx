@@ -33,9 +33,9 @@ export function ApplicationKpiMetrics({
   return (
     <>
       {labels.map((label, index) => (
-        <div key={label} data-native-i18n className="min-w-0 border-b border-r border-slate-200 px-3 py-3">
-          <p className="text-[0.65rem] font-medium uppercase tracking-[0.08em] text-slate-500 [overflow-wrap:anywhere]">{label}</p>
-          <p className="mt-0.5 text-base font-semibold leading-none text-slate-900">{values[index]}</p>
+        <div key={label} data-native-i18n className="min-w-0 border-b border-r border-border px-3 py-3">
+          <p className="text-[0.65rem] font-medium uppercase tracking-[0.08em] text-muted-foreground [overflow-wrap:anywhere]">{label}</p>
+          <p className="mt-0.5 text-base font-semibold leading-none text-card-foreground">{values[index]}</p>
         </div>
       ))}
     </>

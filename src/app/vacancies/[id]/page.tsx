@@ -82,32 +82,32 @@ export default async function VacancyDetailsPage({
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5">
-      <Link href={listReturn.href} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-950">
+      <Link href={listReturn.href} className="inline-flex w-fit items-center gap-2 text-sm font-medium rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {listReturn.hidden
           ? <JobText uk="← Назад до прихованих" en="← Back to hidden jobs" />
           : <JobText uk="← Назад до вакансій" en="← Back to vacancies" />}
       </Link>
 
-      <Card className="bg-white">
+      <Card>
         <div className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="mr-1 text-2xl leading-tight">{vacancy.title}</CardTitle>
+              <CardTitle className="mr-1 text-2xl leading-tight wrap-anywhere">{vacancy.title}</CardTitle>
               <Badge variant="secondary">{formatVacancySource(vacancy.source)}</Badge>
-              {isNew && <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Нова</Badge>}
+              {isNew && <Badge className="bg-success text-success-foreground"><JobText uk="Нова" en="New" /></Badge>}
               {qaType && <Badge variant="outline">{qaType}</Badge>}
               {experience && <Badge variant="outline">{experience}</Badge>}
               {workFormat && <Badge variant="outline">{workFormat}</Badge>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><Building2Icon className="size-4" />{vacancy.companyName}</span>
-              {vacancy.locationNormalized && <span className="inline-flex items-center gap-1.5"><MapPinIcon className="size-4" />{vacancy.locationNormalized}</span>}
-              {publishedAt && <span className="inline-flex items-center gap-1.5"><CalendarDaysIcon className="size-4" />{format(publishedAt, "dd MMM yyyy")}</span>}
+              <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere"><Building2Icon className="size-4 shrink-0" />{vacancy.companyName}</span>
+              {vacancy.locationNormalized && <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere"><MapPinIcon className="size-4 shrink-0" />{vacancy.locationNormalized}</span>}
+              {publishedAt && <span className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere"><CalendarDaysIcon className="size-4 shrink-0" />{format(publishedAt, "dd MMM yyyy")}</span>}
             </div>
           </div>
-          <div className="grid shrink-0 grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:justify-end">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:justify-end">
             {externalVacancyUrl ? (
-              <a href={externalVacancyUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "col-span-2 h-11 w-full lg:col-span-1 lg:w-auto")}>
+              <a href={externalVacancyUrl} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants(), "h-auto min-h-11 w-full whitespace-normal py-2 text-center sm:col-span-2 lg:col-span-1 lg:w-auto")}>
                 Відгукнутися на сайті <ArrowUpRightIcon data-icon="inline-end" />
               </a>
             ) : null}
@@ -117,8 +117,8 @@ export default async function VacancyDetailsPage({
               responseStatus: application.responseStatus,
               responseDate: application.responseDate?.toISOString() ?? null,
               notes: application.notes,
-            } : null} triggerLabel={applicationLabel} className="h-11 w-full lg:w-auto" />
-            <VacancyVisibilityButton vacancyId={id} initiallyHidden={isHidden} hideLabel="Не підходить" variant="outline" className="h-11 w-full lg:w-auto" />
+            } : null} triggerLabel={applicationLabel} className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:w-auto" />
+            <VacancyVisibilityButton vacancyId={id} initiallyHidden={isHidden} hideLabel="Не підходить" variant="outline" className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:w-auto" />
           </div>
         </div>
       </Card>

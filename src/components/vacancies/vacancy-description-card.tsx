@@ -79,7 +79,7 @@ export function VacancyDescriptionCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {error ? (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-card-foreground">
             {error}
           </div>
         ) : null}
@@ -102,12 +102,12 @@ export function VacancyDescriptionCard({
         </div>
 
         {translation ? (
-          <div className="rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-4">
-            <div className="mb-2 text-sm font-medium text-slate-900">
+          <div className="rounded-xl border border-border bg-info px-4 py-4 text-info-foreground">
+            <div className="mb-2 text-sm font-medium">
               AI translation to Ukrainian
             </div>
-            <p className="mb-3 text-sm text-slate-600">{translation.summary}</p>
-            <div className="text-sm leading-7 whitespace-pre-wrap text-slate-800">
+            <p className="mb-3 text-sm">{translation.summary}</p>
+            <div className="text-sm leading-7 whitespace-pre-wrap">
               {translation.translatedDescription}
             </div>
           </div>

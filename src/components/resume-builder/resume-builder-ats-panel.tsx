@@ -21,13 +21,13 @@ function statusLabel(status: AtsCheckResult["status"]) {
 function statusTone(status: AtsCheckResult["status"]) {
   switch (status) {
     case "excellent":
-      return "bg-emerald-100 text-emerald-900";
+      return "bg-success text-success-foreground";
     case "good":
-      return "bg-sky-100 text-sky-900";
+      return "bg-info text-info-foreground";
     case "medium":
-      return "bg-amber-100 text-amber-900";
+      return "bg-warning text-warning-foreground";
     case "high_risk":
-      return "bg-rose-100 text-rose-900";
+      return "bg-destructive/10 text-foreground";
   }
 }
 
@@ -39,7 +39,7 @@ export function ResumeBuilderAtsPanel({
   isChecking: boolean;
 }) {
   return (
-    <Card className="bg-white">
+    <Card className="bg-card">
       <CardHeader>
         <CardTitle>ATS-перевірка</CardTitle>
         <CardDescription>
@@ -48,7 +48,7 @@ export function ResumeBuilderAtsPanel({
       </CardHeader>
       <CardContent className="space-y-4">
         {!result ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
+          <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-6 text-sm text-muted-foreground">
             {isChecking
               ? "Виконуємо ATS-перевірку..."
               : "Запустіть ATS-перевірку, щоб побачити оцінку, проблеми та способи їх виправлення."}
@@ -59,22 +59,22 @@ export function ResumeBuilderAtsPanel({
               <Badge className={statusTone(result.status)}>
                 {statusLabel(result.status)}
               </Badge>
-              <div className="text-3xl font-semibold text-slate-950">{result.score}/100</div>
+              <div className="text-3xl font-semibold text-foreground">{result.score}/100</div>
             </div>
 
-            <p className="text-sm text-slate-700">{result.summary}</p>
+            <p className="text-sm text-foreground">{result.summary}</p>
 
             <AtsAnalysisReport atsCheck={result} compact />
 
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                  <CheckCircle2Icon className="size-4 text-emerald-600" />
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <CheckCircle2Icon className="size-4 text-success-foreground" />
                   <span>Що добре</span>
                 </div>
-                <ul className="space-y-2 text-sm text-slate-700">
+                <ul className="space-y-2 text-sm text-foreground">
                   {result.goodPoints.map((item) => (
-                    <li key={item} className="rounded-lg bg-emerald-50 px-3 py-2">
+                    <li key={item} className="rounded-lg bg-success px-3 py-2">
                       {item}
                     </li>
                   ))}
@@ -82,8 +82,8 @@ export function ResumeBuilderAtsPanel({
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                  <CircleAlertIcon className="size-4 text-sky-600" />
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                  <CircleAlertIcon className="size-4 text-info-foreground" />
                   <span>Виявлені навички</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -94,15 +94,15 @@ export function ResumeBuilderAtsPanel({
                       </Badge>
                     ))
                   ) : (
-                    <span className="text-sm text-slate-600">QA-ключові слова ще не знайдено.</span>
+                    <span className="text-sm text-muted-foreground">QA-ключові слова ще не знайдено.</span>
                   )}
                 </div>
               </div>
             </div>
 
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                <TriangleAlertIcon className="size-4 text-amber-600" />
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+                <TriangleAlertIcon className="size-4 text-warning-foreground" />
                 <span>Що варто покращити</span>
               </div>
               <div className="space-y-3">
@@ -114,15 +114,15 @@ export function ResumeBuilderAtsPanel({
                   return (
                     <div
                       key={item.issueCode}
-                      className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-slate-800"
+                      className="rounded-xl border border-border bg-warning px-4 py-4 text-sm text-foreground"
                     >
                       <p className="font-medium">{issue?.title ?? item.title}</p>
-                      <p className="mt-1 text-slate-700">
+                      <p className="mt-1 text-foreground">
                         {issue?.description ?? item.howToFix}
                       </p>
-                      <p className="mt-2 text-slate-800">{item.howToFix}</p>
+                      <p className="mt-2 text-foreground">{item.howToFix}</p>
                       {item.example ? (
-                        <p className="mt-2 rounded-lg bg-white/80 px-3 py-2 text-slate-700">
+                        <p className="mt-2 rounded-lg bg-card px-3 py-2 text-foreground">
                           Приклад: {item.example}
                         </p>
                       ) : null}

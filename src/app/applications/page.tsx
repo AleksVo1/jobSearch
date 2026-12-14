@@ -19,7 +19,7 @@ import { ApplicationKpiMetrics } from "@/components/applications/application-kpi
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
-import { JobText } from "@/components/common/job-text";
+import { JobDate, JobText } from "@/components/common/job-text";
 import { LoadMoreLink } from "@/components/common/load-more-link";
 import { PageIntro } from "@/components/common/page-intro";
 import { buttonVariants } from "@/components/ui/button";
@@ -74,14 +74,13 @@ function buildSelectedWeekActivity(
   const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 });
   const visibleWeekEnd = isAfter(weekEnd, now) ? now : weekEnd;
   const days = eachDayOfInterval({ start: weekStart, end: weekEnd }).map((day) => ({
-    shortLabel: format(day, "EEE"),
+    day,
     fullLabel: format(day, "dd MMM"),
     count: items.filter((item) => format(item.applicationDate, "yyyy-MM-dd") === format(day, "yyyy-MM-dd")).length,
     isFuture: isAfter(day, now),
   }));
 
   return {
-    label: `${format(weekStart, "dd MMM")} - ${format(visibleWeekEnd, "dd MMM")}`,
     weekStart,
     weekEnd: visibleWeekEnd,
     days,
@@ -190,7 +189,7 @@ export default async function ApplicationsPage({
     <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
       <PageIntro className="xl:order-1 xl:col-span-2" title="Applications" description="Track application status, recruiter replies, interviews, and planned follow-ups." />
 
-      <section className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 xl:order-2 xl:col-span-2 xl:grid-cols-6">
+      <section className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card text-card-foreground sm:grid-cols-3 xl:order-2 xl:col-span-2 xl:grid-cols-6">
         <ApplicationKpiMetrics {...kpis} />
       </section>
 
@@ -217,21 +216,21 @@ export default async function ApplicationsPage({
             </div>
             <div>
               <CardTitle>Applications Over Time</CardTitle>
-              <CardDescription>{weeklyActivity.label}</CardDescription>
+              <CardDescription><JobDate date={weeklyActivity.weekStart} pattern="dd MMM" /> – <JobDate date={weeklyActivity.weekEnd} pattern="dd MMM" /></CardDescription>
             </div>
           </CardHeader>
           <CardContent className="grid grid-cols-7 gap-1.5">
             {weeklyActivity.days.map((item) => (
               <div key={item.fullLabel} className="flex min-w-0 flex-col items-center gap-1.5">
-                <div className="flex h-20 w-full items-end rounded-md bg-slate-100 p-1">
+                <div className="flex h-20 w-full items-end rounded-md bg-muted p-1">
                   <div
-                    className="w-full rounded-sm bg-slate-900"
+                    className="w-full rounded-sm bg-primary"
                     style={{ height: `${item.isFuture ? 0 : Math.max((item.count / maxWeekly) * 100, item.count > 0 ? 12 : 0)}%` }}
                   />
                 </div>
-                <div className="text-center text-[0.65rem] leading-4 text-slate-600">
-                  <div className="font-medium text-slate-900">{item.isFuture ? "—" : item.count}</div>
-                  <div>{item.shortLabel}</div>
+                <div className="text-center text-[0.65rem] leading-4 text-muted-foreground">
+                  <div className="font-medium text-foreground">{item.isFuture ? "—" : item.count}</div>
+                  <div><JobDate date={item.day} pattern="EEE" /></div>
                 </div>
               </div>
             ))}
@@ -259,19 +258,19 @@ export default async function ApplicationsPage({
               <div className="mb-3 flex justify-end">
                 <ManualApplicationButton />
               </div>
-              <div className="overflow-hidden rounded-2xl border border-slate-200">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-slate-50 text-left text-slate-900">
-                        <th className="border-b border-slate-200 px-2 py-2 font-semibold">Job Title / Company</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Resume Match</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Application Date</th>
-                        <th className="border-b border-r border-slate-200 px-2 py-2 font-semibold">Response Status</th>
-                        <th className="border-b border-slate-200 px-2 py-2 text-center font-semibold">Notes / Actions</th>
+              <div data-testid="applications-results" className="min-w-0 rounded-2xl border border-border">
+                <div className="min-w-0 lg:overflow-x-auto">
+                  <table role="table" className="block w-full text-xs lg:table lg:min-w-full lg:border-collapse">
+                    <thead role="rowgroup" className="sr-only lg:not-sr-only">
+                      <tr role="row" className="bg-muted text-left text-foreground">
+                        <th role="columnheader" scope="col" className="border-b border-border px-2 py-2 font-semibold">Job Title / Company</th>
+                        <th role="columnheader" scope="col" className="border-b border-r border-border px-2 py-2 font-semibold">Resume Match</th>
+                        <th role="columnheader" scope="col" className="border-b border-r border-border px-2 py-2 font-semibold">Application Date</th>
+                        <th role="columnheader" scope="col" className="border-b border-r border-border px-2 py-2 font-semibold">Response Status</th>
+                        <th role="columnheader" scope="col" className="border-b border-border px-2 py-2 text-center font-semibold">Notes / Actions</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup" className="block lg:table-row-group">
                       {visibleApplications.map((item) => {
                         const match = matches.get(item.vacancyId);
                         const isManualPlaceholder = item.vacancy.vacancyUrl.startsWith("https://manual.local/");
@@ -280,24 +279,30 @@ export default async function ApplicationsPage({
                           : safeExternalHref(item.vacancy.vacancyUrl) ?? `/applications/${item.id}`;
                         const isExternal = !safeHref.startsWith("/");
                         return (
-                          <tr key={item.id} className="align-top">
-                            <td className="min-w-48 border-b border-slate-200 px-2 py-2 font-medium text-slate-900">
+                          <tr key={item.id} role="row" className="block border-b border-border px-3 py-1 last:border-b-0 lg:table-row lg:border-0 lg:p-0 lg:align-top">
+                            <td role="cell" className="block min-w-0 py-2 text-sm font-medium text-foreground [overflow-wrap:anywhere] lg:table-cell lg:min-w-48 lg:border-b lg:border-border lg:px-2 lg:text-xs">
                               <a
                                 href={safeHref}
                                 target={isExternal ? "_blank" : undefined}
                                 rel={isExternal ? "noopener noreferrer" : undefined}
-                                className="transition hover:text-slate-700 hover:underline"
+                                className="transition hover:text-primary hover:underline"
                               >
                                 {item.vacancy.title}
                               </a>
-                              <p className="mt-1 font-normal text-slate-500">{item.vacancy.companyName} · {formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</p>
+                              <p className="mt-1 font-normal text-muted-foreground">{item.vacancy.companyName} · {formatSource(item.vacancy.source, !!item.vacancy.sourcePayload && typeof item.vacancy.sourcePayload === "object" && "kind" in item.vacancy.sourcePayload && item.vacancy.sourcePayload.kind === "manual_application")}</p>
                             </td>
-                            <td className="border-b border-r border-slate-200 px-2 py-2 text-slate-600">{match ? `${match.matchPercentage}%` : "—"}</td>
-                            <td className="whitespace-nowrap border-b border-r border-slate-200 px-2 py-2 text-slate-600">{format(item.applicationDate, "dd MMM yyyy")}</td>
-                            <td className="border-b border-r border-slate-200 px-2 py-2"><ApplicationStatusBadge status={item.responseStatus} />{item.responseDate ? <span className="mt-1 block whitespace-nowrap text-slate-500">{format(item.responseDate, "dd MMM yyyy")}</span> : null}</td>
-                            <td className="border-b border-slate-200 px-2 py-2 text-center">
-                              {item.notes?.trim() ? <span title={item.notes} className="mr-2 inline-block max-w-32 truncate rounded bg-amber-50 px-2 py-1 text-amber-800">{item.notes}</span> : null}
-                              <ActionMenu keepMounted>
+                            <td role="cell" className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-muted-foreground lg:table-cell lg:border-b lg:border-r lg:border-border lg:px-2 lg:py-2"><span aria-hidden="true" className="lg:hidden"><JobText uk="Відповідність резюме" en="Resume match" /></span>{match ? `${match.matchPercentage}%` : "—"}</td>
+                            <td role="cell" className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-muted-foreground lg:table-cell lg:whitespace-nowrap lg:border-b lg:border-r lg:border-border lg:px-2 lg:py-2"><span aria-hidden="true" className="lg:hidden"><JobText uk="Дата відгуку" en="Application date" /></span><JobDate date={item.applicationDate} /></td>
+                            <td role="cell" className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 py-1.5 lg:table-cell lg:border-b lg:border-r lg:border-border lg:px-2 lg:py-2">
+                              <span aria-hidden="true" className="text-muted-foreground lg:hidden"><JobText uk="Статус відповіді" en="Response status" /></span>
+                              <div className="min-w-0">
+                                <ApplicationStatusBadge status={item.responseStatus} />
+                                {item.responseDate ? <span className="mt-1 block text-muted-foreground"><JobDate date={item.responseDate} /></span> : null}
+                              </div>
+                            </td>
+                            <td role="cell" className="flex min-w-0 flex-wrap items-center justify-end gap-2 py-2 lg:table-cell lg:border-b lg:border-border lg:px-2 lg:text-center">
+                              {item.notes?.trim() ? <span title={item.notes} className="inline-block min-w-0 max-w-full rounded bg-warning px-2 py-1 text-warning-foreground [overflow-wrap:anywhere] lg:mr-2 lg:max-w-32 lg:truncate">{item.notes}</span> : null}
+                              <ActionMenu keepMounted popupClassName="bg-popover text-popover-foreground">
                                   <Link href={`/applications/${item.id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "justify-start" })}>Workspace</Link>
                                   <ApplicationActionButton
                                     vacancyId={item.vacancyId}
@@ -320,7 +325,7 @@ export default async function ApplicationsPage({
                   </table>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-slate-600"><JobText uk={`Показано ${visibleApplications.length} із ${filtered.length} відгуків`} en={`Showing ${visibleApplications.length} of ${filtered.length} applications`} />{hasMore ? <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} /> : null}</div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm text-muted-foreground"><JobText uk={`Показано ${visibleApplications.length} із ${filtered.length} відгуків`} en={`Showing ${visibleApplications.length} of ${filtered.length} applications`} />{hasMore ? <LoadMoreLink href={buildUrl({ nextVisibleLimit: visibleLimit + 10 })} /> : null}</div>
             </>
           ) : (
             <EmptyState

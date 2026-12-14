@@ -57,83 +57,91 @@ export function ResumeBuilderTopBar({
   onTabChange: (tab: "edit" | "preview" | "ats" | "ai") => void;
   onImport: () => void;
 }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const uk = language === "uk";
+  const optionClass = "h-auto min-h-9 min-w-0 max-w-full whitespace-normal px-2.5 py-1.5 text-center";
   const displayTitle =
     title === "Smoke ATS Resume" || title === "New ATS Resume"
       ? t("Resume Builder")
       : title;
 
   return (
-    <Card className="sticky top-0 z-30 bg-white/95 shadow-sm backdrop-blur">
+    <Card className="min-w-0 bg-card shadow-sm sm:sticky sm:top-0 sm:z-30">
       <CardContent className="flex flex-col gap-2 p-2.5 sm:p-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <FileTextIcon className="size-4 text-amber-700" />
+            <div className="flex items-center gap-2 text-base font-semibold text-foreground">
+              <FileTextIcon className="size-4 shrink-0 text-primary" />
               <span className="truncate">{displayTitle}</span>
             </div>
-            <p className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500 sm:block">
+            <p className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground sm:block">
               {t(saveLabel)}
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button size="sm" variant="outline" type="button" className="hidden sm:inline-flex" onClick={onImport}>
               <UploadIcon data-icon="inline-start" />
-              Import PDF
+              {uk ? "Імпортувати PDF" : "Import PDF"}
             </Button>
-            <Button size="sm" type="button" onClick={onDownload} disabled={isExporting} className="h-9 px-2.5 sm:px-3">
+            <Button size="sm" type="button" onClick={onDownload} disabled={isExporting} aria-label={isExporting ? t("Preparing PDF...") : t("Download PDF")} className="h-9 px-2.5 sm:px-3">
               <DownloadIcon data-icon="inline-start" />
               <span className="hidden sm:inline">{isExporting ? t("Preparing PDF...") : t("Download PDF")}</span>
             </Button>
-            <ActionMenu>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 sm:hidden" onClick={() => { onImport(); }}><UploadIcon className="mr-2 inline size-4" />Import PDF</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onSave(); }}><SaveIcon className="mr-2 inline size-4" />{isSaving ? t("Saving...") : t("Save Draft")}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onRunAtsCheck(); }}><CheckCircle2Icon className="mr-2 inline size-4" />{isChecking ? t("Checking...") : t("Run ATS Check")}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onActivateForComparison(); }} disabled={isActivatingForComparison || isComparisonSource}>{isComparisonSource ? "Used for comparisons" : "Use for comparisons"}</button>
-                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100" onClick={() => { onPreview(); }}><EyeIcon className="mr-2 inline size-4" />{t("Preview PDF")}</button>
+            <ActionMenu popupClassName="bg-popover text-popover-foreground">
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground sm:hidden" onClick={() => { onImport(); }}><UploadIcon className="mr-2 inline size-4" />{uk ? "Імпортувати PDF" : "Import PDF"}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onSave(); }}><SaveIcon className="mr-2 inline size-4" />{isSaving ? t("Saving...") : t("Save Draft")}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onRunAtsCheck(); }}><CheckCircle2Icon className="mr-2 inline size-4" />{isChecking ? t("Checking...") : t("Run ATS Check")}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onActivateForComparison(); }} disabled={isActivatingForComparison || isComparisonSource}>{isComparisonSource ? "Used for comparisons" : "Use for comparisons"}</button>
+                <button type="button" className="rounded-lg px-3 py-2 text-left text-sm hover:bg-muted hover:text-foreground" onClick={() => { onPreview(); }}><EyeIcon className="mr-2 inline size-4" />{t("Preview PDF")}</button>
             </ActionMenu>
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-0.5" role="tablist" aria-label="Resume builder views">
-          {(["edit", "preview", "ats", "ai"] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={`h-9 rounded-md text-xs font-medium transition sm:text-sm ${activeTab === tab ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-900"}`} onClick={() => onTabChange(tab)}>{tab === "ats" ? "ATS" : tab === "ai" ? "AI" : tab[0].toUpperCase() + tab.slice(1)}</button>)}
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-0.5" role="tablist" aria-label={uk ? "Режими конструктора резюме" : "Resume builder views"} data-native-i18n>
+          {(["edit", "preview", "ats", "ai"] as const).map((tab) => <button key={tab} type="button" role="tab" aria-selected={activeTab === tab} className={`min-h-9 min-w-0 rounded-md px-1 py-1.5 text-center text-xs font-medium [overflow-wrap:anywhere] transition sm:text-sm ${activeTab === tab ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`} onClick={() => onTabChange(tab)}>{tab === "ats" ? "ATS" : tab === "ai" ? (uk ? "ШІ" : "AI") : tab === "edit" ? (uk ? "Редагувати" : "Edit") : (uk ? "Перегляд" : "Preview")}</button>)}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               {t("Template")}
             </span>
             <Button
               size="sm"
               type="button"
               variant={templateId === "ats-classic" ? "default" : "outline"}
+              aria-pressed={templateId === "ats-classic"}
+              className={templateId === "ats-classic" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onTemplateChange("ats-classic")}
             >
               {t("ATS Classic")}
             </Button>
-            <Badge className="hidden bg-emerald-100 text-emerald-900 hover:bg-emerald-100 sm:inline-flex">
+            <Badge className="hidden max-w-full whitespace-normal bg-success text-success-foreground hover:bg-success sm:inline-flex">
               Рекомендовано для ATS · простий макет
             </Badge>
             <Button
               size="sm"
               type="button"
               variant={templateId === "modern-two-column" ? "default" : "outline"}
+              aria-pressed={templateId === "modern-two-column"}
+              className={templateId === "modern-two-column" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onTemplateChange("modern-two-column")}
             >
               {t("Modern Two Column")}
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
               {t("Resume density")}
             </span>
             <Button
               size="sm"
               type="button"
               variant={density === "comfortable" ? "default" : "outline"}
+              aria-pressed={density === "comfortable"}
+              className={density === "comfortable" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onDensityChange("comfortable")}
             >
               {t("Comfortable")}
@@ -142,6 +150,8 @@ export function ResumeBuilderTopBar({
               type="button"
               size="sm"
               variant={density === "compact" ? "default" : "outline"}
+              aria-pressed={density === "compact"}
+              className={density === "compact" ? optionClass : `${optionClass} text-foreground`}
               onClick={() => onDensityChange("compact")}
             >
               <PanelTopCloseIcon data-icon="inline-start" />
@@ -150,7 +160,7 @@ export function ResumeBuilderTopBar({
           </div>
         </div>
         {templateId === "modern-two-column" ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="rounded-lg border border-warning-foreground/25 bg-warning px-3 py-2 text-sm text-warning-foreground">
             Двоколонковий шаблон краще надсилати рекрутеру напряму в Email або Telegram. Для Djinni, DOU, Workday і Greenhouse надійніший одноколонковий ATS Classic.
           </p>
         ) : null}

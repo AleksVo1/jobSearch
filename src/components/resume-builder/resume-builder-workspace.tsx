@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/components/providers/language-provider";
 import * as React from "react";
 import { startTransition } from "react";
 
@@ -31,6 +32,17 @@ function mergeUniqueStrings(current: string[], incoming: string[]) {
   );
 }
 
+const resumeSections = [
+  ["personal-info", "Personal Information", "Особиста інформація"],
+  ["summary", "Summary", "Профіль"],
+  ["skills", "Skills", "Навички"],
+  ["work-experience", "Work Experience", "Досвід роботи"],
+  ["education", "Education", "Освіта"],
+  ["languages", "Languages", "Мови"],
+  ["certifications", "Certifications", "Сертифікати"],
+  ["projects", "Projects", "Проєкти"],
+] as const;
+
 export function ResumeBuilderWorkspace({
   documentId,
   templateId,
@@ -46,6 +58,8 @@ export function ResumeBuilderWorkspace({
   vacancyKeywords: string[];
   isComparisonSource: boolean;
 }) {
+  const { language } = useLanguage();
+  const uk = language === "uk";
   const [activeTab, setActiveTab] = React.useState<WorkspaceTab>("edit");
   const [isImportOpen, setIsImportOpen] = React.useState(false);
   const [selectedTemplateId, setSelectedTemplateId] =
@@ -451,7 +465,7 @@ export function ResumeBuilderWorkspace({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-6">
       <ResumeBuilderTopBar
         title={title}
         templateId={selectedTemplateId}
@@ -512,17 +526,28 @@ export function ResumeBuilderWorkspace({
         </DialogContent>
       </Dialog>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden" aria-label="Resume sections">
-        {["Personal Info", "Summary", "Skills", "Work Experience", "Education", "Languages", "Certifications", "Projects"].map((label) => <a key={label} href={`#resume-section-${label.toLowerCase().replaceAll(" ", "-")}`} className="shrink-0 rounded-full border border-border bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm">{label}</a>)}
-      </div>
+      <nav aria-label={uk ? "Розділи резюме" : "Resume sections"} data-native-i18n
+        className="grid min-w-0 grid-cols-2 gap-1.5 sm:grid-cols-4 lg:hidden">
+        {resumeSections.map(([id, en, ua]) => <a key={id} href={`#resume-section-${id}`}
+          className="flex min-h-10 min-w-0 items-center justify-center rounded-lg border border-border bg-card px-2 py-1.5 text-center text-xs font-medium text-card-foreground [overflow-wrap:anywhere] hover:bg-muted">
+          {uk ? ua : en}
+        </a>)}
+      </nav>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="sticky top-36 hidden max-h-[calc(100vh-10rem)] overflow-y-auto self-start rounded-xl border border-border bg-white lg:block">
-          <div className="border-b border-border px-4 py-3 text-sm font-semibold text-slate-900">Section Navigator</div>
-          <nav className="grid gap-1 p-2">{["Personal Info", "Summary", "Skills", "Work Experience", "Education", "Languages", "Certifications", "Projects"].map((label) => <a key={label} href={`#resume-section-${label.toLowerCase().replaceAll(" ", "-")}`} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900">{label}</a>)}</nav>
+      <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside className="sticky top-36 hidden max-h-[calc(100vh-10rem)] overflow-y-auto self-start rounded-xl border border-border bg-card lg:block">
+          <div className="border-b border-border px-4 py-3 text-sm font-semibold text-card-foreground" data-native-i18n>
+            {uk ? "Розділи резюме" : "Section Navigator"}
+          </div>
+          <nav aria-label={uk ? "Розділи резюме" : "Resume sections"} data-native-i18n className="grid gap-1 p-2">
+            {resumeSections.map(([id, en, ua]) => <a key={id} href={`#resume-section-${id}`}
+              className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+              {uk ? ua : en}
+            </a>)}
+          </nav>
         </aside>
         <div className="min-w-0">
-        <fieldset disabled={isExporting} className={cn("mx-auto w-full max-w-4xl", activeTab !== "edit" && "hidden")}>
+        <fieldset disabled={isExporting} className={cn("mx-auto w-full min-w-0 max-w-4xl", activeTab !== "edit" && "hidden")}>
           <ResumeBuilderEditorPanel
             documentId={documentId}
             resume={draft}
@@ -561,11 +586,11 @@ export function ResumeBuilderWorkspace({
             atsWarning={atsTemplateWarning}
           />
         </section>
-        <section className={cn("mx-auto w-full max-w-5xl", activeTab !== "ats" && "hidden")}>
-          {atsCheck && atsSnapshot !== snapshot ? <p role="status" className="mb-3 text-sm text-amber-800">Текст або шаблон змінено. Запустіть ATS-перевірку повторно.</p> : null}
+        <section className={cn("mx-auto w-full min-w-0 max-w-5xl", activeTab !== "ats" && "hidden")}>
+          {atsCheck && atsSnapshot !== snapshot ? <p role="status" className="mb-3 text-sm text-warning-foreground">Текст або шаблон змінено. Запустіть ATS-перевірку повторно.</p> : null}
           <ResumeBuilderAtsPanel result={atsSnapshot === snapshot ? atsCheck : null} isChecking={isChecking} />
         </section>
-        <section className={cn("mx-auto w-full max-w-5xl", activeTab !== "ai" && "hidden")}>
+        <section className={cn("mx-auto w-full min-w-0 max-w-5xl", activeTab !== "ai" && "hidden")}>
           <ResumeBuilderAiPanel
             key={`ai-suggestions-${aiSuggestionRevision}`}
             suggestions={aiSnapshot === snapshot ? aiSuggestions : null}
