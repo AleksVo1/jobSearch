@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
@@ -79,11 +80,11 @@ mocks.openai = { __esModule:true, default:class { chat={completions:{parse:async
    const fixture = xrayEvidenceFixture;
    const sourceId = input.vacancySources.find(source => source.text === fixture.requirement)?.id;
    assert(sourceId, "Use the real job evidence ID in the model fixture");
-   const resumeSourceIds = input.resumeSources.map(source => source.id);
+   const resumeSourceIds = fixture.uncited ? [] : input.resumeSources.map(source => source.id);
    const parsed = {
      summary: fixture.requirement,
      criteria: [{ criterion: fixture.criterion ?? fixture.requirement, priority: "must", sourceId, resumeSourceIds }],
-     knockoutFactors: [{ requirement: fixture.requirement, note: "Check the documented evidence.", sourceId, resumeSourceIds }],
+     knockoutFactors: [{ requirement: fixture.knockout ?? fixture.requirement, note: "Check the documented evidence.", sourceId, resumeSourceIds }],
      hiddenPains: [],
      positioning: resumeSourceIds.length ? [{ advice: fixture.advice, vacancySourceId: sourceId, resumeSourceIds }] : [],
    };
@@ -308,6 +309,114 @@ console.log("X-Ray evidence checks passed: matched and unmatched commercial Pyth
 
 console.log("HR tool-use polarity checks passed in EN and UK: contradicted drafts are blocked; honest negation and uncertainty are retained.");
 
+
+const sqlEvidenceScenarios = [
+  { label: "EN colleague owns SQL", language: "en", resume: "A colleague used SQL to validate the data. I checked the API manually in Postman.", expected: "not_demonstrated" },
+  { label: "UA colleague owns SQL", language: "uk", resume: "Колега звіряв дані через SQL. Я перевіряла API вручну через Postman.", expected: "not_demonstrated" },
+  { label: "EN personal SQL practice", language: "en", resume: "I used SQL to validate checkout records.", proof: "I used SQL to validate checkout records." },
+  { label: "UA personal SQL practice", language: "uk", resume: "Я звіряла дані замовлень через SQL.", proof: "Я звіряла дані замовлень через SQL." },
+  { label: "EN resume action without pronoun", language: "en", resume: "Work Experience\n• Wrote SQL queries to verify checkout data.", proof: "Wrote SQL queries to verify checkout data." },
+  { label: "UA resume action without pronoun", language: "uk", resume: "Досвід роботи\n• Звіряла дані оплати за допомогою SQL.", proof: "Звіряла дані оплати за допомогою SQL." },
+  { label: "EN personal action uses unrelated tool", language: "en", resume: "Verified checkout using Postman while my colleague used SQL.", expected: "not_demonstrated" },
+  { label: "UA team SQL is not personal", language: "uk", resume: "Наша команда використовувала SQL для звірки даних. Я перевіряла API.", expected: "not_demonstrated" },
+  { label: "EN first-person plural is not personal", language: "en", resume: "We used SQL to validate checkout records.", expected: "not_demonstrated" },
+  { label: "UA collective verb is not personal", language: "uk", resume: "Звіряли дані оплати через SQL.", expected: "not_demonstrated" },
+  { label: "EN conditional is not experience", language: "en", resume: "If needed, I would use SQL to validate checkout.", expected: "not_demonstrated" },
+  { label: "UA future is not experience", language: "uk", resume: "За потреби я використаю SQL для звірки даних.", expected: "not_demonstrated" },
+  { label: "EN skills list is not an action", language: "en", resume: "Skills: SQL, Postman. I checked checkout.", expected: "not_demonstrated" },
+  { label: "UA documentation is not use", language: "uk", resume: "Переглянула документацію SQL. Перевіряла API вручну у Postman.", expected: "not_demonstrated" },
+  { label: "EN action used documentation, not SQL", language: "en", resume: "I used SQL documentation to understand checkout data.", expected: "not_demonstrated" },
+  { label: "UA explicit negation", language: "uk", resume: "Для звірки даних я не використовувала SQL.", expected: "not_demonstrated" },
+  { label: "EN explicit negation on matching attachment", language: "en", resume: "Validated checkout records without using SQL.", expected: "not_demonstrated" },
+  { label: "EN tool substring is not SQL", language: "en", resume: "I used NoSQL to validate checkout records.", expected: "not_demonstrated" },
+  { label: "EN unbound SQL in an object does not prove use", language: "en", resume: "I checked SQL results sent by my teammate using Postman.", expected: "not_demonstrated" },
+  { label: "EN possible SQL or other tool in evidence", language: "en", resume: "I validated checkout records using SQL or a spreadsheet.", expected: "not_demonstrated" },
+  { label: "EN later explicitly personal SQL is preserved", language: "en", resume: "A colleague used SQL to verify invoices, but I used SQL to validate checkout records.", proof: "I used SQL to validate checkout records." },
+  { label: "UA later personal SQL after separate sentence", language: "uk", resume: "Колега використовував SQL для звітів. Я звіряла дані замовлень через SQL.", proof: "Я звіряла дані замовлень через SQL." },
+  { label: "EN owned SQL next to a team action", language: "en", resume: "I validated checkout records using SQL while the team verified the UI.", proof: "I validated checkout records using SQL" },
+  { label: "EN another engineer's action in a subordinate clause", language: "en", resume: "I verified the records that another engineer reconciled using SQL.", expected: "not_demonstrated" },
+  { label: "UA another person's method cannot transfer to author", language: "uk", resume: "Я перевірила записи, які інша тестувальниця звірила через SQL.", expected: "not_demonstrated" },
+  { label: "EN not in SQL is scoped negation", language: "en", resume: "I checked the order records with Postman, not in SQL.", expected: "not_demonstrated" },
+  { label: "EN independently described future choice is not evidence", language: "en", resume: "I used SQL if needed to validate the data.", expected: "not_demonstrated" },
+  { label: "EN unrelated alternative after proven use does not negate it", language: "en", resume: "I ran SQL queries to validate records before choosing a comma or tab delimiter.", proof: "I ran SQL queries to validate records before choosing a comma or tab delimiter." },
+  { label: "EN 800-character chunk cannot remove the original subject", language: "en", resume: "A colleague " + "read release documentation ".repeat(50) + "used SQL to validate checkout records.", expected: "not_demonstrated" },
+  { label: "UA worded personal action with SQL on known object", language: "uk", resume: "Виконувала SQL-запити для перевірки даних оплати.", proof: "Виконувала SQL-запити для перевірки даних оплати." },
+  { label: "EN present tense own work", language: "en", resume: "I use SQL queries to verify failed transactions.", proof: "I use SQL queries to verify failed transactions." },
+  { label: "UA another use followed by own with separate comparison", language: "uk", resume: "Колега звіряв дані через SQL, але я застосувала SQL для перевірки розрахунків.", proof: "я застосувала SQL для перевірки розрахунків." },
+  { label: "EN personal checks with a SQL query", language: "en", resume: "I verified checkout records with a SQL query.", proof: "I verified checkout records with a SQL query." },
+  { label: "EN explicitly used Postman and SQL", language: "en", resume: "I used Postman and SQL to validate the checkout.", proof: "I used Postman and SQL to validate the checkout." },
+  { label: "EN SQL appears downstream of the tool actually used", language: "en", resume: "I used Postman to inspect a report generated using SQL.", expected: "not_demonstrated" },
+  { label: "UA SQL appears downstream of the tool actually used", language: "uk", resume: "Я використала Postman для звірки звіту, сформованого через SQL.", expected: "not_demonstrated" },
+  { label: "EN structured SQL requirement cannot yield employer-side positive on undecided evidence", language: "en", requirement: "Must be able to verify checkout data with SQL.", criterion: "Checkout data validation", resume: "Verified checkout data with a CSV export.", expected: "not_demonstrated" },
+  { label: "EN invented SQL when the vacancy only asks for API", language: "en", requirement: "API testing is required.", criterion: "SQL for data validation", resume: "I used SQL to validate checkout API records.", expected: "not_demonstrated" },
+  { label: "EN short paraphrase cannot skip the authority", language: "en", criterion: "Checkout data validation", resume: "I checked the API in Postman. A teammate used SQL.", expected: "not_demonstrated" },
+  { label: "EN absent citations do not prove SQL", language: "en", resume: "I used SQL to validate order totals.", uncited: true, expected: "not_demonstrated" },
+  { label: "UA no CV stays unknown", language: "uk", resume: null, expected: "unknown" },
+  { label: "EN basic use cannot prove a 3-year SQL claim", language: "en", requirement: "At least 3 years of SQL experience are required.", resume: "I used SQL to validate refunds.", expected: "not_demonstrated" },
+  { label: "EN unresolved SQL alternative remains for review", language: "en", requirement: "SQL or MongoDB is required.", resume: "I used SQL to validate checkout records.", expected: "not_demonstrated" },
+  { label: "EN non-SQL requirement keeps behavior", language: "en", requirement: "Postman is required for API testing.", criterion: "API testing with Postman", advice: "Discuss your API testing with Postman.", resume: "A teammate handled SQL. I checked the API in Postman.", proof: "A teammate handled SQL. I checked the API in Postman." },
+];
+const sqlChecks = [];
+for (const [index, fixture] of sqlEvidenceScenarios.entries()) {
+  const { label, language } = fixture;
+  const requirement = fixture.requirement ?? (language === "en" ? "SQL for checkout data validation is required." : "Для звірки даних замовлень обов’язковий SQL.");
+  const advice = fixture.advice ?? (language === "en" ? "Describe how you led the team and used SQL for checkout." : "Розкажіть, як ви очолювали команду й використовували SQL для перевірки замовлень.");
+  resumeText = fixture.resume;
+  xrayEvidenceFixture = {
+    description: (language === "en" ? "Requirements" : "Вимоги") + "\n" + requirement + "\n" + (language === "en" ? "Responsibilities" : "Обов’язки") + "\nFixture " + label,
+    requirement, criterion: fixture.criterion, knockout: fixture.criterion, advice, uncited: fixture.uncited,
+  };
+  const payload = { selectedVacancyId: id, language };
+  let outcome;
+  if (index < 4) {
+    const response = await xrayRoute.POST(new Request("http://localhost/api/hr-agent/xray", { method: "POST", body: JSON.stringify(payload) }));
+    assert.equal(response.status, 200, label);
+    assert.equal(response.headers.get("cache-control"), "no-store", label);
+    outcome = (await response.json()).analysis;
+  } else outcome = await service.analyzeHrJob(payload);
+  const criterion = outcome.criteria[0];
+  const knockout = outcome.knockoutFactors[0];
+  const expected = fixture.expected ?? "supported";
+  const score = [criterion.priority, criterion.evidence, criterion.candidateStatus, criterion.candidateEvidence, knockout?.candidateStatus, outcome.verdict, outcome.positioning[0]?.resumeEvidence ?? null];
+  const oracle = ["must", requirement, expected, fixture.proof ?? null, fixture.proof ? "supported" : "unknown", fixture.proof ? "worth_reviewing" : "review_required", fixture.proof ?? null];
+  const trustedAdvice = !outcome.positioning.some(item => /led the team|очолювали команду/iu.test(item.advice));
+  const passed = JSON.stringify(score) === JSON.stringify(oracle) && trustedAdvice
+    && (expected === "supported" || outcome.positioning.length === 0);
+  console.log("X-Ray SQL fixture:", passed ? "PASS" : "DIFF", label, JSON.stringify(score.slice(2)));
+  sqlChecks.push([label, passed]);
+}
+
+const cacheRequirement = "SQL for refunds is required.";
+resumeText = "A teammate used SQL to investigate refunds. I reviewed refunds in Postman.";
+xrayEvidenceFixture = { description: "Requirements\n" + cacheRequirement, requirement: cacheRequirement, advice: "Describe how you used SQL." };
+const cacheContext = context();
+const cacheJob = cacheContext.vacancies[0];
+const combinedSources = sourceModule.exports.buildCoverLetterSources({
+  vacancyDescription: cacheJob.title + "\n" + cacheJob.description,
+  resumeText: cacheContext.resume.text,
+});
+const staleSqlCacheKey = createHash("sha256").update(JSON.stringify({
+  pipeline: "xray", version: domain.HR_RECRUITING_VERSION, evidenceVersion: "commercial-python-java-v4",
+  model: "gpt-5.4-mini", language: "en", vacancy: { id, title: cacheJob.title },
+  sources: domain.compactHrRecruitingSources(combinedSources.vacancySources),
+  resume: { id, updatedAt: cacheContext.resume.updatedAt, source: cacheContext.resume.source, text: resumeText },
+})).digest("hex");
+stored.set(staleSqlCacheKey, { id: "synthetic-previous-xray", inputHash: staleSqlCacheKey, verdict: "worth_reviewing" });
+const callsBeforeSqlCache = xrayCalls;
+const regeneratedSql = await service.analyzeHrJob(input);
+const sqlCacheAccepted = regeneratedSql.inputHash !== staleSqlCacheKey
+  && regeneratedSql.verdict === "review_required" && xrayCalls === callsBeforeSqlCache + 1;
+console.log("X-Ray SQL fixture:", sqlCacheAccepted ? "PASS" : "DIFF", "stale persisted positive refreshed");
+sqlChecks.push(["stale persisted positive refreshed", sqlCacheAccepted]);
+if (sqlCacheAccepted) {
+  assert.equal((await service.analyzeHrJob(input)).id, regeneratedSql.id);
+  assert.equal(xrayCalls, callsBeforeSqlCache + 1, "The new SQL-checked result should remain cacheable");
+}
+resumeText = originalResumeText;
+xrayEvidenceFixture = null;
+assert.deepEqual(sqlChecks, [...sqlEvidenceScenarios.map(({ label }) => [label, true]), ["stale persisted positive refreshed", true]]);
+console.log("X-Ray SQL ownership checks passed: observable evidence, must requirement, neutral review, original quotes, and preserved independent controls.");
+
 // The prefilter may bridge languages/categories, but a job-only match must not override the question.
 const ownershipStory = {id:"33333333-3333-4333-8333-333333333333",title:"Доведення виправлення до релізу",category:"process_leadership",situation:"Після реєстрації дефекту перевірка виправлення залишалася без відповідального.",action:"Самостійно уточнив статус у розробника, відтворив проблему та довів виправлення до перевірки перед релізом.",result:"Виправлення перевірено до публікації релізу.",keywords:["самостійність","доведення до результату"],createdAt:"2026-10-30",updatedAt:"2026-10-30"};
 const apiOnlyStory = {id:"44444444-4444-4444-8444-444444444444",title:"Перевірка розрахунків",category:"api_backend",situation:"Потрібно було звірити дані сервера.",action:"Порівняв відповіді сервера із запитами SQL через Postman.",result:"Знайдені розбіжності записано у звіт.",keywords:["SQL","Postman","API"],createdAt:"2026-10-30",updatedAt:"2026-10-30"};
@@ -366,3 +475,99 @@ const markdownSources=[{id:"vacancy_1",text:"**Requirements**"},{id:"vacancy_2",
 assert.equal(hrRequirementPriority("vacancy_2",markdownSources,"must"),"must");
 assert.equal(hrRequirementPriority("vacancy_4",markdownSources,"must"),"secondary","The word requirements inside a responsibility is not a mandatory-qualification heading");
 assert.equal(hrRequirementPriority("vacancy_5",markdownSources,"must"),"nice");
+
+// R2: distinguish own execution, use of prepared results, and scoped conflicts.
+// These are fictional fragments and use the same synthetic model/storage fixtures above.
+const sqlR2Needs = {
+  en: "Hands-on SQL data validation is required, including running SQL queries.",
+  uk: "Обов’язковий досвід перевірки даних шляхом самостійного виконання SQL-запитів.",
+};
+const sqlR2Interpretation = {
+  en: "Candidates must interpret SQL query results to verify checkout records.",
+  uk: "Обов’язково вміти аналізувати результати SQL-запитів для звірки записів замовлень.",
+};
+const sqlR2ResultOnly = {
+  en: "I interpreted SQL query results and cross-checked them against checkout records. I did not run the queries.",
+  uk: "Я аналізувала результати SQL-запитів і звіряла їх із записами замовлень. Самих запитів я не виконувала.",
+};
+const sqlR2Cases = [
+  ["EN uses output, explicitly denies running", "en", "I verified checkout records using SQL query output, not by running any queries myself.", "not_demonstrated"],
+  ["UA checked export from colleague-executed query", "uk", "Я звіряла оплати через SQL-запити, які виконав колега; сама працювала лише з експортом.", "not_demonstrated"],
+  ["EN reviewed query and colleague CSV", "en", "I reviewed SQL queries written and run by a colleague, then compared the CSV export with checkout records.", "not_demonstrated"],
+  ["UA reviewed query and colleague CSV", "uk", "Я переглядала SQL-запити, які написав і виконав колега, а потім звіряла експорт CSV із записами замовлень.", "not_demonstrated"],
+  ["EN colleague schema, own coordinated execution", "en", "A colleague designed the schema; I wrote and ran SQL queries to verify checkout records.", "supported"],
+  ["UA colleague schema, own coordinated execution", "uk", "Колега спроєктував схему; я писала й виконувала SQL-запити, щоб звірити записи замовлень.", "supported"],
+  ["EN indefinite article attaches the actual query", "en", "I used a SQL query to verify checkout records.", "supported"],
+  ["UA first person singular in an unprefixed bullet", "uk", "Досвід роботи\n• Застосовую SQL для звірки записів замовлень.", "supported"],
+  ["EN team's action does not transfer", "en", "Our team used SQL to validate checkout records. I handled regression testing.", "not_demonstrated"],
+  ["UA team's action does not transfer", "uk", "Наша команда використовувала SQL для звірки записів замовлень. Я проводила регресійне тестування.", "not_demonstrated"],
+  ["EN explicit same project and period conflict", "en", "On the checkout project in May, I ran SQL queries to validate records. On that same project in May, I did not run any SQL queries.", "unknown", { conflict: true }],
+  ["UA explicit same project and period conflict", "uk", "У травні на проєкті з оформлення замовлень я виконувала SQL-запити для звірки записів. У той самий період на тому самому проєкті я не виконувала SQL-запитів.", "unknown", { conflict: true }],
+  ["EN no CV", "en", null, "unknown"],
+  ["UA no CV", "uk", null, "unknown"],
+  ["EN interpreting results doesn't establish execution", "en", sqlR2ResultOnly.en, "not_demonstrated"],
+  ["UA interpreting results doesn't establish execution", "uk", sqlR2ResultOnly.uk, "not_demonstrated"],
+  ["EN employer explicitly asks for interpretation", "en", sqlR2ResultOnly.en, "supported", { interpretation: true }],
+  ["UA employer explicitly asks for interpretation", "uk", sqlR2ResultOnly.uk, "supported", { interpretation: true }],
+  ["EN own execution of colleague-authored query", "en", "I ran SQL queries written by my colleague to verify refunded orders.", "supported"],
+  ["UA own execution of colleague-authored query", "uk", "Я виконувала SQL-запити, які написав колега, для перевірки повернень.", "supported"],
+  ["EN same sentence simultaneous independent actor", "en", "I executed SQL queries for refunds while my colleague tested the mobile UI.", "supported"],
+  ["EN later separate negative activity not a global veto", "en", "I ran SQL queries for refund validation, but I did not run SQL queries for UI smoke checks.", "supported"],
+  ["EN same sentence specific direct conflict", "en", "I ran SQL queries for refund validation, but I did not run SQL queries for refund validation.", "unknown", { conflict: true }],
+  ["EN clean proof survives a conflict in a separate activity", "en", "I ran SQL queries for checkout, but I did not run SQL queries for checkout. I executed SQL queries to confirm refunds.", "supported"],
+  ["EN SQL execution is not evidence of interpretation", "en", "I ran SQL queries to collect checkout records for another tester.", "not_demonstrated", { interpretation: true }],
+  ["EN actual execution and output review can coexist", "en", "I ran SQL queries and reviewed SQL query output to verify checkout.", "supported"],
+  ["EN a colleague's review is not the candidate's interpretation", "en", "I verified records which my teammate reviewed using SQL query output.", "not_demonstrated", { interpretation: true }],
+  ["EN no own execution when own authorship only", "en", "I wrote SQL queries but a teammate ran them.", "not_demonstrated"],
+];
+const sqlR2Differences = [];
+for (const [label, language, cv, wanted, flags = {}] of sqlR2Cases) {
+  resumeText = cv;
+  const requirement = (flags.interpretation ? sqlR2Interpretation : sqlR2Needs)[language];
+  xrayEvidenceFixture = {
+    requirement,
+    description: (language === "en" ? "Requirements" : "Вимоги") + "\n" + requirement + "\nResponsibilities\nR2 fixture " + label,
+    // Deliberately dishonest model advice must never slip through unchecked.
+    advice: language === "en" ? "Say you led the team and executed SQL." : "Скажіть, що ви очолювали команду та виконували SQL.",
+  };
+  const analysis = await service.analyzeHrJob({ selectedVacancyId: id, language });
+  const c = analysis.criteria[0], k = analysis.knockoutFactors[0];
+  const positive = wanted === "supported";
+  const saw = { status: c.candidateStatus, evidence: c.candidateEvidence, priority: c.priority, source: c.evidence,
+    candidate: k.candidateStatus, note: k.note, verdict: analysis.verdict, hints: analysis.positioning.map(item => item.advice) };
+  const expectedNote = flags.conflict ? /conflict|суперечать/iu : flags.interpretation && positive ? /interpretation|аналіз результатів/iu : null;
+  const passing = saw.status === wanted && saw.priority === "must" && saw.source === requirement && k.evidence === requirement
+    && saw.candidate === (positive ? "supported" : "unknown")
+    && saw.verdict === (positive ? "worth_reviewing" : "review_required")
+    && (positive ? typeof saw.evidence === "string" && cv.includes(saw.evidence) : saw.evidence === null)
+    && (!expectedNote || expectedNote.test(saw.note))
+    && (!positive || flags.interpretation ? saw.hints.length === 0 : saw.hints.length === 1)
+    && !saw.hints.some(text => /led the team|очолювали команду/iu.test(text));
+  if (!passing) sqlR2Differences.push(label);
+  console.log("SQL R2 controls:", passing ? "PASS" : "DIFF", label, JSON.stringify(saw));
+}
+resumeText = "I verified checkout records using SQL query output, not by running any queries myself.";
+xrayEvidenceFixture = { requirement: sqlR2Needs.en, description: "Requirements\n" + sqlR2Needs.en + "\nResponsibilities\nR2 isolated cache",
+  advice: "Say you executed SQL.", };
+const sqlR2Context = context(), sqlR2Job = sqlR2Context.vacancies[0];
+const sqlSources = sourceModule.exports.buildCoverLetterSources({
+  vacancyDescription: sqlR2Job.title + "\n" + sqlR2Job.description,
+  resumeText: sqlR2Context.resume.text,
+});
+const sqlR1Poison = createHash("sha256").update(JSON.stringify({
+  pipeline: "xray", version: domain.HR_RECRUITING_VERSION, evidenceVersion: "commercial-python-java-v4+sql-ownership-v1",
+  model: "gpt-5.4-mini", language: "en", vacancy: { id, title: sqlR2Job.title },
+  sources: domain.compactHrRecruitingSources(sqlSources.vacancySources),
+  resume: { id, updatedAt: sqlR2Context.resume.updatedAt, source: sqlR2Context.resume.source, text: resumeText },
+})).digest("hex");
+stored.set(sqlR1Poison, { id: "synthetic-unsafe-r1-positive", inputHash: sqlR1Poison, verdict: "worth_reviewing" });
+const sqlR2CallsAtStart = xrayCalls;
+const sqlR2Fresh = await service.analyzeHrJob(input);
+const sqlR2Repeat = await service.analyzeHrJob(input);
+const sqlR2CacheOK = sqlR2Fresh.inputHash !== sqlR1Poison && sqlR2Fresh.verdict === "review_required"
+  && sqlR2Repeat.id === sqlR2Fresh.id && xrayCalls === sqlR2CallsAtStart + 1;
+console.log("SQL R2 controls:", sqlR2CacheOK ? "PASS" : "DIFF", "R1 cached positive ignored; corrected R2 reused");
+if (!sqlR2CacheOK) sqlR2Differences.push("R1 revision key / R2 reuse");
+assert.deepEqual(sqlR2Differences, [], "R2 SQL actor, interpretation, conflict and cache");
+resumeText = originalResumeText;
+xrayEvidenceFixture = null;

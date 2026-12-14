@@ -109,7 +109,7 @@ async function loadJob(input: HrXrayInput) {
   return { context, selected, description, ...boundedSources, vacancy: { id: selected?.id ?? null, title: selected?.title ?? description.split("\n")[0].slice(0, 160) } };
 }
 
-const HR_XRAY_EVIDENCE_VERSION = "commercial-python-java-v4";
+const HR_XRAY_EVIDENCE_VERSION = "commercial-python-java-v4+sql-ownership-v2";
 const scopedStacks = {
   python: "(?:python|пайтон(?:і|а|ом)?)",
   java: "(?:java|джава|джав[іи])",
@@ -266,6 +266,145 @@ function matchCommercialAutomationEvidence(quotes: string[], employment: Map<str
   return complete ? [...new Set(proofByStack.values())].join("\n") : null;
 }
 
+const sqlWord = /(?<![\p{L}\p{N}_])sql(?![\p{L}\p{N}_])/iu;
+// A duration, commercial provenance, or SQL alternative needs evidence beyond tool ownership.
+const qualifiedSql = /\b(?:years?|months?|weeks?|commercial|paid|or|either|equivalent)\b|(?<!\p{L})(?:рік|рок[уиів]|місяц\p{L}*|тижн\p{L}*|комерційн\p{L}*|оплачуван\p{L}*|або|чи|еквівалент\p{L}*)(?!\p{L})/iu;
+const compoundSql = /(?<!\p{L})sql(?:\s*[/+&]\s*|\s+(?:and|та|і|й)\s+)\p{L}|(?<!\p{L})(?:and|та|і|й)\s+sql(?!\p{L})/iu;
+const otherTool = /\b(?:postman|rest assured|java(?:script)?|python|selenium|playwright|appium|mysql|postgresql|mongodb|api testing)\b|тестування\s+api/iu;
+type SqlRequirement = "direct" | "execution" | "interpretation" | "review";
+const sqlResultReference = /\b(?:sql(?:[ -]quer(?:y|ies))?\s+(?:results?|outputs?)|(?:results?|outputs?)\s+(?:of|from)\s+(?:(?:the|a)\s+)?sql)\b|(?<!\p{L})(?:(?:результат|вивід|вивод|експорт)\p{L}*\s+(?:з\s+)?sql|sql(?:[-‑ ]запит\p{L}*)?\s+(?:результат|вивід|експорт)\p{L}*)(?!\p{L})/iu;
+const sqlInterpretationVerb = /\b(?:interpret|review|read|analy[sz]|inspect)\p{L}*|(?<!\p{L})(?:інтерпрет|аналіз|перегляд|чит)\p{L}*/iu;
+const sqlExecutionRequirement = /\b(?:run(?:ning)?|execut(?:e|ing|ion))\s+(?:(?:your own|the)\s+)?sql(?:[ -]quer(?:y|ies))?\b|\bsql quer(?:y|ies)\s+execution\b|(?<!\p{L})(?:виконан|виконув|виконат|запуск)\p{L}*\s+(?:власн\p{L}*\s+)?sql(?!\p{L})/iu;
+
+function scopedSqlRequirement(claim: string, jobQuote: string): SqlRequirement | null {
+  const sqlClaim = sqlWord.test(claim);
+  const clauses = evidenceClauses(jobQuote);
+  const sqlClauses = clauses.filter(clause => sqlWord.test(clause));
+  if (!sqlClauses.length) return sqlClaim ? "review" : null;
+  // Treat an independently anchored non-SQL criterion as before, even if its
+  // citation also contains a separate SQL requirement from source compaction.
+  const independentTool = otherTool.exec(claim)?.[0].toLowerCase();
+  if (!sqlClaim && independentTool && clauses.some(clause => !sqlWord.test(clause)
+    && otherTool.exec(clause)?.[0].toLowerCase() === independentTool)) return null;
+  if (!sqlClaim && clauses.length !== 1) return "review";
+  if (sqlClauses.length !== 1 || qualifiedSql.test(sqlClauses[0]) || qualifiedSql.test(claim)
+    || compoundSql.test(sqlClauses[0]) || compoundSql.test(claim)) return "review";
+  const authoritative = sqlClauses[0];
+  if (sqlExecutionRequirement.test(authoritative)) return "execution";
+  return sqlInterpretationVerb.test(authoritative) && sqlResultReference.test(authoritative) ? "interpretation" : "direct";
+}
+
+// Only first-person actions and conventional resume bullets headed by an
+// unambiguous action verb are eligible, not every mention in a cited sentence.
+const sqlPastAction = /^(?:(?:i|я)\s+)?(used|utilized|applied|wrote|ran|executed|built|created|developed|verified|validated|checked|compared|reconciled|tested|queried|interpreted|reviewed|read|analy[sz]ed|inspected|(?:використовува|використа|застосовува|застосува|писа|написа|виконува|викона|запуска|запусти|звіря|звіри|перевіря|перевіри|валідува|порівнюва|порівня|тестува|протестува|інтерпретува|аналізува|перегляда|перегляну|чита)(?:в|ла))(?![\p{L}\p{N}])/iu;
+const sqlPresentAction = /^(?:i\s+(use|utilize|apply|write|run|execute|verify|validate|check|compare|reconcile|test|query|interpret|review|read|analy[sz]e|inspect)|(?:я\s+)?(використовую|застосовую|пишу|виконую|запускаю|звіряю|перевіряю|валідую|порівнюю|тестую|інтерпретую|аналізую|переглядаю|читаю))(?![\p{L}\p{N}])/iu;
+const sqlDirectAction = /^(?:us(?:e|ed)|utiliz(?:e|ed)|appl(?:y|ied)|write|wrote|ran|run|execut(?:e|ed)|built|created|developed|(?:використ|застос|написа|пишу|писа|викон|запус)\p{L}*)$/iu;
+const sqlUseAction = /^(?:us(?:e|ed)|utiliz(?:e|ed)|appl(?:y|ied)|(?:використ|застос)\p{L}*)$/iu;
+const clearlyCoordinatedSql = /^(?:(?:postman|selenium|playwright|appium|jmeter|git|excel|python|java)\s+(?:and|та|і|й)\s+)sql(?![\p{L}\p{N}_])/iu;
+const sqlClauseConditional = /^(?:if|assuming|suppose|in case|за потреби|за умови|якщо|у разі)(?!\p{L})/iu;
+
+const sqlContingent = /\b(?:if|as)\s+(?:needed|required|possible|necessary)\b|(?<!\p{L})(?:за потреби|за умови|якщо потрібно)(?!\p{L})/iu;
+const sqlChoice = /(?<!\p{L})sql\s+(?:or|або|чи|instead of|замість)\s+|(?<!\p{L})(?:or|або|чи|instead of|замість)\s+sql(?!\p{L})/iu;
+const sqlAdjacentNegative = /(?:\b(?:without|not|never)\s+(?:(?:using|with|via|in|through)\s+)?sql\b|(?<!\p{L})(?:без\s+(?:використання\s+)?|не\s+(?:використовуючи|застосовуючи|через|за допомогою)\s+)sql(?!\p{L}))/iu;
+const nextPersonalAction = /[\s,](?:and then|and|but|та|і|й|а|але|потім)\s+(?=(?:i|я)\s+)/iu;
+const nextContext = /[\s,](?:while|whereas|alongside|together with|according to|тоді як|поки|разом (?:з|із|зі)|поруч (?:з|із|зі)|за словами)\s+/iu;
+const nextNonpersonalAction = /[\s,](?:and|but|with|а|але|та|і|й)\s+(?=(?:(?:a|my|our|the)\s+)?(?:colleague|coworker|co-worker|teammate|team|he|she|they|колег\p{L}*|команд\p{L}*)(?!\p{L}))/iu;
+const unrelatedActorOrSource = /(?<!\p{L})(?:colleague|coworker|co-worker|teammate|(?:our|the|my) team|(?:he|she|they)|who|whose|which|that|how|whether|(?:written|made|provided|supplied|generated|sent) by|documentation|tutorials?|examples?|колег\p{L}*|(?:наша|наші|моя) команд\p{L}*|він|вона|вони|який|яка|які|яких|що|як|написан\p{L}*|документац\p{L}*|підручник\p{L}*)(?!\p{L})/iu;
+const optionalSqlModifier = "(?:(?:basic|complex|parameterized|складні|власні|параметризовані)\\s+)?";
+const sqlAtStart = new RegExp("^(?:(?:a|an|the)\\s+)?" + optionalSqlModifier + "sql(?![\\p{L}\\p{N}_])", "iu");
+const sqlAttachment = new RegExp(
+  "(?<![\\p{L}\\p{N}_])(?:using|with|via|in|through|за допомогою(?: запитів)?|через|мовою|використовуючи|застосовуючи)\\s+(?:(?:a|an|the)\\s+)?" + optionalSqlModifier
+  + "sql(?![\\p{L}\\p{N}_])|(?<!\\p{L})(?:sql[-‑ ]запитами|запитами\\s+sql)(?!\\p{L})",
+  "iu",
+);
+const sqlAfterReference = /^(?:\s*[.!?,;)]?\s*$|\s+(?:quer(?:y|ies)|scripts?|joins?|statements?|to|for|with|and|on|in|during|across|для|щоб|та|і|й|під|у|в|на|запит\p{L}*)(?!\p{L})|[-‑]запит\p{L}*(?!\p{L}))/iu;
+
+const sqlContextLead = /^(?:on|in|during|for|на|у|в|під час|упродовж|протягом)\s+[^,;.!?]{1,140}?(?:,\s*|\s+)(?=(?:i|я)\s+)/iu;
+const sqlCoordinatedAction = /^(?:and(?: then)?|та|і|й)\s+(ran|run|executed|execute|wrote|write|(?:виконува|викона|запуска|запусти|писа|написа)(?:в|ла)|виконую|запускаю|пишу)(?![\p{L}\p{N}])/iu;
+const sqlExecutionVerb = /^(?:ran|run|executed|execute|queried|query|викон\p{L}*|запус\p{L}*)$/iu;
+const sqlQueryObject = /^(?:[-‑]запит\p{L}*|\s+(?:quer(?:y|ies)|запит\p{L}*))(?!\p{L})/iu;
+const sqlOwnReview = /^(?:verify|verified|validat\p{L}*|check\p{L}*|reconcil\p{L}*|compar\p{L}*|interpret\p{L}*|review\p{L}*|read|analy[sz]\p{L}*|inspect\p{L}*|перевір\p{L}*|валіду\p{L}*|звір\p{L}*|порівн\p{L}*|інтерпрет\p{L}*|аналіз\p{L}*|перегля\p{L}*|чита\p{L}*)$/iu;
+const sqlPreparedOutput = /^(?:\s*(?:quer(?:y|ies)|[-‑ ]?запит\p{L}*)?\s+(?:results?|outputs?|результат\p{L}*|вивід|експорт))(?!\p{L})/iu;
+const sqlOtherExecution = /\b(?:(?:that|which)\s+(?:(?:a|my|the|our)\s+)?(?:colleague|(?:co-?)?worker|teammate|another tester)\s+(?:ran|executed)|(?:run|executed)\s+by\s+(?:(?:a|my|the|our)\s+)?(?:colleague|(?:co-?)?worker|teammate|another tester))\b|(?<!\p{L})(?:які|який|яку|що)\s+(?:(?:викона(?:в|ла)|запусти(?:в|ла))\s+колег\p{L}*|колег\p{L}*\s+(?:викона(?:в|ла)|запусти(?:в|ла)))(?!\p{L})/iu;
+const sqlExecutionDenial = /\b(?:(?:i\s+(?:did not|didn['’]t|never|do not|don['’]t)\s+)(?:run|ran|execute|executed|use|used)|(?:not|without)\s+(?:by\s+)?(?:running|executing|using))\s+(?:(?:any|the|a|my own)\s+)?(?:sql\b|quer(?:y|ies)\b)|(?<!\p{L})не\s+(?:виконува(?:в|ла)|запуска(?:в|ла)|використовува(?:в|ла)|виконую|запускаю)\s+(?:жодн\p{L}*\s+)?(?:sql|запит\p{L}*)(?!\p{L})/iu;
+const sqlSameContext = /\b(?:on|in|for|during)\s+(?:(?:the|that)\s+)?same\s+(?:project|task|case|work|test|check|period|month)\b|(?<!\p{L})(?:тому самом?у|т[іи]й сам[іи]й|той самий|т[іи]єї самої)\s+(?:про[єе]кт|задач|завдан|випад|перевір|період|місяц)\p{L}*/iu;
+
+type SqlEvidence = { quote: string | null; conflict: boolean };
+
+function sqlActionContext(text: string) {
+  // An explicit, different purpose in the original clause is not a contradiction.
+  return /(?:\b(?:for|during)\b|\bto\s+(?:verify|validate|check)\b|(?<!\p{L})для(?:\s+звірки|\s+перевірки)?)\s+([^,.!?;]+)/iu.exec(text)?.[1]
+    .replace(/^(?:the|a)\s+/iu, "").trim().toLowerCase() ?? "";
+}
+function sqlContradiction(span: string, sentence: string, nextSentence: string) {
+  const negative = sqlExecutionDenial.exec(sentence);
+  if (negative && !/\b(?:only|just)\b|(?<!\p{L})(?:лише|тільки)(?!\p{L})/iu.test(negative[0])) {
+    const positiveTask = sqlActionContext(span);
+    const negativeTask = sqlActionContext(sentence.slice(negative.index));
+    if (!positiveTask || !negativeTask || positiveTask === negativeTask || sqlSameContext.test(sentence.slice(negative.index))) return true;
+  }
+  // An immediately adjacent explicit backlink ties the denial to this proof;
+  // do not veto independent projects or unanchored denials elsewhere in the CV.
+  return sqlSameContext.test(nextSentence) && sqlExecutionDenial.test(nextSentence);
+}
+
+function matchSqlOwnership(quotes: string[], resumeText: string, requirement: SqlRequirement): SqlEvidence {
+  if (requirement === "review") return { quote: null, conflict: false };
+  const originals = resumeText.split(/\r?\n|(?<=[.!?])\s+/u);
+  const contexts = new Map<string, { sentence: string; next: string }[]>();
+  originals.forEach((sentence, index) => {
+    for (const clause of evidenceClauses(sentence)) {
+      const occurrences = contexts.get(clause) ?? [];
+      occurrences.push({ sentence, next: originals[index + 1] ?? "" });
+      contexts.set(clause, occurrences);
+    }
+  });
+  let conflict = false;
+  for (const clause of quotes.flatMap(evidenceClauses)) {
+    // Never interpret a chunk starting mid-sentence as the candidate's action.
+    const context = contexts.get(clause);
+    if (!context || !sqlWord.test(clause) || clause.length > 800 || sqlClauseConditional.test(clause)) continue;
+    for (const phrase of clause.split(nextPersonalAction)) {
+      const span = phrase.split(nextContext, 1)[0].split(nextNonpersonalAction, 1)[0].trim().replace(/,\s*$/u, "");
+      const actionSpan = span.replace(sqlContextLead, "");
+      const action = sqlPastAction.exec(actionSpan) ?? sqlPresentAction.exec(actionSpan);
+      if (!action || sqlContingent.test(span) || sqlChoice.test(span) || sqlAdjacentNegative.test(span)) continue;
+      const verb = action[1] ?? action[2];
+      let tail = actionSpan.slice(action[0].length).trimStart();
+      const coordinated = sqlCoordinatedAction.exec(tail);
+      if (coordinated) tail = tail.slice(coordinated[0].length).trimStart();
+      const usedVerb = coordinated?.[1] ?? verb;
+      const execution = sqlExecutionVerb.test(verb) || sqlExecutionVerb.test(usedVerb);
+      const direct = sqlDirectAction.test(usedVerb) ? sqlAtStart.exec(tail) ?? clearlyCoordinatedSql.exec(tail) : null;
+      const attachment = direct ?? (sqlUseAction.test(verb) ? null : sqlAttachment.exec(tail));
+      const prior = attachment ? tail.slice(0, attachment.index) : tail.split(sqlResultReference, 1)[0];
+      if (unrelatedActorOrSource.test(prior) || otherActor.test(prior)) continue;
+      const after = attachment ? tail.slice(attachment.index + attachment[0].length) : "";
+      const othersRan = Boolean(attachment && sqlOtherExecution.test(after));
+      const outputOnly = sqlPreparedOutput.test(after);
+      // A cited review of output establishes interpretation, not execution.
+      if (requirement === "interpretation") {
+        if (sqlOwnReview.test(verb) && (outputOnly || (!attachment && sqlResultReference.test(tail)))) {
+          return { quote: span, conflict: false };
+        }
+        continue;
+      }
+      if (!attachment || outputOnly || (othersRan && !execution) || !sqlAfterReference.test(after)) continue;
+      const writesOnly = /^(?:write|wrote|пишу|писа\p{L}*|написа\p{L}*)$/iu.test(verb);
+      if (requirement === "execution" && !execution && writesOnly) continue;
+
+      // A qualification of an inferred method is a non-match. An explicit
+      // personal execution claim plus its scoped denial needs manual review.
+      if (context.some(({ sentence, next }) => sqlContradiction(span, sentence, next))) {
+        if (execution || (direct && sqlQueryObject.test(after))) conflict = true;
+        continue;
+      }
+      return { quote: span, conflict: false };
+    }
+  }
+  return { quote: null, conflict };
+}
+
 export async function analyzeHrJob(input: HrXrayInput, preparedJob?: Awaited<ReturnType<typeof loadJob>>): Promise<HrJobXray> {
   const job = preparedJob ?? await loadJob(input);
   const env = getConfig();
@@ -286,11 +425,18 @@ export async function analyzeHrJob(input: HrXrayInput, preparedJob?: Awaited<Ret
       if (!result.criteria.length || result.criteria.length > 8 || result.hiddenPains.length > 3 || result.positioning.length > 3 || result.knockoutFactors.length > 5 || result.summary.length > 1800) throw new Error("Invalid bounds");
       const evidence = (id: string) => resolveHrSource(id, job.vacancySources);
       const employment = datedEmploymentClauses(job.context.resume?.text ?? "");
+      const sqlResumeText = job.context.resume?.text.slice(0, 12_000) ?? "";
       const resumeEvidence = (claim: string, jobQuote: string, ids: string[]) => {
         if (ids.length > 5) throw new Error("Invalid bounds");
         const quotes = ids.map(id => resolveHrSource(id, job.resumeSources));
-        const requirement = scopedAutomationRequirement(claim, jobQuote);
-        return requirement ? matchCommercialAutomationEvidence(quotes, employment, requirement) : quotes.join("\n") || null;
+        const scope = scopedAutomationRequirement(claim, jobQuote);
+        const sqlScope = scopedSqlRequirement(claim, jobQuote);
+        const automation = scope ? matchCommercialAutomationEvidence(quotes, employment, scope) : null;
+        const sqlEvidence = sqlScope ? matchSqlOwnership(quotes, sqlResumeText, sqlScope) : null;
+        const sql = sqlEvidence?.quote ?? null;
+        const candidateEvidence = scope && sqlScope ? (automation && sql ? [...new Set([automation, sql])].join("\n") : null)
+          : scope ? automation : sqlScope ? sql : quotes.join("\n") || null;
+        return { candidateEvidence, scope, sqlScope, sqlConflict: sqlEvidence?.conflict ?? false };
       };
       result.criteria.forEach(item => { item.priority = hrRequirementPriority(item.sourceId, job.vacancySources, item.priority); });
       result.knockoutFactors = result.knockoutFactors.filter(item => hrRequirementPriority(item.sourceId, job.vacancySources, "must") === "must");
@@ -298,22 +444,30 @@ export async function analyzeHrJob(input: HrXrayInput, preparedJob?: Awaited<Ret
       const weights = distributeHrCriterionWeights(result.criteria.map(item => item.priority));
       const criteria: HrJobXray["criteria"] = result.criteria.map((item, index) => {
         const jobQuote = evidence(item.sourceId);
-        const candidateEvidence = resumeEvidence(item.criterion, jobQuote, item.resumeSourceIds);
-        const scope = scopedAutomationRequirement(item.criterion, jobQuote);
-        const criterion = scope && scope.stacks.length > 1 ? jobQuote : item.criterion;
-        return { criterion, priority: item.priority, weight: weights[index], evidence: jobQuote, candidateEvidence, candidateStatus: candidateEvidence ? "supported" : job.context.resume ? "not_demonstrated" : "unknown" };
+        const { candidateEvidence, scope, sqlScope, sqlConflict } = resumeEvidence(item.criterion, jobQuote, item.resumeSourceIds);
+        const criterion = sqlScope || (scope && scope.stacks.length > 1) ? jobQuote : item.criterion;
+        return { criterion, priority: item.priority, weight: weights[index], evidence: jobQuote, candidateEvidence, candidateStatus: candidateEvidence ? "supported" : sqlConflict || !job.context.resume ? "unknown" : "not_demonstrated" };
       });
+      let pendingScopedRequirement = false;
       const knockoutFactors = result.knockoutFactors.map(item => {
         const jobQuote = evidence(item.sourceId);
-        const proven = resumeEvidence(item.requirement, jobQuote, item.resumeSourceIds);
-        const scope = scopedAutomationRequirement(item.requirement, jobQuote);
-        const note = !proven && scope
-          ? choose(input.language, "Бракує даних, щоб підтвердити роботу з потрібною технологією або тривалість такого досвіду.", "There isn’t enough evidence to confirm use of the required technology or the length of that experience.")
-          : item.note;
-        return { requirement: scope && scope.stacks.length > 1 ? jobQuote : item.requirement, evidence: jobQuote, candidateStatus: proven ? "supported" as const : "unknown" as const, note };
+        const { candidateEvidence: proven, scope, sqlScope, sqlConflict } = resumeEvidence(item.requirement, jobQuote, item.resumeSourceIds);
+        if (!proven && (scope || sqlScope)) pendingScopedRequirement = true;
+        const note = sqlScope
+          ? (!sqlWord.test(jobQuote)
+            ? choose(input.language, "Цитата з вакансії не підтверджує вимогу щодо SQL.", "The vacancy quote does not establish an SQL requirement.")
+            : sqlConflict
+              ? choose(input.language, "Твердження про виконання SQL-запитів у цьому контексті суперечать одне одному. Уточніть їх вручну.", "The statements about running SQL queries in this context conflict. Review them manually.")
+              : proven && sqlScope === "interpretation"
+                ? choose(input.language, "Цитата підтверджує аналіз результатів SQL-запитів. Вона не доводить, що кандидат виконував запити.", "The quote shows interpretation of SQL query results. It does not establish query execution.")
+                : proven
+                  ? choose(input.language, "Цитата з резюме підтверджує, що кандидат особисто працював із SQL.", "The resume quote shows the candidate personally used SQL.")
+                  : choose(input.language, "Бракує даних, щоб підтвердити цю вимогу щодо SQL. Перевірте її окремо.", "There isn’t enough evidence to confirm this SQL requirement. Review it separately."))
+          : !proven && scope
+            ? choose(input.language, "Бракує даних, щоб підтвердити роботу з потрібною технологією або тривалість такого досвіду.", "There isn’t enough evidence to confirm use of the required technology or the length of that experience.")
+            : item.note;
+        return { requirement: sqlScope || (scope && scope.stacks.length > 1) ? jobQuote : item.requirement, evidence: jobQuote, candidateStatus: proven ? "supported" as const : "unknown" as const, note };
       });
-      const pendingScopedRequirement = knockoutFactors.some(item => item.candidateStatus === "unknown"
-        && scopedAutomationRequirement(item.requirement, item.evidence));
       const analysis: HrJobXray = {
         id: randomUUID(), inputHash, promptVersion: HR_RECRUITING_VERSION, generatedAt: new Date().toISOString(), language: input.language, model, vacancy: job.vacancy,
         resume: job.context.resume ? { id: job.context.resume.id, source: job.context.resume.source, updatedAt: job.context.resume.updatedAt } : null,
@@ -325,11 +479,13 @@ export async function analyzeHrJob(input: HrXrayInput, preparedJob?: Awaited<Ret
         positioning: result.positioning.flatMap(item => {
           if (!item.resumeSourceIds.length) return [];
           const vacancyEvidence = evidence(item.vacancySourceId);
-          const candidateEvidence = resumeEvidence(item.advice, vacancyEvidence, item.resumeSourceIds);
-          const scope = scopedAutomationRequirement(item.advice, vacancyEvidence);
-          const advice = scope?.mode === "any"
-            ? choose(input.language, "Наведіть приклад автоматизації з технологією, яку підтверджує цитата з резюме.", "Discuss your automation example using the technology shown in the resume quote.")
-            : item.advice;
+          const { candidateEvidence, scope, sqlScope } = resumeEvidence(item.advice, vacancyEvidence, item.resumeSourceIds);
+          if (sqlScope === "interpretation") return [];
+          const advice = sqlScope
+            ? choose(input.language, "Наведіть приклад власної роботи з SQL, описаний у резюме.", "Discuss the SQL work described in your resume.")
+            : scope?.mode === "any"
+              ? choose(input.language, "Наведіть приклад автоматизації з технологією, яку підтверджує цитата з резюме.", "Discuss your automation example using the technology shown in the resume quote.")
+              : item.advice;
           return candidateEvidence ? [{ advice, vacancyEvidence, resumeEvidence: candidateEvidence }] : [];
         }),
         activeSkills: routedSkills.activeSkills,
