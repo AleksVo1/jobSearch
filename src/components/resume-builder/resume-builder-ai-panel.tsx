@@ -69,7 +69,7 @@ export function ResumeBuilderAiPanel({
   const [draft, setDraft] = React.useState<ResumeBuilderAiSuggestions | null>(suggestions);
 
   return (
-    <Card className="bg-white">
+    <Card className="bg-card">
       <CardHeader>
         <CardTitle>AI Suggestions</CardTitle>
         <CardDescription>
@@ -105,24 +105,24 @@ export function ResumeBuilderAiPanel({
         </div>
 
         {!suggestions || !draft ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-sm text-slate-600">
+          <div className="rounded-xl border border-dashed border-border bg-muted px-4 py-6 text-sm text-muted-foreground">
             {isGenerating
               ? "Generating AI suggestions..."
               : "Use AI to improve summary, grouped skills, and each experience block based on the current builder draft."}
           </div>
         ) : (
           <div className="space-y-4">
-            <p className="text-sm text-slate-600">
-              <mark className="bg-emerald-100 text-emerald-900 underline decoration-emerald-600 underline-offset-2">Added or changed text</mark>{" "}
+            <p className="text-sm text-muted-foreground">
+              <mark className="bg-success text-success-foreground underline decoration-success-foreground underline-offset-2">Added or changed text</mark>{" "}
               is highlighted below each field compared with the resume used to generate these suggestions.
             </p>
             {draft.atsPriorities.length > 0 ? (
-              <div className="rounded-xl bg-rose-50 p-4 ring-1 ring-rose-200">
+              <div className="rounded-xl bg-destructive/10 p-4 ring-1 ring-destructive/35">
                 <div className="mb-2 flex items-center gap-2">
-                  <SparklesIcon className="size-4 text-rose-700" />
-                  <p className="font-medium text-slate-900">ATS Priorities Used By AI</p>
+                  <SparklesIcon className="size-4 text-foreground" />
+                  <p className="font-medium text-foreground">ATS Priorities Used By AI</p>
                 </div>
-                <ul className="space-y-2 text-sm text-slate-700">
+                <ul className="space-y-2 text-sm text-foreground">
                   {draft.atsPriorities.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -130,11 +130,11 @@ export function ResumeBuilderAiPanel({
               </div>
             ) : null}
 
-            <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+            <div className="rounded-xl bg-muted p-4 ring-1 ring-border">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium text-slate-900">Improved Summary</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+                  <p className="font-medium text-foreground">Improved Summary</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
                     Target field: Professional Summary
                   </p>
                 </div>
@@ -148,7 +148,7 @@ export function ResumeBuilderAiPanel({
                 </Button>
               </div>
               <textarea
-                className="min-h-28 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="min-h-28 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 value={draft.summary}
                 onChange={(event) =>
                   setDraft((current) =>
@@ -167,7 +167,7 @@ export function ResumeBuilderAiPanel({
                   {draft.summaryRationale.map((item) => (
                     <p
                       key={item}
-                      className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200"
+                      className="rounded-lg bg-info px-3 py-2 text-xs text-info-foreground ring-1 ring-border"
                     >
                       {item}
                     </p>
@@ -176,11 +176,11 @@ export function ResumeBuilderAiPanel({
               ) : null}
             </div>
 
-            <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+            <div className="rounded-xl bg-muted p-4 ring-1 ring-border">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium text-slate-900">Skill Suggestions</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+                  <p className="font-medium text-foreground">Skill Suggestions</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
                     Target fields: Skills groups in Resume Builder
                   </p>
                 </div>
@@ -198,15 +198,15 @@ export function ResumeBuilderAiPanel({
                   const rationale = getSkillRationale(draft, key);
 
                   return draft.skills[key].length > 0 ? (
-                    <div key={key} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
+                    <div key={key} className="rounded-lg bg-card px-3 py-3 ring-1 ring-border">
                       <div className="mb-2">
-                        <p className="text-sm font-medium text-slate-900">{label}</p>
-                        <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
+                        <p className="text-sm font-medium text-foreground">{label}</p>
+                        <p className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
                           Target field: Skills &gt; {label}
                         </p>
                       </div>
                       <textarea
-                        className="min-h-24 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                        className="min-h-24 w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                         value={joinItems(draft.skills[key])}
                         onChange={(event) =>
                           setDraft((current) =>
@@ -228,7 +228,7 @@ export function ResumeBuilderAiPanel({
                           {rationale.map((item) => (
                             <p
                               key={item}
-                              className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200"
+                              className="rounded-lg bg-info px-3 py-2 text-xs text-info-foreground ring-1 ring-border"
                             >
                               {item}
                             </p>
@@ -241,11 +241,11 @@ export function ResumeBuilderAiPanel({
               </div>
             </div>
 
-            <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200">
+            <div className="rounded-xl bg-muted p-4 ring-1 ring-border">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium text-slate-900">Experience Suggestions</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-500">
+                  <p className="font-medium text-foreground">Experience Suggestions</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-muted-foreground">
                     Target fields: Work Experience bullets
                   </p>
                 </div>
@@ -262,11 +262,11 @@ export function ResumeBuilderAiPanel({
               <div className="space-y-3">
                 {draft.experience.length > 0 ? (
                   draft.experience.map((item) => (
-                    <div key={item.experienceId} className="rounded-lg bg-white px-3 py-3 ring-1 ring-slate-200">
+                    <div key={item.experienceId} className="rounded-lg bg-card px-3 py-3 ring-1 ring-border">
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-sm font-medium text-slate-900">{item.experienceLabel}</p>
-                          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">
+                          <p className="text-sm font-medium text-foreground">{item.experienceLabel}</p>
+                          <p className="mt-1 text-xs uppercase tracking-[0.16em] text-muted-foreground">
                             Target field: Work Experience &gt; {item.experienceLabel}
                           </p>
                         </div>
@@ -286,7 +286,7 @@ export function ResumeBuilderAiPanel({
                       {item.suggestedBullets.length > 0 ? (
                         <>
                           <textarea
-                            className="min-h-32 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="min-h-32 w-full rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                             value={item.suggestedBullets.join("\n")}
                             onChange={(event) =>
                               setDraft((current) =>
@@ -318,7 +318,7 @@ export function ResumeBuilderAiPanel({
                               {item.rationale.map((reason) => (
                                 <p
                                   key={reason}
-                                  className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 ring-1 ring-sky-200"
+                                  className="rounded-lg bg-info px-3 py-2 text-xs text-info-foreground ring-1 ring-border"
                                 >
                                   {reason}
                                 </p>
@@ -327,26 +327,26 @@ export function ResumeBuilderAiPanel({
                           ) : null}
                         </>
                       ) : (
-                        <p className="text-sm text-slate-500">
+                        <p className="text-sm text-muted-foreground">
                           Not enough facts in this block for safe rewriting.
                         </p>
                       )}
                     </div>
                   ))
                 ) : (
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-muted-foreground">
                     No work experience suggestions available yet.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200">
+            <div className="rounded-xl bg-warning p-4 ring-1 ring-border">
               <div className="mb-2 flex items-center gap-2">
-                <SparklesIcon className="size-4 text-amber-700" />
-                <p className="font-medium text-slate-900">Action Plan</p>
+                <SparklesIcon className="size-4 text-warning-foreground" />
+                <p className="font-medium text-foreground">Action Plan</p>
               </div>
-              <ul className="space-y-2 text-sm text-slate-700">
+              <ul className="space-y-2 text-sm text-foreground">
                 {suggestions.finalActionPlan.map((item) => (
                   <li key={item}>{item}</li>
                 ))}

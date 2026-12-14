@@ -30,33 +30,37 @@ export function AppHeader({ userEmail, authEnabled }: { userEmail: string | null
     : "nav.home";
 
   return (
-    <header className="sticky top-0 z-20 h-14 border-b border-border bg-background/95 supports-[backdrop-filter]:bg-background/90 supports-[backdrop-filter]:backdrop-blur-md">
-      <div className="mx-auto flex h-full max-w-[1280px] items-center gap-2.5 px-4 sm:px-6 lg:px-8">
-        <SidebarTrigger className="size-10 shrink-0 border border-border bg-card md:hidden" />
+    <>
+      <header className="sticky top-0 z-20 h-14 border-b border-border bg-background/95 supports-[backdrop-filter]:bg-background/90 supports-[backdrop-filter]:backdrop-blur-md">
+        <div className="mx-auto flex h-full max-w-[1280px] items-center gap-1 px-2 sm:gap-2.5 sm:px-6 lg:px-8">
+          <SidebarTrigger className="size-10 shrink-0 border border-border bg-card text-foreground md:hidden" />
 
-        <Link
-          href="/"
-          aria-label={language === "uk" ? "На головну" : "Back to home"}
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card p-2 md:hidden"
-        >
-          <Image
-            src="/jobsearch-mark.jpeg"
-            alt="Job Search Workspace"
-            width={96}
-            height={96}
-            className="h-full w-full object-contain"
-            priority
-          />
-        </Link>
+          <Link
+            href="/"
+            aria-label={language === "uk" ? "На головну" : "Back to home"}
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card p-2 md:hidden"
+          >
+            <Image
+              src="/jobsearch-mark.jpeg"
+              alt="Job Search Workspace"
+              width={96}
+              height={96}
+              className="h-full w-full object-contain"
+              priority
+            />
+          </Link>
 
-        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-popover focus:text-popover-foreground focus:px-3 focus:py-2">Skip to content</a>
-        <p className="min-w-0 flex-1 truncate text-[0.95rem] font-medium tracking-[-0.015em] text-foreground sm:text-base">{t(titleKey)}</p>
+          <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-popover focus:text-popover-foreground focus:px-3 focus:py-2">Skip to content</a>
+          <span aria-hidden="true" className="flex-1 md:hidden" />
+          <p className="hidden min-w-0 flex-1 truncate md:block text-[0.95rem] font-medium tracking-[-0.015em] text-foreground sm:text-base">{t(titleKey)}</p>
 
-        <Link href="/notifications" aria-label={t("nav.notifications")} title={t("nav.notifications")} className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted sm:size-9"><BellIcon className="size-4" /></Link>
-        <LanguageSwitcher workspace />
-        <HeaderAccountActions userEmail={userEmail} authEnabled={authEnabled} />
+          <Link href="/notifications" aria-label={t("nav.notifications")} title={t("nav.notifications")} className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-muted sm:size-9"><BellIcon aria-hidden="true" className="size-4" /></Link>
+          <LanguageSwitcher workspace />
+          <HeaderAccountActions userEmail={userEmail} authEnabled={authEnabled} />
 
-      </div>
-    </header>
+        </div>
+      </header>
+    <p className="border-b border-border bg-background px-4 py-2 text-sm font-medium text-foreground wrap-anywhere md:hidden">{t(titleKey)}</p>
+    </>
   );
 }

@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/providers/language-provider";
 
 const textareaClassName =
-  "flex min-h-14 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex min-h-14 w-full min-w-0 max-w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function bulletHints(bullet: string) {
   const words = bullet.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0;
@@ -59,18 +59,18 @@ function CardSection({
   children: ReactNode;
 }) {
   return (
-    <Card id={id} className="border-none bg-white/80 ring-1 ring-slate-200/80">
+    <Card id={id} className="bg-card [overflow-wrap:anywhere]">
       <CardHeader>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base text-slate-900">
-              <Icon className="size-4 text-amber-700" />
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <Icon className="size-4 shrink-0 text-primary" />
               <span>{title}</span>
             </CardTitle>
             <CardDescription>{description}</CardDescription>
           </div>
           {onToggle ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onToggle}>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={title} aria-expanded={isOpen} onClick={onToggle}>
               {isOpen ? (
                 <ChevronDownIcon className="size-4" />
               ) : (
@@ -100,7 +100,8 @@ export function ResumeBuilderEditorPanel({
   onAddVacancyKeyword: (keyword: string) => void;
   onChange: (next: ResumeBuilderData) => void;
 }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const label = (en: string, uk: string) => language === "uk" ? uk : en;
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [photoMessage, setPhotoMessage] = React.useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false);
@@ -182,9 +183,9 @@ export function ResumeBuilderEditorPanel({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       {validationMessages.length > 0 ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-xl border border-warning-foreground/25 bg-warning px-4 py-3 text-sm text-warning-foreground">
           <p className="font-medium">Builder checks</p>
           <ul className="mt-2 list-disc pl-5">
             {validationMessages.map((message) => (
@@ -195,9 +196,9 @@ export function ResumeBuilderEditorPanel({
       ) : null}
 
       {vacancyKeywords.length > 0 ? (
-        <Card className="border-blue-200 bg-blue-50/70">
+        <Card className="border-info-foreground/25 bg-info">
           <CardHeader>
-            <CardTitle className="text-base text-slate-900">{t("Vacancy keywords to verify")}</CardTitle>
+            <CardTitle className="text-base text-foreground">{t("Vacancy keywords to verify")}</CardTitle>
             <CardDescription>
               {t("Add a keyword only when it reflects your real experience. The suggested Skills group is selected automatically.")}
             </CardDescription>
@@ -213,6 +214,7 @@ export function ResumeBuilderEditorPanel({
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                   disabled={alreadyAdded}
                   onClick={() => onAddVacancyKeyword(keyword)}
                 >
@@ -228,18 +230,19 @@ export function ResumeBuilderEditorPanel({
 
       <CardSection
         id="resume-section-personal-info"
-        title="Personal Information"
-        description="Keep contact fields readable. Links appear only in the PDF header."
+        title={label("Personal Information", "Особиста інформація")}
+        description={label("Keep contact fields readable. Links appear only in the PDF header.", "Заповніть контактні дані. Посилання відображаються лише у верхній частині PDF.")}
         icon={UserRoundIcon}
         isOpen={sectionOpen.personal}
         onToggle={() =>
           setSectionOpen((current) => ({ ...current, personal: !current.personal }))
         }
       >
-        <div className="grid gap-3 md:grid-cols-2">
+        <div data-native-i18n className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
           <Input
             value={resume.personalInfo.firstName}
-            placeholder="First name"
+            placeholder={label("First name", "Ім’я")}
+            aria-label={label("First name", "Ім’я")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -252,7 +255,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.lastName}
-            placeholder="Last name"
+            placeholder={label("Last name", "Прізвище")}
+            aria-label={label("Last name", "Прізвище")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -265,7 +269,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.jobTitle}
-            placeholder="Job title"
+            placeholder={label("Job title", "Посада")}
+            aria-label={label("Job title", "Посада")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -278,7 +283,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.location}
-            placeholder="Location"
+            placeholder={label("Location", "Місце перебування")}
+            aria-label={label("Location", "Місце перебування")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -291,7 +297,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.email}
-            placeholder="Email"
+            placeholder={label("Email", "Електронна пошта")}
+            aria-label={label("Email", "Електронна пошта")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -304,7 +311,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.phone}
-            placeholder="Phone"
+            placeholder={label("Phone", "Телефон")}
+            aria-label={label("Phone", "Телефон")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -317,7 +325,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.linkedin}
-            placeholder="LinkedIn URL"
+            placeholder={label("LinkedIn URL", "Посилання на LinkedIn")}
+            aria-label={label("LinkedIn URL", "Посилання на LinkedIn")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -330,7 +339,8 @@ export function ResumeBuilderEditorPanel({
           />
           <Input
             value={resume.personalInfo.github}
-            placeholder="GitHub URL"
+            placeholder={label("GitHub URL", "Посилання на GitHub")}
+            aria-label={label("GitHub URL", "Посилання на GitHub")}
             onChange={(event) =>
               onChange({
                 ...resume,
@@ -343,8 +353,10 @@ export function ResumeBuilderEditorPanel({
           />
         </div>
         <Input
+          data-native-i18n
           value={resume.personalInfo.portfolio}
-          placeholder="Portfolio URL"
+          placeholder={label("Portfolio URL", "Посилання на портфоліо")}
+          aria-label={label("Portfolio URL", "Посилання на портфоліо")}
           onChange={(event) =>
             onChange({
               ...resume,
@@ -356,15 +368,15 @@ export function ResumeBuilderEditorPanel({
           }
         />
 
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div data-native-i18n className="min-w-0 rounded-xl border border-border bg-muted p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium text-slate-900">Photo in PDF</p>
-              <p className="text-sm text-slate-600">
-                JPG, PNG, or WebP. Max 1 MB. Recommended 1:1 ratio, 400x400 px.
+              <p className="text-sm font-medium text-foreground">{label("Photo in PDF", "Фото в PDF")}</p>
+              <p className="text-sm text-muted-foreground">
+                {label("JPG, PNG, or WebP. Max 1 MB. Recommended 1:1 ratio, 400x400 px.", "JPG, PNG або WebP. До 1 МБ. Рекомендований розмір: 400 × 400 пікселів.")}
               </p>
             </div>
-            <label className="flex items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm">
+            <label className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm">
               <input
                 type="checkbox"
                 checked={resume.layout.showPhotoInPdf}
@@ -378,20 +390,20 @@ export function ResumeBuilderEditorPanel({
                   })
                 }
               />
-              <span>Show photo in PDF</span>
+              <span>{label("Show photo in PDF", "Показувати фото в PDF")}</span>
             </label>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-end">
-            <label className="flex-1">
-              <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-slate-600">
-                Upload photo
+          <div className="mt-4 flex min-w-0 flex-col gap-3 md:flex-row md:items-end">
+            <label className="min-w-0 max-w-full flex-1">
+              <span className="mb-2 block text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+                {label("Upload photo", "Завантажити фото")}
               </span>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                className="block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium"
+                className="block w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground file:mr-2 file:max-w-full file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1.5 file:text-sm file:font-medium file:text-secondary-foreground"
               />
             </label>
             <Button
@@ -401,7 +413,7 @@ export function ResumeBuilderEditorPanel({
               disabled={isUploadingPhoto}
             >
               <ImageUpIcon data-icon="inline-start" />
-              {isUploadingPhoto ? "Uploading..." : "Upload photo"}
+              {isUploadingPhoto ? label("Uploading...", "Завантажуємо…") : label("Upload photo", "Завантажити фото")}
             </Button>
           </div>
 
@@ -411,14 +423,14 @@ export function ResumeBuilderEditorPanel({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={resume.personalInfo.photoUrl}
-                alt="Resume portrait preview"
-                className="size-20 rounded-full border border-slate-200 object-cover"
+                alt={label("Resume photo preview", "Попередній перегляд фото для резюме")}
+                className="size-20 shrink-0 rounded-full border border-border object-cover"
                 width={80}
                 height={80}
               />
               <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-900">Current photo</p>
-                <p className="truncate text-sm text-slate-600">
+                <p className="text-sm font-medium text-foreground">{label("Current photo", "Поточне фото")}</p>
+                <p className="truncate text-sm text-muted-foreground">
                   {resume.personalInfo.photoUrl}
                 </p>
               </div>
@@ -426,7 +438,7 @@ export function ResumeBuilderEditorPanel({
           ) : null}
 
           {photoMessage ? (
-            <div className="mt-3 rounded-lg bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-200">
+            <div className="mt-3 rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-border">
               {photoMessage}
             </div>
           ) : null}
@@ -480,7 +492,7 @@ export function ResumeBuilderEditorPanel({
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="space-y-2">
-              <span className="text-sm font-medium text-slate-900">{label}</span>
+              <span className="text-sm font-medium text-foreground">{label}</span>
               <ListEditor className={textareaClassName} value={resume.skills[key]} placeholder="Comma-separated values"
                 onChange={(values) => onChange({ ...resume, skills: { ...resume.skills, [key]: values } })} />
             </label>
@@ -529,10 +541,10 @@ export function ResumeBuilderEditorPanel({
         {resume.workExperience.map((item) => (
           <div
             key={item.id}
-          className={`space-y-3 rounded-xl border bg-slate-50 p-3 transition ${
+          className={`space-y-3 rounded-xl border bg-muted p-3 transition ${
               dragOverExperienceId === item.id
-                ? "border-amber-400 ring-2 ring-amber-200"
-                : "border-slate-200"
+                ? "border-ring ring-2 ring-border"
+                : "border-border"
             } ${draggedExperienceId === item.id ? "opacity-60" : ""}`}
             onDragOver={(event) => {
               if (!draggedExperienceId) return;
@@ -558,7 +570,7 @@ export function ResumeBuilderEditorPanel({
                 <button
                   type="button"
                   draggable
-                  className="cursor-grab rounded-md p-1.5 text-slate-400 transition hover:bg-white hover:text-slate-700 active:cursor-grabbing"
+                  className="shrink-0 cursor-grab rounded-md p-1.5 text-muted-foreground transition hover:bg-card hover:text-foreground active:cursor-grabbing"
                   aria-label={`Drag ${item.position || "experience"} to reorder`}
                   title="Drag to reorder"
                   onDragStart={(event) => {
@@ -575,7 +587,7 @@ export function ResumeBuilderEditorPanel({
                 </button>
                 <button
                   type="button"
-                  className="flex min-w-0 items-center gap-2 text-left text-sm font-medium text-slate-900"
+                  className="flex min-w-0 items-center gap-2 text-left text-sm font-medium text-foreground"
                   onClick={() =>
                     setExperienceOpen((current) => ({
                       ...current,
@@ -609,7 +621,7 @@ export function ResumeBuilderEditorPanel({
                       ),
                     })
                   }
-                ><Trash2Icon className="size-4 text-rose-600" /></Button>
+                ><Trash2Icon className="size-4 text-destructive" /></Button>
               </div>
             </div>
             {experienceOpen[item.id] === false ? null : (
@@ -706,11 +718,11 @@ export function ResumeBuilderEditorPanel({
                 <ListEditor className={`${textareaClassName} min-h-36`} value={item.bullets} separator={"\n"} placeholder="One bullet per line"
                   onChange={(bullets) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets } : experience) })} />
                 {item.bullets.length > 0 ? (
-                  <details className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                    <summary className="cursor-pointer text-xs font-medium text-slate-600">ATS-підказки для пунктів · {item.bullets.length}</summary>
+                  <details className="rounded-lg border border-border bg-muted p-2">
+                    <summary className="cursor-pointer text-xs font-medium text-muted-foreground">ATS-підказки для пунктів · {item.bullets.length}</summary>
                     {item.bullets.map((bullet, index) => {
                       const hints = bulletHints(bullet);
-                      return <details key={`${item.id}-${index}`} className="rounded-md bg-white px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-slate-800">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.actionVerb ? "Є дієслово дії" : "Дієслово не розпізнано — перевірте вручну"}</Badge><Badge variant="outline" className={hints.metric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><BulletAiEditor key={JSON.stringify([item.id, index, bullet, item.position, item.company, item.technologies])} documentId={documentId} resume={resume} experienceId={item.id} bulletIndex={index} onApply={(text) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })} /></details>;
+                      return <details key={`${item.id}-${index}`} className="rounded-md bg-card px-3 py-2 text-sm"><summary className="cursor-pointer font-medium text-foreground">Пункт {index + 1}: {hints.actionVerb && !hints.weakPhrase ? "дієслово знайдено" : "перевірте формулювання"}</summary><div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={hints.actionVerb ? "border-border text-success-foreground" : "border-border text-warning-foreground"}>{hints.actionVerb ? "Є дієслово дії" : "Дієслово не розпізнано — перевірте вручну"}</Badge><Badge variant="outline" className={hints.metric ? "border-border text-success-foreground" : "border-border text-warning-foreground"}>{hints.metric ? "Є метрика" : "Метрику не знайдено (додайте лише якщо відома)"}</Badge></div><BulletAiEditor key={JSON.stringify([item.id, index, bullet, item.position, item.company, item.technologies])} documentId={documentId} resume={resume} experienceId={item.id} bulletIndex={index} onApply={(text) => onChange({ ...resume, workExperience: resume.workExperience.map((experience) => experience.id === item.id ? { ...experience, bullets: experience.bullets.map((current, currentIndex) => currentIndex === index ? text : current) } : experience) })} /></details>;
                     })}
                   </details>
                 ) : null}
@@ -759,9 +771,9 @@ export function ResumeBuilderEditorPanel({
         </div>
 
         {resume.education.map((item) => (
-          <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div key={item.id} className="space-y-3 rounded-xl border border-border bg-muted p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-slate-900">
+              <div className="text-sm font-medium text-foreground">
                 {item.institution || "Education"}
               </div>
               <Button
@@ -902,7 +914,7 @@ export function ResumeBuilderEditorPanel({
         </div>
 
         {resume.languages.map((item) => (
-          <div key={item.id} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[1fr_1fr_auto]">
+          <div key={item.id} className="grid gap-3 rounded-xl border border-border bg-muted p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
             <Input
               value={item.language}
               placeholder="Language"
@@ -987,9 +999,9 @@ export function ResumeBuilderEditorPanel({
         </div>
 
         {resume.certifications.map((item) => (
-          <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div key={item.id} className="space-y-3 rounded-xl border border-border bg-muted p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-slate-900">
+              <div className="text-sm font-medium text-foreground">
                 {item.name || "Certification"}
               </div>
               <Button
@@ -1108,9 +1120,9 @@ export function ResumeBuilderEditorPanel({
         </div>
 
         {resume.projects.map((item) => (
-          <div key={item.id} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div key={item.id} className="space-y-3 rounded-xl border border-border bg-muted p-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm font-medium text-slate-900">
+              <div className="text-sm font-medium text-foreground">
                 {item.name || "Project"}
               </div>
               <Button

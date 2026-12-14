@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -28,15 +28,15 @@ function statusLabel(status: AtsCheckStatus) {
 }
 
 function statusTone(status: AtsCheckStatus) {
-  if (status === "pass") return "border-emerald-200 bg-emerald-50 text-emerald-800";
-  if (status === "warning") return "border-amber-200 bg-amber-50 text-amber-800";
-  return "border-rose-200 bg-rose-50 text-rose-800";
+  if (status === "pass") return "border-success-foreground/30 bg-success text-success-foreground";
+  if (status === "warning") return "border-warning-foreground/30 bg-warning text-warning-foreground";
+  return "border-destructive/35 bg-destructive/10 text-foreground";
 }
 
 function StatusIcon({ status }: { status: AtsCheckStatus }) {
-  if (status === "pass") return <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600" />;
-  if (status === "warning") return <AlertTriangleIcon className="size-4 shrink-0 text-amber-600" />;
-  return <CircleXIcon className="size-4 shrink-0 text-rose-600" />;
+  if (status === "pass") return <CheckCircle2Icon className="size-4 shrink-0 text-success-foreground" />;
+  if (status === "warning") return <AlertTriangleIcon className="size-4 shrink-0 text-warning-foreground" />;
+  return <CircleXIcon className="size-4 shrink-0 text-destructive" />;
 }
 
 export function AtsAnalysisReport({ atsCheck, onShowExtractedText, showExtractedText, compact = false }: {
@@ -46,6 +46,7 @@ export function AtsAnalysisReport({ atsCheck, onShowExtractedText, showExtracted
   compact?: boolean;
 }) {
   const [tab, setTab] = useState<ReportTab>("categories");
+  const tabId = useId();
   const tabs: Array<{ id: ReportTab; label: string }> = [
     { id: "categories", label: `Категорії (${atsCheck.analysis.categories.length})` },
     ...(!compact ? [
@@ -54,60 +55,81 @@ export function AtsAnalysisReport({ atsCheck, onShowExtractedText, showExtracted
       { id: "strengths" as const, label: "Сильні сторони" },
     ] : []),
   ];
+  const activeTab = tabs.some(({ id }) => id === tab) ? tab : "categories";
+  const idFor = (id: ReportTab) => `${tabId}-${id}`;
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+      : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+      : event.key === "ArrowRight" ? (index + 1) % tabs.length : null;
+    if (next === null) return;
+    event.preventDefault();
+    setTab(tabs[next].id);
+    document.getElementById(idFor(tabs[next].id))?.focus();
+  }
+
   const timeline = atsCheck.parsedDataPreview.profile?.timeline ?? [];
   const profile = atsCheck.parsedDataPreview.profile;
 
   return (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div role="tablist" aria-label="Розділи ATS-звіту" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-2">
-        {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4 ${tab === item.id ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-900"}`}>{item.label}</button>)}
+    <section className="min-w-0 rounded-2xl border border-border bg-card text-card-foreground shadow-sm [overflow-wrap:anywhere]">
+      <div role="tablist" aria-label="Розділи ATS-звіту"
+        className={`grid min-w-0 gap-1 border-b border-border p-2 ${compact ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-4"}`}>
+        {tabs.map((item, index) => <button key={item.id} id={idFor(item.id)} type="button" role="tab"
+          aria-selected={activeTab === item.id} aria-controls={`${idFor(item.id)}-panel`}
+          tabIndex={activeTab === item.id ? 0 : -1}
+          onKeyDown={(event) => moveTab(event, index)} onClick={() => setTab(item.id)}
+          className={`min-h-11 min-w-0 rounded-lg px-2 py-2 text-sm font-medium leading-snug [overflow-wrap:anywhere] transition-colors ${activeTab === item.id ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+          {item.label}
+        </button>)}
       </div>
-
-      <div className="p-3 sm:p-5">
-        {tab === "categories" ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {tabs.filter(({ id }) => id !== activeTab).map(({ id }) => (
+        <div key={id} id={`${idFor(id)}-panel`} role="tabpanel" aria-labelledby={idFor(id)} hidden />
+      ))}
+      <div id={`${idFor(activeTab)}-panel`} role="tabpanel" aria-labelledby={idFor(activeTab)} tabIndex={0} className="min-w-0 p-3 sm:p-5">
+        {activeTab === "categories" ? <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           {atsCheck.analysis.categories.map((category) => {
             const checks = atsCheck.analysis.checks.filter((check) => check.category === category.id);
             const flagged = checks.some((check) => check.status !== "pass");
-            return <details key={category.id} className="group rounded-xl border border-slate-200 bg-white open:border-slate-300">
-              <summary className="flex cursor-pointer list-none items-center gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0 flex-1"><span className="block font-semibold text-slate-950">{category.label}</span><span className="mt-0.5 block text-xs text-slate-500">{category.score} · {category.passedChecks}/{category.totalChecks} пройдено{flagged ? ` · ${checks.filter((item) => item.status !== "pass").length} зауваження` : ""}</span></span>
-                {flagged ? <AlertTriangleIcon className="size-5 shrink-0 text-amber-600" /> : <CheckCircle2Icon className="size-5 shrink-0 text-emerald-600" />}
-                <ChevronDownIcon className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+            return <details key={category.id} className="group min-w-0 rounded-xl border border-border bg-card open:bg-muted/50">
+              <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 p-3 sm:gap-3 sm:p-3.5 [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 flex-1"><span className="block font-semibold text-foreground">{category.label}</span><span className="mt-0.5 block text-xs text-muted-foreground">{category.score} · {category.passedChecks}/{category.totalChecks} пройдено{flagged ? ` · ${checks.filter((item) => item.status !== "pass").length} зауваження` : ""}</span></span>
+                {flagged ? <AlertTriangleIcon className="size-5 shrink-0 text-warning-foreground" /> : <CheckCircle2Icon className="size-5 shrink-0 text-success-foreground" />}
+                <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
               </summary>
-              <div className="grid gap-2 border-t border-slate-100 p-3">
-                <p className="text-xs leading-5 text-slate-600">{CATEGORY_DESCRIPTIONS[category.id]}</p>
-                {checks.map((check) => <div key={check.id} className={`rounded-lg border px-3 py-2.5 text-sm ${statusTone(check.status)}`}><div className="flex items-start gap-2"><StatusIcon status={check.status} /><div><p className="font-medium">{check.label} · {statusLabel(check.status)}</p><p className="mt-1 text-slate-700">{check.message}</p>{check.recommendation && <p className="mt-1 text-slate-800"><span className="font-medium">Рекомендація:</span> {check.recommendation}</p>}</div></div></div>)}
+              <div className="grid gap-2 border-t border-border p-3">
+                <p className="text-xs leading-5 text-muted-foreground">{CATEGORY_DESCRIPTIONS[category.id]}</p>
+                {checks.map((check) => <div key={check.id} className={`rounded-lg border px-3 py-2.5 text-sm ${statusTone(check.status)}`}><div className="flex items-start gap-2"><StatusIcon status={check.status} /><div className="min-w-0"><p className="font-medium">{check.label} · {statusLabel(check.status)}</p><p className="mt-1 text-foreground">{check.message}</p>{check.recommendation && <p className="mt-1 text-foreground"><span className="font-medium">Рекомендація:</span> {check.recommendation}</p>}</div></div></div>)}
               </div>
             </details>;
           })}
         </div> : null}
 
-        {tab === "bullets" ? <div className="space-y-2">
+        {activeTab === "bullets" ? <div className="space-y-2">
           {atsCheck.parsedDataPreview.bulletInspection?.length ? atsCheck.parsedDataPreview.bulletInspection.map((bullet) => {
             const isStrong = bullet.hasActionVerb && bullet.hasMetric && bullet.contextKeywords.length > 0 && bullet.weakPhrases.length === 0 && !bullet.isDuplicate;
             const lengthLabel = bullet.wordCount < 12 ? "Закороткий пункт" : bullet.wordCount > 28 ? "Задовгий пункт" : "Оптимальна довжина";
-            return <details key={bullet.index} className={`rounded-xl border p-3 ${isStrong ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50"}`}>
-              <summary className="cursor-pointer list-none text-sm font-medium text-slate-900 [&::-webkit-details-marker]:hidden">{bullet.index}. {bullet.text}</summary>
-              <div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="outline" className={bullet.hasActionVerb ? "border-emerald-200 text-emerald-800" : "border-rose-200 text-rose-800"}>{bullet.hasActionVerb ? "Є дієслово дії" : "Немає дієслова"}</Badge><Badge variant="outline" className={bullet.hasMetric ? "border-emerald-200 text-emerald-800" : "border-amber-200 text-amber-800"}>{bullet.hasMetric ? "Є метрика" : "Немає метрики"}</Badge><Badge variant="outline">{lengthLabel} · {bullet.wordCount} слів</Badge>{bullet.contextKeywords.map((keyword) => <Badge key={keyword} variant="outline">{keyword}</Badge>)}{bullet.weakPhrases.map((phrase) => <Badge key={phrase} variant="outline" className="border-rose-200 text-rose-800">Слабка фраза: {phrase}</Badge>)}{bullet.isDuplicate && <Badge variant="outline" className="border-rose-200 text-rose-800">Дублікат</Badge>}</div>
+            return <details key={bullet.index} className={`rounded-xl border p-3 ${isStrong ? "border-border bg-success" : "border-border bg-warning"}`}>
+              <summary className="cursor-pointer list-none text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">{bullet.index}. {bullet.text}</summary>
+              <div className="mt-2 flex min-w-0 flex-wrap gap-2 text-xs [&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal"><Badge variant="outline" className={bullet.hasActionVerb ? "border-border text-success-foreground" : "border-destructive/35 text-foreground"}>{bullet.hasActionVerb ? "Є дієслово дії" : "Немає дієслова"}</Badge><Badge variant="outline" className={bullet.hasMetric ? "border-border text-success-foreground" : "border-border text-warning-foreground"}>{bullet.hasMetric ? "Є метрика" : "Немає метрики"}</Badge><Badge variant="outline">{lengthLabel} · {bullet.wordCount} слів</Badge>{bullet.contextKeywords.map((keyword) => <Badge key={keyword} variant="outline">{keyword}</Badge>)}{bullet.weakPhrases.map((phrase) => <Badge key={phrase} variant="outline" className="border-destructive/35 text-foreground">Слабка фраза: {phrase}</Badge>)}{bullet.isDuplicate && <Badge variant="outline" className="border-destructive/35 text-foreground">Дублікат</Badge>}</div>
             </details>;
-          }) : <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Пункти досвіду не розпізнано.</p>}
+          }) : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Пункти досвіду не розпізнано.</p>}
         </div> : null}
 
-        {tab === "ats" ? <div className="grid gap-4 lg:grid-cols-2">
+        {activeTab === "ats" ? <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-900">Розпізнані контакти</h3>
-            {[["Ім’я", profile?.name], ["Email", profile?.email], ["Телефон", profile?.phone], ["Локація", profile?.location]].map(([label, value]) => <p key={label} className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="text-slate-500">{label}</span><span className={value ? "text-right font-medium text-slate-900" : "text-right text-rose-700"}>{value || "Не розпізнано"}</span></p>)}
-            <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="text-slate-500">Посилання:</span> {profile?.links.length ? profile.links.join(", ") : "Не розпізнано"}</p>
+            <h3 className="text-sm font-semibold text-foreground">Розпізнані контакти</h3>
+            {[["Ім’я", profile?.name], ["Email", profile?.email], ["Телефон", profile?.phone], ["Локація", profile?.location]].map(([label, value]) => <p key={label} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-lg bg-muted px-3 py-2 text-sm"><span className="text-muted-foreground">{label}</span><span className={value ? "text-right font-medium text-foreground" : "text-right text-foreground"}>{value || "Не розпізнано"}</span></p>)}
+            <p className="rounded-lg bg-muted px-3 py-2 text-sm"><span className="text-muted-foreground">Посилання:</span> {profile?.links.length ? profile.links.join(", ") : "Не розпізнано"}</p>
           </div>
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-900">Хронологія досвіду</h3>
-            {timeline.length ? timeline.map((item, index) => <div key={`${item.period}-${index}`} className="rounded-lg border border-slate-200 px-3 py-2 text-sm"><p className="font-medium text-slate-900">{item.title || "Посаду не розпізнано"}</p><p className="text-slate-600">{item.company || "Компанію не розпізнано"} · {item.period}</p><p className="text-xs text-slate-500">Пунктів досвіду: {item.bulletCount}</p></div>) : <p className="text-sm text-slate-500">Періоди досвіду не розпізнано.</p>}
+            <h3 className="text-sm font-semibold text-foreground">Хронологія досвіду</h3>
+            {timeline.length ? timeline.map((item, index) => <div key={`${item.period}-${index}`} className="rounded-lg border border-border px-3 py-2 text-sm"><p className="font-medium text-foreground">{item.title || "Посаду не розпізнано"}</p><p className="text-muted-foreground">{item.company || "Компанію не розпізнано"} · {item.period}</p><p className="text-xs text-muted-foreground">Пунктів досвіду: {item.bulletCount}</p></div>) : <p className="text-sm text-muted-foreground">Періоди досвіду не розпізнано.</p>}
           </div>
-          {atsCheck.extractedTextPreview && <div className="lg:col-span-2"><button type="button" onClick={onShowExtractedText} className="text-sm font-medium text-blue-700 hover:underline">{showExtractedText ? "Сховати plain-text тест" : "Показати plain-text тест"}</button>{showExtractedText && <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-4 text-xs text-slate-100">{atsCheck.extractedTextPreview}</pre>}</div>}
+          {atsCheck.extractedTextPreview && <div className="lg:col-span-2"><button type="button" onClick={onShowExtractedText} className="text-sm font-medium text-primary hover:underline">{showExtractedText ? "Сховати plain-text тест" : "Показати plain-text тест"}</button>{showExtractedText && <pre className="mt-2 max-h-80 min-w-0 overflow-y-auto whitespace-pre-wrap rounded-lg bg-background p-4 text-xs text-foreground [overflow-wrap:anywhere]">{atsCheck.extractedTextPreview}</pre>}</div>}
         </div> : null}
 
-        {tab === "strengths" ? <div className="space-y-2">
-          {atsCheck.goodPoints.length ? atsCheck.goodPoints.map((item) => <div key={item} className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-slate-800"><CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-emerald-600" />{item}</div>) : <p className="text-sm text-slate-500">Сильних сторін поки не визначено.</p>}
+        {activeTab === "strengths" ? <div className="space-y-2">
+          {atsCheck.goodPoints.length ? atsCheck.goodPoints.map((item) => <div key={item} className="flex items-start gap-2 rounded-xl border border-border bg-success p-3 text-sm text-foreground"><CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-success-foreground" />{item}</div>) : <p className="text-sm text-muted-foreground">Сильних сторін поки не визначено.</p>}
         </div> : null}
       </div>
     </section>

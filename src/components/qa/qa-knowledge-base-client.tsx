@@ -482,7 +482,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         <Button
           size="sm"
           variant="ghost"
-          className="justify-start rounded-xl text-rose-600 hover:text-rose-700"
+          className="justify-start rounded-xl text-rose-700 hover:text-rose-800 dark:text-rose-300 dark:hover:text-rose-200"
           onClick={() => {
             void handleAction(item.id, "delete");
           }}
@@ -496,26 +496,31 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
+    <div className="flex min-w-0 flex-col gap-5">
+      <section className="grid gap-4 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl">{t("База знань QA", "QA Knowledge Base")}</h1>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{t("AI лише для нових питань", "AI for New Questions Only")}</span>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("База знань QA", "QA Knowledge Base")}</h1>
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{t("AI лише для нових питань", "AI for New Questions Only")}</span>
           </div>
-          <p className="mt-1 max-w-prose text-sm leading-5 text-slate-600">{t("Додавайте та опрацьовуйте запитання для підготовки до QA-співбесід.", "Add and process questions to prepare for QA interviews.")}</p>
+          <p className="mt-1 max-w-prose text-sm leading-5 text-muted-foreground">{t("Додавайте та опрацьовуйте запитання для підготовки до QA-співбесід.", "Add and process questions to prepare for QA interviews.")}</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:flex-nowrap">
-          {[[t("Усього", "Total"), counts.all], [t("З відповідями", "Answered"), counts.answered], [t("Очікують", "Pending"), counts.pending], [t("Помилки", "Errors"), counts.failed]].map(([label, value]) => <div key={String(label)} className="inline-flex min-w-28 items-center justify-between gap-3 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"><span className="text-slate-600">{label}</span><strong className="text-sm tabular-nums text-slate-950">{value}</strong></div>)}
-        </div>
-        <div className="grid grid-cols-2 gap-2 lg:flex lg:min-w-0">
-          <Button onClick={() => setIsAddFormOpen(true)} disabled={submitting} className="h-10 rounded-xl px-3">
+        <dl className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:col-span-2">
+          {[[t("Усього", "Total"), counts.all], [t("З відповідями", "Answered"), counts.answered], [t("Очікують", "Pending"), counts.pending], [t("Помилки", "Errors"), counts.failed]].map(([label, value]) => (
+            <div key={label} className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-muted px-2.5 py-1.5 text-xs sm:px-3">
+              <dt className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
+              <dd className="shrink-0 text-sm font-semibold tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="grid min-w-0 gap-2 min-[375px]:grid-cols-2 lg:col-start-2 lg:row-start-1">
+          <Button onClick={() => setIsAddFormOpen(true)} disabled={submitting} className="h-auto min-h-11 min-w-0 rounded-xl px-3 py-2 text-center leading-snug whitespace-normal">
             {submitting ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
-            <span className="truncate">{t("Додати питання", "Add Questions")}</span>
+            <span className="min-w-0">{t("Додати питання", "Add Questions")}</span>
           </Button>
-          <Button variant="secondary" onClick={handleProcessNew} disabled={processingAll} className="h-10 rounded-xl px-3">
+          <Button variant="secondary" onClick={handleProcessNew} disabled={processingAll} className="h-auto min-h-11 min-w-0 rounded-xl px-3 py-2 text-center leading-snug whitespace-normal">
             {processingAll ? <LoaderCircleIcon className="animate-spin" /> : <RefreshCwIcon />}
-            <span className="truncate">{t("Опрацювати нові", "Process new")}</span>
+            <span className="min-w-0">{t("Опрацювати нові", "Process new")}</span>
           </Button>
         </div>
       </section>
@@ -557,7 +562,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
           <CardHeader className="pt-0">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <label className="relative">
-                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -571,23 +576,23 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
           </CardHeader>
         <CardContent className="overflow-visible">
           {loading ? (
-            <div className="py-10 text-sm text-slate-500">Loading questions...</div>
+            <div className="py-10 text-sm text-muted-foreground">Loading questions...</div>
           ) : questions.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-6 py-12 text-center text-sm text-slate-500">
+            <div className="rounded-2xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">
               No questions found for the current filters.
             </div>
           ) : (
             <>
-              <div className="overflow-hidden rounded-2xl border border-slate-200">
+              <div className="hidden min-w-0 overflow-hidden rounded-2xl border border-border md:block">
                 <div className="overflow-x-auto">
-                  <table className="hidden min-w-full border-collapse text-sm md:table">
+                  <table className="min-w-full border-collapse text-sm">
                     <thead>
-                      <tr className="bg-slate-50 text-left text-slate-900">
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Question</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Category</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Level</th>
-                        <th className="border-b border-r border-slate-200 px-3 py-3 font-semibold">Status</th>
-                        <th className="border-b border-slate-200 px-3 py-3 text-center font-semibold">Actions</th>
+                      <tr className="bg-muted text-left text-foreground">
+                        <th className="border-b border-r border-border px-3 py-3 font-semibold">Question</th>
+                        <th className="border-b border-r border-border px-3 py-3 font-semibold">Category</th>
+                        <th className="border-b border-r border-border px-3 py-3 font-semibold">Level</th>
+                        <th className="border-b border-r border-border px-3 py-3 font-semibold">Status</th>
+                        <th className="border-b border-border px-3 py-3 text-center font-semibold">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -596,22 +601,22 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
                         return (
                           <Fragment key={item.id}>
                             <tr className="align-top">
-                              <td className="max-w-[440px] border-b border-r border-slate-200 px-3 py-3">
-                                <div className="font-medium text-slate-900">{item.question}</div>
+                              <td className="max-w-[440px] border-b border-r border-border px-3 py-3">
+                                <div className="font-medium text-foreground [overflow-wrap:anywhere]">{item.question}</div>
                                 {item.latestAiError && ["failed", "archived"].includes(item.status) ? (
-                                  <div className="mt-1 text-xs text-rose-600">{item.latestAiError}</div>
+                                  <div className="mt-1 text-xs text-rose-700 dark:text-rose-300">{item.latestAiError}</div>
                                 ) : null}
                                 <div className="mt-2 flex flex-wrap gap-2">
                                 </div>
                               </td>
-                              <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{qaCategoryLabels[item.category]}</td>
-                              <td className="border-b border-r border-slate-200 px-3 py-3 text-slate-600">{qaLevelLabels[item.level]}</td>
-                              <td className="border-b border-r border-slate-200 px-3 py-3">
+                              <td className="border-b border-r border-border px-3 py-3 text-muted-foreground">{qaCategoryLabels[item.category]}</td>
+                              <td className="border-b border-r border-border px-3 py-3 text-muted-foreground">{qaLevelLabels[item.level]}</td>
+                              <td className="border-b border-r border-border px-3 py-3">
                                 <Badge className={cn("rounded-full", badgeClassByStatus[item.status] ?? badgeClassByStatus.new)}>
                                   {qaStatusLabels[item.status as keyof typeof qaStatusLabels] ?? item.status}
                                 </Badge>
                               </td>
-                              <td className="border-b border-slate-200 px-3 py-3">
+                              <td className="border-b border-border px-3 py-3">
                                 <div className="flex justify-center">
                                   {questionActions(item)}
                                 </div>
@@ -626,8 +631,8 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
               </div>
               <div className="grid gap-2 md:hidden">
                 {visibleQuestions.map((item) => (
-                  <div key={`mobile-${item.id}`} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                    <div className="font-medium leading-5 text-slate-900">{item.question}</div>
+                  <div key={`mobile-${item.id}`} className="rounded-xl border border-border bg-card p-3 text-card-foreground shadow-sm">
+                    <div className="font-medium leading-5 [overflow-wrap:anywhere]">{item.question}</div>
                     <div className="mt-3 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 flex-wrap gap-1.5 text-xs">
                         <Badge variant="outline" className="rounded-full">{qaCategoryLabels[item.category]}</Badge>

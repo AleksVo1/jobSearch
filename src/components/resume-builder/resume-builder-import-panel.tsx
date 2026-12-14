@@ -154,7 +154,7 @@ export function ResumeBuilderImportPanel({
   const parsed = record?.parsedJson;
 
   return (
-    <Card className="bg-white">
+    <Card className="bg-card">
       <CardHeader className="gap-1 px-5 py-4">
         <CardTitle className="text-xl">Import PDF Resume</CardTitle>
         <CardDescription>
@@ -165,16 +165,16 @@ export function ResumeBuilderImportPanel({
         <div className="grid w-full gap-3 lg:grid-cols-[minmax(0,1fr)_180px] lg:items-center">
           <label
             htmlFor="resume-builder-pdf-upload"
-            className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sky-300 bg-white/70 px-4 py-3 transition hover:border-sky-500 hover:bg-white"
+            className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-3 transition hover:border-ring hover:bg-card"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-info text-primary">
               <FileUpIcon className="size-4" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-slate-900">
+              <span className="block truncate text-sm font-medium text-foreground">
                 {selectedFileName ?? "Choose a PDF file"}
               </span>
-              <span className="block text-xs text-slate-500">PDF only · text-based resumes work best</span>
+              <span className="block text-xs text-muted-foreground">PDF only · text-based resumes work best</span>
             </span>
             <input
               id="resume-builder-pdf-upload"
@@ -197,13 +197,13 @@ export function ResumeBuilderImportPanel({
         </div>
 
         {message ? (
-          <div className="mx-auto w-full max-w-3xl rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700">
+          <div className="mx-auto w-full max-w-3xl rounded-lg bg-card px-3 py-2 text-sm text-foreground">
             {message}
           </div>
         ) : null}
 
         {record ? (
-          <div className="mx-auto w-full max-w-3xl space-y-4 rounded-xl bg-white/70 p-4 ring-1 ring-slate-200/80">
+          <div className="mx-auto w-full max-w-3xl space-y-4 rounded-xl bg-card p-4 ring-1 ring-border">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{record.fileName}</Badge>
               <Badge variant="secondary">{record.status}</Badge>

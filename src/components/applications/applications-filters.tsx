@@ -11,9 +11,9 @@ import { applicationStatusMeta } from "@/features/applications/constants";
 import { cn } from "@/lib/utils";
 
 const filterLabelClassName =
-  "text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
+  "text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground";
 const filterControlClassName =
-  "min-h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
+  "min-h-10 rounded-xl border-input bg-card text-sm text-card-foreground shadow-sm";
 
 const statusOptions: CustomSelectOption[] = [
   { value: "all", label: "All statuses" },
@@ -63,7 +63,7 @@ export function ApplicationsFilters({
           name="search"
           defaultValue={search ?? ""}
           placeholder="Search by title or company"
-          className={cn("px-3", filterControlClassName)}
+          className={cn("px-3 dark:bg-card", filterControlClassName)}
         />
       </label>
 
@@ -103,14 +103,14 @@ export function ApplicationsFilters({
   );
 
   const filterFooter = (
-    <div className="col-span-full flex flex-col gap-2 border-t border-slate-200/80 pt-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="col-span-full flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-wrap items-center gap-2">
         {activeFilterCount > 0 ? (
           <Badge variant="secondary">{activeFilterCount} active filters</Badge>
         ) : (
           <Badge
             variant="outline"
-            className="border-slate-200 bg-slate-50 text-slate-600"
+            className="border-border bg-muted text-muted-foreground"
           >
             No active filters
           </Badge>
@@ -124,7 +124,7 @@ export function ApplicationsFilters({
           href="/applications"
           className={cn(
             buttonVariants({ variant: "outline", size: "sm" }),
-            "rounded-xl border-slate-200 bg-white px-4"
+            "rounded-xl px-4"
           )}
         >
           Clear
@@ -134,10 +134,10 @@ export function ApplicationsFilters({
   );
 
   return (
-    <details className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm">
-      <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
+    <details className="rounded-[1.25rem] border border-border bg-card p-3 shadow-sm">
+      <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-card-foreground">
         <span>{mobileSummaryLabel}</span>
-        <SlidersHorizontalIcon className="size-4 text-slate-500" />
+        <SlidersHorizontalIcon className="size-4 text-muted-foreground" />
       </summary>
       <form
         className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2"
