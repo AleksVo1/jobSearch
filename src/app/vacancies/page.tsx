@@ -1,11 +1,13 @@
 import Link from "next/link";
 
-import { EmptyState } from "@/components/common/empty-state";
+import { VacancyFeedEmpty } from "@/components/vacancies/vacancy-feed-empty";
+import { vacancyFeedEmptyMode } from "@/features/vacancies/feed-empty";
 import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { JobText } from "@/components/common/job-text";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
@@ -91,7 +93,28 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
       />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <div id="vacancy-list" className="grid scroll-mt-24 gap-3">
+        <div className="contents xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1 xl:grid xl:content-start xl:gap-4 xl:self-start">
+          <div className="order-1 xl:order-none">
+            <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} />
+          </div>
+          <aside className="order-3 grid content-start gap-4 xl:order-none">
+            <Card size="sm">
+              <CardHeader className="pb-2"><CardTitle>Джерела</CardTitle><CardDescription>Кількість вакансій у базі.</CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+            </Card>
+
+            <Card size="sm">
+              <CardHeader className="pb-2"><CardTitle>Напрям QA</CardTitle><CardDescription>Розподіл за напрямами тестування.</CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+            </Card>
+
+            <Card size="sm">
+              <CardHeader className="pb-2"><CardTitle>Формат роботи</CardTitle><CardDescription>Віддалено, офіс або гібрид.</CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.workFormats.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+            </Card>
+          </aside>
+        </div>
+        <div id="vacancy-list" className="order-2 grid min-w-0 content-start scroll-mt-24 gap-3 xl:order-none xl:col-start-1 xl:row-start-1">
           {visibleVacancies.length > 0 ? visibleVacancies.map((vacancyRow) => {
             const vacancy = { ...vacancyRow };
             delete vacancy.matchDescription;
@@ -100,6 +123,7 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
               <VacancyCardWithActions
                 key={vacancy.id}
                 vacancy={vacancy}
+                detailsHref={vacancyDetailsHref(vacancy.id, buildVacanciesUrl(page))}
                 relatedStatus={relatedStatuses.get(vacancy.id)}
                 score={cachedResumeMatches.get(vacancy.id)?.matchPercentage}
                 application={application ? {
@@ -125,10 +149,9 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
               />
             );
           }) : (
-            <EmptyState
-              title="No vacancies found"
-              description="No vacancies in your list match these filters. Change the filters or sync sources to add vacancies to your workspace."
-              action={<div className="flex flex-wrap gap-2"><Link href="/settings" className={buttonVariants({ size: "sm" })}>Open source settings</Link></div>}
+            <VacancyFeedEmpty
+              mode={vacancyFeedEmptyMode(page, { search, qaType, experienceLevel, workFormat, source, onlyRelevant })}
+              firstPageHref={buildVacanciesUrl(1)}
             />
           )}
 
@@ -145,24 +168,6 @@ export default async function VacanciesPage({ searchParams }: { searchParams?: P
             </div>
           ) : null}
         </div>
-
-        <aside className="grid content-start gap-4 self-start xl:sticky xl:top-24">
-          <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} />
-          <Card size="sm">
-            <CardHeader className="pb-2"><CardTitle>Джерела</CardTitle><CardDescription>Кількість вакансій у базі.</CardDescription></CardHeader>
-            <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader className="pb-2"><CardTitle>Напрям QA</CardTitle><CardDescription>Розподіл за напрямами тестування.</CardDescription></CardHeader>
-            <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader className="pb-2"><CardTitle>Формат роботи</CardTitle><CardDescription>Віддалено, офіс або гібрид.</CardDescription></CardHeader>
-            <CardContent className="divide-y divide-border">{facets.workFormats.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><span>{formatFacetLabel(item.value)}</span><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
-          </Card>
-        </aside>
       </section>
     </div>
   );

@@ -2,6 +2,7 @@
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import Link from "next/link";
 import { HiddenPageEmpty, HiddenPageIntro, HiddenPaginationText } from "@/components/vacancies/hidden-page-text";
+import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
 import { buttonVariants } from "@/components/ui/button";
@@ -52,7 +53,8 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
       <HiddenPageIntro count={allItems.length} />
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <div id="hidden-list" className="grid content-start scroll-mt-24 gap-3">
+        <aside className="self-start xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1"><VacancyFilters basePath="/hidden" search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} /></aside>
+        <div id="hidden-list" className="grid content-start scroll-mt-24 gap-3 xl:col-start-1 xl:row-start-1">
         {items.length > 0 ? items.map((vacancyRow) => {
           const vacancy = { ...vacancyRow };
           delete vacancy.matchDescription;
@@ -61,6 +63,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
             <VacancyCardWithActions
               key={vacancy.id}
               vacancy={vacancy}
+              detailsHref={vacancyDetailsHref(vacancy.id, buildUrl(page))}
               score={matches.get(vacancy.id)?.matchPercentage}
               application={application ? {
                 vacancyId: application.vacancyId,
@@ -90,7 +93,6 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
 
         {filtered.length > 10 ? <div className="flex items-center justify-center gap-2 pt-2">{page > 1 ? <Link href={buildUrl(page - 1)} className={buttonVariants({ variant: "outline" })}><HiddenPaginationText kind="previous" /></Link> : null}<span className="px-2 text-sm"><HiddenPaginationText kind="page" page={page} total={Math.ceil(filtered.length / 10)} /></span>{page * 10 < filtered.length ? <Link href={buildUrl(page + 1)} className={buttonVariants({ variant: "outline" })}><HiddenPaginationText kind="next" /></Link> : null}</div> : null}
         </div>
-        <aside className="self-start xl:sticky xl:top-24"><VacancyFilters basePath="/hidden" search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} /></aside>
       </section>
     </div>
   );

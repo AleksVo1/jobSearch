@@ -9,6 +9,7 @@ const MAX_RETRIES = 1;
 export interface DjinniSearchParams {
   keyword?: string;
   page?: number;
+  deadline?: number;
 }
 
 export interface DjinniSearchResponse {
@@ -153,7 +154,9 @@ function hasNextPage(html: string, currentPage: number) {
 async function fetchDjinniPage(
   params: DjinniSearchParams,
   attempt = 0
-): Promise<DjinniSearchResponse> {
+): Promise<DjinniSearchResponse | null> {
+  // The page delay or a 429 backoff can cross the run deadline.
+  if (params.deadline !== undefined && Date.now() >= params.deadline) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
   const searchParams = new URLSearchParams();
@@ -232,7 +235,7 @@ async function fetchDjinniPage(
 
 export async function searchDjinniVacancies(
   params: DjinniSearchParams
-): Promise<DjinniSearchResponse> {
+): Promise<DjinniSearchResponse | null> {
   if ((params.page ?? 1) > 1) {
     await sleep(DEFAULT_DELAY_MS);
   }
