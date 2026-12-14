@@ -57,14 +57,16 @@ export function CustomSelect({
           aria-label={ariaLabel}
           aria-expanded={open}
           className={cn(
-            "flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm text-slate-700 shadow-sm transition hover:border-slate-300",
-            buttonClassName
+            "flex w-full items-center justify-between gap-2 rounded-xl border border-input bg-card ps-3 text-left text-sm text-card-foreground shadow-sm transition hover:border-ring/40",
+            buttonClassName,
+            "pe-[14px]"
           )}
         >
           <span className="min-w-0 flex-1 break-words py-1 leading-5">{selectedOption?.label ?? ""}</span>
           <ChevronDownIcon
+            aria-hidden="true"
             className={cn(
-              "size-4 shrink-0 text-slate-500 transition-transform",
+              "size-4 shrink-0 text-current opacity-70 transition-transform",
               open && "rotate-180"
             )}
           />
@@ -73,7 +75,7 @@ export function CustomSelect({
           <Popover.Positioner align="start" sideOffset={4} collisionPadding={8} className="z-[110]">
             <Popover.Popup initialFocus={false}
               className={cn(
-                "max-h-[min(16rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg",
+                "max-h-[min(16rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg",
                 dropdownClassName
               )}
             >
@@ -89,8 +91,8 @@ export function CustomSelect({
                       aria-selected={active}
                       onClick={() => handleSelect(option.value)}
                       className={cn(
-                        "flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50",
-                        active && "bg-slate-900 text-white hover:bg-slate-900"
+                        "flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-popover-foreground transition hover:bg-muted",
+                        active && "bg-primary text-primary-foreground hover:bg-primary"
                       )}
                     >
                       <span className="min-w-0 flex-1 break-words pr-1">{option.label}</span>

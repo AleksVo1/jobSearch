@@ -26,7 +26,7 @@ mocks["@/server/services/hr-agent-case-service"]={getHrUserCase:async()=>linked}
 mocks["@/server/services/vacancy-query-service"]={getVacancyById:async()=>null};
 mocks["@/server/services/hr-agent-analysis-repository"]={};
 const runtime=load("../src/server/services/hr-agent-recruiting-service.ts");
-mocks["@/server/services/hr-agent-recruiting-service"]={ ...runtime, callModel:async(schema,_name,_prompt,payload)=>{providerCalls++; const items=payload.items.map(item=>({id:item.id,text:item.id==="summary"?"QA Engineer focused on API testing with Postman.":"Used Postman to test API responses.",sourceIds:item.sourceIds??[item.sources[0].id]}));if(providerMode==="repair"&&_name==="hr_resume_tailoring_translation")for(const item of items)item.text=item.id==="summary"?"Інженер із тестування з 3 роками досвіду перевірки API через Postman.":"Перевіряв відповіді API через Postman.";if(providerMode==="metric"||providerMode==="mixed")items.at(-1).text="Reduced release defects by 90% using Postman.";if(providerMode==="rest")items.at(-1).text="Tested REST API responses with Postman.";if(providerMode==="cross")items.at(-1).sourceIds=["summary_facts"];if(providerMode==="duplicate")items.at(-1).id=items[0].id;if(providerMode==="same")for(const item of items)item.text=payload.items.find(x=>x.id===item.id).before;return {result:schema.parse({items}),model:"actual-test-model"};} };
+mocks["@/server/services/hr-agent-recruiting-service"]={ ...runtime, callModel:async(schema,_name,_prompt,payload)=>{providerCalls++; const items=payload.items.map(item=>({id:item.id,text:item.id==="summary"?"QA Engineer focused on API testing with Postman.":"Used Postman to test API responses.",sourceIds:item.sourceIds??[item.sources[0].id]}));if(providerMode==="repair"&&_name==="hr_resume_tailoring_translation")for(const item of items)item.text=item.id==="summary"?"Інженер із тестування з 3 роками досвіду перевірки API через Postman.":"Перевіряв відповіді API через Postman.";if(providerMode==="metric"||providerMode==="mixed")items.at(-1).text="Reduced release defects by 90% using Postman.";if(providerMode==="rest")items.at(-1).text="Tested REST API responses with Postman.";if(providerMode==="cross")items.at(-1).sourceIds=["summary_facts"];if(providerMode==="duplicate")items.at(-1).id=items[0].id;if(providerMode==="negated-tool")items.at(-1).text=payload.items.at(-1).before.includes("Я ")?"Використовував SQL для перевірки даних.":"Used SQL to check data.";if(providerMode==="same")for(const item of items)item.text=payload.items.find(x=>x.id===item.id).before;return {result:schema.parse({items}),model:"actual-test-model"};} };
 mocks["@/server/services/hr-agent-tailor-repository"]={getHrTailorPreviewByHash:async()=>{if(storageFail)throw Error("SECRET_DB");return storedCache;},storeHrTailorPreview:async value=>{if(storageFail)throw Error("SECRET_DB");lastStored=value;},applyStoredHrTailorPreview:async()=>{throw Error("HR_TAILOR_STALE");}};
 const service=load("../src/server/services/hr-agent-tailor-service.ts");
 mocks["@/server/services/hr-agent-tailor-service"]=service;
@@ -62,6 +62,25 @@ const linkedInput={...input,caseLinks:[{bulletIndex:0,caseId,confirmed:true}]};
 await assert.rejects(()=>service.generateHrTailorPreview(linkedInput),e=>e.code==="not_found");
 linked={id:caseId,title:"Actual case",action:"Compared API responses using Postman.",result:"The corrected response matched the expected calculation.",updatedAt:"2026-11-02T00:00:00.000Z"};
 await service.generateHrTailorPreview(linkedInput);assert.equal(lastStored.caseSnapshots[0].id,caseId);assert.equal(lastStored.caseSnapshots[0].updatedAt,linked.updatedAt);
+const originalBullet = base.workExperience[0].bullets[0];
+for (const [draftLanguage, bullet] of [
+  ["en", "I did not use SQL. I manually reviewed the records."],
+  ["uk", "Я не використовував SQL. Я звірив записи вручну."],
+]) {
+  base.workExperience[0].bullets[0] = bullet;
+  const current = await service.loadHrTailorContext(selection);
+  const priorStored = lastStored;
+  const callsBefore = providerCalls;
+  providerMode = "negated-tool";
+  await assert.rejects(
+    () => service.generateHrTailorPreview({ ...input, draftLanguage, sourceHash: current.dto.sourceHash, includeSummary: false }),
+    error => error.code === "validation",
+  );
+  assert.equal(providerCalls - callsBefore, 1, "A factual contradiction must not trigger translation repair");
+  assert.equal(lastStored, priorStored, "A contradicted item must not reach the saved preview");
+}
+base.workExperience[0].bullets[0] = originalBullet;
+providerMode = "valid";
 providerMode="same";assert.equal((await service.generateHrTailorPreview(input)).items.length,0);providerMode="valid";
 storageFail=true;await assert.rejects(()=>service.generateHrTailorPreview(input),e=>e.code==="storage");storageFail=false;
 configFail=true;await assert.rejects(()=>service.generateHrTailorPreview(input),e=>e.code==="configuration");configFail=false;
@@ -70,9 +89,12 @@ await assert.rejects(()=>service.generateHrTailorPreview({...pdfSelection,source
 mocks["next/server"]={NextResponse:{json:(value,opts)=>Response.json(value,opts)}};mocks["@/features/hr-agent/i18n"]={getHrAgentLanguage:value=>value==="en"?"en":"uk"};
 mocks["./hr-agent-recruiting-service"]=mocks["@/server/services/hr-agent-recruiting-service"];mocks["./hr-agent-tailor-service"]=service;
 const http=load("../src/server/services/hr-agent-tailor-http.ts");mocks["@/server/services/hr-agent-tailor-http"]=http;
+let guardStatus=0;
+mocks["@/lib/security/api-guard"]={guardApiRoute:async(_,options)=>{assert.equal(options.requireAuthIfConfigured,true);return guardStatus?Response.json({error:"fixture guard"},{status:guardStatus}):null;}};
 const contextRoute=load("../src/app/api/hr-agent/tailor/context/route.ts"),genRoute=load("../src/app/api/hr-agent/tailor/route.ts"),applyRoute=load("../src/app/api/hr-agent/tailor/apply/route.ts");
 const request=body=>new Request("http://localhost/api/hr-agent/tailor?language=en",{method:"POST",body:typeof body==="string"?body:JSON.stringify(body)});
 let response=await contextRoute.POST(request(pdfSelection));assert.equal(response.status,200);assert.equal(response.headers.get("Cache-Control"),"no-store");
+let beforeGuardCalls=providerCalls;guardStatus=429;assert.equal((await genRoute.POST(request(input))).status,429);assert.equal(providerCalls,beforeGuardCalls);guardStatus=0;
 assert.equal((await genRoute.POST(request({...input,language:"de"}))).status,400);assert.equal((await genRoute.POST(request("{"))).status,400);assert.equal((await genRoute.POST(request("ї".repeat(recruiting.HR_RECRUITING_REQUEST_MAX_BYTES)))).status,413);
 mode="builder";configFail=true;assert.equal((await genRoute.POST(request(input))).status,503);configFail=false;
 assert.equal((await applyRoute.POST(request({previewId:uuid(5),itemIds:["summary"],language:"en"}))).status,409);

@@ -10,12 +10,13 @@ const messages = {
   not_found: ["Вибраний відгук, резюме або вакансію не знайдено.", "The selected application, resume or job was not found."],
   stale: ["Джерело змінилося після перегляду. Завантажте його й перевірте ще раз.", "The source changed after review. Load and check it again."],
   conflict: ["Цей запит уже збережено з іншими даними. Оновіть форму перед новою відправкою.", "This request was already saved with different data. Refresh the form before submitting again."],
+  ambiguous_posting: ["Є кілька заявок із цим посиланням. Виберіть відповідну вакансію з трекера.", "More than one application matches this link. Select the intended job from the tracker."],
   source_error: ["Не вдалося завантажити або зберегти відгук. Повторіть спробу; збереження не підтверджено.", "Could not load or save the application. Retry; a successful save has not been confirmed."],
   too_large: ["Запит завеликий. Скоротіть опис або відповіді.", "The request is too large. Shorten the description or answers."],
 } as const;
 export function submissionError(error: unknown, language: "uk" | "en") {
   const code = error instanceof HrSubmissionError ? error.code : "source_error";
-  return NextResponse.json({ code, error: messages[code][language === "en" ? 1 : 0] }, { status: code === "not_found" ? 404 : code === "stale" || code === "conflict" ? 409 : code === "invalid_input" ? 400 : 503, headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ code, error: messages[code][language === "en" ? 1 : 0] }, { status: code === "not_found" ? 404 : code === "stale" || code === "conflict" || code === "ambiguous_posting" ? 409 : code === "invalid_input" ? 400 : 503, headers: { "Cache-Control": "no-store" } });
 }
 export async function handleSubmissionRequest<T extends z.ZodType>(request: Request, schema: T, handler: (input: z.infer<T>) => Promise<unknown>) {
   let language = getHrAgentLanguage(new URL(request.url).searchParams.get("language"));

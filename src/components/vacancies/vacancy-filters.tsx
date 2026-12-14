@@ -26,8 +26,8 @@ interface VacancyFiltersProps {
   basePath?: string;
 }
 
-const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-slate-500";
-const filterControlClassName = "min-h-9 rounded-xl border-slate-200 bg-white text-sm text-slate-700 shadow-sm";
+const filterLabelClassName = "whitespace-nowrap text-[0.64rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground";
+const filterControlClassName = "min-h-9 rounded-xl border-border bg-card text-sm text-card-foreground shadow-sm";
 
 function formatOption(option: string, uk: boolean) {
   if (uk) {
@@ -102,15 +102,15 @@ function FilterSelect({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         className={cn(
-          "flex w-full items-center justify-between gap-2 px-3 transition hover:border-slate-300",
+          "flex w-full items-center justify-between gap-2 ps-3 pe-[14px] transition hover:border-ring/40",
           filterControlClassName
         )}
       >
         <span className="min-w-0 flex-1 break-words py-1 text-left leading-5">{formatOption(selected, language === "uk")}</span>
-        <ChevronDownIcon className={cn("size-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
+        <ChevronDownIcon className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="absolute left-0 top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+        <div className="absolute left-0 top-full z-30 mt-2 max-h-64 min-w-full overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
           <div role="listbox" aria-label={label} className="grid gap-1">
             {normalizedOptions.map((option) => {
               const active = selected === option;
@@ -125,8 +125,8 @@ function FilterSelect({
                     setOpen(false);
                   }}
                   className={cn(
-                    "flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-slate-50",
-                    active && "bg-slate-900 text-white hover:bg-slate-900"
+                    "flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-popover-foreground transition hover:bg-muted",
+                    active && "bg-primary text-primary-foreground hover:bg-primary"
                   )}
                 >
                   <span className="min-w-0 flex-1 break-words pr-1">{formatOption(option, language === "uk")}</span>
@@ -206,8 +206,8 @@ export function VacancyFilters({
   );
 
   return (
-    <details data-native-i18n className="rounded-[1.25rem] border border-slate-200 bg-white/92 p-3 shadow-sm">
-      <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-slate-950">
+    <details data-native-i18n className="rounded-[1.25rem] border border-border bg-card p-3 shadow-sm">
+      <summary className="flex list-none items-center justify-between gap-3 text-sm font-semibold text-card-foreground">
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 text-slate-500" />
       </summary>

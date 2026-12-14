@@ -167,12 +167,42 @@ export function buildHrCaseSources(cases: HrUserCase[]) {
   return cases.flatMap((item, index) => caseFields.map(field => ({ id: `case_${index + 1}_${field}`, text: item[field], caseId: item.id, field })));
 }
 const technicalNames = /\b(?:SQL|Postman|REST|GraphQL|HTTP|Jira|TestRail|Git|JavaScript|TypeScript|Python|Java|Selenium|Playwright|Cypress|Appium|Docker|Jenkins|HTML|CSS|Linux|JMeter|Kubernetes|AWS|Azure|Kafka|Redis|MongoDB|MySQL|React|Flutter|Xray|Charles|Fiddler|Swagger)\b/gi;
+const HR_CASE_EVIDENCE_VERSION = "tool-polarity-v1";
+const clauseStart = "(?:^|[.!?;\\r\\n])\\s*(?:[-•]\\s*)?";
+const ukrainianToolUse = "(?:використовува(?:в|ла)|використа(?:в|ла)|використовую|застосовува(?:в|ла)|застосува(?:в|ла)|застосовую)";
+const normalizeToolText = (text: string) => text.normalize("NFKC").replace(/[’‘ʼ]/gu, "'");
+
+function contradictsExplicitToolUse(draft: string, evidence: string, name: string) {
+  // name is drawn from the fixed, alphabetic technicalNames vocabulary above.
+  const tool = "\\b" + name + "\\b";
+  // A tool mention or an explicit unknown is not a positive usage claim.
+  const englishUse = "(?:i\\s+(?:(?:have\\s+)?used|use|work(?:ed)?\\s+with)|used|worked\\s+with)";
+  const yes = new RegExp(clauseStart + "(?:" + englishUse + "|(?:я\\s+)?" + ukrainianToolUse + ")\\s+" + tool, "iu");
+  if (!yes.test(draft)) return false;
+
+  const englishNonUse = "(?:i\\s+)?(?:(?:did\\s+not|didn't)\\s+use|(?:have\\s+(?:not|never)|haven't|never)\\s+used)";
+  const ukrainianNonUse = "не\\s+" + ukrainianToolUse;
+  const no = new RegExp(
+    "(?:" + clauseStart + "(?:" + englishNonUse + "|(?:я\\s+)?" + ukrainianNonUse + ")|(?<![\\p{L}\\p{N}])я\\s+" + ukrainianNonUse + ")\\s+" + tool + "(?!\\s+(?:only|just|лише|тільки)(?!\\p{L}))",
+    "giu",
+  );
+  const remaining = evidence.replace(no, " ");
+  // Treat mixed or ambiguous mentions as inconclusive. A positive mention
+  // elsewhere in the cited evidence may belong to a different task.
+  return remaining !== evidence && !new RegExp(tool, "iu").test(remaining);
+}
+
 export function validateHrCaseAnswer(text: string, evidence: string) {
   const normalized = evidence.normalize("NFKC").toLowerCase();
   const numbers = text.match(/(?<![\p{L}\d])\d+(?:[.,]\d+)?%?(?![\p{L}\d])/gu) ?? [];
   if (numbers.some(number => !new RegExp(`(?<![\\d])${number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\d])`).test(evidence))) throw new Error("Unsupported metric");
   const names = text.match(technicalNames) ?? [];
   if (names.some(name => !new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(evidence))) throw new Error("Unsupported tool");
+  const draftTools = normalizeToolText(text);
+  const citedTools = normalizeToolText(evidence);
+  if ([...new Set(names.map(name => name.toLowerCase()))].some(name => contradictsExplicitToolUse(draftTools, citedTools, name))) {
+    throw new Error("Unsupported tool use");
+  }
   const allowedAcronyms = new Set(["QA", "HR", "CV", "UI", "UX", "AI", "CI", "CD", "E2E", "SLA", "KPI", "CRM", "B2B", "B2C", "UAT", "SDK", "STAR", "JSON", "XML", "DB", "OS", "PR", "MVP", "IT", "SDLC", "STLC", "TDD", "BDD", "SSO", "RBAC", "API", "LLM"]);
   const identifiers = text.match(/\b(?:[A-Z]{2,}|[A-Z][a-z]+[A-Z][a-zA-Z]+)\b/g) ?? [];
   if (identifiers.some(name => !allowedAcronyms.has(name) && !normalized.includes(name.toLowerCase()))) throw new Error("Unsupported identifier");
@@ -224,7 +254,7 @@ export async function generateHrPrescreenAnswer(input: HrPrescreenInput): Promis
   const env = getConfig();
   const analysis = await analyzeHrJob(input, job);
   const sources = buildHrCaseSources(selected);
-  const inputHash = hash({ pipeline: "prescreen", version: HR_RECRUITING_VERSION, model: env.OPENAI_MODEL, language: input.language, draftLanguage: input.draftLanguage, analysisHash: analysis.inputHash, question: input.question, cases: selected });
+  const inputHash = hash({ pipeline: "prescreen", version: HR_RECRUITING_VERSION, evidenceVersion: HR_CASE_EVIDENCE_VERSION, model: env.OPENAI_MODEL, language: input.language, draftLanguage: input.draftLanguage, analysisHash: analysis.inputHash, question: input.question, cases: selected });
   const memory = cached<HrPrescreenAnswer>(inputHash);
   if (memory) { console.info("hr-recruiting-pipeline", { pipeline: "prescreen", stage: "cache", success: true, cacheHit: true, requestedModel: env.OPENAI_MODEL, actualModel: memory.model, inputHash, promptVersion: HR_RECRUITING_VERSION }); return memory; }
   const routedSkills = routeHrSkills({ text: `${job.description}\n${input.question}`, workflow: "prescreen", language: input.language });

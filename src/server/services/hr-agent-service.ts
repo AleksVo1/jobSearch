@@ -12,7 +12,7 @@ import type { HrAgentContext, HrAgentFunnel, HrAgentInput, HrAgentResult, HrAgen
 import type { ResumeBuilderData } from "@/features/resume-builder/types";
 import { ensureResumeExtractedText, getActiveResume, getResumeById } from "@/server/services/resume-service";
 import { getCurrentAtsCheckForResume, getLatestAtsCheckForResume } from "@/server/services/ats-check-service";
-import { listResumeBuilderDocuments, getResumeBuilderDocumentById } from "@/server/services/resume-builder-service";
+import { getActiveResumeBuilderDocument, getResumeBuilderDocumentById, listResumeBuilderDocuments } from "@/server/services/resume-builder-service";
 import { listVacancies, getVacancyById } from "@/server/services/vacancy-query-service";
 import { listApplications } from "@/server/services/application-service";
 import { runAtsCheckForResumeBuilder } from "@/server/services/resume-builder-ats-service";
@@ -94,11 +94,24 @@ function funnel(items: Awaited<ReturnType<typeof listApplications>>, language: H
   return { total: items.length, considered, noResponse, replied, rejected, offers, responseRate: items.some((item) => item.responseStatus !== "withdrawn") ? Math.round(replied / items.filter((item) => item.responseStatus !== "withdrawn").length * 100) : null, recommendations };
 }
 
-async function loadBuilder(selectedId?: string) {
-  const documents = (await listResumeBuilderDocuments()).filter(item => item.status === "active" || item.status === "draft");
-  const document = selectedId ? documents.find(item => item.id === selectedId) : documents.find(item => item.status === "active") ?? documents.find(item => item.status === "draft");
-  const record = document ? await getResumeBuilderDocumentById(document.id) : null;
-  return { record, documents };
+const isSelectableBuilder = (status: string) => status === "active" || status === "draft";
+
+async function loadBuilder(
+  recentDocuments: ReturnType<typeof listResumeBuilderDocuments>,
+  selectedId?: string,
+) {
+  // The dropdown is capped separately. Resolve an explicit ID through the owner-scoped lookup.
+  if (selectedId) {
+    const record = await getResumeBuilderDocumentById(selectedId);
+    return record && isSelectableBuilder(record.document.status) ? record : null;
+  }
+
+  const active = await getActiveResumeBuilderDocument();
+  if (active?.document.status === "active") return active;
+
+  const latestDraft = (await recentDocuments).find(item => item.status === "draft");
+  const record = latestDraft ? await getResumeBuilderDocumentById(latestDraft.id) : null;
+  return record && isSelectableBuilder(record.document.status) ? record : null;
 }
 
 async function withSourceTimeout<T>(operation: Promise<T>): Promise<T> {
@@ -112,15 +125,23 @@ async function withSourceTimeout<T>(operation: Promise<T>): Promise<T> {
 
 async function loadContext(language: HrAgentLanguage, selectedBuilderId?: string, selectedResumeId?: string) {
   const t = hrAgentTranslator(language);
-  const results = await Promise.allSettled([withSourceTimeout(selectedBuilderId ? Promise.resolve(null) : selectedResumeId ? getResumeById(selectedResumeId) : getActiveResume()), withSourceTimeout(loadBuilder(selectedBuilderId)), withSourceTimeout(listVacancies({ limit: 100 })), withSourceTimeout(listApplications())]);
-  const [uploadedResult, builderResult, vacancyResult, applicationResult] = results;
-  const warnings = results.flatMap((result, index) => result.status === "rejected" ? [t("Не вдалося завантажити {p0}.", { p0: [t("завантажене резюме"), t("конструктор резюме"), t("вакансії"), t("трекер відгуків")][index] })] : []);
+  const recentDocuments = withSourceTimeout(listResumeBuilderDocuments());
+  const results = await Promise.allSettled([
+    withSourceTimeout(selectedBuilderId ? Promise.resolve(null) : selectedResumeId ? getResumeById(selectedResumeId) : getActiveResume()),
+    withSourceTimeout(loadBuilder(recentDocuments, selectedBuilderId)),
+    withSourceTimeout(listVacancies({ limit: 100 })),
+    withSourceTimeout(listApplications()),
+    recentDocuments,
+  ]);
+  const [uploadedResult, builderResult, vacancyResult, applicationResult, documentListResult] = results;
+  const labels = [t("завантажене резюме"), t("конструктор резюме"), t("вакансії"), t("трекер відгуків"), t("конструктор резюме")];
+  const warnings = [...new Set(results.flatMap((result, index) => result.status === "rejected" ? [t("Не вдалося завантажити {p0}.", { p0: labels[index] })] : []))];
   if (selectedBuilderId && builderResult.status === "rejected") throw new Error("HR_RESUME_UNAVAILABLE");
-  if (selectedBuilderId && builderResult.status === "fulfilled" && !builderResult.value.record?.activeVersion) throw new Error("HR_RESUME_NOT_FOUND");
+  if (selectedBuilderId && builderResult.status === "fulfilled" && !builderResult.value?.activeVersion) throw new Error("HR_RESUME_NOT_FOUND");
   if (selectedResumeId && uploadedResult.status === "rejected") throw new Error("HR_RESUME_UNAVAILABLE");
   if (selectedResumeId && uploadedResult.status === "fulfilled" && !uploadedResult.value) throw new Error("HR_RESUME_NOT_FOUND");
   const uploaded = uploadedResult.status === "fulfilled" ? uploadedResult.value : null;
-  const builder = builderResult.status === "fulfilled" ? builderResult.value.record : null;
+  const builder = builderResult.status === "fulfilled" ? builderResult.value : null;
   const data = builder?.activeVersion?.data;
   const hasBuilder = data && builderText(data).trim().length > 20;
   let resume: HrAgentContext["resume"] = null;
@@ -179,9 +200,15 @@ async function loadContext(language: HrAgentLanguage, selectedBuilderId?: string
     };
   }
   if (vacancyResult.status === "fulfilled" && vacancyResult.value.length === 100) warnings.push(t("Рейтинг охоплює 100 останніх видимих вакансій, а не всю базу."));
+  const builderResumes = documentListResult.status === "fulfilled"
+    ? documentListResult.value.filter(item => isSelectableBuilder(item.status)).map(item => ({ id: item.id, title: item.title }))
+    : [];
+  if (builder && !builderResumes.some(item => item.id === builder.document.id)) {
+    builderResumes.push({ id: builder.document.id, title: builder.document.title });
+  }
   const context: HrAgentContext = {
     ai: getHrAgentAiConfiguration(),
-    builderResumes: builderResult.status === "fulfilled" ? builderResult.value.documents.map(item => ({ id: item.id, title: item.title })) : [],
+    builderResumes,
     resume,
     vacancies: vacancyResult.status === "fulfilled" ? vacancyResult.value.map((vacancy) => ({ id: vacancy.id, title: vacancy.title, companyName: vacancy.companyName, description: vacancy.description, source: vacancy.sourcePayload && typeof vacancy.sourcePayload === "object" && "kind" in vacancy.sourcePayload && vacancy.sourcePayload.kind === "manual_application" ? "manual" : vacancy.source, url: vacancy.vacancyUrl, publishedAt: vacancy.publishedAt?.toISOString() ?? null })) : [],
     applications: funnel(applicationResult.status === "fulfilled" ? applicationResult.value : [], language),

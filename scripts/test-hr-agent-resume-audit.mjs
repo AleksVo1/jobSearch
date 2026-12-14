@@ -85,8 +85,14 @@ mocks["@/features/hr-agent/recruiting"] = recruiting;
 mocks["@/features/hr-agent/i18n"] = { getHrAgentLanguage: value => value === "en" ? "en" : "uk" };
 mocks["@/server/services/hr-agent-resume-audit-service"] = service;
 mocks["next/server"] = { NextResponse: { json: (body, options) => Response.json(body, options) } };
+let guardStatus = 0;
+mocks["@/lib/security/api-guard"] = { guardApiRoute: async (_, options) => {
+  assert.equal(options.requireAuthIfConfigured, true);
+  return guardStatus ? Response.json({ error: "fixture guard" }, { status: guardStatus }) : null;
+} };
 const route = load("../src/app/api/hr-agent/resume-audit/route.ts");
 const request = body => new Request("https://example.test/api/hr-agent/resume-audit?language=en", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
+guardStatus = 401; assert.equal((await route.POST(request(selection))).status, 401); guardStatus = 0;
 let response = await route.POST(request(selection)); assert.equal(response.status, 200); assert.equal(response.headers.get("Cache-Control"), "no-store");
 assert.equal((await route.POST(request({ ...selection, language: "de" }))).status, 400);
 assert.equal((await route.POST(request({ ...selection, resumeBuilderDocumentId: caseId }))).status, 400);

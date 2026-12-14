@@ -172,6 +172,6 @@ export function buildHrInterviewPrep(input: { description: string; title: string
   ];
   if (!behavioralQuestions.some(item => item.caseHints.length)) checklist.push(t(["Додайте релевантний реальний кейс у Банк кейсів; приклад за вас не вигадується.", "Add a relevant real story to the case bank; an example will not be invented for you."]));
   else checklist.push(t(["Перевірте факти вибраних кейсів і підготуйте власну усну розповідь без доданих цифр чи обов’язків.", "Check the selected case facts and prepare your own spoken account without adding numbers or responsibilities."]));
-  const routedSkills = routeHrSkills({ text: `${input.title}\n${input.description}`, workflow: "interview_prep", language: input.language });
+  const routedSkills = routeHrSkills({ text: `${input.title}\n${input.description}`, workflow: "interview_prep", language: input.language, targetTitle: input.title });
   return { version: VERSION, topics: matched.map(({ topic, evidence }) => ({ key: topic.key, label: t(topic.key === "sql" && !explicitSql ? ["Робота з даними", "Data work"] : topic.label), jobEvidence: evidence, knowledgeHref: `/qa-knowledge-base?category=${encodeURIComponent(topic.key === "sql" && noSqlOnly ? "general" : topic.category)}` })), sqlExercises, technicalQuestions, behavioralQuestions, checklist, activeSkills: routedSkills.activeSkills, detectedSeniority: routedSkills.seniority, followUpProbes: routedSkills.interviewProbes, warnings };
 }
