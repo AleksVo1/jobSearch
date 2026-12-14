@@ -262,3 +262,31 @@ test("actual snapshot notice mounts a control only on the explicit server capabi
     assert.equal(JobicySnapshotNotice({ state, showRefresh: true }).props.children.at(-1).type, "JobicyRefreshControl");
   }
 });
+
+test("age-only Jobicy snapshots are stale without implying a failed refresh", () => {
+  const { JobicySnapshotNotice } = load("src/components/vacancies/jobicy-snapshot-notice.tsx");
+  const model = project(ready([job("1")], { freshness: "stale" }), {}, now);
+  assert.equal(model.state, "stale");
+  const message = JobicySnapshotNotice({ state: model.state }).props.children[1].props.children.props;
+  assert.equal(message.en, "Any Jobicy listings shown are from an earlier update. Their availability has not been confirmed.");
+  assert.equal(message.uk, "Показані вакансії Jobicy завантажено раніше. Їхня актуальність не підтверджена.");
+});
+
+test("Jobicy direction filter uses explicit role words, then applies the six-row window", () => {
+  const many = Array.from({ length: 6 }, (_, i) => job(String(i + 1)));
+  const snapshot = ready([...many, job("7", { title: "Senior Manual QA" }),
+    job("8", { title: "Automation QA" }), job("9", { title: "SDET" }),
+    job("10", { title: "Інженер з автоматизації тестування" }), job("11", { title: "Мануальний тестувальник" }),
+    job("12", { title: "Manual & Automation QA" }),
+    job("13", { title: "Ручне й автоматизоване тестування" })]);
+  const ids = (qaType, search) => Array.from(project(snapshot, { qaType, search }, now).rows, r => r.job.externalId);
+  assert.deepEqual(ids("manual"), ["7", "11"]);
+  assert.deepEqual(ids("automation"), ["8", "9", "10"]);
+  assert.deepEqual(ids("mixed"), ["12", "13"]);
+  assert.deepEqual(ids("unknown"), ["1", "2", "3", "4", "5", "6"]);
+  assert.deepEqual(ids("unknown", "manual"), []);
+  assert.deepEqual(ids("invalid"), []);
+  assert.deepEqual(ids("automation", "sdet"), ["9"]);
+  assert.deepEqual(ids("manual", "sdet"), []);
+  assert.deepEqual(ids("all"), ["1", "2", "3", "4", "5", "6"]);
+});

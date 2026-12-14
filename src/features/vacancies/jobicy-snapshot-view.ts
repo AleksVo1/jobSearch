@@ -124,6 +124,16 @@ function fullDetails(snapshot: Extract<JobicySnapshotView, { kind: "ready" }>, r
   return value;
 }
 
+/** Never infer a specialty from a skill mentioned somewhere in the description. */
+function titleDirection(title: string) {
+  const manual = /(?:^|[^\p{L}])(?:manual|мануальн\p{L}*|ручн\p{L}*)(?!\p{L})/iu.test(title);
+  const automation = /(?:^|[^\p{L}])(?:automation|automated|aqa|sdet|автоматизац\p{L}*|автоматизован\p{L}*)(?!\p{L})/iu.test(title);
+  if (manual && automation) return "mixed";
+  if (manual) return "manual";
+  if (automation) return "automation";
+  return "unknown";
+}
+
 export function projectJobicyFirstSlice(snapshot: JobicySnapshotView | null, filters: Filters, now: number): JobicyFirstSlice | null {
   if (!hasJobicySnapshotSlot(snapshot) || !snapshot) return null;
   if (snapshot.kind !== "ready") return empty("unavailable");
@@ -147,7 +157,10 @@ export function projectJobicyFirstSlice(snapshot: JobicySnapshotView | null, fil
     version: 1, scope: { source: "jobicy", country: "UA", filter: "qa" },
     state: stale ? "stale" : "ready", coverage, fetchedAt: snapshot.snapshotAt, issue: null, retryAt: null, jobs,
   } as const;
-  const candidate = visiblePilotRows([preview], filters, now);
+  // Jobicy has no direction field. Keep native facet semantics and filter before taking the window.
+  const direction = filters.qaType;
+  const candidate = visiblePilotRows([preview], { ...filters, qaType: "all" }, now)
+    .filter(({ job }) => !direction || direction === "all" || direction === titleDirection(job.title));
   const rows = candidate.slice(0, limit);
   if (!rows.length) {
     if (stale) return empty("stale");

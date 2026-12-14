@@ -36,9 +36,9 @@ function projectedRows(values: readonly unknown[], now: number) {
   return jobs;
 }
 
-/** Staged, unreferenced and default off. No app caller, provider traffic, or reader mutation. */
+/** Publish only reprojected metadata and matching descriptions within one fence. */
 export function withJobicyDetailPublication(base: Store, options: {
-  mode: "synthetic";
+  mode: "synthetic" | "owned-jobicy";
   enabled?: () => boolean;
   owner: () => string | null;
   identity: () => Promise<Identity>;
@@ -47,7 +47,7 @@ export function withJobicyDetailPublication(base: Store, options: {
   now: () => number;
 }) {
   const enabled = () => {
-    try { return options.mode === "synthetic" && options.enabled?.() === true && base.enabled(); }
+    try { return (options.mode === "synthetic" || options.mode === "owned-jobicy") && options.enabled?.() === true && base.enabled(); }
     catch { return false; }
   };
   const execute = async (query: SQL) => options.database().execute<{ value: unknown }>(query);
@@ -70,9 +70,13 @@ export function withJobicyDetailPublication(base: Store, options: {
       if (Buffer.byteLength(json, "utf8") > 240 * 1024) return blocked("invalid_snapshot");
       const body = JSON.stringify(options.payload.prepareFencedDetails(SCOPE, lease.fence, jobs, now));
       if (!enabled() || options.owner() !== owner) return blocked("disabled");
-      const rows = await execute(sql`SELECT jobsearch_source_stage1.finish_jobicy_with_details(
-        ${owner}::uuid, ${lease.fence}::bigint, ${json}::jsonb, ${body}::jsonb
-      ) AS value`);
+      const rows = await execute(options.mode === "owned-jobicy"
+        ? sql`SELECT jobsearch_source_stage1.write_owned_jobicy(
+            ${owner}::uuid, 'complete', ${lease.fence}::bigint, ${json}::jsonb, ${body}::jsonb, NULL
+          ) AS value`
+        : sql`SELECT jobsearch_source_stage1.finish_jobicy_with_details(
+            ${owner}::uuid, ${lease.fence}::bigint, ${json}::jsonb, ${body}::jsonb
+          ) AS value`);
       const value = rows[0]?.value;
       if (!record(value)) return blocked("unavailable");
       if (value.kind === "blocked" && (value.reason === "stale_lease" || value.reason === "busy" ||
@@ -82,7 +86,7 @@ export function withJobicyDetailPublication(base: Store, options: {
       if (value.kind !== "recorded" || value.outcome !== "complete" || value.published !== true ||
           typeof value.recordedAt !== "string" || !Number.isFinite(Date.parse(value.recordedAt)) ||
           typeof value.cooldownActive !== "boolean" || typeof value.detailsPublished !== "number" ||
-          !Number.isSafeInteger(value.detailsPublished) || value.detailsPublished < 0 || value.detailsPublished > 8) return blocked("unavailable");
+          !Number.isSafeInteger(value.detailsPublished) || value.detailsPublished < 0 || value.detailsPublished > (options.mode === "owned-jobicy" ? Math.min(jobs.length, 48) : 8)) return blocked("unavailable");
       return { kind: "recorded", outcome: "complete", published: true, recordedAt: value.recordedAt,
         cooldownActive: value.cooldownActive, retryAt: typeof value.retryAt === "string" ? value.retryAt : null,
         detailsPublished: value.detailsPublished };

@@ -1,0 +1,305 @@
+import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import ts from "typescript";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const stage = "src/server/connectors/external-source-stage3/";
+const OWNER = "11111111-1111-4111-8111-111111111111";
+const OTHER = "22222222-2222-4222-8222-222222222222";
+const ORIGIN = "https://job-searches.vercel.app";
+const PREVIEW = "https://jobsearch-preview-synthetic.vercel.app";
+const READER = "jobsearch_jobicy_reader";
+const WRITER = "jobsearch_jobicy_writer";
+const LIST = "/api/sources/pilot?source=jobicy";
+const REFRESH = "/api/sources/pilot/jobicy/refresh";
+const DETAIL = "/api/sources/pilot/details?source=jobicy&id=101&fence=";
+const URL101 = "https://jobicy.com/jobs/101-synthetic-qa?utm_source=fixture";
+const NO_IO = () => assert.fail("Unexpected I/O outside a synthetic port");
+const auth = (id = OWNER) => ({ authenticated:true, ownerKey:id, user:{ id } });
+const env = {
+  NODE_ENV:"production", VERCEL:"1", VERCEL_ENV:"production", JOBICY_ORIGIN:ORIGIN,
+  JOBICY_MODE:"manual", JOBICY_OWNER_ID:OWNER,
+  JOBICY_READER_URL:"postgresql://" + READER + ":fixture@fixture.invalid/jobs",
+  JOBICY_WRITER_URL:"postgresql://" + WRITER + ":fixture@fixture.invalid/jobs",
+};
+const preview = { ...env, JOBICY_MODE:"preview-smoke", VERCEL_ENV:"preview", VERCEL_URL:new URL(PREVIEW).host, JOBICY_ORIGIN:PREVIEW };
+const noIO = { database:NO_IO, fetchPage:NO_IO };
+const access = (settings = env, actor = auth()) => ({ environment: () => settings, identity: async () => actor });
+const req = (path, origin=ORIGIN) => new Request(origin + path);
+const post = (origin=ORIGIN, options={}) => new Request(origin+REFRESH, {method:"POST",headers:{Origin:origin,"Sec-Fetch-Site":"same-origin"}, ...options});
+const modules = new Map();
+function load(file) {
+  if (modules.has(file)) return modules.get(file);
+  const exports = {};
+  modules.set(file, exports);
+  const compiled = ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: {module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+  }).outputText;
+  runInNewContext(compiled, {
+    Buffer, Date, Intl, AbortSignal, AbortController, URL, URLSearchParams, Headers, Response, Request,
+    Uint8Array, TextDecoder, TextEncoder, performance, setTimeout, clearTimeout, fetch:NO_IO, exports,
+    require(name) {
+      if (name === "server-only") return {};
+      if (name === "node:async_hooks") return { AsyncLocalStorage };
+      if (name === "node:crypto") return { createHash };
+      if (name === "drizzle-orm") return { sql };
+      if (name === "drizzle-orm/postgres-js") return { drizzle };
+      if (name === "postgres") return { default:NO_IO };
+      assert.ok(name.startsWith("."));
+      return load(resolve(dirname(file),name+(name.endsWith(".mjs") ? "" : ".ts")));
+    },
+  },{filename:file});
+  return exports;
+}
+const { hostedJobicy } = load(resolve(root,stage+"jobicy-hosted.ts"));
+const off = {snapshot:null,allowRefresh:false,allowDetails:false};
+const clean = value => JSON.parse(JSON.stringify(value));
+test("owner mount fails closed without explicit host, scope and distinct dedicated databases logins", () => {
+  assert.ok(hostedJobicy(access(preview), noIO));
+  assert.ok(hostedJobicy(access({...preview, VERCEL_URL:"new-code.vercel.app",VERCEL_BRANCH_URL:new URL(PREVIEW).host}), noIO));
+  assert.equal(hostedJobicy(access({...preview, VERCEL_URL:"new-code.vercel.app"}), noIO),null);
+  assert.ok(hostedJobicy(access({...env, JOBICY_MODE:"read", JOBICY_WRITER_URL:undefined}), noIO));
+  for (const bad of [
+    {NODE_ENV:"development"},{VERCEL:""},{VERCEL_ENV:"preview"},{JOBICY_MODE:"preview-smoke"},
+    {JOBICY_MODE:"true"},{JOBICY_ORIGIN:"https://example.invalid"},{JOBICY_OWNER_ID:"default"},
+    {JOBICY_READER_URL:undefined},{JOBICY_WRITER_URL:undefined},{JOBICY_WRITER_URL:env.JOBICY_READER_URL},
+    {JOBICY_READER_URL:env.JOBICY_READER_URL+"?sslmode=disable"},
+    {JOBICY_WRITER_URL:env.JOBICY_WRITER_URL.replace("/jobs","/other")},
+    {JOBICY_READER_URL:env.JOBICY_READER_URL.replace(READER,"postgres")},
+  ]) assert.equal(hostedJobicy(access({...env,...bad}),noIO),null);
+  assert.equal(hostedJobicy(access({...preview, JOBICY_MODE:"manual"}),noIO),null);
+});
+test("wrong origin, body, method, guest and other owner do not touch PostgreSQL or the provider", async () => {
+  const touched = [];
+  const io = {database(){touched.push("db");NO_IO();},fetchPage(){touched.push("fetch");NO_IO();}};
+  const r = hostedJobicy(access(),io);
+  assert.equal((await r.routes.refresh(req(REFRESH))).status,405);
+  assert.equal((await r.routes.refresh(post(PREVIEW))).status,404);
+  assert.equal((await r.routes.refresh(post(ORIGIN,{headers:{Origin:PREVIEW}}))).status,403);
+  assert.equal((await r.routes.refresh(post(ORIGIN,{body:"not empty"}))).status,400);
+  assert.equal((await r.routes.list(req(LIST+"&filter=manual-qa"))).status,400);
+  assert.deepEqual(clean(await r.vacancies(async()=>new URL(PREVIEW).host)),off);
+  const read = hostedJobicy(access({...env, JOBICY_MODE:"read"}),io);
+  assert.equal((await read.routes.refresh(post())).status,404);
+  for (const [actor, status] of [[auth(OTHER),404],[{...auth(),ownerKey:OTHER},404],[{authenticated:false,user:null,ownerKey:"default"},401]]) {
+    const q = hostedJobicy(access(env,actor),io);
+    assert.deepEqual(clean(await q.vacancies(async()=>new URL(ORIGIN).host)),off);
+    assert.equal((await q.routes.refresh(post())).status,status);
+    assert.equal((await q.routes.list(req(LIST))).status,status);
+    assert.equal((await q.routes.details(req(DETAIL+"1"))).status,status);
+  }
+  assert.deepEqual(touched,[]);
+});
+test("staged writer is out of the Drizzle journal and grants no password, login or public access", () => {
+  const q = readFileSync(resolve(root,"drizzle/staged/0028_jobicy_writer_mediation.sql"),"utf8");
+  assert.doesNotMatch(q,/CREATE ROLE \w+ LOGIN|GRANT .* TO PUBLIC|SET ROLE|PASSWORD /iu);
+  assert.doesNotMatch(readFileSync(resolve(root,"drizzle/meta/_journal.json"),"utf8"),/0028_jobicy/);
+});
+const dsn = process.env.JOB_SEARCH_STAGE1_PG_DSN;
+const cluster = process.env.JOB_SEARCH_STAGE1_CLUSTER;
+test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, anonymous synthetic transport only",{
+  skip:!dsn && !cluster ? "Run scripts/test-external-source-stage1-local-pg.sh jobicy-hosted for native checks" : false,
+},async t=>{
+  const uri = new URL(dsn);
+  assert.ok(uri.protocol==="postgresql:" && uri.hostname==="127.0.0.1" && uri.username==="stage1_admin" &&
+    /^[a-f0-9]{48}$/u.test(uri.password) && /^\d{2,5}$/u.test(uri.port) && /^stage1_[a-f0-9]{16}$/u.test(cluster??"") &&
+    uri.pathname==="/"+cluster && !uri.search && !uri.hash);
+  const clients = [];
+  const connect = url=>{
+    const client=postgres(url,{max:1,prepare:false,ssl:false,connect_timeout:1,onnotice:()=>{},
+      connection:{statement_timeout:1000,lock_timeout:500,idle_in_transaction_session_timeout:1500,timezone:"UTC",datestyle:"ISO, YMD"}});
+    clients.push(client);return client;
+  };
+  t.after(async()=>{await Promise.allSettled(clients.map(c=>c.end({timeout:1})));});
+  const admin=connect(dsn);
+  const [proof]=await admin`select host(inet_server_addr()) as host, current_user::text as role, current_database() as db,
+    current_setting('cluster_name') as cluster,current_setting('server_version_num')::int as version,
+    to_regnamespace('jobsearch_source_stage1') is null as untouched`;
+  assert.deepEqual(proof,{host:"127.0.0.1",role:"stage1_admin",db:cluster,cluster,version:170012,untouched:true});
+  for (const f of ["0025_external_source_refresh_primitives","0026_jobicy_detail_receipts","0027_jobicy_read_mediation","0028_jobicy_writer_mediation"]) {
+    await admin.unsafe(readFileSync(resolve(root,"drizzle/staged/"+f+".sql"),"utf8"));
+  }
+  async function login(role) {
+    assert.ok([READER,WRITER].includes(role));
+    const password=randomBytes(24).toString("hex");
+    await admin.unsafe("CREATE ROLE "+role+" NOINHERIT LOGIN PASSWORD '"+password+"'");
+    const local=new URL(dsn);local.username=role;local.password=password;
+    return connect(local.href);
+  }
+  const reader=await login(READER);
+  const writer=await login(WRITER);
+  const readerDb=drizzle(reader);
+  const writerDb=drizzle(writer);
+  const dbAccess=[],sent=[];
+  const listing={id:101,url:URL101,jobTitle:"Manual QA Engineer",jobGeo:"Ukraine",companyName:"Synthetic Company",
+    jobDescription:"<h2>About this role</h2><p>Check the checkout page.</p><ul><li>Review the API.</li></ul>",
+    pubDate:new Date(Date.now()-60000).toISOString(),privateField:"never-store-private-marker"};
+  const wrap=(jobs,more=false)=>Response.json({success:true,statusCode:200,jobs,jobCount:jobs.length,hasMore:more,nextCursor:more?"continuation":null});
+  let fake=()=>wrap([listing,{...listing,id:102,jobTitle:"Software Developer"}]);
+  const io={
+    database(url){
+      if(url===env.JOBICY_READER_URL){dbAccess.push("reader");return readerDb;}
+      assert.equal(url,env.JOBICY_WRITER_URL);dbAccess.push("writer");return writerDb;
+    },
+    async fetchPage(url,init){
+      sent.push({url:url.href,at:performance.now()});
+      assert.equal(url.origin+url.pathname,"https://jobicy.com/api/jobs");
+      const tag=url.searchParams.get("tag");
+      assert.ok(tag.length>=2&&tag.length<=140);
+      assert.match(tag,/"engineer in test"/u);
+      assert.doesNotMatch(tag,/postman|selenium|,testing,/u);
+      assert.equal(init.method,"GET");assert.equal(init.credentials,"omit");assert.equal(init.redirect,"error");
+      assert.deepEqual(Object.fromEntries(new Headers(init.headers)),{accept:"application/json"});
+      const [gate]=await admin`SELECT attempts FROM jobsearch_source_stage1.refresh_gate WHERE provider='jobicy'`;
+      assert.ok(gate.attempts>0,"only after a committed, fenced reservation");
+      return fake(url,init);
+    },
+  };
+  const mount=(settings=env)=>hostedJobicy(access(settings),io);
+  const read=async()=>mount().vacancies(async()=>new URL(ORIGIN).host);
+  const release=async()=>admin`update jobsearch_source_stage1.refresh_gate set next_pass_at='-infinity',next_request_at='-infinity',
+    cooldown_until='-infinity' where provider='jobicy' and lease_until is null`;
+  const update=async()=>mount().routes.refresh(post());
+  const ownClaim=async id=>(await writer`SELECT jobsearch_source_stage1.write_owned_jobicy(${id}::uuid,'claim',NULL,NULL,NULL,NULL) as v`)[0].v;
+  await admin.unsafe(`
+    GRANT USAGE ON SCHEMA jobsearch_source_stage1 TO jobsearch_jobicy_reader,jobsearch_jobicy_writer;
+    GRANT EXECUTE ON FUNCTION jobsearch_source_stage1.read_owned_jobicy_scope(uuid),
+      jobsearch_source_stage1.read_owned_jobicy_detail(uuid,bigint,text,text,text,text) TO jobsearch_jobicy_reader;
+    GRANT EXECUTE ON FUNCTION jobsearch_source_stage1.write_owned_jobicy(uuid,text,bigint,jsonb,jsonb,bigint) TO jobsearch_jobicy_writer;
+  `);
+  const bind=async()=>admin`INSERT INTO jobsearch_source_stage1.jobicy_reader_binding(login_oid,configured_owner,enabled)
+    SELECT oid,${OWNER}::uuid,true FROM pg_catalog.pg_roles WHERE rolname='jobsearch_jobicy_reader'`;
+  const bindWriter=async()=>admin`INSERT INTO jobsearch_source_stage1.jobicy_writer_binding(login_oid,reader_oid,configured_owner,enabled)
+    SELECT w.oid,r.oid,${OWNER}::uuid,true FROM pg_catalog.pg_roles w, pg_catalog.pg_roles r
+    WHERE w.rolname='jobsearch_jobicy_writer' AND r.rolname='jobsearch_jobicy_reader'`;
+  await t.test("unbound principals cannot reserve, credentials cannot read or write tables directly",async()=>{
+    const deny=e=>e.code==="42501";
+    assert.equal((await ownClaim(OWNER)).kind,"blocked");
+    await assert.rejects(()=>writer`SELECT * FROM jobsearch_source_stage1.scope_snapshot`,deny);
+    await assert.rejects(()=>writer`UPDATE jobsearch_source_stage1.refresh_gate SET attempts=0 WHERE false`,deny);
+    await assert.rejects(()=>reader`SELECT jobsearch_source_stage1.write_owned_jobicy(${OWNER}::uuid,'claim',NULL,NULL,NULL,NULL)`,deny);
+    await assert.rejects(()=>writer`SELECT jobsearch_source_stage1.read_owned_jobicy_scope(${OWNER}::uuid)`,deny);
+    await assert.rejects(()=>writer`SELECT jobsearch_source_stage1.finish_owned_jobicy_with_details(NULL,NULL,NULL,NULL)`,deny);
+    await assert.rejects(()=>writer`SELECT jobsearch_source_stage1.claim('jobicy','UA','qa',1)`,deny);
+    const before=await update();assert.equal(before.status,503);assert.equal(sent.length,0);
+    await bind();
+    assert.equal((await update()).status,503);assert.equal(sent.length,0);
+    await bindWriter();
+    assert.equal((await ownClaim(OTHER)).kind,"blocked");
+    assert.equal(sent.length,0);
+  });
+  await t.test("first manual POST and cached list/detail preserve attributed, full text without native writes",async()=>{
+    dbAccess.length=0;
+    const cold=await read();
+    assert.equal(cold.snapshot.kind,"unavailable");assert.equal(cold.allowRefresh,true);
+    assert.deepEqual(dbAccess,["reader"]);assert.equal(sent.length,0);
+    const first=await update();
+    assert.equal(first.status,200,JSON.stringify(await first.clone().json()));
+    assert.equal((await first.json()).attempt,"complete");assert.equal(sent.length,1);
+    dbAccess.length=0;
+    const page=await read();
+    assert.equal(page.snapshot.kind,"ready");
+    assert.equal(page.snapshot.rows.length,1);
+    assert.equal(page.snapshot.rows[0].job.sourceUrl,URL101);
+    assert.equal(page.snapshot.rows[0].job.attribution.label,"Jobicy");
+    assert.equal(page.snapshot.rows[0].state,"unknown");
+    const list=await mount().routes.list(req(LIST));assert.equal(list.status,200);
+    assert.equal(list.headers.get("cache-control"),"private, no-store");
+    assert.match(list.headers.get("x-robots-tag"),/noindex/);
+    assert.doesNotMatch(await list.text(),/never-store-private-marker|Check the checkout page|<p>|11111111-/u);
+    const response=await mount().routes.details(req(DETAIL+page.snapshot.fence));
+    assert.equal(response.status,200);const detail=await response.json();
+    assert.equal(detail.kind,"detail");assert.equal(detail.detail.blocks.length,3);
+    assert.equal(detail.detail.blocks[1].text,"Check the checkout page.");
+    assert.equal(detail.detail.applicationUrl,URL101);
+    assert.equal((await mount().routes.details(req(DETAIL+"99999"))).status,409);
+    const readOnly=await mount({...env,JOBICY_MODE:"read",JOBICY_WRITER_URL:undefined}).vacancies(async()=>new URL(ORIGIN).host);
+    assert.equal(readOnly.allowRefresh,false);assert.equal(readOnly.allowDetails,true);
+    assert.ok(dbAccess.every(role=>role==="reader"));assert.equal(sent.length,1);
+    const repeat=await update();assert.equal(repeat.status,429);assert.ok(Number(repeat.headers.get("retry-after"))>=3500);
+    assert.equal(sent.length,1);
+  });
+  await t.test("one-request smoke never follows a cursor or overwrites last good on partial",async()=>{
+    await release();fake=()=>wrap([listing],true);
+    const before=sent.length;
+    const response=await mount(preview).routes.refresh(post(PREVIEW));
+    assert.equal(response.status,200);assert.equal((await response.json()).attempt,"partial");
+    assert.equal(sent.length,before+1);
+    const view=await read();assert.equal(view.snapshot.freshness,"stale");assert.equal(view.snapshot.fence,"1");
+  });
+  await t.test("manual two-page pass reserves and paces each page, atomically supersedes old generation",async()=>{
+    await release();const before=sent.length;
+    fake=url=>url.searchParams.has("cursor") ? wrap([
+      {...listing,id:103,url:"https://jobicy.com/jobs/103-sdet",jobTitle:"SDET"},
+      {...listing,id:104,url:"https://jobicy.com/jobs/104-set",jobTitle:"Software Engineer in Test"},
+      {...listing,id:105,url:"https://jobicy.com/jobs/105-sdet",jobTitle:"Software Development Engineer in Test"},
+    ]) : wrap([listing],true);
+    const response=await update();assert.equal(response.status,200);
+    assert.equal((await response.json()).attempt,"complete");assert.equal(sent.length,before+2);
+    assert.ok(sent[before+1].at-sent[before].at>=990);
+    assert.equal(new URL(sent[before+1].url).searchParams.get("cursor"),"continuation");
+    const view=await read();assert.equal(view.snapshot.rows.length,4);assert.equal(view.snapshot.fence,"3");
+    assert.equal((await mount().routes.details(req(DETAIL+"1"))).status,409);
+  });
+  await t.test("concurrent 429 only calls the provider once and keeps last good",async()=>{
+    await release();const before=sent.length;
+    fake=()=>new Response(null,{status:429,headers:{"Retry-After":"7200"}});
+    const results=await Promise.all([update(),update()]);
+    assert.equal(sent.length,before+1);
+    assert.ok(results.some(response=>response.status===429));
+    assert.ok(results.every(response=>[409,429].includes(response.status)));
+    const hold=await update();assert.equal(hold.status,429);assert.ok(Number(hold.headers.get("retry-after"))>=7190);
+    assert.equal(sent.length,before+1);
+    const view=await read();assert.equal(view.snapshot.freshness,"stale");assert.equal(view.snapshot.fence,"3");
+  });
+  await t.test("all 48 compact full descriptions remain accessible by ID after filtering, including the last",async()=>{
+    await release();const before=sent.length;
+    fake=url=>{
+      const page=Number(url.searchParams.get("cursor")??"0");
+      assert.ok(page>=0&&page<=2);
+      const jobs=Array.from({length:16},(_,i)=>{
+        const id=101+16*page+i;
+        return {...listing,id,jobTitle:id===148?"Manual QA Engineer":"Automation QA Engineer",
+          url:"https://jobicy.com/jobs/"+id+"-synthetic",
+          jobDescription:"<p>Complete text for role "+id+".</p>"};
+      });
+      return Response.json({success:true,statusCode:200,jobs,jobCount:jobs.length,
+        hasMore:page<2,nextCursor:page<2?String(page+1):null});
+    };
+    const response=await update();assert.equal(response.status,200);
+    assert.equal((await response.json()).attempt,"complete");
+    const view=await read();assert.equal(view.snapshot.rows.length,48);
+    const [count]=await admin`SELECT count(*)::int as n FROM jobsearch_source_stage1.jobicy_detail_receipt`;
+    assert.equal(count.n,48);
+    for(const id of [101,112,148]){
+      const body=await mount().routes.details(req(DETAIL.replace("id=101","id="+id)+view.snapshot.fence));
+      assert.equal(body.status,200);
+      const detail=await body.json();assert.equal(detail.kind,"detail");
+      assert.equal(detail.detail.blocks[0].text,"Complete text for role "+id+".");
+    }
+    assert.equal(sent.length,before+3);
+  });
+  await t.test("disabling or rebinding the reader invalidates old bodies as well as the writer",async()=>{
+    await release();
+    const receipt=await ownClaim(OWNER);assert.equal(receipt.kind,"granted");
+    await admin`UPDATE jobsearch_source_stage1.jobicy_reader_binding SET enabled=false`;
+    const [stale]=await writer`SELECT jobsearch_source_stage1.write_owned_jobicy(${OWNER}::uuid,'reserve',${receipt.fence}::bigint,NULL,NULL,NULL) as v`;
+    assert.equal(stale.v.kind,"blocked");
+    await admin`UPDATE jobsearch_source_stage1.jobicy_reader_binding SET enabled=true`;
+    const [later]=await writer`SELECT jobsearch_source_stage1.write_owned_jobicy(${OWNER}::uuid,'reserve',${receipt.fence}::bigint,NULL,NULL,NULL) as v`;
+    assert.equal(later.v.reason,"stale_lease");
+    assert.equal((await read()).snapshot.kind,"unavailable");
+    assert.equal((await mount().routes.details(req(DETAIL+"3"))).status,503);
+    const [other]=await admin`SELECT fence::text AS fence FROM jobsearch_source_stage1.refresh_gate WHERE provider='himalayas'`;
+    assert.equal(other.fence,"0");
+  });
+});

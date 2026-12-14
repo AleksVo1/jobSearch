@@ -60,7 +60,15 @@ function parameters(scope: SourceRefreshScope) {
   return sql`${scope.provider}::text, ${scope.country}::text, ${scope.filter}::text, ${scope.version}::integer`;
 }
 
-export function createSourceRefreshStore(options: { database: () => Database; enabled?: () => boolean }) {
+export function createSourceRefreshStore(options: {
+  database: () => Database;
+  enabled?: () => boolean;
+  // This separate route cannot fall back to general invoker SQL. The snapshot
+  // comes from the owner-bound *reader* in an earlier READ ONLY transaction.
+  ownedJobicy?: { owner: string; prior: Snapshot };
+}) {
+  const owned = options.ownedJobicy;
+  const inScope = (scope: SourceRefreshScope) => !owned || (scope.provider === "jobicy" && scope.filter === "qa");
   const enabled = () => {
     try { return options.enabled?.() === true; }
     catch { return false; }
@@ -83,8 +91,11 @@ export function createSourceRefreshStore(options: { database: () => Database; en
 
   async function claim(input: SourceRefreshScope) {
     const scope = scopeOf(input);
-    if (!scope) return blocked("invalid_scope");
-    return execute(sql`SELECT jobsearch_source_stage1.claim(${parameters(scope)}) AS value`, (value) => {
+    if (!scope || !inScope(scope)) return blocked("invalid_scope");
+    const query = owned
+      ? sql`SELECT jobsearch_source_stage1.write_owned_jobicy(${owned.owner}::uuid, 'claim', NULL, NULL, NULL, NULL) AS value`
+      : sql`SELECT jobsearch_source_stage1.claim(${parameters(scope)}) AS value`;
+    return execute(query, (value) => {
       if (value.kind !== "granted" || !fenceOf(value.fence) || !time(value.startedAt) ||
         !time(value.leaseUntil) || !time(value.nextPassAt)) return null;
       const lease: SourceRefreshLease = Object.freeze({
@@ -96,8 +107,11 @@ export function createSourceRefreshStore(options: { database: () => Database; en
 
   async function reserve(lease: SourceRefreshLease) {
     const scope = scopeOf(lease.scope);
-    if (!scope || !fenceOf(lease.fence)) return blocked("invalid_scope");
-    return execute<Permit>(sql`SELECT jobsearch_source_stage1.reserve_request(${parameters(scope)}, ${lease.fence}::bigint) AS value`, (value) => {
+    if (!scope || !inScope(scope) || !fenceOf(lease.fence)) return blocked("invalid_scope");
+    const query = owned
+      ? sql`SELECT jobsearch_source_stage1.write_owned_jobicy(${owned.owner}::uuid, 'reserve', ${lease.fence}::bigint, NULL, NULL, NULL) AS value`
+      : sql`SELECT jobsearch_source_stage1.reserve_request(${parameters(scope)}, ${lease.fence}::bigint) AS value`;
+    return execute<Permit>(query, (value) => {
       if (value.kind !== "reserved" || typeof value.attempt !== "number" || !Number.isInteger(value.attempt) ||
         value.attempt < 1 || value.attempt > 5 || !time(value.reservedAt) || !time(value.leaseUntil)) return null;
       return { kind: "reserved", attempt: value.attempt, reservedAt: value.reservedAt, leaseUntil: value.leaseUntil };
@@ -106,7 +120,7 @@ export function createSourceRefreshStore(options: { database: () => Database; en
 
   async function finish(lease: SourceRefreshLease, completion: SourceCompletion) {
     const scope = scopeOf(lease.scope);
-    if (!scope || !fenceOf(lease.fence)) return blocked("invalid_scope");
+    if (!scope || !inScope(scope) || !fenceOf(lease.fence)) return blocked("invalid_scope");
     if (!completion || !OUTCOMES.has(completion.outcome)) return blocked("invalid_completion");
     if (!enabled()) return blocked("disabled");
     let jobs: string | null = null;
@@ -121,9 +135,15 @@ export function createSourceRefreshStore(options: { database: () => Database; en
       if (!Number.isSafeInteger(completion.retryAfterMs) || completion.retryAfterMs < 0) return blocked("invalid_completion");
       retry = String(completion.retryAfterMs);
     }
-    return execute<Finished>(sql`SELECT jobsearch_source_stage1.finish(
-      ${parameters(scope)}, ${lease.fence}::bigint, ${completion.outcome}::text, ${jobs}::jsonb, ${retry}::bigint
-    ) AS value`, (value) => {
+    if (owned && completion.outcome === "complete") return blocked("invalid_completion"); // atomic details path only
+    const query = owned
+      ? sql`SELECT jobsearch_source_stage1.write_owned_jobicy(
+          ${owned.owner}::uuid, ${completion.outcome}::text, ${lease.fence}::bigint, NULL, NULL, ${retry}::bigint
+        ) AS value`
+      : sql`SELECT jobsearch_source_stage1.finish(
+          ${parameters(scope)}, ${lease.fence}::bigint, ${completion.outcome}::text, ${jobs}::jsonb, ${retry}::bigint
+        ) AS value`;
+    return execute<Finished>(query, (value) => {
       if (value.kind !== "recorded" || value.outcome !== completion.outcome || typeof value.published !== "boolean" ||
         !time(value.recordedAt) || typeof value.cooldownActive !== "boolean") return null;
       return { kind: "recorded", outcome: completion.outcome, published: value.published, recordedAt: value.recordedAt,
@@ -133,7 +153,8 @@ export function createSourceRefreshStore(options: { database: () => Database; en
 
   async function read(scopeInput: SourceRefreshScope) {
     const scope = scopeOf(scopeInput);
-    if (!scope) return blocked("invalid_scope");
+    if (!scope || !inScope(scope)) return blocked("invalid_scope");
+    if (owned) return enabled() ? owned.prior : blocked("disabled");
     return execute<Snapshot>(sql`SELECT jobsearch_source_stage1.read_scope(${parameters(scope)}) AS value`, (value) => {
       if (value.kind !== "snapshot" ||
         (value.freshness !== "fresh" && value.freshness !== "stale" && value.freshness !== "unavailable") ||

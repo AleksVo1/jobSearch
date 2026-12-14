@@ -38,13 +38,13 @@ function ownOrigin(raw: string) {
   } catch { return null; }
 }
 
-async function bounded(work: (signal: AbortSignal) => Promise<View>): Promise<View> {
+export async function readJobicyView(work: (signal: AbortSignal) => Promise<View | null>): Promise<View> {
   const control = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([Promise.resolve().then(() => work(control.signal)), new Promise<View>(resolve => {
+    return (await Promise.race([Promise.resolve().then(() => work(control.signal)), new Promise<View>(resolve => {
       timer = setTimeout(() => { control.abort(); resolve(off); }, READ_BUDGET_MS);
-    })]);
+    })])) ?? off;
   } catch { return off; }
   finally { clearTimeout(timer); control.abort(); }
 }
@@ -147,26 +147,31 @@ export function createJobicyLocalMount(access: PilotAccessDependencies) {
       if (!grant || !active(grant)) return off;
       const origin = ownOrigin(grant.origin);
       if (!origin) return off;
-      return bounded(async signal => {
+      return readJobicyView(async signal => {
         if (await readHost() !== origin.host || !active(grant) || signal.aborted) return off;
         const scope = requestScope(grant);
         const value = await scope.binding.list(signal);
         if (!active(grant) || signal.aborted || value.kind === "off" || value.kind === "denied") return off;
-        if (value.kind === "unavailable") {
-          return { snapshot: { kind: "unavailable" }, allowRefresh: value.reason !== "reader_not_configured" && mayRefresh(grant), allowDetails: false };
-        }
-        const rows: Extract<JobicySnapshotView, { kind: "ready" }>["rows"][number][] = [];
-        for (const row of value.rows) {
-          if (row.job.source !== "jobicy" || row.job.attribution.label !== "Jobicy" ||
-              row.job.attribution.distribution !== "first_party_private") {
-            return { snapshot: { kind: "unavailable" }, allowRefresh: false, allowDetails: false };
-          }
-          rows.push({ state: row.state, job: { ...row.job, attribution: { label: "Jobicy", distribution: "first_party_private" } } });
-        }
-        // The separately gated click path uses the exact current fence. RSC
-        // never eagerly reads individual bodies or follows provider URLs.
-        return { snapshot: { ...value, rows }, allowRefresh: mayRefresh(grant), allowDetails: true };
+        return jobicySnapshotView(value, mayRefresh(grant));
       });
     },
   });
+}
+
+export function jobicySnapshotView(value: Awaited<ReturnType<JobicyPilotBindings["list"]>>, allowRefresh: boolean): View {
+  if (value.kind === "off" || value.kind === "denied") return off;
+  if (value.kind === "unavailable") {
+    return { snapshot: { kind: "unavailable" }, allowRefresh: value.reason !== "reader_not_configured" && allowRefresh, allowDetails: false };
+  }
+  const rows: Extract<JobicySnapshotView, { kind: "ready" }>["rows"][number][] = [];
+  for (const row of value.rows) {
+    if (row.job.source !== "jobicy" || row.job.attribution.label !== "Jobicy" ||
+        row.job.attribution.distribution !== "first_party_private") {
+      return { snapshot: { kind: "unavailable" }, allowRefresh: false, allowDetails: false };
+    }
+    rows.push({ state: row.state, job: { ...row.job, attribution: { label: "Jobicy", distribution: "first_party_private" } } });
+  }
+  // The separately gated click path uses the exact current fence. RSC
+  // never eagerly reads individual bodies or follows provider URLs.
+  return { snapshot: { ...value, rows }, allowRefresh: allowRefresh, allowDetails: true };
 }

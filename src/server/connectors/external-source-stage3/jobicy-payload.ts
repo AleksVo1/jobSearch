@@ -29,10 +29,14 @@ type Part = {
 };
 
 /** One instance is for one collector pass. No HTTP, file, database or cache writes. */
-export function createJobicyPayloadProjection() {
+export function createJobicyPayloadProjection(mode: "local" | "owned-jobicy" = "local") {
   const candidates = new Map<string, Part | null>();
   let rowsSeen = 0;
   let parses = 0;
+  // Keep the previous aggregate HTML parse budget (8 × 128 KiB), but do not let
+  // eight short, valid bodies prevent a later filtered role from opening.
+  const hosted = mode === "owned-jobicy";
+  let parseBytesLeft = MAX_DETAIL_PARSES * MAX_HTML_BYTES;
   let closed = false;
 
   function normalizeRow(raw: unknown) {
@@ -52,7 +56,9 @@ export function createJobicyPayloadProjection() {
       return row;
     }
     let description: CompleteDescription | null = null;
-    if (html !== null && parses < MAX_DETAIL_PARSES) {
+    const parseCost = html === null ? 0 : Buffer.byteLength(html, "utf8");
+    if (html !== null && parses < (hosted ? MAX_SOURCE_ROWS : MAX_DETAIL_PARSES) && parseCost <= parseBytesLeft) {
+      parseBytesLeft -= parseCost;
       parses++;
       const detail = projectFullDescription(html, "full");
       if (detail.state === "complete") description = detail;
@@ -88,11 +94,11 @@ export function createJobicyPayloadProjection() {
     return details;
   }
 
-  function bounded<T>(rows: T[]): T[] {
+  function bounded<T>(rows: T[], overhead: (row: T) => number = () => 0): T[] {
     const ready: T[] = [];
     let bytes = 2;
     for (const row of rows) {
-      const size = Buffer.byteLength(JSON.stringify(row), "utf8") + (ready.length ? 1 : 0);
+      const size = Buffer.byteLength(JSON.stringify(row), "utf8") + (ready.length ? 1 : 0) + overhead(row);
       if (bytes + size <= MAX_DETAIL_PAYLOAD_BYTES) { ready.push(row); bytes += size; }
     }
     return ready;
@@ -111,7 +117,10 @@ export function createJobicyPayloadProjection() {
   /** A same-fence write candidate, not a published receipt or read response. */
   function prepareFencedDetails(scope: Scope, fence: string, jobs: readonly ProjectedJob[], now: number) {
     return bounded(takeDetails(scope, fence, jobs, now).map(({ externalId, sourceUrl, applicationUrl, blocks }) =>
-      ({ externalId, sourceUrl, applicationUrl, blocks })));
+      ({ externalId, sourceUrl, applicationUrl, blocks })),
+    // PostgreSQL jsonb adds spaces after separators; also reserve the per-receipt
+    // storage overhead so a full, compact JS payload is never rejected wholesale.
+    row => hosted ? 128 + row.blocks.length * 4 : 0);
   }
 
   return Object.freeze({ normalizeRow, projectPublishedDetails, prepareFencedDetails });

@@ -4,12 +4,12 @@ import type { JobicySliceState } from "@/features/vacancies/jobicy-snapshot-view
 
 const labels: Record<JobicySliceState, readonly [en: string, uk: string]> = {
   ready: [
-    "This is a limited Jobicy slice. Other listings may be available on Jobicy.",
-    "Це обмежена вибірка Jobicy. Інші вакансії можуть бути на Jobicy.",
+    "Only some openings are shown. Find more on Jobicy.",
+    "Показуємо лише частину вакансій. Більше можна знайти на Jobicy.",
   ],
   stale: [
-    "The latest Jobicy results couldn’t be confirmed. Any displayed listings were fetched earlier.",
-    "Не вдалося підтвердити нові результати Jobicy. Якщо є показані вакансії, їх отримано раніше.",
+    "Any Jobicy listings shown are from an earlier update. Their availability has not been confirmed.",
+    "Показані вакансії Jobicy завантажено раніше. Їхня актуальність не підтверджена.",
   ],
   empty: [
     "No jobs were found in this available Jobicy snapshot. This is not the entire site.",
@@ -33,7 +33,7 @@ export function JobicySnapshotNotice({ state, showRefresh = false }: { state: Jo
   const [en, uk] = labels[state];
   return <aside data-native-i18n data-testid="jobicy-snapshot-notice" data-jobicy-state={state}
     className="grid min-w-0 gap-1 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-    <p className="font-semibold text-card-foreground"><JobText en="Jobicy · limited slice" uk="Jobicy · обмежена вибірка" /></p>
+    <p className="font-semibold text-card-foreground"><JobText en="Jobicy · selected listings" uk="Jobicy · частина вакансій" /></p>
     <p><JobText en={en} uk={uk} /></p>
     <p><JobText en="Jobicy listings aren’t included in the database counts or pagination."
       uk="Вакансії Jobicy не враховано в лічильниках і нумерації сторінок бази." /></p>

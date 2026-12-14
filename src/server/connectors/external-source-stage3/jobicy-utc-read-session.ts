@@ -8,7 +8,7 @@ type Hold = NonNullable<Parameters<typeof composeJobicyPilotRuntime>[0]["read"]>
 type TransactionRoot = Pick<ReturnType<typeof getDb>, "transaction">;
 type ReadDatabase = ReturnType<Parameters<typeof createJobicyPostgresReadPorts>[0]["database"]>;
 type Options = {
-  mode: "synthetic";
+  mode: "synthetic" | "owned-jobicy";
   // Verified request-bound owner approval, not client-supplied data or a new auth path.
   authorized?: () => boolean;
   readerRole: () => string | null;
@@ -30,8 +30,9 @@ const PROOF = sql`SELECT CURRENT_USER::text AS "currentRole", SESSION_USER::text
 export function createJobicyUtcReadSession(options: Options): Hold {
   const approvedRole = (): string | null => {
     try {
-      if (options.mode !== "synthetic" || options.authorized?.() !== true) return null;
+      if ((options.mode !== "synthetic" && options.mode !== "owned-jobicy") || options.authorized?.() !== true) return null;
       const role = options.readerRole();
+      if (options.mode === "owned-jobicy" && role !== "jobsearch_jobicy_reader") return null;
       return typeof role === "string" && ROLE.test(role) && !role.startsWith("pg_") && !SHARED.has(role) ? role : null;
     } catch { return null; }
   };

@@ -140,8 +140,20 @@ function currentProjection(now: number, snapshot: Snapshot | null, input?: unkno
   }, now);
 }
 
-/** Dormant fixture-only seam. No runtime app caller and no default transport or database. */
+/** The local harness cannot select hosted capabilities by changing its mode. */
 export function createJobicyFixtureRefresh(deps: Dependencies) {
+  return createRefresh(deps, "synthetic", MAX_PAGES);
+}
+type OwnerDependencies = Omit<Dependencies,"mode"> & {
+  mode: "owned-jobicy";
+  pageLimit: 1 | 3;
+  include: (raw: Record<string, unknown>) => boolean;
+};
+export function createOwnedJobicyRefresh(deps: OwnerDependencies) {
+  return createRefresh(deps, "owned-jobicy", deps.pageLimit === 3 ? 3 : 1);
+}
+
+function createRefresh(deps: Dependencies | OwnerDependencies, expectedMode: "synthetic" | "owned-jobicy", maxPages: number) {
   return async function refresh(signal: AbortSignal): Promise<Outcome> {
     const { clock } = deps;
     let store: Store | undefined;
@@ -149,7 +161,7 @@ export function createJobicyFixtureRefresh(deps: Dependencies) {
     let held: ReturnType<typeof projectStage2Snapshot>["retained"] = null;
     let lease: SourceRefreshLease | undefined;
     const enabled = () => {
-      try { return deps.mode === "synthetic" && deps.enabled?.() === true && (!store || store.enabled()); }
+      try { return deps.mode === expectedMode && deps.enabled?.() === true && (!store || store.enabled()); }
       catch { return false; }
     };
     const readView = (stale: boolean): ReadView => {
@@ -211,7 +223,7 @@ export function createJobicyFixtureRefresh(deps: Dependencies) {
       let reason: string | null = null;
       let deadline = started + PASS_MS;
 
-      for (let n = 0; n < MAX_PAGES; n++) {
+      for (let n = 0; n < maxPages; n++) {
         if (!enabled()) return result("interrupted", "disabled_during_pass");
         if (signal.aborted) break;
         const delay = next - clock.monotonic();
@@ -258,6 +270,8 @@ export function createJobicyFixtureRefresh(deps: Dependencies) {
         pages++;
         for (const raw of decoded.jobs) {
           try {
+            if (deps.mode === "owned-jobicy" && record(raw) && typeof raw.jobTitle === "string" &&
+                raw.jobTitle.trim() && !deps.include(raw)) continue;
             const row = deps.normalizeRow(raw);
             if (!record(row)) { invalid++; continue; }
             rows.push(row);

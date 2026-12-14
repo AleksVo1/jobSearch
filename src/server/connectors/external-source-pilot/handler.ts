@@ -96,11 +96,13 @@ type PilotMethod = { method: "GET" } | {
   method: "POST"; enabled: (environment: Readonly<Record<string, string | undefined>>) => boolean;
 };
 
-// No hook runs until the existing verified identity, localhost/dev mode, method
-// and private owner gate pass. Changing to POST requires an explicit second gate.
+// Only a server-supplied Jobicy host capability can select a non-local owner.
+// The legacy endpoints and synthetic mount never receive this capability.
+export type JobicyHostGate = (url: URL, method: "GET" | "POST") => string | null;
 export function createPrivateSourcePilotHandler(
   deps: PilotAccessDependencies, execute: (context: PilotAuthorizedRequest) => Promise<Response>,
   operation: PilotMethod = { method: "GET" },
+  jobicyHost?: JobicyHostGate,
 ) {
   const now = deps.now ?? Date.now;
   const limit = operation.method === "POST" ? LOCAL_POST_BUDGET_MS : REQUEST_BUDGET_MS;
@@ -111,16 +113,21 @@ export function createPrivateSourcePilotHandler(
 
   return async function handle(request: Request): Promise<Response> {
     let allowedOwner: string | null | undefined;
+    const url = new URL(request.url);
     try {
-      const env = deps.environment();
-      allowedOwner = configuredOwner(env);
-      if (operation.method === "POST" && !operation.enabled(env)) return pilotJson({ code: "not_found" }, 404);
+      if (jobicyHost) {
+        allowedOwner = jobicyHost(url, operation.method);
+      } else {
+        const env = deps.environment();
+        if (!LOOPBACK.has(url.hostname) || (operation.method === "POST" && !operation.enabled(env))) {
+          return pilotJson({ code: "not_found" }, 404);
+        }
+        allowedOwner = configuredOwner(env);
+      }
     } catch {
       return pilotJson({ code: "not_found" }, 404);
     }
-    if (!allowedOwner) return pilotJson({ code: "not_found" }, 404);
-    const url = new URL(request.url);
-    if (!LOOPBACK.has(url.hostname)) return pilotJson({ code: "not_found" }, 404);
+    if (!allowedOwner || !OWNER_ID.test(allowedOwner)) return pilotJson({ code: "not_found" }, 404);
 
     let failureResponse: (issue: InterruptedPilot) => Response = () => pilotJson({ code: "unavailable" }, 503);
     try {
