@@ -4,13 +4,14 @@ import { LockKeyholeIcon, ShieldCheckIcon } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { isPublicPage } from "@/lib/workspace-theme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const EXCLUDED_PATHS = new Set(["/", "/dashboard", "/qa-knowledge-base", "/sql-trainer", "/auth"]);
+const EXCLUDED_PATHS = new Set(["/dashboard", "/qa-knowledge-base", "/sql-trainer", "/auth"]);
 
 function isExcluded(pathname: string) {
-  return EXCLUDED_PATHS.has(pathname) || pathname.startsWith("/qa-leads");
+  return isPublicPage(pathname) || EXCLUDED_PATHS.has(pathname) || pathname.startsWith("/qa-leads");
 }
 
 export function SiteAccessGate({
