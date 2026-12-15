@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { getDb } from "@/lib/db";
 import type { SourceCompletion, SourceRefreshBlocked, SourceRefreshLease, createSourceRefreshStore } from "./external-source-refresh-store";
+import type { JobicyCatalogPermit } from "../connectors/external-source-stage3/jobicy-refresh";
 import type { createJobicyPayloadProjection } from "../connectors/external-source-stage3/jobicy-payload";
 import { metadata, record, sameScope, validNow, type ProjectedJob, type Scope } from "../connectors/external-source-stage2/shape";
 
@@ -38,29 +39,35 @@ function projectedRows(values: readonly unknown[], now: number) {
 
 /** Publish only reprojected metadata and matching descriptions within one fence. */
 export function withJobicyDetailPublication(base: Store, options: {
-  mode: "synthetic" | "owned-jobicy";
   enabled?: () => boolean;
-  owner: () => string | null;
-  identity: () => Promise<Identity>;
   database: () => Database;
   payload: ReturnType<typeof createJobicyPayloadProjection>;
   now: () => number;
-}) {
+} & ({ mode: "synthetic" | "owned-jobicy"; owner: () => string | null; identity: () => Promise<Identity> }
+  | { mode: "catalog-jobicy"; permit: JobicyCatalogPermit })) {
   const enabled = () => {
-    try { return (options.mode === "synthetic" || options.mode === "owned-jobicy") && options.enabled?.() === true && base.enabled(); }
+    try {
+      return (options.mode === "synthetic" || options.mode === "owned-jobicy" ||
+        (options.mode === "catalog-jobicy" && options.permit.allowed() === true)) &&
+        options.enabled?.() === true && base.enabled();
+    }
     catch { return false; }
   };
   const execute = async (query: SQL) => options.database().execute<{ value: unknown }>(query);
+  const catalog = () => options.mode === "catalog-jobicy" ? options.permit.catalogKey : options.owner();
+  const hosted = options.mode !== "synthetic";
 
   async function finish(lease: SourceRefreshLease, completion: SourceCompletion): Promise<Acknowledged | Awaited<ReturnType<Store["finish"]>>> {
     if (!enabled()) return blocked("disabled");
     if (!sameScope(lease.scope, SCOPE) || !validFence(lease.fence)) return blocked("invalid_scope");
     try {
-      const owner = options.owner();
+      const owner = catalog();
       if (!owner || !OWNER.test(owner)) return blocked("disabled");
-      const identity = await options.identity();
-      if (!enabled() || options.owner() !== owner || identity.authenticated !== true || identity.ownerKey !== owner ||
-          identity.user?.id !== owner) return blocked("disabled");
+      if (options.mode !== "catalog-jobicy") {
+        const identity = await options.identity();
+        if (identity.authenticated !== true || identity.ownerKey !== owner || identity.user?.id !== owner) return blocked("disabled");
+      }
+      if (!enabled() || catalog() !== owner) return blocked("disabled");
       if (completion.outcome !== "complete") return base.finish(lease, completion);
 
       const now = options.now();
@@ -69,8 +76,8 @@ export function withJobicyDetailPublication(base: Store, options: {
       const json = JSON.stringify(jobs);
       if (Buffer.byteLength(json, "utf8") > 240 * 1024) return blocked("invalid_snapshot");
       const body = JSON.stringify(options.payload.prepareFencedDetails(SCOPE, lease.fence, jobs, now));
-      if (!enabled() || options.owner() !== owner) return blocked("disabled");
-      const rows = await execute(options.mode === "owned-jobicy"
+      if (!enabled() || catalog() !== owner) return blocked("disabled");
+      const rows = await execute(hosted
         ? sql`SELECT jobsearch_source_stage1.write_owned_jobicy(
             ${owner}::uuid, 'complete', ${lease.fence}::bigint, ${json}::jsonb, ${body}::jsonb, NULL
           ) AS value`
@@ -86,7 +93,7 @@ export function withJobicyDetailPublication(base: Store, options: {
       if (value.kind !== "recorded" || value.outcome !== "complete" || value.published !== true ||
           typeof value.recordedAt !== "string" || !Number.isFinite(Date.parse(value.recordedAt)) ||
           typeof value.cooldownActive !== "boolean" || typeof value.detailsPublished !== "number" ||
-          !Number.isSafeInteger(value.detailsPublished) || value.detailsPublished < 0 || value.detailsPublished > (options.mode === "owned-jobicy" ? Math.min(jobs.length, 48) : 8)) return blocked("unavailable");
+          !Number.isSafeInteger(value.detailsPublished) || value.detailsPublished < 0 || value.detailsPublished > (hosted ? Math.min(jobs.length, 48) : 8)) return blocked("unavailable");
       return { kind: "recorded", outcome: "complete", published: true, recordedAt: value.recordedAt,
         cooldownActive: value.cooldownActive, retryAt: typeof value.retryAt === "string" ? value.retryAt : null,
         detailsPublished: value.detailsPublished };

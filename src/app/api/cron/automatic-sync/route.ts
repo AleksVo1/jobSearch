@@ -4,6 +4,7 @@ import { isCronAuthorized } from "@/server/cron/auth";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
+import { requestScheduledJobicySourceSync } from "@/server/services/jobicy-source-sync";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
   getAutomaticSyncTimes,
@@ -28,10 +29,13 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const results = await Promise.allSettled([
-    runDouSync({ triggerType: "cron" }),
-    runDjinniSync({ triggerType: "cron" }),
-    runRobotaSync({ triggerType: "cron" }),
+  const [results, jobicy] = await Promise.all([
+    Promise.allSettled([
+      runDouSync({ triggerType: "cron" }),
+      runDjinniSync({ triggerType: "cron" }),
+      runRobotaSync({ triggerType: "cron" }),
+    ]),
+    requestScheduledJobicySourceSync(request),
   ]);
 
   const items = ["dou", "djinni", "robota"].map((source, index) => {
@@ -48,12 +52,18 @@ export async function GET(request: NextRequest) {
     };
   });
 
-  const hasIncompleteSources = items.some((item) => item.status !== "success");
+  const jobicyStatus = !jobicy || jobicy.outcome === "updated" || jobicy.outcome === "cached" ? "success"
+    : jobicy.outcome === "failed" ? "failed" : "partial";
+  const hasIncompleteSources = jobicyStatus !== "success" || items.some((item) => item.status !== "success");
 
   return NextResponse.json(
     {
       status: hasIncompleteSources ? "partial" : "success",
-      items,
+      items: jobicy ? [...items, {
+        source: "jobicy",
+        status: jobicyStatus,
+        result: jobicy,
+      }] : items,
     },
     { status: hasIncompleteSources ? 207 : 200 }
   );

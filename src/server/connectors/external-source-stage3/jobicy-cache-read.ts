@@ -11,6 +11,12 @@ const OWNER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 type Stage1Read = Pick<ReturnType<typeof createSourceRefreshStore>, "read">;
 type ReadResult = Awaited<ReturnType<Stage1Read["read"]>>;
 type Identity = { authenticated: boolean; ownerKey: string; user: { id: string } | null };
+export type JobicyReadAudience = "owner" | "signed-in";
+export function canReadJobicy(identity: Identity | null, owner: string, audience: JobicyReadAudience = "owner") {
+  const id = identity?.user?.id;
+  return identity?.authenticated === true && typeof id === "string" && identity.ownerKey === id &&
+    (audience === "signed-in" ? OWNER.test(id) : id === owner);
+}
 type GateFailure = { kind: "off" } | { kind: "denied" };
 type SnapshotStamp = { fence: string; snapshotAt: string };
 
@@ -48,6 +54,7 @@ export type JobicyCacheDetail = GateFailure |
 type Dependencies = {
   enabled?: () => boolean;
   configuredOwner: () => string | null;
+  audience?: JobicyReadAudience;
   // Must only be backed by verified request identity, never user input.
   identity: () => Promise<Identity>;
   now: () => number;
@@ -149,7 +156,7 @@ export function createJobicyCacheRead(deps: Dependencies) {
     if (!key) return { kind: "denied" };
     try {
       const who = await deps.identity();
-      if (who?.authenticated !== true || who.ownerKey !== key || who.user?.id !== key) return { kind: "denied" };
+      if (!canReadJobicy(who, key, deps.audience)) return { kind: "denied" };
       return allow(key) ?? { kind: "authorized", ownerKey: key };
     } catch { return { kind: "denied" }; }
   }
@@ -184,6 +191,7 @@ export function createJobicyCacheRead(deps: Dependencies) {
     if (view.fence !== expectedFence) return { kind: "unavailable", reason: "snapshot_changed" };
     const row = view.rows.find(({ job }) => job.externalId === id);
     if (!row) return { kind: "unavailable", reason: "not_listed" };
+    if (deps.audience === "signed-in" && view.freshness !== "fresh") return { kind: "unavailable", reason: "body_unavailable", row };
     const key = Object.freeze({
       ownerKey: access.ownerKey, scope: SCOPE, source: "jobicy", externalId: id, fence: view.fence, snapshotAt: view.snapshotAt,
       sourceUrl: row.job.sourceUrl, applicationUrl: row.job.applicationUrl,
@@ -203,6 +211,9 @@ export function createJobicyCacheRead(deps: Dependencies) {
       const currentRow = current.rows.find(({ job }) => job.externalId === id);
       if (!currentRow || currentRow.job.sourceUrl !== key.sourceUrl || currentRow.job.applicationUrl !== key.applicationUrl) {
         return { kind: "unavailable", reason: "not_listed" };
+      }
+      if (deps.audience === "signed-in" && current.freshness !== "fresh") {
+        return { kind: "unavailable", reason: "body_unavailable", row: currentRow };
       }
       const safe = sameDetailKey(body, key) ? projectStage2Detail(SCOPE, currentRow.job, body, now) : null;
       return safe?.state === "complete" ? { kind: "detail", detail: safe, row: currentRow }

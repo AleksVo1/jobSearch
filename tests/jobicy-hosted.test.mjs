@@ -16,10 +16,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stage = "src/server/connectors/external-source-stage3/";
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
+const VIEWER = "33333333-3333-4333-8333-333333333333";
 const ORIGIN = "https://job-searches.vercel.app";
 const PREVIEW = "https://jobsearch-preview-synthetic.vercel.app";
 const READER = "jobsearch_jobicy_reader";
 const WRITER = "jobsearch_jobicy_writer";
+const SHARED = "jobsearch_jobicy_shared_reader";
 const LIST = "/api/sources/pilot?source=jobicy";
 const REFRESH = "/api/sources/pilot/jobicy/refresh";
 const DETAIL = "/api/sources/pilot/details?source=jobicy&id=101&fence=";
@@ -32,6 +34,14 @@ const env = {
   JOBICY_READER_URL:"postgresql://" + READER + ":fixture@fixture.invalid/jobs",
   JOBICY_WRITER_URL:"postgresql://" + WRITER + ":fixture@fixture.invalid/jobs",
 };
+const sharedEnv = { ...env, JOBICY_READ_AUDIENCE:"signed-in",
+  JOBICY_SHARED_READER_URL:"postgresql://" + SHARED + ":fixture@fixture.invalid/jobs" };
+const sharedSyncEnv = { ...sharedEnv, JOBICY_SYNC_AUDIENCE:"signed-in" };
+const settingsHeaders = (origin=ORIGIN, overrides={}) => new Headers({
+  host:new URL(origin).host, origin, "sec-fetch-site":"same-origin", ...overrides,
+});
+const scheduleRequest = (origin=ORIGIN, headers={ "x-cron-secret":"synthetic-witness" }, path="/api/cron/automatic-sync") =>
+  new Request(origin+path,{ headers });
 const preview = { ...env, JOBICY_MODE:"preview-smoke", VERCEL_ENV:"preview", VERCEL_URL:new URL(PREVIEW).host, JOBICY_ORIGIN:PREVIEW };
 const noIO = { database:NO_IO, fetchPage:NO_IO };
 const access = (settings = env, actor = auth()) => ({ environment: () => settings, identity: async () => actor });
@@ -134,6 +144,74 @@ test("wrong origin, body, method, guest and other owner do not touch PostgreSQL 
   }
   assert.deepEqual(touched,[]);
 });
+test("shared audience is explicit, restricted to the trusted host, and cannot authorize refresh", async () => {
+  assert.ok(hostedJobicy(access(sharedEnv), noIO));
+  assert.ok(hostedJobicy(access({...sharedEnv, JOBICY_MODE:"read", JOBICY_WRITER_URL:undefined}), noIO));
+  for (const patch of [{JOBICY_READ_AUDIENCE:"public"},{JOBICY_READ_AUDIENCE:"true"},
+    {JOBICY_SHARED_READER_URL:undefined},{JOBICY_SHARED_READER_URL:env.JOBICY_READER_URL},
+    {JOBICY_SHARED_READER_URL:sharedEnv.JOBICY_SHARED_READER_URL.replace("/jobs","/other")},
+    {JOBICY_SHARED_READER_URL:sharedEnv.JOBICY_SHARED_READER_URL+"?sslmode=disable"},
+    {JOBICY_SHARED_READER_URL:sharedEnv.JOBICY_SHARED_READER_URL.replace("fixture.invalid","127.0.0.1")},
+  ]) assert.equal(hostedJobicy(access({...sharedEnv,...patch}),noIO),null);
+  const calls = [];
+  const fail = { database(url) { calls.push(url); throw Error("synthetic unavailable"); }, fetchPage:NO_IO };
+  const viewer = hostedJobicy(access(sharedEnv, auth(OTHER)),fail);
+  assert.deepEqual(clean(await viewer.vacancies(async()=>new URL(PREVIEW).host)),off);
+  assert.equal((await viewer.routes.list(req(LIST, PREVIEW))).status,404);
+  assert.equal((await viewer.routes.list(req(LIST+"&filter=manual-qa"))).status,400);
+  assert.equal((await viewer.routes.details(req(DETAIL+"1&owner="+OWNER))).status,400);
+  assert.equal((await viewer.routes.refresh(post())).status,404);
+  for (const [actor,status] of [[{authenticated:false,user:null,ownerKey:"anonymous:"+OWNER},401],
+    [{...auth(OTHER),ownerKey:OWNER},404],[auth("not-a-user-id"),404]]) {
+    const blocked = hostedJobicy(access(sharedEnv, actor),fail);
+    assert.deepEqual(clean(await blocked.vacancies(async()=>new URL(ORIGIN).host)),off);
+    assert.equal((await blocked.routes.list(req(LIST))).status,status);
+    assert.equal((await blocked.routes.details(req(DETAIL+"1"))).status,status);
+  }
+  const withoutOptIn = hostedJobicy(access({...sharedEnv,JOBICY_READ_AUDIENCE:undefined}, auth(OTHER)),fail);
+  assert.deepEqual(clean(await withoutOptIn.vacancies(async()=>new URL(ORIGIN).host)),off);
+  assert.equal((await withoutOptIn.routes.list(req(LIST))).status,404);
+  assert.deepEqual(calls,[]);
+  const result = await viewer.vacancies(async()=>new URL(ORIGIN).host);
+  assert.equal(result.snapshot.kind,"unavailable");
+  assert.equal(result.allowRefresh,false);
+  assert.deepEqual(calls,[sharedEnv.JOBICY_SHARED_READER_URL]);
+});
+
+test("Settings activation rejects unauthorized origin, unauthenticated or malformed identity; legacy remains owner only", async () => {
+  const calls=[];
+  const io={database(url){calls.push(url);throw Error("synthetic stop");},fetchPage:NO_IO};
+  const viewer=hostedJobicy(access(sharedSyncEnv,auth(OTHER)),io);
+  for (const headers of [new Headers({host:new URL(ORIGIN).host}),settingsHeaders(PREVIEW),
+    settingsHeaders(ORIGIN,{"sec-fetch-site":"cross-site"}),settingsHeaders(ORIGIN,{origin:ORIGIN+"/"}),
+    settingsHeaders(ORIGIN,{host:new URL(PREVIEW).host})]) {
+    assert.deepEqual(clean(await viewer.requestSourceSync(headers)),{outcome:"paused",retryAt:null});
+  }
+  for (const actor of [{authenticated:false,user:null,ownerKey:"anonymous:"+OTHER},
+    {...auth(OTHER),ownerKey:OWNER},auth("not-a-user")]) {
+    const guest=hostedJobicy(access(sharedSyncEnv,actor),io);
+    assert.equal(await guest.sourceStatus(settingsHeaders()),null);
+    assert.equal((await guest.requestSourceSync(settingsHeaders())).outcome,"paused");
+  }
+  assert.equal((await viewer.routes.refresh(post())).status,404);
+  assert.equal(await viewer.scheduledSourceSync(scheduleRequest()),null);
+  const turnedOff=hostedJobicy(access(sharedEnv,auth(OTHER)),io);
+  assert.equal((await turnedOff.requestSourceSync(settingsHeaders())).outcome,"paused");
+  const readOnly=hostedJobicy(access({...sharedSyncEnv,JOBICY_MODE:"read",JOBICY_WRITER_URL:undefined},auth(OTHER)),io);
+  assert.equal((await readOnly.requestSourceSync(settingsHeaders())).outcome,"paused");
+  const schedule={ authorize:req=>req.headers.get("x-cron-secret")==="synthetic-witness" };
+  const machine=hostedJobicy({...access(sharedSyncEnv),identity:NO_IO},io,schedule);
+  for (const request of [scheduleRequest(PREVIEW),scheduleRequest(ORIGIN,{}),
+    scheduleRequest(ORIGIN,undefined,"/api/cron/automatic-sync?extra=1"), new Request(ORIGIN+"/api/cron/automatic-sync",{method:"POST"})]) {
+    assert.equal(await machine.scheduledSourceSync(request),null);
+  }
+  const previewMachine=hostedJobicy({...access({...sharedSyncEnv,...preview}),identity:NO_IO},io,schedule);
+  assert.equal(await previewMachine.scheduledSourceSync(scheduleRequest(PREVIEW)),null);
+  assert.deepEqual(calls,[]);
+  assert.equal((await viewer.requestSourceSync(settingsHeaders())).outcome,"failed");
+  assert.deepEqual(calls,[sharedEnv.JOBICY_SHARED_READER_URL],"unavailable shared preflight never opens writer");
+});
+
 test("staged writer is out of the Drizzle journal and grants no password, login or public access", () => {
   const q = readFileSync(resolve(root,"drizzle/staged/0028_jobicy_writer_mediation.sql"),"utf8");
   assert.doesNotMatch(q,/CREATE ROLE \w+ LOGIN|GRANT .* TO PUBLIC|SET ROLE|PASSWORD /iu);
@@ -160,7 +238,7 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
     current_setting('cluster_name') as cluster,current_setting('server_version_num')::int as version,
     to_regnamespace('jobsearch_source_stage1') is null as untouched`;
   assert.deepEqual(proof,{host:"127.0.0.1",role:"stage1_admin",db:cluster,cluster,version:170012,untouched:true});
-  for (const f of ["0025_external_source_refresh_primitives","0026_jobicy_detail_receipts","0027_jobicy_read_mediation","0028_jobicy_writer_mediation"]) {
+  for (const f of ["0025_external_source_refresh_primitives","0026_jobicy_detail_receipts","0027_jobicy_read_mediation","0028_jobicy_writer_mediation","0029_jobicy_shared_read"]) {
     await admin.unsafe(readFileSync(resolve(root,"drizzle/staged/"+f+".sql"),"utf8"));
   }
   async function login(role) {
@@ -172,6 +250,11 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
   }
   const reader=await login(READER);
   const writer=await login(WRITER);
+  const sharedPassword=randomBytes(24).toString("hex");
+  await admin.unsafe("ALTER ROLE "+SHARED+" LOGIN PASSWORD '"+sharedPassword+"'");
+  const sharedUri=new URL(dsn);sharedUri.username=SHARED;sharedUri.password=sharedPassword;
+  const shared=connect(sharedUri.href);
+  const sharedDb=drizzle(shared);
   const readerDb=drizzle(reader);
   const writerDb=drizzle(writer);
   const dbAccess=[],sent=[];
@@ -183,6 +266,7 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
   const io={
     database(url){
       if(url===env.JOBICY_READER_URL){dbAccess.push("reader");return readerDb;}
+      if(url===sharedEnv.JOBICY_SHARED_READER_URL){dbAccess.push("shared");return sharedDb;}
       assert.equal(url,env.JOBICY_WRITER_URL);dbAccess.push("writer");return writerDb;
     },
     async fetchPage(url,init){
@@ -321,6 +405,159 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
       const detail=await body.json();assert.equal(detail.kind,"detail");
       assert.equal(detail.detail.blocks[0].text,"Complete text for role "+id+".");
     }
+    assert.equal(sent.length,before+3);
+  });
+  await t.test("shared SQL principal is independently fenced; one owner publication is read by both verified viewers", async()=>{
+    const deny=e=>e.code==="42501";
+    const unbound=await shared`SELECT jobsearch_source_stage1.read_shared_jobicy_scope(${OWNER}::uuid) as v`;
+    assert.equal(unbound[0].v.kind,"unavailable");
+    for (const name of ["scope_snapshot","jobicy_detail_receipt","jobicy_shared_reader_binding","jobicy_reader_binding","jobicy_writer_binding","refresh_gate"]) {
+      await assert.rejects(()=>shared`SELECT * FROM ${shared("jobsearch_source_stage1")}.${shared(name)}`,deny);
+    }
+    await assert.rejects(()=>shared`UPDATE jobsearch_source_stage1.refresh_gate SET attempts=0 WHERE false`,deny);
+    await assert.rejects(()=>shared`SELECT jobsearch_source_stage1.read_owned_jobicy_scope(${OWNER}::uuid)`,deny);
+    await assert.rejects(()=>reader`SELECT jobsearch_source_stage1.read_shared_jobicy_scope(${OWNER}::uuid)`,deny);
+    await assert.rejects(()=>writer`SELECT jobsearch_source_stage1.read_shared_jobicy_scope(${OWNER}::uuid)`,deny);
+    await assert.rejects(()=>shared`SELECT jobsearch_source_stage1.write_owned_jobicy(${OWNER}::uuid,'claim',NULL,NULL,NULL,NULL)`,deny);
+    const sharing = actor => hostedJobicy(access(sharedEnv,actor),io);
+    const host = async () => new URL(ORIGIN).host;
+    const oldFence = (await read()).snapshot.fence;
+    const bind = readFileSync(resolve(root,"drizzle/operator/jobicy-shared-bind.sql"),"utf8").replace("<SUPABASE_OWNER_UUID>",OWNER);
+    await admin.unsafe(bind);
+    const [{minimum_fence:floorBefore}]=await admin`SELECT minimum_fence FROM jobsearch_source_stage1.jobicy_shared_reader_binding`;
+    assert(BigInt(floorBefore)>BigInt(oldFence));
+    await admin.unsafe(bind);
+    const [{minimum_fence:floorAfter}]=await admin`SELECT minimum_fence FROM jobsearch_source_stage1.jobicy_shared_reader_binding`;
+    assert.equal(floorAfter,floorBefore);
+
+    const other = sharing(auth(OTHER)), another = sharing(auth(VIEWER));
+    assert.equal((await other.routes.list(req(LIST))).status,503);
+    assert.equal((await other.routes.details(req(DETAIL+oldFence))).status,503);
+    assert.equal((await read()).snapshot.fence,oldFence);
+    assert.equal((await other.routes.refresh(post())).status,404,"a verified viewer cannot refresh");
+    await release();fake=()=>wrap([listing]);
+    const before=sent.length;dbAccess.length=0;
+    assert.equal((await sharing(auth()).routes.refresh(post())).status,200);
+    assert.deepEqual(dbAccess,["reader","writer","writer","writer"]);
+    assert.equal(sent.length,before+1);
+
+    dbAccess.length=0;
+    const [first,second]=await Promise.all([other.vacancies(host),another.vacancies(host)]);
+    assert.deepEqual(clean(first),clean(second));
+    assert.equal(first.snapshot.kind,"ready");
+    assert.equal(first.snapshot.rows.length,1);
+    assert.equal(first.snapshot.rows[0].job.sourceUrl,URL101);
+    assert.equal(first.snapshot.rows[0].job.attribution.label,"Jobicy");
+    assert.equal(first.allowRefresh,false);
+    assert.equal(first.allowDetails,true);
+    assert.equal((await sharing(auth()).vacancies(host)).allowRefresh,true);
+    const fence=first.snapshot.fence;
+    const [l1,l2]=await Promise.all([other.routes.list(req(LIST)),another.routes.list(req(LIST))]);
+    assert.equal(l1.status,200);assert.equal(l2.status,200);
+    const list=await l1.text();
+    assert.equal(list,await l2.text());
+    assert.equal(l1.headers.get("cache-control"),"private, no-store");
+    const beforeDetail=await other.routes.details(req(DETAIL+oldFence));
+    assert.equal(beforeDetail.status,409);
+    const [d1,d2]=await Promise.all([other.routes.details(req(DETAIL+fence)),another.routes.details(req(DETAIL+fence))]);
+    assert.equal(d1.status,200);assert.equal(d2.status,200);
+    const body=await d1.text();
+    assert.equal(body,await d2.text());
+    assert.equal(JSON.parse(body).detail.blocks[1].text,"Check the checkout page.");
+    assert.equal(d1.headers.get("cache-control"),"private, no-store");
+    for (const text of [list,body,JSON.stringify(first)]) {
+      for (const value of [OWNER,OTHER,VIEWER,"never-store-private-marker","ownerId","ownerKey"]) assert(!text.includes(value));
+    }
+    const raw=await shared`SELECT jobsearch_source_stage1.read_shared_jobicy_detail(
+      ${OWNER}::uuid,${fence}::bigint,'101',${URL101},${URL101},${first.snapshot.snapshotAt}) as v`;
+    assert.equal(raw[0].v.kind,"detail");assert(!Object.hasOwn(raw[0].v,"ownerId"));
+    assert.equal((await shared`SELECT jobsearch_source_stage1.read_shared_jobicy_scope(${OTHER}::uuid) as v`)[0].v.kind,"unavailable");
+    assert.ok(dbAccess.every(role=>role==="shared"));
+    assert.equal(sent.length,before+1,"reads never call provider even when several viewers browse");
+    await release();
+    fake=()=>new Response(null,{status:429,headers:{"Retry-After":"120"}});
+    assert.equal((await sharing(auth()).routes.refresh(post())).status,429);
+    const faded=await other.vacancies(host);
+    assert.equal(faded.snapshot.fence,fence);
+    assert.equal(faded.snapshot.freshness,"stale");
+    assert.equal(faded.snapshot.rows[0].job.availability,"unknown");
+    assert.equal((await other.routes.details(req(DETAIL+fence))).status,200);
+    assert.equal((await (await other.routes.details(req(DETAIL+fence))).json()).reason,"body_unavailable");
+    await admin`UPDATE jobsearch_source_stage1.jobicy_shared_reader_binding SET enabled=false`;
+    assert.equal((await other.routes.list(req(LIST))).status,503);
+    assert.equal((await other.routes.details(req(DETAIL+fence))).status,503);
+    assert.equal((await read()).snapshot.fence,fence,"sharing rollback never mutates owner catalog");
+  });
+  await t.test("verified viewers and the existing schedule share one bounded activation without owner identity or private DB reads", async()=>{
+    const bind=readFileSync(resolve(root,"drizzle/operator/jobicy-shared-bind.sql"),"utf8").replace("<SUPABASE_OWNER_UUID>",OWNER);
+    await admin.unsafe(bind);
+    await release();
+    const one=()=>hostedJobicy(access(sharedSyncEnv,auth(OTHER)),io);
+    const two=()=>hostedJobicy(access(sharedSyncEnv,auth(VIEWER)),io);
+    const owner=()=>hostedJobicy(access(sharedSyncEnv,auth()),io);
+    const machine=()=>hostedJobicy({...access(sharedSyncEnv),identity:NO_IO},io,{
+      authorize:req=>req.headers.get("x-cron-secret")==="synthetic-witness",
+    });
+    const before=sent.length;
+    const pending=await one().sourceStatus(settingsHeaders());
+    assert.deepEqual(clean(pending),{canSync:true,freshness:"unavailable",selectedCount:null,snapshotAt:null,retryAt:null});
+    assert.equal(sent.length,before);
+    dbAccess.length=0;
+    fake=()=>wrap([listing]);
+    const [first,second]=await Promise.all([
+      one().requestSourceSync(settingsHeaders()),
+      two().requestSourceSync(settingsHeaders()),
+    ]);
+    assert([first.outcome,second.outcome].includes("updated"));
+    assert([first.outcome,second.outcome].every(state=>["updated","busy","cached","paused"].includes(state)),
+      JSON.stringify([first,second])); // A cold contender can see the just-closed hourly gate before it has a cache.
+    assert.equal(sent.length,before+1);
+    assert.equal(dbAccess.filter(role=>role==="writer").length>=3,true);
+    assert(!dbAccess.includes("reader"),"Settings reads the shared catalog, not owner-only snapshot");
+    const [oneNow,twoNow]=await Promise.all([one().sourceStatus(settingsHeaders()),two().sourceStatus(settingsHeaders())]);
+    assert.deepEqual(clean(oneNow),clean(twoNow));
+    assert.equal(oneNow.selectedCount,1);
+    assert.equal(oneNow.freshness,"fresh");
+    assert.match(oneNow.snapshotAt,/Z$/u);
+    const window=await owner().vacancies(async()=>new URL(ORIGIN).host);
+    assert.equal(window.allowRefresh,false,"old separate Vacancies action hidden when Settings is enabled");
+    assert.equal(window.snapshot.rows[0].job.sourceUrl,URL101);
+    const hot=await two().requestSourceSync(settingsHeaders());
+    assert.equal(hot.outcome,"cached");
+    assert.match(hot.retryAt,/Z$/u);
+    const noCron=await machine().scheduledSourceSync(scheduleRequest(ORIGIN,{}));
+    assert.equal(noCron,null);
+    assert.equal((await machine().scheduledSourceSync(scheduleRequest())).outcome,"cached");
+    assert.equal(sent.length,before+1,"user and cron share the same hourly gate");
+
+    await release();
+    const [scheduled,overlap]=await Promise.all([
+      machine().scheduledSourceSync(scheduleRequest()),
+      two().requestSourceSync(settingsHeaders()),
+    ]);
+    assert([scheduled.outcome,overlap.outcome].includes("updated"));
+    assert([scheduled.outcome,overlap.outcome].every(state=>["updated","busy","cached"].includes(state)));
+    assert.equal(sent.length,before+2);
+    const decision=await machine().scheduledSourceSync(scheduleRequest());
+    assert.equal(decision.outcome,"cached");
+    for (const result of [first,second,oneNow,twoNow,hot,scheduled,overlap,decision]) {
+      const json=JSON.stringify(result);
+      for (const id of [OWNER,OTHER,VIEWER,"provider","fence","jobs","ownerKey"]) assert(!json.includes(id));
+    }
+
+    await release();
+    fake=()=>wrap([listing],true);
+    const smoke={...sharedSyncEnv,...preview};
+    const smokeResult=await hostedJobicy(access(smoke,auth(OTHER)),io).requestSourceSync(settingsHeaders(PREVIEW));
+    assert.equal(smokeResult.outcome,"partial");
+    assert.equal(sent.length,before+3,"Preview still stops after one page");
+    const left=await two().sourceStatus(settingsHeaders());
+    assert.equal(left.selectedCount,1);
+    assert.equal(left.freshness,"stale");
+    await admin`UPDATE jobsearch_source_stage1.jobicy_shared_reader_binding SET enabled=false`;
+    dbAccess.length=0;
+    assert.equal((await two().requestSourceSync(settingsHeaders())).outcome,"failed");
+    assert.deepEqual(dbAccess,["shared"]);
     assert.equal(sent.length,before+3);
   });
   await t.test("disabling or rebinding the reader invalidates old bodies as well as the writer",async()=>{

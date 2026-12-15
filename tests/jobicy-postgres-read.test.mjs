@@ -26,6 +26,7 @@ function load(file) {
         "../external-source-stage2/shape": stage2 + "shape",
         "../external-source-stage2/project": stage2 + "project",
         "./shape": stage2 + "shape",
+        "./jobicy-cache-read": stage3 + "jobicy-cache-read",
       };
       assert.ok(Object.hasOwn(permitted, name), "runner must not import credentials, default DB, or transport");
       return load(permitted[name]);

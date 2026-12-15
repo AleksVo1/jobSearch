@@ -305,3 +305,32 @@ test("TTL/expiry is revalidated after a detail resolves, with no second read", a
   assert.deepEqual(calls.snapshots, [SCOPE]);
   assert.equal(calls.details.length, 1);
 });
+
+test("signed-in readers use the operator catalog without impersonation and never get a stale body", async () => {
+  const audience = "signed-in";
+  const viewer = { authenticated:true, ownerKey:OTHER_OWNER, user:{ id:OTHER_OWNER } };
+  const first = fixture({ audience, identity:async()=>viewer });
+  const detail = await first.read.detail(select);
+  assert.equal(detail.kind,"detail");
+  assert.equal(detail.detail.sourceUrl,URL_EXACT);
+  assert.equal(first.calls.details[0].ownerKey,OWNER,"storage key is the operator catalog, not the viewer");
+  for (const id of [OWNER,OTHER_OWNER]) assert(!JSON.stringify(detail).includes(id));
+  assert.equal(viewer.user.id,OTHER_OWNER);
+  const expired = fixture({ audience, identity:async()=>viewer, state:snapshot([{...job(),expiresAt:new Date(NOW).toISOString()}]) });
+  assert.equal((await expired.read.list()).rows.length,0);
+  assert.equal((await expired.read.detail(select)).reason,"not_listed");
+  assert.deepEqual(expired.calls.details,[]);
+  const stale = fixture({ audience, identity:async()=>viewer, state:snapshot([job()],{ freshness:"stale" }) });
+  assert.equal((await stale.read.detail(select)).reason,"body_unavailable");
+  assert.deepEqual(stale.calls.details,[]);
+  let time=NOW;
+  const turningStale=fixture({ audience, identity:async()=>viewer, now:()=>time, detailOf(key){
+    time=Date.parse(FETCHED)+3_600_000;
+    return body(key);
+  } });
+  const result=await turningStale.read.detail(select);
+  assert.equal(result.reason,"body_unavailable");
+  assert.equal(result.row.state,"stale");
+  assert.equal(turningStale.calls.details.length,1);
+  assert.equal(turningStale.calls.snapshots.length,1);
+});
