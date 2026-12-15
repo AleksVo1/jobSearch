@@ -80,7 +80,11 @@ test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
 
   for (const [path, title] of [
     ["/about", "About JobSearch | How It Works"],
+    ["/guide", "How JobSearch Works | User Guide"],
     ["/faq", "Frequently Asked Questions | JobSearch"],
+    ["/contact", "Contact Us | JobSearch"],
+    ["/terms", "Terms of Use | JobSearch"],
+    ["/privacy", "Privacy Policy | JobSearch"],
   ]) {
     const response = await get(path + "?utm_source=seo-check");
     assert.equal(response.status, 200);
@@ -140,6 +144,16 @@ test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
   assert.match(xml, /<urlset\s[^>]+>/);
   assert.deepEqual(
     [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
-    published ? [`${publicOrigin}/`, `${publicOrigin}/about`, `${publicOrigin}/faq`] : [],
+    published
+      ? [
+          `${publicOrigin}/`,
+          `${publicOrigin}/about`,
+          `${publicOrigin}/guide`,
+          `${publicOrigin}/faq`,
+          `${publicOrigin}/contact`,
+          `${publicOrigin}/terms`,
+          `${publicOrigin}/privacy`,
+        ]
+      : [],
   );
 });

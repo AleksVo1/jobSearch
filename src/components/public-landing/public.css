@@ -10,7 +10,9 @@
 .jobsearch-landing .desktop-account form button { justify-content: center; }
 .jobsearch-landing .desktop-account form span { display: none; }
 .jobsearch-landing .nav .links { gap: clamp(12px, 1.8vw, 31px); }
-.jobsearch-landing .footer-grid { grid-template-columns: minmax(0, 2fr) minmax(155px, 1fr); }
+.jobsearch-landing .footer-grid { grid-template-columns: minmax(0, 2fr) minmax(165px, 1fr) minmax(165px, 1fr); }
+.jobsearch-landing .doc-updated { margin: 12px 0 0; font-size: 13px; font-weight: 600; color: #546681; }
+.jobsearch-landing .form-actions button { display: inline-flex; align-items: center; gap: 8px; }
 .jobsearch-landing .footnote a { display: inline-flex; align-items: center; min-height: 44px; }
 .jobsearch-landing .footnote { align-items: center; padding-block: 10px 18px; }
 .jobsearch-landing .video-languages button {

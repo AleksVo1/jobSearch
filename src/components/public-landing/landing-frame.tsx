@@ -10,10 +10,11 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { HomeLayout, type HomeContent } from "@/components/landing-preview/home-layout";
 import { TourPlayer } from "./tour-player";
 import { useLandingSession } from "./session";
+import type { PublishedSubpageSlug } from "./public-docs";
 import mark from "@/components/landing-preview/assets/mark.png";
 
 type Props = {
-  page: "home" | "about" | "faq";
+  page: "home" | PublishedSubpageSlug;
   content?: { en: HomeContent; uk: HomeContent };
   uk: ReactNode;
   en: ReactNode;
@@ -137,8 +138,23 @@ export function LandingFrame({ page, uk, en, content }: Props) {
             <Link href="/about" prefetch={false} aria-current={page === "about" ? "page" : undefined}>
               {ua ? "Про нас" : "About Us"}
             </Link>
+            <Link href="/guide" prefetch={false} aria-current={page === "guide" ? "page" : undefined}>
+              {ua ? "Гід по сервісу" : "User Guide"}
+            </Link>
             <Link href="/faq" prefetch={false} aria-current={page === "faq" ? "page" : undefined}>
               {ua ? "Поширені запитання" : "FAQ"}
+            </Link>
+            <Link href="/contact" prefetch={false} aria-current={page === "contact" ? "page" : undefined}>
+              {ua ? "Зв’язатися з нами" : "Contact Us"}
+            </Link>
+          </nav>
+          <nav aria-label={ua ? "Документи сервісу" : "Service documents"}>
+            <h2>{ua ? "Документи" : "Documents"}</h2>
+            <Link href="/terms" prefetch={false} aria-current={page === "terms" ? "page" : undefined}>
+              {ua ? "Умови користування" : "Terms of Use"}
+            </Link>
+            <Link href="/privacy" prefetch={false} aria-current={page === "privacy" ? "page" : undefined}>
+              {ua ? "Політика конфіденційності" : "Privacy Policy"}
             </Link>
           </nav>
         </div>

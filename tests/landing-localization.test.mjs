@@ -47,7 +47,10 @@ test("the English homepage has one real canonical and no review-only content", {
   assert.equal(visible.match(/<article\b/g)?.length, 5);
   assert.doesNotMatch(visible, /\bQA\b|ISTQB|<video\b|autoplay/);
   const footer = visible.slice(visible.indexOf("<footer"));
-  assert.doesNotMatch(footer, /href="\/(?:vacancies|resume-builder|applications|hr-agent|contact|terms|privacy)"/);
+  assert.doesNotMatch(footer, /href="\/(?:vacancies|resume-builder|applications|hr-agent)"/);
+  for (const href of ["/about", "/guide", "/faq", "/contact", "/terms", "/privacy"]) {
+    assert.ok(footer.includes(`href="${href}"`), `footer missing ${href}`);
+  }
 });
 
 test("serve only the approved video-only exports, seekable in both locales", {
@@ -90,7 +93,7 @@ test("both localizations, video, captions, fallback and public documents work in
       const url = new URL(request.url());
       if (url.protocol === "data:" && request.resourceType() === "image") return void request.continue().catch(() => {});
       const allowed = url.origin === origin.origin && (
-        ["/", "/faq", "/about", "/jobsearch-mark.jpeg", "/favicon.ico"].includes(url.pathname) ||
+        ["/", "/faq", "/about", "/guide", "/contact", "/terms", "/privacy", "/jobsearch-mark.jpeg", "/favicon.ico"].includes(url.pathname) ||
         url.pathname.startsWith("/_next/") || url.pathname.startsWith("/landing-v5/")
       );
       if (allowed) requests.push(url.pathname);
@@ -146,9 +149,17 @@ test("both localizations, video, captions, fallback and public documents work in
     await visible("h1", "Про нас");
     await page.click("footer a[href='/faq']");
     await visible("h1", "Поширені запитання");
-    assert.equal(await page.$$eval(".faq-grid details", els => els.length), 10);
+    assert.equal(await page.$$eval(".faq-grid details", els => els.length), 12);
     await page.click(".faq-grid summary");
     await visible(".faq-grid details[open] p", "Стрічка");
+    await page.click("footer a[href='/guide']");
+    await visible("h1", "Як працює JobSearch");
+    await page.click("footer a[href='/contact']");
+    await visible("h1", "Зв’язатися з нами");
+    await page.click("footer a[href='/terms']");
+    await visible("h1", "Умови користування");
+    await page.click("footer a[href='/privacy']");
+    await visible("h1", "Політика конфіденційності");
     assert.deepEqual(unhandled, []);
     assert.deepEqual(unexpected, []);
   } finally { await browser.close(); }
