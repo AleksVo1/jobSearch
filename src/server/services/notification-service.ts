@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 
 import type { VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
@@ -96,34 +96,85 @@ export async function createNotificationsForSubscribedOwners(input: {
   }
 }
 
-export async function listNotifications(ownerKey?: string) {
-  ownerKey = await resolveOwnerKey(ownerKey);
-  const db = getDb();
+const PAGE_SIZE = 10;
+export const NOTIFICATION_SEARCH_LIMIT = 200;
+
+type NotificationFilters = {
+  search?: string | string[];
+  status?: "read" | "unread" | "all";
+  type?: "new_relevant_vacancy";
+  sort?: "newest" | "oldest";
+  page?: number;
+};
+
+function visibleNotifications(ownerKey: string) {
+  return and(eq(notifications.ownerKey, ownerKey), eq(notifications.isHidden, false));
+}
+
+function isMissingInboxStorage(error: unknown) {
+  // Drizzle wraps PostgreSQL errors. Inspect the cause, not SQL parameters in its message.
+  return isMissingNotificationsTableError(error instanceof Error && error.cause instanceof Error ? error.cause : error);
+}
+
+export async function listNotifications(filters: NotificationFilters = {}) {
+  // Never accept an owner from search parameters.
+  const ownerKey = await resolveOwnerKey();
+  const term = typeof filters.search === "string" ? filters.search.trim() : "";
+  const invalidSearch = Array.isArray(filters.search) || term.length > NOTIFICATION_SEARCH_LIMIT || term.includes("\0");
+  const search = invalidSearch ? "" : term;
+  const empty = { total: 0, unreadCount: 0, filteredCount: 0, page: 1, totalPages: 1, items: [], search, invalidSearch };
+  // A missing personal workspace must never open a shared legacy inbox.
+  if (ownerKey === "default") return empty;
+
+  const visible = visibleNotifications(ownerKey);
+  // Match a literal substring, including %, _ and the space between title and message.
+  const matches = invalidSearch ? sql`false` : and(
+    filters.type ? eq(notifications.type, filters.type) : undefined,
+    filters.status === "read" || filters.status === "unread"
+      ? eq(notifications.isRead, filters.status === "read") : undefined,
+    search ? sql`strpos(lower(${notifications.title} || ' ' || ${notifications.message}), lower(${search})) > 0` : undefined
+  );
 
   try {
-    return await db
-      .select()
-      .from(notifications)
-      .where(
-        and(
-          eq(notifications.ownerKey, ownerKey),
-          eq(notifications.isHidden, false)
-        )
-      )
-      .orderBy(desc(notifications.createdAt))
-      .limit(50);
-  } catch (error) {
-    if (isMissingNotificationsTableError(error)) {
-      return [];
-    }
+    // Counts and page must describe the same inbox, even during a source sync.
+    return await getDb().transaction(async (tx) => {
+      const [counts] = await tx.select({
+        total: count(),
+        unreadCount: sql`count(*) filter (where not ${notifications.isRead})`.mapWith(Number),
+        filteredCount: matches ? sql`count(*) filter (where ${matches})`.mapWith(Number) : count(),
+      }).from(notifications).where(visible);
 
+      const totalPages = Math.max(1, Math.ceil(counts.filteredCount / PAGE_SIZE));
+      const requested = filters.page ?? 1;
+      const page = Number.isSafeInteger(requested) ? Math.min(totalPages, Math.max(1, requested)) : 1;
+      const byDate = filters.sort === "oldest" ? asc : desc;
+      const items = counts.filteredCount === 0 ? [] : await tx.select()
+        .from(notifications)
+        .where(and(visible, matches))
+        .orderBy(byDate(notifications.createdAt), asc(notifications.id))
+        .limit(PAGE_SIZE)
+        .offset((page - 1) * PAGE_SIZE);
+
+      return { ...counts, page, totalPages, items, search, invalidSearch };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  } catch (error) {
+    if (isMissingInboxStorage(error)) return empty;
     throw error;
   }
 }
 
 export async function getUnreadNotificationsCount(ownerKey?: string) {
-  const items = await listNotifications(ownerKey);
-  return items.filter((item) => !item.isRead).length;
+  ownerKey = await resolveOwnerKey(ownerKey);
+  if (ownerKey === "default") return 0;
+  const visible = visibleNotifications(ownerKey);
+  try {
+    const [row] = await getDb().select({ unread: count() }).from(notifications)
+      .where(and(visible, eq(notifications.isRead, false)));
+    return row.unread;
+  } catch (error) {
+    if (isMissingInboxStorage(error)) return 0;
+    throw error;
+  }
 }
 
 export async function markNotificationRead(
@@ -131,6 +182,7 @@ export async function markNotificationRead(
   ownerKey?: string
 ) {
   ownerKey = await resolveOwnerKey(ownerKey);
+  if (ownerKey === "default") return;
   const db = getDb();
 
   try {
@@ -157,6 +209,7 @@ export async function hideNotification(
   ownerKey?: string
 ) {
   ownerKey = await resolveOwnerKey(ownerKey);
+  if (ownerKey === "default") return;
   const db = getDb();
 
   try {
