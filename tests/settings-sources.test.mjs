@@ -155,6 +155,33 @@ function settingsFixture(viewer, jobicy = {}) {
   return { called, writes, action: async () => form(await settings({})) };
 }
 
+const actionField = "$ACTION_ID_40" + "0123abcdef".repeat(4);
+const otherActionField = "$ACTION_ID_40" + "f".repeat(40);
+
+test("source picker accepts only one allowed source and at most one exact optional framework marker", () => {
+  const put = pairs => {
+    const form = new FormData();
+    for (const [key, value] of pairs) form.append(key, value);
+    return summaries.parseSourceSyncForm(form, sources.vacancySources);
+  };
+  for (const value of [...sources.vacancySources, "all", "jobicy"]) {
+    assert.equal(put([["source", value]]), value, "decoded no-JS submission");
+    assert.equal(put([[actionField, ""], ["source", value]]), value, "hydrated submission");
+    assert.equal(put([["source", value], [actionField, "not part of the action contract"]]), value);
+  }
+  for (const pairs of [
+    [], [[actionField, "jobicy"]], [["source", ""]], [["source", "Jobicy"]], [["source", "jobicy "]],
+    [["source", "external-jobicy"]], [["source", new File(["jobicy"], "jobicy")]],
+    [["source", "jobicy"], ["source", "jobicy"]], [["source", "jobicy"], ["source", "dou"]],
+    [["source", "jobicy"], [actionField, ""], [otherActionField, ""]],
+    [["source", "jobicy"], [actionField, ""], [actionField, "duplicate"]],
+  ]) assert.equal(put(pairs), null);
+  for (const key of ["$ACTION_ID_", "$ACTION_REF_0", "$ACTION_0:0", actionField.slice(0, -1), actionField + "0",
+    "$ACTION_ID_" + "a".repeat(40), "$ACTION_ID_" + "A".repeat(42), "$ACTION_ID_" + "g".repeat(42), actionField + "\n", "ownerKey", "Source", "0"]) {
+    assert.equal(put([["source", "jobicy"], [key, ""]]), null, key);
+  }
+});
+
 test("all and individual actions re-check ownership; only success or partial may update this workspace", async () => {
   const viewer = { owner: "default", authenticated: false };
   const { called, writes, action } = settingsFixture(viewer);
@@ -164,7 +191,7 @@ test("all and individual actions re-check ownership; only success or partial may
   viewer.owner = "workspace-B";
   await assert.rejects(submit("unsupported"), /Source\+not\+specified#sources$/);
   assert.equal(called.length, 0);
-  await assert.rejects(submit("dou"), /status=success&message=DOU.*#sources$/);
+  await assert.rejects(run(new URLSearchParams([[actionField, ""], ["source", "dou"]])), /status=success&message=DOU.*#sources$/);
   await assert.rejects(submit("all"), error => error.message.includes("status=partial") && !error.message.includes("private"));
   assert.deepEqual(called, ["dou", "dou", "djinni", "robota"]);
   assert.deepEqual(writes, [["workspace-B", "dou"], ["workspace-B", "dou"], ["workspace-B", "djinni"]]);
@@ -190,7 +217,8 @@ test("Jobicy uses the signed-in session, never native writes, and Sync all keeps
     assert.doesNotMatch(error.message, /private|workspace-/);
     return Object.fromEntries(new URL(error.message, "https://local.invalid").searchParams);
   }
-  for (const bad of ["source=jobicy&source=dou", "source=all&source=jobicy", "source=jobicy&ownerKey=foreign", "source=external-jobicy"]) {
+  for (const bad of ["source=jobicy&source=dou", "source=all&source=jobicy", "source=jobicy&ownerKey=foreign", "source=external-jobicy",
+    [["source", "jobicy"], [actionField, ""], [otherActionField, ""]]]) {
     assert.equal((await submit(bad)).message, "Source not specified");
   }
   assert.equal(requests.length + called.length, 0);
@@ -201,7 +229,7 @@ test("Jobicy uses the signed-in session, never native writes, and Sync all keeps
   viewer.authenticated = true;
   for (const name of ["workspace-A", "workspace-B"]) {
     viewer.owner = name;
-    assert.deepEqual(await submit("source=jobicy"), { jobicy: "cached", retryAt });
+    assert.deepEqual(await submit(name === "workspace-A" ? "source=jobicy" : [[actionField, ""], ["source", "jobicy"]]), { jobicy: "cached", retryAt });
   }
   assert.equal(writes.length + called.length, 0);
   assert.deepEqual(requests, [["workspace-A", []], ["workspace-B", []]]);
