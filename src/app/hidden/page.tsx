@@ -2,6 +2,7 @@
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import Link from "next/link";
 import { HiddenPageEmpty, HiddenPageIntro, HiddenPaginationText } from "@/components/vacancies/hidden-page-text";
+import { experienceLevels, qaTypes, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
 import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
@@ -17,10 +18,10 @@ export const dynamic = "force-dynamic";
 export default async function HiddenPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>>; }) {
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const search = typeof params.search === "string" ? params.search.trim() : "";
-  const qaType = typeof params.qaType === "string" ? params.qaType : "all";
-  const experienceLevel = typeof params.experienceLevel === "string" ? params.experienceLevel : "all";
-  const workFormat = typeof params.workFormat === "string" ? params.workFormat : "all";
-  const source = typeof params.source === "string" ? params.source : "all";
+  const qaType = vacancyFacet(params.qaType, qaTypes) ?? "all";
+  const experienceLevel = vacancyFacet(params.experienceLevel, experienceLevels) ?? "all";
+  const workFormat = vacancyFacet(params.workFormat, workFormats) ?? "all";
+  const source = vacancyFacet(params.source, vacancySources) ?? "all";
   const sort = params.sort === "oldest" ? "oldest" : "newest";
 
   const allItems = await listHiddenVacancySummaries();
@@ -42,7 +43,7 @@ export default async function HiddenPage({ searchParams }: { searchParams?: Prom
   const buildUrl = (nextPage: number) => {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries({ search, qaType, experienceLevel, workFormat, source, sort })) {
-      if (value && value !== "all") query.set(key, value);
+      if (value && (key === "search" || value !== "all")) query.set(key, value);
     }
     query.set("page", String(nextPage));
     return `/hidden?${query.toString()}#hidden-list`;

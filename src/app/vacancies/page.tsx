@@ -11,6 +11,7 @@ import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { experienceLevels, qaTypes, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
 import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { JobText } from "@/components/common/job-text";
@@ -48,9 +49,9 @@ async function renderVacanciesPage(
 ) {
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const search = typeof params.search === "string" ? params.search : undefined;
-  const qaType = typeof params.qaType === "string" ? params.qaType : undefined;
-  const experienceLevel = typeof params.experienceLevel === "string" ? params.experienceLevel : undefined;
-  const workFormat = typeof params.workFormat === "string" ? params.workFormat : undefined;
+  const qaType = vacancyFacet(params.qaType, qaTypes);
+  const experienceLevel = vacancyFacet(params.experienceLevel, experienceLevels);
+  const workFormat = vacancyFacet(params.workFormat, workFormats);
   const incomingSource = typeof params.source === "string" ? params.source : undefined;
   const jobicyEnabled = hasJobicySnapshotSlot(jobicySnapshot);
   const requestedSource = jobicyEnabled ? jobicyFilterSource(incomingSource) : incomingSource;
@@ -58,7 +59,8 @@ async function renderVacanciesPage(
   const externalEnabled = jobicyEnabled || externalFixtureEnabled;
   const requestedExternal = externalFilterSource(requestedSource);
   const externalSource = externalEnabled ? requestedExternal : null;
-  const source = requestedExternal && !externalEnabled ? undefined : requestedSource;
+  const nativeSource = vacancyFacet(requestedSource, vacancySources);
+  const source = externalSource ? requestedSource : nativeSource;
   const onlyRelevant = params.onlyRelevant === "true";
   const sort = typeof params.sort === "string" && params.sort === "oldest" ? "oldest" : "newest";
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
@@ -84,7 +86,7 @@ async function renderVacanciesPage(
 
   const hiddenIdsPromise = listHiddenVacancyIds();
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    externalSource ? Promise.resolve([]) : hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, qaType: qaType as never, experienceLevel: experienceLevel as never, workFormat: workFormat as never, source: source as never, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
+    externalSource ? Promise.resolve([]) : hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, qaType, experienceLevel, workFormat, source: nativeSource, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
