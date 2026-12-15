@@ -21,7 +21,7 @@ function load(path, mocks = {}) {
   const { outputText } = ts.transpileModule(readFileSync(fileName, "utf8"), {
     fileName, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   });
-  runInNewContext(outputText, { exports, Date, Error, URLSearchParams, require(name) {
+  runInNewContext(outputText, { exports, Date, Error, URL, URLSearchParams, require(name) {
     if (Object.hasOwn(mocks, name)) return mocks[name];
     assert.ok(["drizzle-orm", "drizzle-orm/pg-core", "react/jsx-runtime"].includes(name), name);
     return require(name);
@@ -268,5 +268,91 @@ test("notification inbox on disposable PostgreSQL 17.12", { skip: !dsn && !clust
     const hidden = await api.listNotifications({ page: 7 });
     assert.deepEqual([hidden.total, hidden.unreadCount, hidden.page, hidden.totalPages], [60, 9, 6, 6]);
     assert.equal(await second.getUnreadNotificationsCount(), 1);
+  });
+
+  // Exercise the actual parser → persistence → inbox path in this disposable
+  // cluster. No provider, application database, resume, or live delivery.
+  const normalization = load("server/services/vacancy-normalization.ts", {
+    "node:crypto": require("node:crypto"),
+    "@/lib/constants/vacancy": load("lib/constants/vacancy.ts"),
+    "@/lib/dates/normalize-date": load("lib/dates/normalize-date.ts"),
+  });
+  const { persistVacancy } = load("server/services/vacancy-persistence.ts", {
+    "node:util": require("node:util"), "@/lib/db": { getDb: () => db }, "@/lib/db/schema": schema,
+    "@/server/services/notification-service": api,
+    "@/server/services/vacancy-normalization": normalization,
+    "@/server/services/resume-service": { getActiveResume: () => assert.fail("No resume reads") },
+    "@/server/services/resume-match-service": {},
+  });
+  const job = (externalId, title, description = "") => normalization.normalizeVacancy({
+    source: "djinni", externalId, title, description, companyName: "Fixture", technologies: [],
+    vacancyUrl: "https://fixture.invalid/" + externalId,
+  });
+  const write = vacancy => persistVacancy(vacancy, { skipUnchanged: true, precomputeMatch: false });
+  const recipients = async vacancyId => Array.from(await client`select owner_key from notifications
+    where vacancy_id = ${vacancyId} and type = ${type} order by owner_key`, row => row.owner_key);
+  await client`insert into user_vacancy_sources(owner_key, source) values
+    (${owner}, 'djinni'), (${other}, 'djinni'), ('excluded', 'dou'), ('default', 'djinni')`;
+
+  await t.test("only newly qualifying roles alert once per owner, even under concurrent sync", async () => {
+    const initial = job("transition", "QA");
+    const { vacancyId } = await write(initial);
+    assert.deepEqual(await recipients(vacancyId), []);
+    const improved = job("transition", "QA", "Write test cases. API testing with Postman.");
+    assert.equal(improved.isRelevant, true);
+    await Promise.all([write(improved), write(improved)]);
+    assert.deepEqual(await recipients(vacancyId), [owner, other]);
+    assert.equal((await write(improved)).action, "duplicate");
+    await client`update notifications set is_hidden = true where owner_key = ${owner} and vacancy_id = ${vacancyId}`;
+    await write(initial);
+    await write(job("transition", "Senior SDET"));
+    assert.deepEqual(await recipients(vacancyId), [owner, other]);
+    const [original] = await client`select title, is_hidden from notifications
+      where owner_key = ${owner} and vacancy_id = ${vacancyId}`;
+    assert.deepEqual(original, { title: "QA", is_hidden: true });
+  });
+
+  await t.test("reclassification and hidden vacancies do not replay old alerts", async () => {
+    const stale = job("stale", "Mobile QA");
+    const { vacancyId } = await write({ ...stale, isRelevant: false, relevanceScore: 34 });
+    assert.equal((await write(stale)).action, "updated");
+    assert.deepEqual(await recipients(vacancyId), []);
+    const hidden = await write(job("hidden", "Accountant"));
+    await client`insert into hidden_vacancies(owner_key, vacancy_id) values (${other}, ${hidden.vacancyId})`;
+    await write(job("hidden", "QA Lead"));
+    assert.deepEqual(await recipients(hidden.vacancyId), [owner]);
+  });
+
+  await t.test("a private manually tracked DOU link never becomes a shared provider update", async () => {
+    const url = "https://fixture.invalid/dou/same";
+    const manual = await write({ ...job("manual-private", "Private"), source: "dou", vacancyUrl: url });
+    const remote = await write({ ...job("remote", "QA Lead"), source: "dou", vacancyUrl: url });
+    assert.notEqual(remote.vacancyId, manual.vacancyId);
+    assert.deepEqual(await recipients(manual.vacancyId), []);
+    assert.deepEqual(await recipients(remote.vacancyId), [owner, "excluded"]);
+  });
+
+  await t.test("a write error leaves a retryable transition; a missing optional inbox still saves the job", async () => {
+    const initial = await write(job("retry", "Accountant"));
+    const upgrade = job("retry", "QA Team Lead");
+    await client`alter table notifications add constraint fixture_error check (title <> 'QA Team Lead')`;
+    try {
+      await assert.rejects(write(upgrade), error => error.cause?.code === "23514");
+      const [row] = await client`select is_relevant from vacancies where id = ${initial.vacancyId}`;
+      assert.equal(row.is_relevant, false);
+    } finally {
+      await client`alter table notifications drop constraint fixture_error`;
+    }
+    await write(upgrade);
+    assert.deepEqual(await recipients(initial.vacancyId), [owner, other]);
+    const noInbox = await write(job("missing-inbox", "Accountant"));
+    await client`alter table notifications rename to fixture_inbox`;
+    try {
+      await write(job("missing-inbox", "Mobile QA"));
+      const [row] = await client`select is_relevant from vacancies where id = ${noInbox.vacancyId}`;
+      assert.equal(row.is_relevant, true);
+    } finally {
+      await client`alter table fixture_inbox rename to notifications`;
+    }
   });
 });

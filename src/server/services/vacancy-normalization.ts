@@ -209,12 +209,37 @@ function hasUkrainianQaRole(title: string | null | undefined, text: string) {
   return hasSoftwareEvidence || (namesSoftware && /(?:ручне|регресійне|функціональне) тестування|тест[- ]кейси/u.test(text));
 }
 
+// Sparse provider summaries can contain the role name alone. Match a complete
+// title, never a string inside a longer occupation or a description.
+function explicitQaRole(title: string | null | undefined) {
+  const role = cleanText(title).toLowerCase()
+    .replace(/[-‐‑–—|/(),:]+/gu, " ").replace(/\s+/gu, " ").trim()
+    .replace(/^(?:jr\.?|junior|middle|mid(?: level)?|sr\.?|senior|staff|principal) /u, "");
+  if (/^(?:lead )?(?:sdet|software (?:(?:development )?engineer|developer) in test)(?: (?:java|python|typescript|javascript|c#|\.net))?$/u.test(role)) {
+    return "automation";
+  }
+  if (/^(?:lead )?(?:mobile qa|qa mobile)(?: (?:ios|android)){0,2}$/u.test(role)
+    || /^(?:(?:qa|quality assurance) (?:(?:team|tech) )?lead|(?:(?:team|tech) )?lead qa|head of qa)$/u.test(role)) {
+    return "qa";
+  }
+  return null;
+}
+
+// Only guard new promotions. Do not replace the existing feed policy or use
+// company names as positive evidence. "Drone" or "security" alone isn't a domain.
+function blocksQaPromotion(...values: Array<string | null | undefined>) {
+  const text = buildHaystack(...values).replace(/[-‐‑–—]/gu, " ");
+  return /\b(?:mil ?tech|military|defen[cs]e(?: ?tech)?|gmp|haccp|pharma(?:ceutical)?|food (?:production|processing|safety)|manufacturing|factory (?:line|inspection)|(?:call|contact) cent(?:er|re))\b/u.test(text)
+    || /(?<!\p{L})(?:міл ?тех|військов\p{L}*|оборонн\p{L}*|фарм(?:ацевтичн\p{L}*)?|харчов\p{L}*|кол центр)(?!\p{L})/u.test(text);
+}
+
 export function inferQaType(...values: Array<string | null | undefined>) {
   const haystack = buildHaystack(...values);
   const localizedRole = hasUkrainianQaRole(values[0], haystack);
+  const role = explicitQaRole(values[0]);
   const hasManual = countPatternMatches(haystack, QA_MANUAL_PATTERNS) > 0
     || (localizedRole && haystack.includes("ручне тестування"));
-  const hasAutomation = countPatternMatches(haystack, QA_AUTOMATION_PATTERNS) > 0;
+  const hasAutomation = role === "automation" || countPatternMatches(haystack, QA_AUTOMATION_PATTERNS) > 0;
 
   if (hasManual && hasAutomation) {
     return "mixed" satisfies QaType;
@@ -226,6 +251,7 @@ export function inferQaType(...values: Array<string | null | undefined>) {
 
   if (
     hasManual ||
+    role === "qa" ||
     localizedRole ||
     countPatternMatches(haystack, QA_PRIMARY_PATTERNS) > 0 ||
     haystack.includes(" qa ")
@@ -278,9 +304,13 @@ function countWordBoundaryMatches(text: string, patterns: readonly string[]) {
   }, 0);
 }
 
-export function calculateQaRelevance(
-  ...values: Array<string | null | undefined>
-) {
+const QA_THRESHOLD = 35;
+
+export function calculateQaRelevance(...values: Array<string | null | undefined>) {
+  return scoreQaRole(values);
+}
+
+function scoreQaRole(values: Array<string | null | undefined>, companyName?: string) {
   const [title, ...rest] = values;
   const titleText = cleanText(title).toLowerCase();
   const haystack = buildHaystack(title, ...rest);
@@ -304,12 +334,34 @@ export function calculateQaRelevance(
     primaryMatches > 0 || automationMatches > 0 || manualMatches > 0;
   const hasEngineeringSignal = engineeringMatches > 0 || localizedRole;
   const isRelevant =
-    boundedScore >= 35 && hasQaSignal && (hasEngineeringSignal || primaryMatches >= 2);
+    boundedScore >= QA_THRESHOLD && hasQaSignal && (hasEngineeringSignal || primaryMatches >= 2);
+
+  // Preserve existing rankings. A precise title is worth the minimum qualifying
+  // score, not an extra bonus on every vacancy that already matched.
+  if (!isRelevant && explicitQaRole(title) && !blocksQaPromotion(haystack, companyName)) {
+    return { score: Math.max(QA_THRESHOLD, boundedScore), isRelevant: true };
+  }
 
   return {
     score: boundedScore,
     isRelevant,
   };
+}
+
+type RoleEvidence = Pick<Vacancy, "title" | "description" | "technologies" | "companyName">;
+
+export function hasNewQaEvidence(before: RoleEvidence, after: RoleEvidence) {
+  // Re-score both snapshots under today's rules. A classifier change, price,
+  // location or refreshed timestamp alone must not replay the old catalogue.
+  const matches = (job: RoleEvidence) =>
+    calculateQaRelevance(job.title, job.description, ...job.technologies).isRelevant;
+  // A developer or recruiter can mention a whole QA stack in the description.
+  // Only announce an update when the position itself names testing work.
+  const titleSignal = /\b(?:qa|aqa|sdet|quality assurance|test(?:ing)? (?:engineer|analyst|automation)|tester|software testing|engineer in test)\b|тестувальни[кц]|тестування/iu;
+  if (!titleSignal.test(after.title) && !explicitQaRole(after.title)) return false;
+  if (blocksQaPromotion(after.title, after.description, after.companyName, ...after.technologies)) return false;
+  if (/\b(?:recruiter|talent acquisition|hr manager|sales manager|project manager|product manager)\b|рекрутер/iu.test(after.title)) return false;
+  return !matches(before) && matches(after);
 }
 
 export function normalizeVacancy(raw: RawVacancy): Vacancy {
@@ -320,14 +372,14 @@ export function normalizeVacancy(raw: RawVacancy): Vacancy {
   const qaType = inferQaType(title, description);
   const experienceLevel = inferExperienceLevel(title, description);
   const workFormat = normalizeWorkFormat(raw.location, title, description);
-  const relevance = calculateQaRelevance(
+  const relevance = scoreQaRole([
     title,
     description,
     raw.location,
     raw.employmentType,
     raw.salaryText,
-    ...(raw.technologies ?? [])
-  );
+    ...(raw.technologies ?? []),
+  ], companyName);
 
   return {
     source: raw.source,
