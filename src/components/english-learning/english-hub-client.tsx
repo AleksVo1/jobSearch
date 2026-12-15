@@ -17,6 +17,7 @@ import { usePracticePlan } from "./use-practice-plan";
 
 const loading = () => <div className="min-h-48 rounded-xl bg-muted motion-safe:animate-pulse" aria-hidden />;
 const EnglishCoachPanel = dynamic(() => import("./english-coach-panel").then((module) => module.EnglishCoachPanel), { loading });
+const LiveSpeaking = dynamic(() => import("./live-speaking").then((module) => module.LiveSpeaking), { loading });
 const SpeakingStudio = dynamic(() => import("./speaking-studio").then((module) => module.SpeakingStudio), { loading });
 const GrammarBrowser = dynamic(() => import("./grammar-browser").then((module) => module.GrammarBrowser), { loading });
 const WordPractice = dynamic(() => import("./word-practice").then((module) => module.WordPractice), { loading });
@@ -27,21 +28,24 @@ type HubProps = PracticeOwner & {
   initialTab: EnglishHubTab;
   phraseDay?: number;
   autoStart?: boolean;
+  liveSpeaking?: boolean;
   initialLevel?: GrammarLevel;
   catalog: GrammarCatalog;
 };
 
-export function EnglishHubClient({ initialTab, userId, guestId, practiceScope, catalog, initialLevel, autoStart, phraseDay = 0 }: HubProps) {
+export function EnglishHubClient({ initialTab, liveSpeaking = false, userId, guestId, practiceScope, catalog, initialLevel, autoStart, phraseDay = 0 }: HubProps) {
   const uk = useLanguage().language === "uk";
   return (
     <EnglishWorkspace tab={initialTab} key={`${initialTab}:${autoStart}:${initialLevel}`}>
-      {initialTab === "dashboard" && <Dashboard phraseDay={phraseDay} userId={userId} guestId={guestId} practiceScope={practiceScope} catalog={catalog} />}
+      {initialTab === "dashboard" && <Dashboard liveSpeaking={liveSpeaking} phraseDay={phraseDay} userId={userId} guestId={guestId} practiceScope={practiceScope} catalog={catalog} />}
       {initialTab === "words" && <WordPractice userId={userId} guestId={guestId} autoStart={autoStart} />}
       {initialTab === "grammar" && <GrammarBrowser catalog={catalog} practiceScope={practiceScope} initialLevel={initialLevel} />}
       {initialTab === "speaking" && (
         <>
           <h1 className="sr-only">{uk ? "Розмова" : "Speaking"}</h1>
-          <SpeakingStudio />
+          {liveSpeaking && userId && practiceScope
+            ? <LiveSpeaking key={practiceScope} scope={practiceScope} />
+            : <SpeakingStudio />}
         </>
       )}
       {initialTab === "placement" && <PlacementPractice userId={userId} guestId={guestId} />}
@@ -68,7 +72,7 @@ const phrases = [
   ["Thanks for the heads-up.", "Дякую, що попередили. Так можна подякувати за завчасне повідомлення.", "Thank someone for letting you know about something in advance."],
 ] as const;
 
-function Dashboard({ userId, guestId, practiceScope, catalog, phraseDay }: PracticeOwner & { catalog: GrammarCatalog; phraseDay: number }) {
+function Dashboard({ userId, guestId, practiceScope, catalog, phraseDay, liveSpeaking }: PracticeOwner & { catalog: GrammarCatalog; phraseDay: number; liveSpeaking: boolean }) {
   const { language } = useLanguage();
   const uk = language === "uk";
   const plan = usePracticePlan(userId, guestId);
@@ -97,7 +101,8 @@ function Dashboard({ userId, guestId, practiceScope, catalog, phraseDay }: Pract
               <PracticeRow href={lastTopic ? `/english-learning/grammar/${lastTopic.id}` : "/english-learning?tab=grammar"} icon={BookOpenIcon}
                 title={lastTopic?.title[language] ?? (uk ? "Граматика" : "Grammar")} meta={grammarStatus} />
               <PracticeRow href="/english-learning?tab=speaking" icon={MicIcon} tone="bg-success text-success-foreground"
-                title={uk ? "Пробна співбесіда" : "Mock interview"} meta={uk ? "Оберіть роль і запитання" : "Choose a role and a question"} />
+                title={liveSpeaking ? (uk ? "Розмова з ШІ" : "Voice chat with AI") : (uk ? "Пробна співбесіда" : "Mock interview")}
+                meta={liveSpeaking ? (uk ? "Короткі діалоги англійською" : "Short conversations in English") : (uk ? "Оберіть роль і запитання" : "Choose a role and a question")} />
             </div>
           </section>
         </div>
