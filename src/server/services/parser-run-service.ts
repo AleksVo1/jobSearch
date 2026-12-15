@@ -34,10 +34,13 @@ export async function completeParserRun(
     duplicateCount: number;
     errorCount: number;
     details?: Record<string, unknown>;
-  }
+  },
+  options: { skipRetention?: boolean } = {}
 ) {
   const db = getDb();
-  const removedExpiredCount = (payload.status === "success" || (payload.status === "partial" && payload.acceptedCount > 0)) ? await deleteExpiredVacancies() : 0;
+  const shouldCleanUp = !options.skipRetention &&
+    (payload.status === "success" || (payload.status === "partial" && payload.acceptedCount > 0));
+  const removedExpiredCount = shouldCleanUp ? await deleteExpiredVacancies() : 0;
   const now = new Date();
   const [existingRun] = await db
     .select({ startedAt: parserRuns.startedAt })

@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 
+import { JobText } from "@/components/common/job-text";
 import { PageIntro } from "@/components/common/page-intro";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import {
   isAutomaticSyncConfigured,
 } from "@/server/cron/automatic-sync-schedule";
 import { formatVacancySource, vacancySources, type VacancySource } from "@/features/vacancies/types";
-import { summarizeSync } from "./sync-summary";
+import { summarizeSync, ukrainianSyncSummary } from "./sync-summary";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
@@ -41,7 +42,9 @@ function formatSourceStateLabel(state: string, latestRunStatus: string | null) {
     case "healthy":
       return "Healthy";
     case "warning":
-      return latestRunStatus === "partial" ? "Partial sync" : "Setup required";
+      return latestRunStatus === "partial"
+        ? <JobText en="Partial sync" uk="Часткова синхронізація" />
+        : "Setup required";
     case "error":
       return "Failed";
     case "idle":
@@ -89,6 +92,7 @@ export default async function SettingsPage({
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const status = typeof params.status === "string" ? params.status : undefined;
   const message = typeof params.message === "string" ? params.message : undefined;
+  const ukMessage = message ? ukrainianSyncSummary(message) : null;
   const [sources, recentRuns] = await Promise.all([
     listSourceStatuses(),
     listRecentParserRuns(12),
@@ -141,7 +145,7 @@ export default async function SettingsPage({
       {message ? (
         <Card className={status === "error" ? "border-red-200 bg-red-50/40" : status === "partial" ? "border-amber-200 bg-amber-50/40" : "border-emerald-200 bg-emerald-50/40"}>
           <CardContent className="flex items-center justify-between gap-3 py-3.5 text-sm">
-            <span>{message}</span>
+            {ukMessage ? <JobText en={message} uk={ukMessage} /> : <span>{message}</span>}
             <Link href="/settings" className="shrink-0 text-xs font-medium text-muted-foreground underline-offset-4 hover:underline">
               Dismiss
             </Link>
