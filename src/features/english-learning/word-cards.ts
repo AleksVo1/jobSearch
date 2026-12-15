@@ -1,4 +1,4 @@
-export type WordDeck = "general" | "qa-interview";
+export type WordDeck = "general" | "qa-interview" | "vocabulary";
 export type WordLanguage = "uk" | "en";
 type Translation = Readonly<Record<WordLanguage, string>>;
 
@@ -8,6 +8,7 @@ export type WordCard = Readonly<{
   cue: Translation;
   gap: string;
   answer: string;
+  distractors?: readonly [string, string, string]; // Reviewed against both cues and the sentence.
   accepted?: readonly string[]; // Orthographic variants of the target.
   alternatives?: readonly string[]; // Valid phrasing, but not evidence of recalling this target.
   example: string;
@@ -15,6 +16,7 @@ export type WordCard = Readonly<{
 }>;
 
 export const wordDeckNames: Record<WordDeck, Translation> = {
+  vocabulary: { uk: "Словник", en: "Vocabulary" },
   general: { uk: "Робота", en: "Work" },
   "qa-interview": { uk: "QA-співбесіда", en: "QA interview" },
 };
@@ -23,6 +25,7 @@ export const wordDeckNames: Record<WordDeck, Translation> = {
 export const wordCards: readonly WordCard[] = [
   {
     id: "work-01", deck: "general",
+    distractors: ["team up", "talk shop", "disagree"],
     cue: { uk: "Знову зв’язатися, щоб дізнатися про результат", en: "Contact someone again to ask about the outcome" },
     gap: "I’ll ___ with the recruiter on Friday.",
     answer: "follow up", alternatives: ["check in", "touch base", "get in touch"],
@@ -31,6 +34,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-02", deck: "general",
+    distractors: ["reconsider", "forget", "guess"],
     cue: { uk: "Уточнити, пояснити зрозуміліше", en: "Make the meaning clearer" },
     gap: "Could you ___ what you mean by “urgent”?",
     answer: "clarify", alternatives: ["explain", "specify", "elaborate on"],
@@ -39,6 +43,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-03", deck: "general",
+    distractors: ["extend", "miss", "set"],
     cue: { uk: "Встигнути до визначеного терміну", en: "Finish the work on time" },
     gap: "We need another designer to ___ the deadline.",
     answer: "meet", alternatives: ["hit"],
@@ -47,6 +52,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-04", deck: "general",
+    distractors: ["cover up", "bring up", "play down"],
     cue: { uk: "Розібратися в проблемі (два слова)", en: "Investigate a problem (two words)" },
     gap: "I’ll ___ the delay and get back to you.",
     answer: "look into", alternatives: ["check on", "investigate"],
@@ -55,6 +61,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-05", deck: "general",
+    distractors: ["cancel", "record", "summarise"],
     cue: { uk: "Змінити дату або час зустрічі", en: "Arrange a different time for a meeting" },
     gap: "Can we ___ our call for Tuesday?",
     answer: "reschedule", alternatives: ["rebook", "rearrange"],
@@ -63,6 +70,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-06", deck: "general",
+    distractors: ["cut back", "give up", "report back"],
     cue: { uk: "Надолужити пропущене", en: "Get up to date after time away" },
     gap: "After my holiday, I needed a day to ___ on email.",
     answer: "catch up",
@@ -71,6 +79,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-07", deck: "general",
+    distractors: ["too early", "too late", "under pressure"],
     cue: { uk: "За планом, без відставання", en: "Progressing as planned" },
     gap: "Are we still ___ to launch in May?",
     answer: "on track", alternatives: ["on schedule", "on target"],
@@ -79,6 +88,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-08", deck: "general",
+    distractors: ["explain", "read out", "demonstrate"],
     cue: { uk: "Передати обов’язки іншій людині", en: "Pass responsibility to another person" },
     gap: "Before I leave, I’ll ___ my tasks to Mia.",
     answer: "hand over", alternatives: ["pass on", "hand off", "delegate"],
@@ -87,6 +97,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-09", deck: "general",
+    distractors: ["criticism", "reassurance", "joke"],
     cue: { uk: "Дружнє попередження про майбутню подію", en: "An informal warning in advance" },
     gap: "Thanks for the ___ about the schedule change.",
     answer: "heads-up", accepted: ["heads up"], alternatives: ["warning", "advance notice"],
@@ -95,6 +106,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-10", deck: "general",
+    distractors: ["similarity", "gap", "connection"],
     cue: { uk: "Компроміс: здобуваємо одне ціною іншого", en: "A balance between two competing benefits" },
     gap: "There’s a ___ between speed and precision.",
     answer: "trade-off", accepted: ["tradeoff"], alternatives: ["compromise", "balance"],
@@ -103,6 +115,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-11", deck: "general",
+    distractors: ["responsible", "too tired", "thankful"],
     cue: { uk: "Готовий до зустрічі в запропонований час", en: "Able to meet at a particular time" },
     gap: "Are you ___ for a quick call at noon?",
     answer: "available", alternatives: ["free"],
@@ -111,6 +124,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "work-12", deck: "general",
+    distractors: ["later", "in a row", "per week"],
     cue: { uk: "Заздалегідь, до певної події", en: "Before something is due to happen" },
     gap: "Please book a room at least two days ___.",
     answer: "in advance", alternatives: ["ahead", "ahead of time", "beforehand"],
@@ -119,6 +133,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-01", deck: "qa-interview",
+    distractors: ["prevent", "report", "ignore"],
     cue: { uk: "Відтворити помилку", en: "Make the same bug happen again" },
     gap: "I could only ___ the crash on older phones.",
     answer: "reproduce", alternatives: ["replicate", "recreate"],
@@ -127,6 +142,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-02", deck: "qa-interview",
+    distractors: ["bring up", "write down", "prepare for"],
     cue: { uk: "Виключити можливу причину (два слова)", en: "Eliminate a possible cause (two words)" },
     gap: "I tried another network to ___ a connection issue.",
     answer: "rule out",
@@ -135,6 +151,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-03", deck: "qa-interview",
+    distractors: ["add to", "draw up", "read out"],
     cue: { uk: "Звузити коло можливих причин (два слова)", en: "Reduce the number of possibilities (two words)" },
     gap: "The logs helped me ___ the list of possible causes.",
     answer: "narrow down",
@@ -143,6 +160,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-04", deck: "qa-interview",
+    distractors: ["invalid date", "optional setting", "expected result"],
     cue: { uk: "Нетиповий випадок на межі звичних умов", en: "An unusual situation at the limit of normal use" },
     gap: "A leap-day birthday is an ___ worth testing.",
     answer: "edge case",
@@ -151,6 +169,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-05", deck: "qa-interview",
+    distractors: ["test report", "feature request", "design guideline"],
     cue: { uk: "Тимчасовий спосіб обійти проблему", en: "A temporary way around a problem" },
     gap: "Using the web app was a useful ___ until the update.",
     answer: "workaround", accepted: ["work-around"],
@@ -159,6 +178,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-06", deck: "qa-interview",
+    distractors: ["symptom", "description", "owner"],
     cue: { uk: "Першопричина, а не видимий наслідок", en: "The underlying reason for a failure" },
     gap: "A missing time zone was the ___ of the date error.",
     answer: "root cause", alternatives: ["underlying cause"],
@@ -167,6 +187,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-07", deck: "qa-interview",
+    distractors: ["release notes", "test results", "support tickets"],
     cue: { uk: "Умови, яким має відповідати готова функція", en: "Conditions a feature must meet to be accepted" },
     gap: "I reviewed the ___ with the product owner before testing.",
     answer: "acceptance criteria",
@@ -175,6 +196,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-08", deck: "qa-interview",
+    distractors: ["response time", "team morale", "screen contrast"],
     cue: { uk: "Частка функціональності, яку охопили тестами", en: "How much of the product is checked by tests" },
     gap: "We improved ___ by adding checks for failed payments.",
     answer: "test coverage", alternatives: ["testing coverage"],
@@ -183,6 +205,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-09", deck: "qa-interview",
+    distractors: ["fix", "new feature", "warning"],
     cue: { uk: "Збій у функції, яка раніше працювала", en: "A failure in a feature that previously worked" },
     gap: "The new build introduced a ___ in the checkout flow.",
     answer: "regression",
@@ -191,6 +214,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-10", deck: "qa-interview",
+    distractors: ["rename", "delete", "archive"],
     cue: { uk: "Визначати, що перевіряти насамперед", en: "Decide what to check first" },
     gap: "When time is short, I ___ tests by risk.",
     answer: "prioritise", accepted: ["prioritize"], alternatives: ["rank", "order"],
@@ -199,6 +223,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-11", deck: "qa-interview",
+    distractors: ["undo", "document", "announce"],
     cue: { uk: "Перевірити й підтвердити результат", en: "Make sure a result is correct" },
     gap: "I reran the original steps to ___ the fix.",
     answer: "verify", alternatives: ["check", "confirm", "validate", "test", "retest"],
@@ -207,6 +232,7 @@ export const wordCards: readonly WordCard[] = [
   },
   {
     id: "qa-12", deck: "qa-interview",
+    distractors: ["permanent", "expected", "intentional"],
     cue: { uk: "Такий, що з’являється час від часу", en: "Happening only from time to time" },
     gap: "The failure was ___: only two of ten runs failed.",
     answer: "intermittent", alternatives: ["sporadic", "occasional", "inconsistent"],
