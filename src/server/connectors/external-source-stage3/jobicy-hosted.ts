@@ -12,7 +12,7 @@ import { createJobicyPilotRoutes, type JobicyPilotBindings } from "./jobicy-pilo
 import { canReadJobicy } from "./jobicy-cache-read";
 import { createJobicyPostgresReadPorts, readSharedJobicyPreflight } from "./jobicy-postgres-read";
 import { createCatalogJobicyRefresh, createOwnedJobicyRefresh, type JobicyCatalogPermit } from "./jobicy-refresh";
-import { failedJobicySync, jobicySourceTime, jobicySyncResult, pausedJobicySync, type JobicySourceStatus, type JobicySyncResult } from "./jobicy-source-result";
+import { failedJobicySync, jobicySourceTiming, jobicySyncResult, pausedJobicySync, type JobicySourceStatus, type JobicySyncResult } from "./jobicy-source-result";
 import { createJobicyTransport } from "./jobicy-transport";
 import { createJobicyUtcReadSession } from "./jobicy-utc-read-session";
 import { jobicySnapshotView, readJobicyView } from "./jobicy-pilot-local-mount";
@@ -238,14 +238,14 @@ export function hostedJobicy(access: PilotAccessDependencies, io: Dependencies =
     async sourceStatus(headers: Pick<Headers, "get">): Promise<JobicySourceStatus | null> {
       if (!sharedUrl || !enabled() || headers.get("host") !== host) return null;
       const signal = AbortSignal.timeout(2_000);
-      const value = await bindings.list(signal);
+      let timing: ReturnType<typeof jobicySourceTiming> = { latestAttempt: null, snapshotAt: null, retryAt: null };
+      const value = await reader.list(signal, read => { timing = jobicySourceTiming(read); });
       if (!enabled() || signal.aborted || value.kind === "off" || value.kind === "denied") return null;
       return {
         canSync: maySyncCatalog(),
         freshness: value.kind === "ready" ? value.freshness : "unavailable",
         selectedCount: value.kind === "ready" ? value.rows.length : null,
-        snapshotAt: value.kind === "ready" ? jobicySourceTime(value.snapshotAt) : null,
-        retryAt: jobicySourceTime(value.retryAt, true),
+        ...timing,
       };
     },
     async requestSourceSync(headers: Pick<Headers, "get">): Promise<JobicySyncResult> {

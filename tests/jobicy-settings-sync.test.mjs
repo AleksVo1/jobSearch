@@ -132,3 +132,27 @@ test("protected automatic route keeps native outcomes and adds only configured J
   assert.equal(partial.status,207);
   assert.equal((await partial.json()).items.at(-1).status,"partial");
 });
+
+test("Settings derives the earliest retry from the shared attempt, not publication or a cached click", () => {
+  const { jobicySourceTiming } = results;
+  const now = Date.parse("2026-12-15T22:08:51Z");
+  const time = ms => new Date(now + ms).toISOString();
+  const started = time(-60_000);
+  const latestAttempt = { at: started, outcome: "complete" };
+  const read = { latestAttempt, fetchedAt: time(-55_000), cooldownActive: false, retryAt: null };
+  const status = overrides => clean(jobicySourceTiming({ ...read, ...overrides }, now));
+  assert.deepEqual(status({}), { latestAttempt, snapshotAt: read.fetchedAt, retryAt: time(3_540_000) });
+  assert.equal(status({ cooldownActive: true, retryAt: time(20_000) }).retryAt, time(3_540_000));
+  assert.equal(status({ cooldownActive: true, retryAt: time(7_200_000) }).retryAt, time(7_200_000));
+  assert.equal(status({ cooldownActive: true, retryAt: null }).retryAt, null, "indefinite cooldown");
+  assert.equal(status({ latestAttempt: { at: started, outcome: "interrupted" } }).retryAt, null);
+  for (const offset of [-3_600_000, -8 * 3_600_000]) {
+    assert.equal(status({ latestAttempt: { at: time(offset), outcome: "complete" } }).retryAt, null);
+  }
+  for (const at of [time(30_000), "bad date"]) {
+    assert.equal(status({ latestAttempt: { at, outcome: "complete" } }).latestAttempt, null);
+  }
+  assert.equal(status({ latestAttempt: { at: started, outcome: "internal-error" } }).latestAttempt, null);
+  assert.equal(status({ fetchedAt: time(-86_400_000) }).snapshotAt, null);
+  assert.equal(status({ fetchedAt: time(1) }).snapshotAt, null);
+});

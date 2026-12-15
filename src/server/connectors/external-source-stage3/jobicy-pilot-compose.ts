@@ -1,7 +1,7 @@
 import "server-only";
 import { createSourceRefreshStore } from "../../services/external-source-refresh-store";
 import { withJobicyDetailPublication } from "../../services/jobicy-detail-publication";
-import { canReadJobicy, createJobicyCacheRead, type JobicyReadAudience } from "./jobicy-cache-read";
+import { canReadJobicy, createJobicyCacheRead, type JobicyReadAudience, type JobicyReadTiming } from "./jobicy-cache-read";
 import { createJobicyPayloadProjection } from "./jobicy-payload";
 import type { JobicyPilotBindings } from "./jobicy-pilot-routes";
 import { createJobicyPostgresReadPorts } from "./jobicy-postgres-read";
@@ -41,7 +41,7 @@ function noRefresh(attempt: "disabled" | "denied" | "aborted"): RefreshResult {
 }
 
 /** Unreferenced factory for isolated composition. It creates no routes and has no default I/O. */
-export function composeJobicyPilotRuntime(options: Options): JobicyPilotBindings {
+export function composeJobicyPilotRuntime(options: Options) {
   const on = (enable: (() => boolean) | undefined) => {
     try { return enable?.() === true; }
     catch { return false; }
@@ -98,9 +98,14 @@ export function composeJobicyPilotRuntime(options: Options): JobicyPilotBindings
   }
 
   return Object.freeze({
-    async list(signal) {
-      const out = await throughRead(signal, (binder) => binder.list());
-      return out.status === "ready" ? out.result : out.status === "unavailable"
+    async list(signal, observe?: (timing: JobicyReadTiming) => void) {
+      const out = await throughRead(signal, (binder) => binder.listWithTiming());
+      if (out.status === "ready") {
+        // Only release timing after the read transaction and final gate passed.
+        if (out.result.timing) observe?.(out.result.timing);
+        return out.result.view;
+      }
+      return out.status === "unavailable"
         ? { kind: "unavailable", reason: "reader_not_configured", retryAt: null } : { kind: out.status };
     },
     async detail(selection, signal) {

@@ -488,7 +488,7 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
     assert.equal((await other.routes.details(req(DETAIL+fence))).status,503);
     assert.equal((await read()).snapshot.fence,fence,"sharing rollback never mutates owner catalog");
   });
-  await t.test("verified viewers and the existing schedule share one bounded activation without owner identity or private DB reads", async()=>{
+  await t.test("verified viewers and the existing schedule share one bounded activation without owner identity or private DB reads", async context=>{
     const bind=readFileSync(resolve(root,"drizzle/operator/jobicy-shared-bind.sql"),"utf8").replace("<SUPABASE_OWNER_UUID>",OWNER);
     await admin.unsafe(bind);
     await release();
@@ -500,7 +500,7 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
     });
     const before=sent.length;
     const pending=await one().sourceStatus(settingsHeaders());
-    assert.deepEqual(clean(pending),{canSync:true,freshness:"unavailable",selectedCount:null,snapshotAt:null,retryAt:null});
+    assert.deepEqual(clean(pending),{canSync:true,freshness:"unavailable",selectedCount:null,snapshotAt:null,latestAttempt:null,retryAt:null});
     assert.equal(sent.length,before);
     dbAccess.length=0;
     fake=()=>wrap([listing]);
@@ -519,12 +519,18 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
     assert.equal(oneNow.selectedCount,1);
     assert.equal(oneNow.freshness,"fresh");
     assert.match(oneNow.snapshotAt,/Z$/u);
+    assert.equal(oneNow.latestAttempt.outcome,"complete");
+    assert.ok(Date.parse(oneNow.latestAttempt.at)<=Date.parse(oneNow.snapshotAt));
+    assert.equal(Date.parse(oneNow.retryAt)-Date.parse(oneNow.latestAttempt.at),3_600_000);
+    assert.doesNotMatch(await (await one().routes.list(req(LIST))).text(),/latestAttempt|cooldown_until/u);
     const window=await owner().vacancies(async()=>new URL(ORIGIN).host);
     assert.equal(window.allowRefresh,false,"old separate Vacancies action hidden when Settings is enabled");
     assert.equal(window.snapshot.rows[0].job.sourceUrl,URL101);
     const hot=await two().requestSourceSync(settingsHeaders());
     assert.equal(hot.outcome,"cached");
     assert.match(hot.retryAt,/Z$/u);
+    assert.equal(hot.retryAt,oneNow.retryAt);
+    assert.deepEqual(clean(await two().sourceStatus(settingsHeaders())),clean(oneNow),"cached click is not a new attempt");
     const noCron=await machine().scheduledSourceSync(scheduleRequest(ORIGIN,{}));
     assert.equal(noCron,null);
     assert.equal((await machine().scheduledSourceSync(scheduleRequest())).outcome,"cached");
@@ -538,6 +544,9 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
     assert([scheduled.outcome,overlap.outcome].includes("updated"));
     assert([scheduled.outcome,overlap.outcome].every(state=>["updated","busy","cached"].includes(state)));
     assert.equal(sent.length,before+2);
+    const scheduledStatus=await one().sourceStatus(settingsHeaders());
+    assert.equal(scheduledStatus.selectedCount,1);
+    assert.ok(Date.parse(scheduledStatus.snapshotAt)>Date.parse(oneNow.snapshotAt),"a new successful check can have the same one row");
     const decision=await machine().scheduledSourceSync(scheduleRequest());
     assert.equal(decision.outcome,"cached");
     for (const result of [first,second,oneNow,twoNow,hot,scheduled,overlap,decision]) {
@@ -554,11 +563,74 @@ test("hosted Jobicy owner flow on a fresh disposable PostgreSQL 17.12 instance, 
     const left=await two().sourceStatus(settingsHeaders());
     assert.equal(left.selectedCount,1);
     assert.equal(left.freshness,"stale");
+    assert.equal(left.latestAttempt.outcome,"partial");
+    assert.equal(left.snapshotAt,scheduledStatus.snapshotAt);
+
+    await context.test("shared Settings: stale → failed → rate-limited → unchanged success → true zero → expired",async()=>{
+      // Advance a synthetic publication only; never sleep, use a hosted DB or call the provider.
+      const status=()=>one().sourceStatus(settingsHeaders());
+      const sync=()=>two().requestSourceSync(settingsHeaders());
+      await admin`UPDATE jobsearch_source_stage1.scope_snapshot
+        SET fetched_at=clock_timestamp()-interval '8 hours',latest_attempt_at=clock_timestamp()-interval '2 hours'
+        WHERE provider='jobicy'`;
+      await release();
+      const old=await status();
+      assert.equal(old.freshness,"stale");assert.equal(old.selectedCount,1);
+      assert.equal(old.retryAt,null);
+      const count=sent.length;
+      fake=()=>new Response(null,{status:500});
+      assert.equal((await sync()).outcome,"failed");
+      const failed=await status();
+      assert.equal(failed.snapshotAt,old.snapshotAt);
+      assert.equal(failed.latestAttempt.outcome,"failed");
+      assert.ok(Date.parse(failed.latestAttempt.at)>Date.parse(old.latestAttempt.at));
+      assert.equal(failed.selectedCount,1);
+      assert.equal((await sync()).outcome,"cached");
+      assert.deepEqual(clean(await status()),clean(failed));
+      assert.equal(sent.length,count+1,"failed checks still consume the shared hourly gate");
+
+      await release();
+      fake=()=>new Response(null,{status:429,headers:{"Retry-After":"7200"}});
+      assert.equal((await sync()).outcome,"cached");
+      const held=await status();
+      assert.equal(held.latestAttempt.outcome,"backoff");
+      assert.equal(held.snapshotAt,old.snapshotAt);
+      assert.ok(Date.parse(held.retryAt)-Date.parse(held.latestAttempt.at)>=7_200_000);
+      assert.equal((await sync()).retryAt,held.retryAt);assert.equal(sent.length,count+2);
+
+      await release();
+      fake=()=>wrap([listing,{...listing,id:102,jobTitle:"Software Developer"}]);
+      assert.equal((await sync()).outcome,"updated");
+      const recovered=await status();
+      assert.equal(recovered.latestAttempt.outcome,"complete");
+      assert.equal(recovered.freshness,"fresh");assert.equal(recovered.selectedCount,1);
+      assert.ok(Date.parse(recovered.snapshotAt)>Date.parse(old.snapshotAt));
+      await release();
+      fake=()=>wrap([]);
+      assert.equal((await sync()).outcome,"updated");
+      const zero=await status();
+      assert.equal(zero.selectedCount,0);assert.equal(zero.freshness,"fresh");
+      assert.equal(zero.latestAttempt.outcome,"complete");
+      assert.equal(sent.length,count+4);
+      await admin`UPDATE jobsearch_source_stage1.scope_snapshot
+        SET fetched_at=clock_timestamp()-interval '2 hours',latest_attempt_at=clock_timestamp()-interval '2 hours 1 second'
+        WHERE provider='jobicy'`;
+      const oldZero=await status();
+      assert.equal(oldZero.selectedCount,null);assert.equal(oldZero.freshness,"unavailable");
+      assert.match(oldZero.snapshotAt,/Z$/u,"last successful check survives a stale empty selection");
+      await admin`UPDATE jobsearch_source_stage1.scope_snapshot
+        SET fetched_at=clock_timestamp()-interval '25 hours',latest_attempt_at=clock_timestamp()-interval '25 hours 1 second'
+        WHERE provider='jobicy'`;
+      const expired=await status();
+      assert.equal(expired.selectedCount,null);assert.equal(expired.snapshotAt,null);
+      assert.equal(expired.retryAt,null);assert.equal(sent.length,count+4);
+    });
+    const afterChecks=sent.length;
     await admin`UPDATE jobsearch_source_stage1.jobicy_shared_reader_binding SET enabled=false`;
     dbAccess.length=0;
     assert.equal((await two().requestSourceSync(settingsHeaders())).outcome,"failed");
     assert.deepEqual(dbAccess,["shared"]);
-    assert.equal(sent.length,before+3);
+    assert.equal(sent.length,afterChecks);
   });
   await t.test("disabling or rebinding the reader invalidates old bodies as well as the writer",async()=>{
     await release();

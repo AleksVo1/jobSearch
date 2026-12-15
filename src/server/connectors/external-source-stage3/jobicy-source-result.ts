@@ -1,3 +1,4 @@
+import type { JobicyReadTiming } from "./jobicy-cache-read";
 import type { JobicyPilotBindings } from "./jobicy-pilot-routes";
 
 export type JobicySourceStatus = {
@@ -5,6 +6,7 @@ export type JobicySourceStatus = {
   freshness: "fresh" | "stale" | "unavailable";
   selectedCount: number | null;
   snapshotAt: string | null;
+  latestAttempt: { at: string; outcome: "complete" | "running" | "partial" | "failed" | "backoff" | "interrupted" } | null;
   retryAt: string | null;
 };
 
@@ -19,6 +21,25 @@ export const failedJobicySync: JobicySyncResult = Object.freeze({ outcome: "fail
 export function jobicySourceTime(value: string | null, future = false): string | null {
   const at = value === null ? NaN : Date.parse(value);
   return Number.isFinite(at) && (!future || at > Date.now()) ? new Date(at).toISOString() : null;
+}
+
+// Stage 1 sets next_pass_at at claim time, not when the full snapshot is
+// published. Providers can request a longer (or indefinite) cooldown.
+export function jobicySourceTiming(read: JobicyReadTiming, now = Date.now()): Omit<JobicySourceStatus, "canSync" | "freshness" | "selectedCount"> {
+  const started = Date.parse(read.latestAttempt?.at ?? "");
+  const published = Date.parse(read.fetchedAt ?? "");
+  const status = read.latestAttempt?.outcome;
+  const outcome = status === "outage" || status === "aborted" ? "failed"
+    : status === "complete" || status === "running" || status === "partial" || status === "backoff" ||
+      status === "interrupted" ? status : null;
+  const latestAttempt = outcome && started <= now ? { at: new Date(started).toISOString(), outcome } as const : null;
+  const cooldown = read.cooldownActive ? Date.parse(read.retryAt ?? "") : 0;
+  const earliest = Math.max(cooldown, latestAttempt ? started + 3_600_000 : 0);
+  return {
+    latestAttempt,
+    snapshotAt: published <= now && now - published < 86_400_000 ? new Date(published).toISOString() : null,
+    retryAt: outcome !== "interrupted" && earliest > now ? new Date(earliest).toISOString() : null,
+  };
 }
 
 export function jobicySyncResult(value: Awaited<ReturnType<JobicyPilotBindings["refresh"]>>): JobicySyncResult {

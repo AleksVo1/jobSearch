@@ -88,7 +88,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
     getParserOverview(12), identityRequest, searchParams,
     identityRequest.then(viewer => viewer.authenticated ? readJobicySourceStatus() : null).catch(() => null),
   ]);
-  const notice = syncNotice(params, jobicy?.freshness ?? null);
+  const notice = syncNotice(params, jobicy);
   const available = statuses.filter((s) => s.mode !== "planned" && s.configured);
   const connected = available.length + (jobicy ? 1 : 0);
   const total = statuses.length + (jobicy ? 1 : 0);
@@ -155,7 +155,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
                 {notice.retryAt ? (
                   <span className="block">
                     <JobText en="Try Jobicy again after (Kyiv): " uk="Спробуйте оновити Jobicy після (за Києвом): " />
-                    <SyncTime date={notice.retryAt} />
+                    <SyncTime date={notice.retryAt} notBefore />
                   </span>
                 ) : null}
               </p>
