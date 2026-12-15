@@ -400,10 +400,10 @@ export function GrammarLab({
     <div className="grid gap-6" data-native-i18n>
       {!practiceOnly ? <section className="grid gap-4">
         <div>
-          <h3 className="text-2xl font-semibold text-slate-950">{text.catalogTitle}</h3>
-          <p className="mt-1 max-w-prose text-slate-600">{text.catalogDescription}</p>
+          <h3 className="text-2xl font-semibold text-foreground">{text.catalogTitle}</h3>
+          <p className="mt-1 max-w-prose text-muted-foreground">{text.catalogDescription}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
           {(["all", "A2", "B1", "B1+", "B2", "C1"] as const).map((level) => (
             <button
               key={level}
@@ -413,8 +413,8 @@ export function GrammarLab({
               className={cn(
                 "rounded-xl px-3 py-2 text-sm font-semibold transition",
                 levelFilter === level
-                  ? "bg-slate-950 text-white"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               )}
             >
               {level === "all" ? text.allLevels : level}
@@ -427,8 +427,8 @@ export function GrammarLab({
             className={cn(
               "ml-auto flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition",
               careerOnly
-                ? "bg-indigo-100 text-indigo-800"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                ? "bg-info text-info-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
             <BriefcaseBusinessIcon className="size-4" />
@@ -439,10 +439,10 @@ export function GrammarLab({
         {catalogTopics.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {catalogTopics.map((catalogTopic) => (
-              <Card key={catalogTopic.id} className={cn(catalogTopic.status === "available" && "border-indigo-300 ring-1 ring-indigo-200")}>
+              <Card key={catalogTopic.id} className={cn(catalogTopic.status === "available" && "border-primary/40 ring-1 ring-primary/20")}>
                 <CardHeader>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge className="rounded-full bg-slate-100 text-slate-800 hover:bg-slate-100">{catalogTopic.level}</Badge>
+                    <Badge className="rounded-full bg-secondary text-secondary-foreground hover:bg-muted">{catalogTopic.level}</Badge>
                     <Badge variant={catalogTopic.status === "available" ? "default" : "outline"} className="rounded-full">
                       {catalogTopic.status === "available" ? text.available : text.upcoming}
                     </Badge>
@@ -458,7 +458,7 @@ export function GrammarLab({
                       </Badge>
                     ))}
                     {catalogProgress[catalogTopic.id]?.status === "completed" ? (
-                      <Badge className="rounded-full bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                      <Badge className="rounded-full bg-success text-success-foreground hover:bg-success">
                         <CheckCircle2Icon className="mr-1 size-3.5" />{text.completedBadge}
                       </Badge>
                     ) : (
@@ -484,7 +484,7 @@ export function GrammarLab({
             ))}
           </div>
         ) : (
-          <Card><CardContent className="p-6 text-sm text-slate-600">{text.emptyCatalog}</CardContent></Card>
+          <Card><CardContent className="p-6 text-sm text-muted-foreground">{text.emptyCatalog}</CardContent></Card>
         )}
       </section> : null}
 
@@ -494,24 +494,24 @@ export function GrammarLab({
           {practiceOnly ? (
             <Link
               href="/english-learning?tab=grammar"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "mb-4 -ml-2 text-slate-600")}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "mb-4 -ml-2 text-muted-foreground")}
             >
               <ArrowLeftIcon />{language === "uk" ? "Усі теми" : "All topics"}
             </Link>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <Badge className="rounded-full bg-indigo-100 text-indigo-800 hover:bg-indigo-100">{topic.level}</Badge>
+            <Badge className="rounded-full bg-info text-info-foreground hover:bg-info">{topic.level}</Badge>
             <Badge variant="outline" className="rounded-full">{practiceLabels[practiceMode]}</Badge>
           </div>
-          <h3 className="mt-3 text-2xl font-semibold text-slate-950">{topic.title[language]}</h3>
-          <p className="mt-1 max-w-prose text-slate-600">{topic.summary[language]}</p>
+          <h3 className="mt-3 text-2xl font-semibold text-foreground">{topic.title[language]}</h3>
+          <p className="mt-1 max-w-prose text-muted-foreground">{topic.summary[language]}</p>
         </div>
         <Card size="sm">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between text-sm"><span className="text-slate-600">{text.progress}</span><strong>{completedCount}/{validExerciseIds.size}</strong></div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} /></div>
-            <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
-              {syncState === "saving" ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : syncState === "synced" ? <CloudCheckIcon className="size-3.5 text-emerald-600" /> : <HardDriveIcon className="size-3.5" />}
+            <div className="flex items-center justify-between text-sm"><span className="text-muted-foreground">{text.progress}</span><strong>{completedCount}/{validExerciseIds.size}</strong></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+              {syncState === "saving" ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : syncState === "synced" ? <CloudCheckIcon className="size-3.5 text-success-foreground" /> : <HardDriveIcon className="size-3.5" />}
               <span>{syncState === "saving" ? text.saving : syncState === "synced" ? text.synced : text.localOnly}</span>
             </div>
           </CardContent>
@@ -521,18 +521,18 @@ export function GrammarLab({
       <section className="grid gap-4 xl:grid-cols-[19rem_minmax(0,1fr)]">
         <div className="grid h-fit gap-4 xl:sticky xl:top-24">
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><BookOpenCheckIcon className="size-5 text-indigo-600" />{text.theory}</CardTitle><CardDescription>{topic.title[language]}</CardDescription></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><BookOpenCheckIcon className="size-5 text-primary" />{text.theory}</CardTitle><CardDescription>{topic.title[language]}</CardDescription></CardHeader>
             <CardContent className="grid gap-4 text-sm">
-              <div><p className="font-semibold text-slate-900">{text.formula}</p><code className="mt-1 block rounded-xl bg-slate-950 px-3 py-2 text-emerald-200">{topic.formula}</code></div>
-              <div><p className="font-semibold text-slate-900">{text.markers}</p><div className="mt-2 flex flex-wrap gap-1.5">{topic.markers.map((marker) => <Badge key={marker} variant="outline" className="rounded-full">{marker}</Badge>)}</div></div>
-              <div><p className="font-semibold text-slate-900">{text.examples}</p><div className="mt-2 grid gap-2">{topic.examples.map((example) => <div key={example.correct} className="rounded-xl bg-emerald-50 p-3"><p className="font-medium text-emerald-950">{example.correct}</p>{language === "uk" ? <p className="mt-1 text-xs text-emerald-800">{example.translation}</p> : null}</div>)}</div></div>
-              <div><p className="font-semibold text-slate-900">{text.mistake}</p><p className="mt-1 text-xs leading-5 text-slate-500">{text.mistakeHint}</p><div className="mt-2 rounded-xl bg-rose-50 p-3"><p className="text-rose-800"><strong>{text.incorrect}:</strong> {topic.commonMistake.incorrect}</p><p className="mt-2 text-emerald-800"><strong>{text.correctLabel}:</strong> {topic.commonMistake.correct}</p></div></div>
+              <div><p className="font-semibold text-foreground">{text.formula}</p><code className="mt-1 block rounded-xl bg-secondary px-3 py-2 text-secondary-foreground">{topic.formula}</code></div>
+              <div><p className="font-semibold text-foreground">{text.markers}</p><div className="mt-2 flex flex-wrap gap-1.5">{topic.markers.map((marker) => <Badge key={marker} variant="outline" className="rounded-full">{marker}</Badge>)}</div></div>
+              <div><p className="font-semibold text-foreground">{text.examples}</p><div className="mt-2 grid gap-2">{topic.examples.map((example) => <div key={example.correct} className="rounded-xl bg-success p-3"><p className="font-medium text-success-foreground">{example.correct}</p>{language === "uk" ? <p className="mt-1 text-xs text-success-foreground">{example.translation}</p> : null}</div>)}</div></div>
+              <div><p className="font-semibold text-foreground">{text.mistake}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{text.mistakeHint}</p><div className="mt-2 rounded-xl bg-destructive/10 p-3"><p className="text-foreground"><strong>{text.incorrect}:</strong> {topic.commonMistake.incorrect}</p><p className="mt-2 text-success-foreground"><strong>{text.correctLabel}:</strong> {topic.commonMistake.correct}</p></div></div>
             </CardContent>
           </Card>
         </div>
 
         <div className="grid min-w-0 gap-4">
-          <div className="flex gap-2 overflow-x-auto rounded-2xl border border-white/80 bg-white/80 p-2 shadow-sm">
+          <div className="flex gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2 shadow-sm">
             {(["gap_fill", "sentence_combining", "proofreader"] as const).map((mode) => (
               <button
                 key={mode}
@@ -542,7 +542,7 @@ export function GrammarLab({
                 disabled={syncState === "saving"}
                 className={cn(
                   "shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition",
-                  practiceMode === mode ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                  practiceMode === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
               >
                 {practiceLabels[mode]}
@@ -554,28 +554,28 @@ export function GrammarLab({
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><CardTitle>{practiceLabels[practiceMode]}</CardTitle><CardDescription>{text.exercise} {activeIndex + 1} {text.of} {exercises.length}</CardDescription></div>
-                <div className="flex gap-2">{exercises.map((item, index) => <button key={item.id} type="button" onClick={() => selectExercise(index)} disabled={syncState === "saving"} aria-label={`${text.exercise} ${index + 1}`} className={cn("rounded-full disabled:cursor-not-allowed disabled:opacity-60", index === activeIndex && "ring-2 ring-indigo-300 ring-offset-2")}>{completed.has(item.id) ? <CheckCircle2Icon className="size-6 text-emerald-600" /> : <CircleIcon className="size-6 text-slate-300" />}</button>)}</div>
+                <div className="flex gap-2">{exercises.map((item, index) => <button key={item.id} type="button" onClick={() => selectExercise(index)} disabled={syncState === "saving"} aria-label={`${text.exercise} ${index + 1}`} className={cn("rounded-full disabled:cursor-not-allowed disabled:opacity-60", index === activeIndex && "ring-2 ring-ring ring-offset-2 ring-offset-card")}>{completed.has(item.id) ? <CheckCircle2Icon className="size-6 text-success-foreground" /> : <CircleIcon className="size-6 text-muted-foreground" />}</button>)}</div>
               </div>
             </CardHeader>
             <CardContent className="grid gap-5">
-              <div className="rounded-2xl bg-slate-50 p-5">
-                <p className="text-sm leading-6 text-slate-600">{exercise.prompt[language]}</p>
+              <div className="rounded-2xl bg-muted p-5">
+                <p className="text-sm leading-6 text-muted-foreground">{exercise.prompt[language]}</p>
                 {exercise.type === "gap_fill" ? (
-                  <div className="mt-4 flex flex-col gap-2 text-lg font-medium text-slate-950 sm:flex-row sm:items-center">
+                  <div className="mt-4 flex flex-col gap-2 text-lg font-medium text-foreground sm:flex-row sm:items-center">
                     <span>{exercise.sentenceBefore}</span>
-                    <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && !locked && syncState !== "saving") void checkAnswer(); }} disabled={locked || syncState === "saving"} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.placeholder} className="h-11 max-w-md bg-white text-base" autoComplete="off" />
+                    <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && !locked && syncState !== "saving") void checkAnswer(); }} disabled={locked || syncState === "saving"} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.placeholder} className="h-11 max-w-md bg-card text-base text-card-foreground dark:bg-card" autoComplete="off" />
                     <span>{exercise.sentenceAfter}</span>
                   </div>
                 ) : exercise.type === "sentence_combining" ? (
                   <div className="mt-4 grid gap-3">
-                    <div className="grid gap-2 sm:grid-cols-2">{exercise.sourceSentences.map((sentence) => <div key={sentence} className="rounded-xl border border-slate-200 bg-white p-3 text-sm font-medium text-slate-800">{sentence}</div>)}</div>
-                    <textarea value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} disabled={locked || syncState === "saving"} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.combiningPlaceholder} className="min-h-28 w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-base outline-none transition focus:border-indigo-500 focus:ring-3 focus:ring-indigo-200 aria-invalid:border-rose-500 disabled:cursor-not-allowed disabled:opacity-60" />
+                    <div className="grid gap-2 sm:grid-cols-2">{exercise.sourceSentences.map((sentence) => <div key={sentence} className="rounded-xl border border-border bg-card p-3 text-sm font-medium text-card-foreground">{sentence}</div>)}</div>
+                    <textarea value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} disabled={locked || syncState === "saving"} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.combiningPlaceholder} className="min-h-28 w-full resize-y rounded-xl border border-input bg-card p-3 text-base text-card-foreground placeholder:text-muted-foreground outline-none transition focus:border-ring focus:ring-3 focus:ring-ring/30 aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-60" />
                   </div>
                 ) : (
                   <div className="mt-4 grid gap-4">
                     <div>
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{text.selectError}</p>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-4 text-base leading-8 text-slate-800">
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{text.selectError}</p>
+                      <div className="rounded-2xl border border-border bg-card p-4 text-base leading-8 text-card-foreground">
                         {exercise.segments.map((segment, index) => (
                           <button
                             key={`${segment}-${index}`}
@@ -584,8 +584,8 @@ export function GrammarLab({
                             disabled={locked || syncState === "saving"}
                             aria-pressed={selectedSegment === index}
                             className={cn(
-                              "rounded-md px-1 text-left transition hover:bg-amber-100",
-                              selectedSegment === index && "bg-amber-200 text-amber-950 ring-2 ring-amber-300"
+                              "rounded-md px-1 text-left transition hover:bg-warning hover:text-warning-foreground",
+                              selectedSegment === index && "bg-warning text-warning-foreground ring-2 ring-warning-foreground"
                             )}
                           >
                             {segment}
@@ -593,7 +593,7 @@ export function GrammarLab({
                         ))}
                       </div>
                     </div>
-                    <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && selectedSegment !== null && !locked && syncState !== "saving") void checkAnswer(); }} disabled={locked || syncState === "saving"} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.proofreaderPlaceholder} className="h-11 max-w-xl bg-white text-base" autoComplete="off" />
+                    <Input value={answer} onChange={(event) => { setAnswer(event.target.value); if (result === "first_error") setResult("idle"); }} onKeyDown={(event) => { if (event.key === "Enter" && answer.trim() && selectedSegment !== null && !locked && syncState !== "saving") void checkAnswer(); }} disabled={locked || syncState === "saving"} aria-invalid={result === "first_error" || result === "final_error"} placeholder={text.proofreaderPlaceholder} className="h-11 max-w-xl bg-card text-base text-card-foreground dark:bg-card" autoComplete="off" />
                   </div>
                 )}
               </div>
@@ -610,7 +610,7 @@ export function GrammarLab({
             </CardContent>
           </Card>
 
-          {topicComplete ? <Card className="border-emerald-200 bg-emerald-50"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-emerald-700" /><div><p className="font-semibold text-emerald-950">{text.completed}</p><p className="mt-1 text-sm text-emerald-800">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-white" onClick={() => void resetTopic()} disabled={syncState === "saving"}>{text.reset}</Button></div></CardContent></Card> : null}
+          {topicComplete ? <Card className="border-success-foreground/30 bg-success"><CardContent className="flex items-start gap-3 p-5"><CheckCircle2Icon className="mt-0.5 size-6 text-success-foreground" /><div><p className="font-semibold text-success-foreground">{text.completed}</p><p className="mt-1 text-sm text-success-foreground">{text.completedDescription}</p><Button variant="outline" className="mt-3 bg-card text-card-foreground" onClick={() => void resetTopic()} disabled={syncState === "saving"}>{text.reset}</Button></div></CardContent></Card> : null}
         </div>
       </section>
       </> : null}
@@ -619,6 +619,6 @@ export function GrammarLab({
 }
 
 function Feedback({ tone, icon: Icon, title, children }: { tone: "success" | "warning" | "error"; icon: typeof CheckCircle2Icon; title: string; children: ReactNode }) {
-  const styles = { success: "border-emerald-200 bg-emerald-50 text-emerald-900", warning: "border-amber-200 bg-amber-50 text-amber-900", error: "border-rose-200 bg-rose-50 text-rose-900" };
+  const styles = { success: "border-success-foreground/30 bg-success text-success-foreground", warning: "border-warning-foreground/30 bg-warning text-warning-foreground", error: "border-destructive/50 bg-destructive/10 text-foreground" };
   return <div role="status" className={cn("flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm leading-6", styles[tone])}><Icon className="mt-0.5 size-5 shrink-0" /><div><p className="font-semibold">{title}</p>{children}</div></div>;
 }
