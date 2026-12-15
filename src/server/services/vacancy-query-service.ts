@@ -7,6 +7,7 @@ import {
   type ExperienceLevel,
   type ManualVacancySource,
   type QaType,
+  type VacancySort,
   type VacancySource,
   type WorkFormat,
 } from "@/features/vacancies/types";
@@ -26,7 +27,7 @@ export interface VacancyListFilters {
   limit?: number;
   offset?: number;
   hiddenVacancyIds?: string[];
-  sort?: "newest" | "oldest";
+  sort?: VacancySort;
   includeMatchDescription?: boolean;
 }
 
@@ -116,15 +117,26 @@ async function vacancyListConditions(filters: VacancyListFilters) {
   return conditions;
 }
 
+function vacancyOrder(sort: VacancySort = "newest") {
+  if (sort === "discovered") return [desc(vacancies.discoveredAt), asc(vacancies.id)];
+  const byDate = sort === "oldest" ? asc : desc;
+  return [
+    byDate(sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`),
+    byDate(vacancies.createdAt),
+    asc(vacancies.id),
+  ];
+}
+
 export async function listVacancies(filters: VacancyListFilters = {}) {
   const db = getDb();
   const conditions = await vacancyListConditions(filters);
-  const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 101));
-  const vacancyDateExpression = sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`;
 
   try {
-    return await db.select().from(vacancies).where(and(...conditions)).orderBy(sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression), sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt), asc(vacancies.id)).limit(pageLimit).offset(Math.max(0, filters.offset ?? 0));
+    return await db.select().from(vacancies).where(and(...conditions))
+      .orderBy(...vacancyOrder(filters.sort))
+      .limit(pageLimit)
+      .offset(Math.max(0, filters.offset ?? 0));
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
       return [];
@@ -136,9 +148,7 @@ export async function listVacancies(filters: VacancyListFilters = {}) {
 export async function listVacancySummaries(filters: VacancyListFilters = {}): Promise<VacancySummary[]> {
   const db = getDb();
   const conditions = await vacancyListConditions(filters);
-  const sortBy = filters.sort ?? "newest";
   const pageLimit = Math.max(1, Math.min(filters.limit ?? 24, 101));
-  const vacancyDateExpression = sql`coalesce(${vacancies.publishedAt}, ${vacancies.discoveredAt})`;
   const includeMatchDescription = filters.includeMatchDescription !== false;
   try {
     const baseSelection = {
@@ -171,11 +181,7 @@ export async function listVacancySummaries(filters: VacancyListFilters = {}): Pr
       .select(selection)
       .from(vacancies)
       .where(and(...conditions))
-      .orderBy(
-        sortBy === "oldest" ? asc(vacancyDateExpression) : desc(vacancyDateExpression),
-        sortBy === "oldest" ? asc(vacancies.createdAt) : desc(vacancies.createdAt),
-        asc(vacancies.id)
-      )
+      .orderBy(...vacancyOrder(filters.sort))
       .limit(pageLimit)
       .offset(Math.max(0, filters.offset ?? 0));
   } catch (error) {

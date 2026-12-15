@@ -1,3 +1,12 @@
+export const publicationSorts = ["newest", "oldest"] as const;
+export const vacancySorts = [...publicationSorts, "discovered"] as const;
+export type VacancySort = (typeof vacancySorts)[number];
+
+export function resolveVacancySort(value: unknown, externalOnly: boolean): VacancySort {
+  const allowed = externalOnly ? publicationSorts : vacancySorts;
+  return allowed.find(option => option === value) ?? "newest";
+}
+
 export const vacancySources = ["dou", "djinni", "robota"] as const;
 
 export const manualVacancySources = ["manual", ...vacancySources, "linkedin"] as const;

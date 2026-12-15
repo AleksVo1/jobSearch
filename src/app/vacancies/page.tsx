@@ -15,7 +15,7 @@ import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { experienceLevels, qaTypes, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
+import { experienceLevels, qaTypes, resolveVacancySort, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
 import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { JobText } from "@/components/common/job-text";
@@ -66,7 +66,7 @@ async function renderVacanciesPage(
   const nativeSource = vacancyFacet(requestedSource, vacancySources);
   const source = externalSource ? requestedSource : nativeSource;
   const onlyRelevant = params.onlyRelevant === "true";
-  const sort = typeof params.sort === "string" && params.sort === "oldest" ? "oldest" : "newest";
+  const sort = resolveVacancySort(params.sort, externalSource !== null);
   const limitParam = typeof params.limit === "string" ? Number.parseInt(params.limit, 10) : NaN;
   const visibleLimit = Number.isFinite(limitParam) ? Math.max(10, Math.min(limitParam, 100)) : 10;
 
@@ -146,7 +146,7 @@ async function renderVacanciesPage(
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="contents xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1 xl:grid xl:content-start xl:gap-4 xl:self-start">
           <div className="order-1 xl:order-none">
-            <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
+            <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} onlyRelevant={onlyRelevant} limit={visibleLimit} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
           </div>
           <aside className="order-3 grid content-start gap-4 xl:order-none">
             <Card size="sm">
@@ -184,6 +184,7 @@ async function renderVacanciesPage(
               <VacancyCardWithActions
                 key={vacancy.id}
                 vacancy={vacancy}
+                showDiscoveryDate={sort === "discovered"}
                 detailsHref={vacancyDetailsHref(vacancy.id, buildVacanciesUrl(page))}
                 relatedStatus={relatedStatuses.get(vacancy.id)}
                 score={cachedResumeMatches.get(vacancy.id)?.matchPercentage}

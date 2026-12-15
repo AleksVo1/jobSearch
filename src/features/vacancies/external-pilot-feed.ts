@@ -1,3 +1,5 @@
+import type { VacancySort } from "./types";
+
 // Fixture-facing mirror of PilotPreview v1. No registry, DB or network dependency.
 export type PilotSource = "jobicy" | "himalayas";
 export type PilotFilter = "qa" | "manual-qa" | "automation-qa";
@@ -186,10 +188,16 @@ export function visiblePilotRows(previews: readonly PilotPreview[], filters: Exi
 export function mixVisibleVacancies<T extends NativeVacancyDate>(
   owned: readonly T[],
   external: readonly PilotVisibleRow[],
-  sort: "newest" | "oldest",
+  sort: VacancySort,
 ): MixedFeedRow<T>[] {
   const nativeRows: MixedFeedRow<T>[] = owned.map((value) => ({ kind: "native", value }));
   if (!external.length) return nativeRows;
+  // Snapshots have no first-discovery timestamp. Keep them after the entire
+  // native page in provider order; a cache refresh must not promote them.
+  if (sort === "discovered") {
+    for (const value of external) nativeRows.push({ kind: "external", value });
+    return nativeRows;
+  }
   const order = sort === "oldest" ? 1 : -1;
   const timestamp = ({ job }: PilotVisibleRow) => job.source === "jobicy" ? pilotDate(job.publishedAt) : null;
   const extras = [...external].sort((a, b) => {
