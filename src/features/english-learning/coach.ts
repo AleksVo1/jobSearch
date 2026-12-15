@@ -97,48 +97,75 @@ export interface EnglishCoachScenario {
 
 export const englishCoachScenarios: EnglishCoachScenario[] = [
   {
+    id: "standup-update",
+    labelUk: "Апдейт на дейлі",
+    labelEn: "Daily standup",
+    difficulty: "intermediate",
+    focus: "workplace",
+    prompt:
+      'Please polish my standup update: "Yesterday I finish the API integration, today I will work on edge cases, and I am waiting backend team to confirm one schema field."',
+  },
+  {
+    id: "deadline-pushback",
+    labelUk: "Перенос дедлайну",
+    labelEn: "Deadline pushback",
+    difficulty: "intermediate",
+    focus: "workplace",
+    prompt:
+      'How can I politely tell my manager in Slack: "We cannot deliver this feature by Friday because requirements changed twice, we need two more days"?',
+  },
+  {
+    id: "salary-negotiation",
+    labelUk: "Перемовини по оферу",
+    labelEn: "Offer negotiation",
+    difficulty: "advanced",
+    focus: "workplace",
+    prompt:
+      'Help me write a polite counter-offer email: "Thank you for the offer, I really like the team, but I expected $4500 based on my experience. Can we discuss this?"',
+  },
+  {
+    id: "tech-tradeoff",
+    labelUk: "Дискусія на рев’ю",
+    labelEn: "PR / Design review",
+    difficulty: "intermediate",
+    focus: "natural",
+    prompt:
+      'How can I disagree diplomatically in a review: "I think this solution is too complex and will be hard to maintain later, better to keep it simple"?',
+  },
+  {
+    id: "recruiter-followup",
+    labelUk: "Follow-up рекрутеру",
+    labelEn: "Recruiter follow-up",
+    difficulty: "intermediate",
+    focus: "natural",
+    prompt:
+      'Help me write a short follow-up after 5 days with no reply: "Hi, I want to ask if there is any update about my interview from last week?"',
+  },
+  {
+    id: "incident-bug-report",
+    labelUk: "Опис інциденту / багу",
+    labelEn: "Incident / bug update",
+    difficulty: "intermediate",
+    focus: "workplace",
+    prompt:
+      "I found an issue in checkout flow when user click pay twice, it create duplicate order. How should I explain impact and next steps clearly?",
+  },
+  {
     id: "daily-practice",
-    labelUk: "Щоденна практика",
+    labelUk: "План на 15 хв/день",
     labelEn: "Daily practice",
     difficulty: "beginner",
     focus: "balanced",
     prompt: "how can i practice english every day if i am busy with work?",
   },
   {
-    id: "meeting-request",
-    labelUk: "Запит на зустріч",
-    labelEn: "Meeting request",
-    difficulty: "intermediate",
-    focus: "natural",
-    prompt:
-      'How can I say this more naturally for work: "I want to ask if you have time join this meeting"?',
-  },
-  {
-    id: "status-update",
-    labelUk: "Статус для менеджера",
-    labelEn: "Manager status update",
-    difficulty: "intermediate",
-    focus: "workplace",
-    prompt:
-      'Please help me write a short message to my manager: "I finish testing the task but I need one more day to verify all edge cases."',
-  },
-  {
-    id: "qa-bug-discussion",
-    labelUk: "Обговорення багу з dev",
-    labelEn: "Bug discussion with dev",
-    difficulty: "intermediate",
-    focus: "workplace",
-    prompt:
-      "I find a bug in checkout flow when user click pay twice, it create duplicate order. How should I explain this clearly on standup?",
-  },
-  {
     id: "advanced-polish",
-    labelUk: "Стиль та тон (C1)",
-    labelEn: "Tone & polish (Advanced)",
+    labelUk: "Executive стиль (C1)",
+    labelEn: "Executive polish",
     difficulty: "advanced",
     focus: "natural",
     prompt:
-      'Help me improve this sentence for a professional setting: "I think this release plan is good, but maybe we should discuss regression risks more deeply."',
+      'Help me improve this sentence for leadership: "I think this release plan is good, but maybe we should discuss delivery risks more deeply."',
   },
 ];
 

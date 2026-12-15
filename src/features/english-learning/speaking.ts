@@ -1,4 +1,11 @@
-export type SpeakingRoleId = "qa" | "automation" | "developer" | "product" | "hr";
+export type SpeakingRoleId =
+  | "qa"
+  | "automation"
+  | "developer"
+  | "product"
+  | "hr"
+  | "workplace"
+  | "negotiation";
 
 export type SpeakingRole = {
   id: SpeakingRoleId;
@@ -79,6 +86,34 @@ export const speakingRoles: SpeakingRole[] = [
     ],
     grammarTarget: "Present Perfect + STAR structure",
     hints: ["I have focused on…", "The situation was…", "The result was measurable because…"],
+  },
+  {
+    id: "workplace",
+    title: "IT Daily Standup & Sync",
+    shortTitle: "Daily Standup",
+    questions: [
+      "Give a 60-second standup update: what you finished yesterday, today's plan, and one blocker.",
+      "Explain a delay to your manager and propose a realistic recovery plan.",
+      "Push back politely on an urgent scope change right before a release.",
+      "Clarify an ambiguous ticket requirement with a product manager on a call.",
+      "Summarize the root cause and follow-up actions after a tricky sprint issue.",
+    ],
+    grammarTarget: "Present Perfect + Diplomatic Modals (would / could)",
+    hints: ["Since yesterday, I've completed…", "The main blocker right now is…", "To stay on track, could we…"],
+  },
+  {
+    id: "negotiation",
+    title: "Offer & Salary Discussion",
+    shortTitle: "Offer & Salary",
+    questions: [
+      "What are your compensation expectations for this role and why?",
+      "Respond politely to an initial offer that is slightly below your target range.",
+      "Ask a hiring manager about team expectations for the first 90 days.",
+      "Explain a short career gap or job switch clearly and confidently.",
+      "Ask for a compensation review based on your measurable impact this year.",
+    ],
+    grammarTarget: "Polite Framing + Conditional Proposals",
+    hints: ["Based on the scope of this role…", "I'm really excited about the team, and if we could…", "Over the past year, I've delivered…"],
   },
 ];
 

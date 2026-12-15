@@ -14,6 +14,7 @@ import {
   type WordProgress, type WordSession,
 } from "@/features/english-learning/words";
 
+import { ListenButton } from "./listen-button";
 import { PracticeHero } from "./practice-hero";
 import {
   focus, narrow, panel, PracticeMeter, primary, promptTitle, quiet, segment, segmented,
@@ -170,8 +171,12 @@ function Summary({ session, switchDeck, saved, anotherRound }: {
           const due = saved ? wordDueDate(session.progress, card.id) : null;
           return (
             <li key={card.id} className="flex flex-wrap items-center justify-between gap-2">
-              <div><strong lang="en">{card.answer}</strong>
-                {due && <p className="text-xs text-muted-foreground">{uk ? "Повторити: " : "Review: "}<time dateTime={due}>{date.format(new Date(due + "T00:00:00Z"))}</time></p>}
+              <div className="flex flex-wrap items-center gap-2">
+                <div>
+                  <strong lang="en">{card.answer}</strong>
+                  {due && <p className="text-xs text-muted-foreground">{uk ? "Повторити: " : "Review: "}<time dateTime={due}>{date.format(new Date(due + "T00:00:00Z"))}</time></p>}
+                </div>
+                <ListenButton text={card.answer} compact />
               </div>
               <span className={"rounded-full px-2.5 py-1.5 text-xs font-bold " +
                 (unaided ? "bg-success text-success-foreground" : "bg-warning text-warning-foreground")}>
@@ -424,6 +429,14 @@ function Words({ owner, autoStart }: { owner: string | null; autoStart: boolean 
                   <p>{uk ? "Ваш варіант: " : "Your answer: "}<span lang="en">{answer}</span></p>}
                 <p>{vocabulary ? <TranslationCue text={feedback.why} /> : feedback.why}</p>
                 <p lang="en" className="font-bold">{feedback.example}</p>
+                <div className="pt-1">
+                  <ListenButton
+                    text={feedback.example || feedback.answer}
+                    showSlow
+                    compact
+                    label={uk ? "Прослухати приклад" : "Listen to example"}
+                  />
+                </div>
               </div>
               <button type="button" className={primary} onClick={() => replaceRun({
                 ...run, phase: summary.finished ? "summary" : "challenge", answer: "",

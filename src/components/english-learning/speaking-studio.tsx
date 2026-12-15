@@ -36,6 +36,7 @@ import {
 } from "@/features/english-learning/speaking";
 import type { PersonalizedSpeakingQuestions, SpeakingEvaluationResult, SpeakingSessionSummary } from "@/features/english-learning/schemas";
 import { cn } from "@/lib/utils";
+import { ListenButton } from "./listen-button";
 
 type RecorderState = "idle" | "requesting" | "recording" | "paused" | "review" | "writing";
 
@@ -46,6 +47,8 @@ const roleNamesUk: Record<SpeakingRoleId, string> = {
   developer: "Розробник",
   product: "Менеджер продукту",
   hr: "Співбесіда з HR",
+  workplace: "IT Дейлі та синки",
+  negotiation: "Офер і перемовини",
 };
 
 const ui = {
@@ -112,6 +115,9 @@ const ui = {
     empty: "Запис не містить аудіоданих. Спробуйте ще раз.",
     analyze: "Проаналізувати відповідь",
     analyzing: "Транскрибую та оцінюю…",
+    analyzeWritten: "Оцінити письмову відповідь",
+    analyzingWritten: "Оцінюю письмову відповідь…",
+    listenQuestion: "Послухати запитання",
     report: "Розбір відповіді",
     transcript: "Текст запису",
     metrics: "Дані про запис",
@@ -202,6 +208,9 @@ const ui = {
     empty: "The recording contains no audio. Please try again.",
     analyze: "Analyze answer",
     analyzing: "Transcribing and evaluating…",
+    analyzeWritten: "Analyze written answer",
+    analyzingWritten: "Evaluating written answer…",
+    listenQuestion: "Listen to question",
     report: "Answer feedback",
     transcript: "Transcript",
     metrics: "Speech metrics",
@@ -608,6 +617,36 @@ export function SpeakingStudio() {
     }
   }
 
+  async function analyzeWrittenAnswer() {
+    const answer = draft.trim();
+    if (!answer || busy) return;
+    setNotSaved(false);
+    setAnalyzing(true);
+    setError(null);
+    setReport(null);
+    try {
+      const response = await fetch("/api/english/evaluate-text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          roleId: role.id,
+          questionIndex,
+          question: activeQuestions[questionIndex],
+          answer,
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as { result?: SpeakingEvaluationResult; saved?: boolean; code?: string };
+      if (!response.ok || !payload.result) return setError(requestError(payload.code, response.status, "analysisFailed"));
+      setReport(payload.result);
+      setNotSaved(!payload.saved);
+      if (payload.saved) void loadRecentSessions();
+    } catch {
+      setError("analysisFailed");
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
   const bars = Array.from({ length: 18 }, (_, index) => {
     const shape = 0.35 + ((index * 7) % 11) / 15;
     return Math.max(0.12, Math.min(1, volume * 2.1 * shape));
@@ -659,7 +698,10 @@ export function SpeakingStudio() {
                 <CardDescription>{text.question}</CardDescription>
                 <CardTitle lang="en" className="mt-2 max-w-prose text-2xl font-medium leading-8">{activeQuestions[questionIndex]}</CardTitle>
               </div>
-              <div><Button type="button" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-2" variant="outline" disabled={locked} onClick={() => void personalizeQuestions()}>{personalizing ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}{personalizing ? text.personalizing : text.personalize}</Button></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ListenButton text={activeQuestions[questionIndex]} showSlow label={text.listenQuestion} />
+                <Button type="button" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-2" variant="outline" disabled={locked} onClick={() => void personalizeQuestions()}>{personalizing ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}{personalizing ? text.personalizing : text.personalize}</Button>
+              </div>
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent px-3 py-2.5 text-sm text-accent-foreground">
                 <ShieldCheckIcon className="size-4 shrink-0 text-accent-foreground" /><span className="font-medium">{text.grammar}:</span><span lang="en">{role.grammarTarget}</span>
               </div>
@@ -689,7 +731,17 @@ export function SpeakingStudio() {
                   <p className="rounded-xl bg-info p-3 text-sm text-info-foreground">
                     {draft.trim() ? text.writeTip : <span lang="en">{role.hints[0]}</span>}
                   </p>
-                  <Button variant="outline" onClick={() => setState(audioBlob ? "review" : "idle")}>{text.voice}</Button>
+                  <div className="flex flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:py-2">
+                    <Button
+                      type="button"
+                      disabled={busy || !draft.trim()}
+                      onClick={() => void analyzeWrittenAnswer()}
+                    >
+                      {analyzing ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}
+                      {analyzing ? text.analyzingWritten : text.analyzeWritten}
+                    </Button>
+                    <Button variant="outline" disabled={busy} onClick={() => setState(audioBlob ? "review" : "idle")}>{text.voice}</Button>
+                  </div>
                 </>
               ) : (
                 <>
@@ -735,8 +787,8 @@ export function SpeakingStudio() {
             </CardContent>
           </Card>
 
-          {notSaved && state !== "writing" ? <p role="status" className="text-sm text-warning-foreground">{text.notSaved}</p> : null}
-          {report && state !== "writing" ? <SpeakingReport key={report.sessionId} report={report} text={text} language={language} /> : null}
+          {notSaved ? <p role="status" className="text-sm text-warning-foreground">{text.notSaved}</p> : null}
+          {report ? <SpeakingReport key={report.sessionId} report={report} text={text} language={language} /> : null}
           {recentSessions.length ? <RecentSpeakingSessions sessions={recentSessions} title={text.history} language={language} /> : null}
         </div>
       </section>
@@ -840,5 +892,13 @@ function Metric({ label, value }: { label: string; value: number | string }) {
 }
 
 function Comparison({ label, value, tone }: { label: string; value: string; tone: "slate" | "amber" | "emerald" }) {
-  return <div className={cn("rounded-lg px-3 py-2.5", tone === "slate" ? "bg-muted" : tone === "amber" ? "bg-warning" : "bg-success")}><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p><p className="mt-1 text-sm leading-6 text-foreground">{value}</p></div>;
+  return (
+    <div className={cn("rounded-lg px-3 py-2.5", tone === "slate" ? "bg-muted" : tone === "amber" ? "bg-warning" : "bg-success")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
+        {tone !== "slate" ? <ListenButton text={value} showSlow compact /> : null}
+      </div>
+      <p lang="en" className="mt-1 text-sm leading-6 text-foreground">{value}</p>
+    </div>
+  );
 }
