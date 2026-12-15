@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { BookOpenIcon, HouseIcon, LayersIcon, MicIcon } from "lucide-react";
+import { BookOpenIcon, HouseIcon, LayersIcon, MicIcon, RepeatIcon } from "lucide-react";
 import Link from "next/link";
 
 import { useLanguage } from "@/components/providers/language-provider";
@@ -12,6 +12,7 @@ const sections = [
   { id: "words", icon: LayersIcon, uk: "Слова", en: "Words" },
   { id: "grammar", icon: BookOpenIcon, uk: "Граматика", en: "Grammar" },
   { id: "speaking", icon: MicIcon, uk: "Розмова", en: "Speaking" },
+  { id: "mistakes", icon: RepeatIcon, uk: "Помилки", en: "Mistakes" },
 ] as const;
 
 export type EnglishHubTab = (typeof sections)[number]["id"] | "coach" | "placement";
@@ -51,7 +52,7 @@ export function EnglishWorkspace({ tab, children }: { tab: EnglishHubTab; childr
     <div data-native-i18n lang={language} className="mx-auto grid w-full max-w-5xl min-w-0 grid-cols-1 gap-4 text-foreground [overflow-wrap:anywhere] sm:gap-6">
       <nav
         aria-label={language === "uk" ? "Розділи англійської" : "English sections"}
-        className="grid min-w-0 grid-cols-[.96fr_.8fr_1.15fr_.96fr] border-b border-border sm:flex sm:gap-3"
+        className="grid min-w-0 grid-cols-5 border-b border-border sm:flex sm:gap-3"
       >
         {sections.map(({ id, icon: Icon, ...labels }) => (
           <Link

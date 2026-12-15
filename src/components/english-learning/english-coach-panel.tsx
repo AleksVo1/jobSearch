@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   AlertCircleIcon,
   CheckCircle2Icon,
@@ -33,11 +34,13 @@ import {
   englishCoachScenarios,
 } from "@/features/english-learning/coach";
 import { cn } from "@/lib/utils";
+import { ListenButton } from "./listen-button";
 
 interface CoachTurn {
   id: string;
   userMessage: string;
   reply: EnglishCoachResponse;
+  mistakesSaved?: number;
   createdAt: string;
 }
 
@@ -276,7 +279,7 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
         });
 
         const payload = (await response.json().catch(() => null)) as
-          | { reply?: EnglishCoachResponse }
+          | { reply?: EnglishCoachResponse; mistakesSaved?: number }
           | null;
 
         if (!response.ok || !payload?.reply) {
@@ -292,6 +295,7 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
           id: crypto.randomUUID(),
           userMessage: content,
           reply: payload.reply,
+          mistakesSaved: payload.mistakesSaved ?? 0,
           createdAt: new Date().toISOString(),
         };
 
@@ -510,8 +514,11 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                   </div>
 
                   {/* Part 1: Normal Response */}
-                  <div lang="en" className="whitespace-pre-wrap text-sm leading-6 text-foreground">
-                    {turn.reply.normalResponse}
+                  <div className="space-y-2">
+                    <div lang="en" className="whitespace-pre-wrap text-sm leading-6 text-foreground">
+                      {turn.reply.normalResponse}
+                    </div>
+                    <ListenButton text={turn.reply.normalResponse} compact />
                   </div>
 
                   {/* Part 2: English Corrections */}
@@ -520,15 +527,27 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                       <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                         {text.correctionsTitle}
                       </p>
-                      {!turn.reply.hasErrors ? (
-                        <Badge
-                          variant="outline"
-                          className="max-w-full border-border bg-success whitespace-normal text-success-foreground"
-                        >
-                          <CheckCircle2Icon className="mr-1 size-3.5" />
-                          <span lang="en">{turn.reply.correctionSummary}</span>
-                        </Badge>
-                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {turn.mistakesSaved && turn.mistakesSaved > 0 ? (
+                          <Link
+                            href="/english-learning?tab=mistakes"
+                            className="inline-flex items-center gap-1 rounded-full border border-border bg-accent px-2.5 py-0.5 text-[11px] font-semibold text-accent-foreground hover:opacity-90"
+                          >
+                            {language === "uk"
+                              ? `+${turn.mistakesSaved} у Банк помилок →`
+                              : `+${turn.mistakesSaved} saved to Mistake Bank →`}
+                          </Link>
+                        ) : null}
+                        {!turn.reply.hasErrors ? (
+                          <Badge
+                            variant="outline"
+                            className="max-w-full border-border bg-success whitespace-normal text-success-foreground"
+                          >
+                            <CheckCircle2Icon className="mr-1 size-3.5" />
+                            <span lang="en">{turn.reply.correctionSummary}</span>
+                          </Badge>
+                        ) : null}
+                      </div>
                     </div>
 
                     {turn.reply.hasErrors && turn.reply.corrections.length > 0 ? (
@@ -538,32 +557,35 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                             key={`${turn.id}-corr-${index}`}
                             className="rounded-lg border border-border/80 bg-muted/20 px-3.5 py-2.5 text-sm"
                           >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span lang="en" className="text-muted-foreground line-through">
-                                {item.original}
-                              </span>
-                              <span className="text-muted-foreground">→</span>
-                              <span lang="en" className="font-semibold text-foreground">
-                                {item.corrected}
-                              </span>
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "max-w-full text-[11px] whitespace-normal",
-                                  categoryStyles[item.category]
-                                )}
-                              >
-                                {categoryLabels[item.category][language]}
-                              </Badge>
-                              {item.isRecurring ? (
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span lang="en" className="text-muted-foreground line-through">
+                                  {item.original}
+                                </span>
+                                <span className="text-muted-foreground">→</span>
+                                <span lang="en" className="font-semibold text-foreground">
+                                  {item.corrected}
+                                </span>
                                 <Badge
                                   variant="outline"
-                                  className="max-w-full border-border bg-warning text-[11px] whitespace-normal text-warning-foreground"
+                                  className={cn(
+                                    "max-w-full text-[11px] whitespace-normal",
+                                    categoryStyles[item.category]
+                                  )}
                                 >
-                                  <RepeatIcon className="mr-1 size-3" />
-                                  {text.recurringBadge}
+                                  {categoryLabels[item.category][language]}
                                 </Badge>
-                              ) : null}
+                                {item.isRecurring ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="max-w-full border-border bg-warning text-[11px] whitespace-normal text-warning-foreground"
+                                  >
+                                    <RepeatIcon className="mr-1 size-3" />
+                                    {text.recurringBadge}
+                                  </Badge>
+                                ) : null}
+                              </div>
+                              <ListenButton text={item.corrected} showSlow compact />
                             </div>
                             <p lang="en" className="mt-1 text-xs leading-5 text-muted-foreground">
                               {item.explanation}
@@ -597,12 +619,15 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                     <p lang="en" className="mt-1.5 text-sm leading-6 text-foreground">
                       {turn.reply.learnSomethingNew.content}
                     </p>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                      <span className="font-medium text-foreground">
-                        {text.exampleLabel}:
-                      </span>{" "}
-                      <span lang="en">{turn.reply.learnSomethingNew.example}</span>
-                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs leading-5 text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          {text.exampleLabel}:
+                        </span>{" "}
+                        <span lang="en">{turn.reply.learnSomethingNew.example}</span>
+                      </p>
+                      <ListenButton text={turn.reply.learnSomethingNew.example} showSlow compact />
+                    </div>
                   </div>
                 </div>
               </div>

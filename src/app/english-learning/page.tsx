@@ -5,7 +5,7 @@ import { getEnglishPracticeScope } from "@/lib/auth/english-practice-scope";
 import { EnglishHubClient } from "@/components/english-learning/english-hub-client";
 import { getGrammarCatalog } from "@/features/english-learning/grammar";
 
-const availableTabs = ["dashboard", "words", "grammar", "speaking", "placement", "coach"] as const;
+const availableTabs = ["dashboard", "words", "grammar", "speaking", "mistakes", "placement", "coach"] as const;
 
 export default async function EnglishLearningPage({
   searchParams,
