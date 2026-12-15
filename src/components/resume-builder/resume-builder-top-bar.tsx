@@ -81,6 +81,7 @@ export function MobileAppearance({ templateId, density, isExporting, onTemplateC
 }
 
 type ActionProps = {
+  photoPending?: boolean;
   isSaving: boolean;
   isExporting: boolean;
   isChecking: boolean;
@@ -94,7 +95,7 @@ type ActionProps = {
 };
 
 export function BuilderActions({
-  isSaving, isExporting, isChecking, isComparisonSource, isActivatingForComparison,
+  photoPending, isSaving, isExporting, isChecking, isComparisonSource, isActivatingForComparison,
   onSave, onPreview, onRunAtsCheck, onActivateForComparison, onImport, mobile = false,
 }: ActionProps & { mobile?: boolean }) {
   const uk = useLanguage().language === "uk";
@@ -106,7 +107,7 @@ export function BuilderActions({
         <SaveIcon />{isSaving ? (uk ? "Збереження…" : "Saving…") : (uk ? "Зберегти чернетку" : "Save draft")}
       </button>
       {mobile && (
-        <button type="button" className={action} disabled={busy} onClick={onImport}>
+        <button type="button" className={action} disabled={busy || photoPending} onClick={onImport}>
           <UploadIcon />{uk ? "Імпортувати PDF" : "Import PDF"}
         </button>
       )}
@@ -116,7 +117,7 @@ export function BuilderActions({
       <button type="button" className={action} onClick={onPreview}>
         <EyeIcon />{uk ? "Перегляд PDF" : "PDF preview"}
       </button>
-      <button type="button" className={action} disabled={busy || isComparisonSource} onClick={onActivateForComparison}>
+      <button type="button" className={action} disabled={busy || photoPending || isComparisonSource} onClick={onActivateForComparison}>
         <FileTextIcon />
         {isComparisonSource ? (uk ? "Використовується для порівняння" : "Used for comparisons")
           : isActivatingForComparison ? (uk ? "Вибираємо резюме…" : "Selecting resume…")
@@ -141,7 +142,7 @@ export function ResumeBuilderTopBar({
 }) {
   const { language, t } = useLanguage();
   const uk = language === "uk";
-  const { isExporting, isSaving, isActivatingForComparison, onImport } = actions;
+  const { photoPending, isExporting, isSaving, isActivatingForComparison, onImport } = actions;
   const busy = isSaving || isExporting || isActivatingForComparison;
   const optionClass = "h-auto min-h-9 min-w-0 max-w-full whitespace-normal px-2.5 py-1.5 text-center";
   const defaultTitle = title === "Smoke ATS Resume" || title === "New ATS Resume";
@@ -185,6 +186,7 @@ export function ResumeBuilderTopBar({
                 className={cn("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs leading-snug sm:bg-transparent sm:p-0 sm:text-[10px] sm:font-medium sm:tracking-[0.16em] sm:uppercase", statusTone)}>
                 <StatusIcon className={cn("size-3.5 shrink-0 sm:hidden", saveState === "saving" && "motion-safe:animate-spin")} />
                 {statusText}
+                {photoPending && <span data-photo-state="uploading">{uk ? "· Фото завантажується…" : "· Uploading photo…"}</span>}
               </span>
               {saveState === "error" && (
                 <button type="button" className="min-h-11 text-xs font-medium text-primary underline underline-offset-2"
@@ -195,11 +197,11 @@ export function ResumeBuilderTopBar({
             </div>
           </div>
           <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 sm:flex">
-            <Button id="resume-import" size="sm" variant="outline" type="button" disabled={busy} className="hidden sm:inline-flex" onClick={onImport}>
+            <Button id="resume-import" size="sm" variant="outline" type="button" disabled={busy || photoPending} className="hidden sm:inline-flex" onClick={onImport}>
               <UploadIcon data-icon="inline-start" />
               {uk ? "Імпортувати PDF" : "Import PDF"}
             </Button>
-            <Button size="sm" type="button" onClick={onDownload} disabled={busy} aria-busy={isExporting} aria-label={download}
+            <Button size="sm" type="button" onClick={onDownload} disabled={busy || photoPending} aria-busy={isExporting} aria-label={download}
               className="h-auto min-h-11 min-w-0 rounded-xl px-2 py-2 text-[13px] leading-tight font-semibold whitespace-normal sm:h-9 sm:min-h-9 sm:rounded-md sm:px-3 sm:font-medium">
               <DownloadIcon data-icon="inline-start" />
               {download}

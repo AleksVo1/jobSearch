@@ -73,6 +73,7 @@ export function ResumeBuilderWorkspace({
   const { snapshot, saveState, isSaving, saveDraft, markDirty } =
     useResumeBuilderSave(documentId, title, draft, selectedTemplateId);
   const [atsSnapshot, setAtsSnapshot] = React.useState<string | null>(null);
+  const [photoPending, setPhotoPending] = React.useState(false);
   const [isExporting, setIsExporting] = React.useState(false);
   const [isChecking, setIsChecking] = React.useState(false);
   const [isGeneratingAi, setIsGeneratingAi] = React.useState(false);
@@ -140,7 +141,7 @@ export function ResumeBuilderWorkspace({
   );
 
   const activateForComparison = React.useCallback(async () => {
-    if (isSaving || isExporting || isActivatingForComparison || isActiveForComparison) return;
+    if (photoPending || isSaving || isExporting || isActivatingForComparison || isActiveForComparison) return;
     setIsActivatingForComparison(true);
     setNotice(null);
     try {
@@ -157,7 +158,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsActivatingForComparison(false);
     }
-  }, [documentId, isActivatingForComparison, isActiveForComparison, isExporting, isSaving, saveDraft, saveState]);
+  }, [documentId, isActivatingForComparison, isActiveForComparison, isExporting, isSaving, photoPending, saveDraft, saveState]);
 
   // The preview only mounts while selected. Switch its source immediately so
   // an old PDF or warning cannot be mistaken for the newly selected template.
@@ -213,7 +214,7 @@ export function ResumeBuilderWorkspace({
   }, [activeTab, documentId, draft, selectedTemplateId]);
 
   const handleDownloadPdf = React.useCallback(async () => {
-    if (isExporting || isSaving || isActivatingForComparison) return;
+    if (photoPending || isExporting || isSaving || isActivatingForComparison) return;
     setIsExporting(true);
     setNotice(null);
     let downloadWindow: Window | null = null;
@@ -238,7 +239,7 @@ export function ResumeBuilderWorkspace({
     } finally {
       setIsExporting(false);
     }
-  }, [documentId, isActivatingForComparison, isExporting, isSaving, saveDraft]);
+  }, [documentId, isActivatingForComparison, isExporting, isSaving, photoPending, saveDraft]);
 
   const handleRunAtsCheck = React.useCallback(async () => {
     if (isChecking || isExporting) return;
@@ -375,6 +376,7 @@ export function ResumeBuilderWorkspace({
   };
 
   const actions = {
+    photoPending,
     isSaving,
     isChecking,
     isComparisonSource: isActiveForComparison,
@@ -470,7 +472,7 @@ export function ResumeBuilderWorkspace({
             <ResumeBuilderImportPanel
               documentId={documentId}
               onApplyingChange={setIsApplying}
-              disabled={isSaving || isExporting}
+              disabled={isSaving || isExporting || photoPending}
               onApplied={data => {
                 setDraft(data);
                 markDirty();
@@ -507,6 +509,7 @@ export function ResumeBuilderWorkspace({
             <ResumeBuilderEditorPanel
               documentId={documentId}
               resume={draft}
+              onPhotoPendingChange={setPhotoPending}
               validationMessages={validationMessages}
               vacancyKeywords={pendingVacancyKeywords}
               onAddVacancyKeyword={(keyword) => {
