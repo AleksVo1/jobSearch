@@ -40,6 +40,7 @@ function component(path, { language = "en", initialTab, reportState, focused } =
     useRef: current => ({ current }),
     useTransition: () => [false, () => assert.fail("No network transition")],
     useEffect: () => {},
+    useLayoutEffect: () => {},
   };
   const context = createContext({
     fetch() { throw Error("This fixture has no network"); },

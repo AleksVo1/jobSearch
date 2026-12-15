@@ -31,13 +31,14 @@ const bundle = await build({
     import { ResumeBuilderEditorPanel } from './src/components/resume-builder/resume-builder-editor-panel';
     import { emptyResumeBuilderData } from './src/features/resume-builder/types';
     import { ResumeBuilderWorkspace } from './src/components/resume-builder/resume-builder-workspace';
-    function App() {
+    function App({ editorDocument = "11111111-1111-4111-8111-111111111111" }) {
       const [draft, setDraft] = useState({ ...emptyResumeBuilderData, workExperience: [{ id: 'exp1', company: 'Test', position: 'QA', startDate: '2020', endDate: '2021', isCurrent: false, location: '', technologies: [], bullets: ['Tested APIs'] }] });
       useEffect(() => { window.testDraft = draft; }, [draft]);
-      return <ResumeBuilderEditorPanel documentId="11111111-1111-4111-8111-111111111111" resume={draft} onChange={setDraft} validationMessages={[]} vacancyKeywords={[]} onAddVacancyKeyword={() => {}} />;
+      return <ResumeBuilderEditorPanel documentId={editorDocument} resume={draft} onChange={setDraft} validationMessages={[]} vacancyKeywords={[]} onAddVacancyKeyword={() => {}} />;
     }
     const root = createRoot(document.getElementById('root'));
     root.render(<App />);
+    window.replaceEditorDocument = () => root.render(<App editorDocument="33333333-3333-4333-8333-333333333333" />);
     window.mountWorkspace = () => root.render(<ResumeBuilderWorkspace documentId="11111111-1111-4111-8111-111111111111" templateId="ats-classic" title="Test draft" resume={emptyResumeBuilderData} vacancyKeywords={[]} isComparisonSource={false} />);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
@@ -125,6 +126,60 @@ try {
   assert.equal(await page.evaluate(() => document.body.textContent.includes("Choice 1")), false, "A response for an edited source must not be applied");
   assert.deepEqual(errors, []);
   console.log("Builder UI checks passed: live fields, evidence request, explicit apply, errors, stale AI cancellation");
+  // Ignore aborts at the fake transport: stale callbacks must still be harmless.
+  const photo = "#resume-section-personal-info";
+  const firstName = photo + ' input[placeholder="First name"]';
+  const showPhoto = photo + ' input[type="checkbox"]';
+  const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  await page.evaluate(() => {
+    const originalFetch = window.fetch;
+    window.photoRequests = [];
+    window.fetch = (input, options) => input !== "/api/resume-builder/photo-upload"
+      ? originalFetch(input, options)
+      : new Promise(resolve => {
+        window.photoRequests.push({ signal: options.signal, finish: photoUrl => resolve(Response.json({ photoUrl })) });
+      });
+  });
+  const startPhoto = async index => {
+    await page.$eval(photo + ' input[type="file"]', (input, n) => {
+      const list = new DataTransfer();
+      list.items.add(new File(["synthetic"], "photo-" + n + ".png", { type: "image/png" }));
+      input.files = list.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, index);
+    await page.waitForFunction(() => [...document.querySelectorAll("button")].some(b => !b.disabled && b.textContent.includes("Upload photo")));
+    assert.equal(await page.evaluate(() => window.photoRequests.length), index, "Selection alone must not upload");
+    await clickText("Upload photo");
+    await page.waitForFunction(n => window.photoRequests.length === n + 1, {}, index);
+  };
+  const finishPhoto = async (index, url = pixel) => page.evaluate(async (n, value) => {
+    window.photoRequests[n].finish(value);
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  }, index, url);
+  await startPhoto(0);
+  await page.type(firstName, "Edited during upload");
+  await page.click(showPhoto);
+  await page.click(showPhoto);
+  await startPhoto(1);
+  await finishPhoto(1);
+  await finishPhoto(0, pixel.replace("CAQAA", "CAAAB"));
+  assert.deepEqual(await page.evaluate(() => [window.testDraft.personalInfo.firstName, window.testDraft.personalInfo.photoUrl,
+    window.testDraft.layout.showPhotoInPdf]), ["Edited during upload", pixel, false]);
+  await startPhoto(2);
+  await clickText("Remove from draft");
+  await finishPhoto(2);
+  await startPhoto(3);
+  await clickText("Cancel upload");
+  await finishPhoto(3);
+  await startPhoto(4);
+  await page.evaluate(() => window.replaceEditorDocument());
+  await page.waitForFunction(() => window.photoRequests[4].signal.aborted);
+  await finishPhoto(4);
+  assert.equal(await page.evaluate(() => window.testDraft.personalInfo.photoUrl), "");
+  assert.deepEqual(await page.evaluate(() => window.photoRequests.map(r => r.signal.aborted)), [true, false, true, true, true]);
+  assert.equal(await page.$eval(firstName, input => input.value), "Edited during upload");
+  assert.deepEqual(errors, []);
+  console.log("Photo checks passed: concurrent edits, latest selection, visibility, removal, cancel and document switch");
   workspace = true;
   await page.evaluate(() => window.mountWorkspace());
   const summary = 'textarea[placeholder^="Manual QA Engineer with experience"]';

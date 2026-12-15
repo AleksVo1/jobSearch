@@ -86,21 +86,23 @@ function CardSection({
   );
 }
 
-export function ResumeBuilderEditorPanel({
-  resume,
-  documentId,
-  validationMessages,
-  vacancyKeywords,
-  onAddVacancyKeyword,
-  onChange,
-}: {
+type EditorProps = {
   documentId: string;
   resume: ResumeBuilderData;
   validationMessages: string[];
   vacancyKeywords: string[];
   onAddVacancyKeyword: (keyword: string) => void;
-  onChange: (next: ResumeBuilderData) => void;
-}) {
+  onChange: React.Dispatch<React.SetStateAction<ResumeBuilderData>>;
+  onPhotoPendingChange?: (pending: boolean) => void;
+};
+
+export function ResumeBuilderEditorPanel(props: EditorProps) {
+  return <DocumentEditor key={props.documentId} {...props} />;
+}
+
+function DocumentEditor({
+  resume, documentId, validationMessages, vacancyKeywords, onAddVacancyKeyword, onChange, onPhotoPendingChange,
+}: EditorProps) {
   const { language, t } = useLanguage();
   const label = (en: string, uk: string) => language === "uk" ? uk : en;
   const skillLabels = {
@@ -114,7 +116,19 @@ export function ResumeBuilderEditorPanel({
     other: label("Other", "Інше"),
   } satisfies Record<keyof ResumeBuilderData["skills"], string>;
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const [photoMessage, setPhotoMessage] = React.useState<string | null>(null);
+  const pendingPhoto = React.useRef<{ cancel: () => void } | null>(null);
+  const photoVisibilityEdited = React.useRef(false);
+  const photoNotices = {
+    select: label("Select a JPG, PNG, or WebP photo.", "Виберіть фото у форматі JPG, PNG або WebP."),
+    attached: label("Photo added to the draft. Check the save status above.", "Фото додано до чернетки. Перевірте стан збереження вгорі."),
+    cancelled: label("Upload cancelled. The draft photo hasn’t changed.", "Завантаження скасовано. Фото в чернетці не змінилося."),
+    timeout: label("The upload timed out. The photo wasn’t added. Try again.", "Час очікування минув. Фото не додано. Спробуйте ще раз."),
+    failed: label("Could not add the photo. Check the file and try again.", "Не вдалося додати фото. Перевірте файл і повторіть спробу."),
+    storage: label("Photo storage is unavailable. Use a photo under 128 KB or try again later.", "Сховище фото недоступне. Виберіть фото розміром менш як 128 КБ або спробуйте пізніше."),
+    signIn: label("Sign in and try again.", "Увійдіть в обліковий запис і повторіть спробу."),
+    limited: label("Too many requests. Wait a moment and try again.", "Забагато запитів. Зачекайте трохи й повторіть спробу."),
+  };
+  const [photoMessage, setPhotoMessage] = React.useState<keyof typeof photoNotices | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = React.useState(false);
   const [checksOpen, setChecksOpen] = React.useState(false);
   const [sectionOpen, setSectionOpen] = React.useState({
@@ -131,52 +145,76 @@ export function ResumeBuilderEditorPanel({
   const [draggedExperienceId, setDraggedExperienceId] = React.useState<string | null>(null);
   const [dragOverExperienceId, setDragOverExperienceId] = React.useState<string | null>(null);
 
-  const handlePhotoUpload = async () => {
-    const file = fileInputRef.current?.files?.[0];
+  // Invalidate before a replacement photo or another document can accept a late response.
+  React.useLayoutEffect(() => () => pendingPhoto.current?.cancel(), [resume.personalInfo.photoUrl]);
 
+  const clearPhotoSelection = () => {
+    pendingPhoto.current?.cancel();
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setPhotoMessage(null);
+  };
+
+  const handlePhotoUpload = async () => {
+    if (pendingPhoto.current) return;
+    const file = fileInputRef.current?.files?.[0];
     if (!file) {
-      setPhotoMessage(label("Select a JPG, PNG, or WebP photo.", "Виберіть фото у форматі JPG, PNG або WebP."));
+      setPhotoMessage("select");
       return;
     }
 
+    const previousUrl = resume.personalInfo.photoUrl;
+    const controller = new AbortController();
+    function finish() {
+      if (pendingPhoto.current !== request) return;
+      pendingPhoto.current = null;
+      window.clearTimeout(timer);
+      setIsUploadingPhoto(false);
+      onPhotoPendingChange?.(false);
+    }
+    const request = { cancel() { finish(); controller.abort(); } };
+    pendingPhoto.current = request;
+    const timer = window.setTimeout(() => {
+      if (pendingPhoto.current !== request) return;
+      request.cancel();
+      setPhotoMessage("timeout");
+    }, 30_000);
     setIsUploadingPhoto(true);
+    onPhotoPendingChange?.(true);
     setPhotoMessage(null);
 
     try {
       const formData = new FormData();
       formData.set("photo", file);
-
       const response = await fetch("/api/resume-builder/photo-upload", {
-        method: "POST",
-        body: formData,
+        method: "POST", body: formData, signal: controller.signal, redirect: "error", credentials: "same-origin",
       });
-
-      const payload = (await response.json().catch(() => null)) as
-        | { error?: string; photoUrl?: string }
-        | null;
-
-      if (!response.ok || !payload?.photoUrl) {
-        throw new Error(payload?.error ?? label("Photo upload failed.", "Не вдалося завантажити фото."));
+      const payload = await response.json().catch(() => null);
+      if (pendingPhoto.current !== request) return;
+      const photoUrl = typeof payload?.photoUrl === "string" ? payload.photoUrl.trim() : "";
+      if (!response.ok || response.redirected || payload?.error || photoUrl.length > 1_500_000 ||
+          !/^(?:https:\/\/[^\s/]+\/\S+|data:image\/(?:png|jpeg|webp);base64,[\w+/]+=*)$/i.test(photoUrl)) {
+        if (response.status === 401) setPhotoMessage("signIn");
+        else if (response.status === 429) setPhotoMessage("limited");
+        else if (response.status === 503 && payload?.error === "Photo storage is currently unavailable. Please compress the image under 128 KB or try again later.") setPhotoMessage("storage");
+        else setPhotoMessage("failed");
+        return;
       }
 
-      onChange({
-        ...resume,
-        personalInfo: {
-          ...resume.personalInfo,
-          photoUrl: payload.photoUrl,
-        },
-        layout: {
-          ...resume.layout,
-          showPhotoInPdf: true,
-        },
-      });
-      setPhotoMessage(label("Photo uploaded and enabled for PDF.", "Фото завантажено. Воно відображатиметься у PDF."));
-    } catch (error) {
-      setPhotoMessage(
-        error instanceof Error ? error.message : label("Photo upload failed.", "Не вдалося завантажити фото.")
-      );
+      // Upload returns a photo, not a draft receipt. The normal save queue will persist this edit.
+      const keepVisibility = photoVisibilityEdited.current || Boolean(previousUrl);
+      if (photoUrl !== previousUrl) {
+        onChange(current => current.personalInfo.photoUrl !== previousUrl ? current : {
+          ...current,
+          personalInfo: { ...current.personalInfo, photoUrl },
+          layout: { ...current.layout, showPhotoInPdf: keepVisibility ? current.layout.showPhotoInPdf : true },
+        });
+      }
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      setPhotoMessage("attached");
+    } catch {
+      if (pendingPhoto.current === request) setPhotoMessage("failed");
     } finally {
-      setIsUploadingPhoto(false);
+      finish();
     }
   };
 
@@ -410,15 +448,11 @@ export function ResumeBuilderEditorPanel({
               <input
                 type="checkbox"
                 checked={resume.layout.showPhotoInPdf}
-                onChange={(event) =>
-                  onChange({
-                    ...resume,
-                    layout: {
-                      ...resume.layout,
-                      showPhotoInPdf: event.target.checked,
-                    },
-                  })
-                }
+                onChange={(event) => {
+                  const showPhotoInPdf = event.target.checked;
+                  photoVisibilityEdited.current = true;
+                  onChange(current => ({ ...current, layout: { ...current.layout, showPhotoInPdf } }));
+                }}
               />
               <span>{label("Show photo in PDF", "Показувати фото в PDF")}</span>
             </label>
@@ -431,6 +465,10 @@ export function ResumeBuilderEditorPanel({
               </span>
               <input
                 ref={fileInputRef}
+                onChange={() => {
+                  pendingPhoto.current?.cancel();
+                  setPhotoMessage(null);
+                }}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="block w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground file:mr-2 file:max-w-full file:rounded-md file:border-0 file:bg-secondary file:px-2 file:py-1.5 file:text-sm file:font-medium file:text-secondary-foreground"
@@ -445,7 +483,16 @@ export function ResumeBuilderEditorPanel({
               <ImageUpIcon data-icon="inline-start" />
               {isUploadingPhoto ? label("Uploading...", "Завантажуємо…") : label("Upload photo", "Завантажити фото")}
             </Button>
+            {isUploadingPhoto && (
+              <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal py-2"
+                onClick={() => { clearPhotoSelection(); setPhotoMessage("cancelled"); }}>
+                {label("Cancel upload", "Скасувати завантаження")}
+              </Button>
+            )}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            {label("Anyone with the photo link may be able to view it.", "Люди, які мають посилання на фото, можуть його побачити.")}
+          </p>
 
           {resume.personalInfo.photoUrl ? (
             <div className="mt-4 flex items-center gap-4">
@@ -460,16 +507,25 @@ export function ResumeBuilderEditorPanel({
               />
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{label("Current photo", "Поточне фото")}</p>
-                <p className="truncate text-sm text-muted-foreground">
-                  {resume.personalInfo.photoUrl}
-                </p>
+                <Button type="button" variant="ghost" className="h-auto min-h-11 max-w-full whitespace-normal px-0 py-2"
+                  onClick={() => {
+                    clearPhotoSelection();
+                    photoVisibilityEdited.current = false;
+                    onChange(current => ({
+                      ...current,
+                      personalInfo: { ...current.personalInfo, photoUrl: "" },
+                      layout: { ...current.layout, showPhotoInPdf: false },
+                    }));
+                  }}>
+                  {label("Remove from draft", "Прибрати з чернетки")}
+                </Button>
               </div>
             </div>
           ) : null}
 
           {photoMessage ? (
-            <div className="mt-3 rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-border">
-              {photoMessage}
+            <div role="status" className="mt-3 rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-border">
+              {photoNotices[photoMessage]}
             </div>
           ) : null}
         </div>
