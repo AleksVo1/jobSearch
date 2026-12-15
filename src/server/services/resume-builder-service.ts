@@ -32,6 +32,7 @@ import {
 import { getErrorChain } from "@/lib/db/errors";
 
 const DEFAULT_TEMPLATE_ID = "ats-classic";
+type BuilderTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 function isMissingResumeBuilderTablesError(error: unknown) {
   return getErrorChain(error).some((item) => {
@@ -126,10 +127,11 @@ export const getActiveResumeBuilderSummary = cache(async (requestedOwnerKey?: st
 
 export async function getResumeBuilderDocumentById(
   id: string,
-  ownerKey?: string
+  ownerKey?: string,
+  transaction?: BuilderTransaction
 ) {
   ownerKey = await resolveOwnerKey(ownerKey);
-  const db = getDb();
+  const db = transaction ?? getDb();
 
   try {
     const [documentRow] = await db
@@ -154,6 +156,7 @@ export async function getResumeBuilderDocumentById(
           .where(
             and(
               eq(resumeBuilderVersions.id, documentRow.activeVersionId),
+              eq(resumeBuilderVersions.documentId, id),
               eq(resumeBuilderVersions.ownerKey, ownerKey)
             )
           )
@@ -165,7 +168,7 @@ export async function getResumeBuilderDocumentById(
       activeVersion: versionRow ? mapVersion(versionRow) : null,
     });
   } catch (error) {
-    if (isMissingResumeBuilderTablesError(error)) {
+    if (!transaction && isMissingResumeBuilderTablesError(error)) {
       return getFallbackResumeBuilderDocumentById(id, ownerKey);
     }
 
@@ -327,13 +330,13 @@ export async function saveResumeBuilderDraft(input: {
   title?: string;
   targetRole?: string | null;
   templateId?: ResumeBuilderTemplateId;
-}) {
-  const db = getDb();
+}, transaction?: BuilderTransaction) {
+  const db = transaction ?? getDb();
   const ownerKey = await resolveOwnerKey(input.ownerKey);
   const data = resumeBuilderDataSchema.parse(input.data);
 
   try {
-    return await db.transaction(async (tx) => {
+    const save = async (tx: BuilderTransaction) => {
       const [documentRow] = await tx
         .select()
         .from(resumeBuilderDocuments)
@@ -410,16 +413,21 @@ export async function saveResumeBuilderDraft(input: {
           activeVersionId: versionRow.id,
           updatedAt: now,
         })
-        .where(eq(resumeBuilderDocuments.id, input.documentId))
+        .where(and(
+          eq(resumeBuilderDocuments.id, input.documentId),
+          eq(resumeBuilderDocuments.ownerKey, ownerKey)
+        ))
         .returning();
 
       return resumeBuilderDocumentRecordSchema.parse({
         document: mapDocumentSummary(updatedDocumentRow),
         activeVersion: mapVersion(versionRow),
       });
-    });
+    };
+    return await (transaction ? save(transaction) : db.transaction(save));
   } catch (error) {
-    if (isMissingResumeBuilderTablesError(error)) {
+    // An import must either commit everything on its connection or fail.
+    if (!transaction && isMissingResumeBuilderTablesError(error)) {
       return saveFallbackResumeBuilderDraft({ ...input, ownerKey });
     }
 

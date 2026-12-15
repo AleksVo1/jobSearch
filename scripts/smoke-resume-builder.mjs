@@ -169,19 +169,18 @@ async function main() {
 
   assert(exported.downloadUrl, "Export did not return a download URL.");
 
-  const imported = buildSampleData("Imported");
-  const applied = await requestJson("/api/resume-builder/imports/smoke-apply/apply", {
+  // Only real, reviewed imports may be applied. Positive cases run in
+  // scripts/test-external-source-stage1-local-pg.sh resume-import without AI.
+  const rejected = await fetch(`${baseUrl}/api/resume-builder/imports/smoke-apply/apply`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      documentId,
-      parsedJson: imported,
-    }),
+    body: JSON.stringify({ documentId, parsedJson: buildSampleData("Imported") }),
   });
-
+  assert(rejected.status === 400, "An invalid import id must be rejected.");
+  const current = await requestJson(`/api/resume-builder/${documentId}`);
   assert(
-    applied.document?.activeVersion?.data?.personalInfo?.firstName === "Imported",
-    "Parsed import apply did not update the active draft."
+    current.document?.activeVersion?.data?.personalInfo?.firstName === "Oleksandr",
+    "An invalid import must not modify the draft."
   );
 
   console.log(
@@ -193,7 +192,7 @@ async function main() {
         atsStatus: ats.atsCheck.status,
         exportHasUrl: Boolean(exported.downloadUrl),
         ai,
-        appliedImport: "ok",
+        invalidImportRejected: "ok",
       },
       null,
       2
