@@ -126,7 +126,7 @@ export function AppSidebar() {
           <Link href="/" aria-label={language === "uk" ? "На головну" : "Back to home"} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-sidebar-border bg-card p-1.5"><Image src="/jobsearch-mark.jpeg" alt="" width={32} height={32} className="size-full rounded-md object-cover" /></Link>
           <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden" data-native-i18n>
             <p className="truncate text-sm font-medium tracking-[-0.015em] text-sidebar-foreground">{t("header.title")}</p>
-            <p className="truncate text-xs text-muted-foreground">{language === "uk" ? "Пошук роботи для QA" : "Job search for QA"}</p>
+            <p className="truncate text-xs text-muted-foreground">{language === "uk" ? "IT-пошук роботи · HR Copilot" : "IT Job Search · HR Copilot"}</p>
           </div>
           <SidebarTrigger className="shrink-0 group-data-[collapsible=icon]:hidden" />
         </div>

@@ -1,361 +1,421 @@
 "use client";
 
-import { hrFailure } from "./hr-response";
-
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import {
-  BarChart3Icon, BookOpenIcon, ChartNoAxesCombinedIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon,
-  ChevronRightIcon, ContactRoundIcon, FileSearchIcon, LayersIcon, MessagesSquareIcon, PencilLineIcon,
-  ScanSearchIcon, SparklesIcon, SquareUserRoundIcon, type LucideIcon,
+  BriefcaseBusinessIcon,
+  CalculatorIcon,
+  ClipboardListIcon,
+  CompassIcon,
+  FilePenLineIcon,
+  FileTextIcon,
+  KanbanIcon,
+  LoaderCircleIcon,
+  MessageSquareTextIcon,
+  MicIcon,
+  RefreshCwIcon,
+  SparklesIcon,
 } from "lucide-react";
 
 import { useLanguage } from "@/components/providers/language-provider";
-import { NativeSelect } from "@/components/ui/native-select";
-import { descriptionError, findings, sameAuditSource, selectionKey, type HrScreen } from "@/features/hr-agent/review-flow";
+import { Button } from "@/components/ui/button";
+import type { HrCareerProfile, HrMessageScenario, HrSalaryBenchmark } from "@/features/hr-agent/copilot-schemas";
 import type { HrAgentLanguage } from "@/features/hr-agent/i18n";
 import type { HrAgentContext } from "@/features/hr-agent/types";
-import type { HrResumeAudit } from "@/features/hr-agent/resume-audit";
+import type { HrUserCase } from "@/features/hr-agent/cases";
 
-import { HrReviewArt } from "./hr-review-art";
-import { HrSources } from "./hr-sources";
-import { HrAuditDetails, HrEvidence, HrLetter } from "./hr-resume-audit";
-import styles from "./review.module.css";
+import { TabStrategy } from "./copilot/tab-strategy";
+import { TabTailoring } from "./copilot/tab-tailoring";
+import { TabLinkedinScripts } from "./copilot/tab-linkedin-scripts";
+import { TabCrmFunnel } from "./copilot/tab-crm-funnel";
+import { TabInterview } from "./copilot/tab-interview";
+import { TabOffers } from "./copilot/tab-offers";
 
-const HrPractice = dynamic(() => import("./hr-practice").then(module => module.HrPractice));
-const HrRecruitingWorkspace = dynamic(() => import("./hr-recruiting-workspace").then(module => module.HrRecruitingWorkspace));
-const HrAdditionalTools = dynamic(() => import("./hr-additional-tools").then(module => module.HrAdditionalTools));
+const HrTailorPanel = dynamic(() => import("./hr-tailor-panel").then(m => m.HrTailorPanel));
 
-type LanguagePair = [string, string];
-const titles: Record<HrScreen, LanguagePair> = {
-  job: ["Що підкреслити у відгуку?", "What should I highlight?"],
-  review: ["Що видно в резюме", "What your resume shows"],
-  letter: ["Супровідний лист", "Cover letter"],
-  details: ["Деталі перевірки резюме", "Resume review details"],
-  xray: ["Детальний аналіз із ШІ", "In-depth AI analysis"],
-  tailor: ["Адаптація резюме", "Resume tailoring"],
-  practice: ["Підготовка до співбесіди", "Interview practice"],
-  cases: ["Банк кейсів", "Case bank"],
-  question: ["Запитання роботодавця", "Employer’s question"],
-  submission: ["Записати відгук у трекер", "Record an application"],
-  linkedin: ["Профіль LinkedIn", "LinkedIn profile"],
-  ats: ["Перевірка ATS", "ATS check"],
-  matches: ["Підбір вакансій", "Job matches"],
-  outreach: ["Зв’язок із рекрутером", "Recruiter outreach"],
-  funnel: ["Статистика відгуків", "Application statistics"],
-  pitch: ["Самопрезентація", "Screening pitch"],
-};
-const otherTools: [HrScreen, LucideIcon][] = [
-  ["cases",BookOpenIcon], ["linkedin",ContactRoundIcon], ["ats",FileSearchIcon],
-  ["matches",ChartNoAxesCombinedIcon], ["outreach",MessagesSquareIcon], ["funnel",BarChart3Icon],
-];
-const reviewTools: [HrScreen, LucideIcon][] = [
-  ["details",ScanSearchIcon], ["xray",SparklesIcon], ["cases",BookOpenIcon], ["pitch",SquareUserRoundIcon],
-];
-const isRecruiting = (screen: HrScreen) => ["cases","question","xray","submission","tailor"].includes(screen);
-const isAdditional = (screen: HrScreen) => ["linkedin","ats","matches","outreach","pitch","funnel"].includes(screen);
+type CopilotTab = "strategy" | "tailoring" | "linkedin" | "crm" | "interview" | "offers";
 
-function Progress({ index }: { index: number }) {
+export function HrAgentWorkspace({
+  initialVacancyId = "",
+  invalidLink = false,
+}: {
+  initialVacancyId?: string;
+  invalidLink?: boolean;
+}) {
   const { language } = useLanguage();
-  const stages = language === "uk" ? ["Вакансія", "Перевірка", "Підготовка"] : ["Job", "Review", "Prepare"];
-  return <ol className={styles.steps} aria-label={language === "uk" ? "Етапи підготовки" : "Preparation steps"}>
-    {stages.map((name, position) => <li key={name}>
-      <span className={styles.stage} aria-current={index === position ? "step" : undefined} data-done={index > position || undefined}>
-        <b aria-hidden>{position < index ? <CheckIcon size={15} /> : position + 1}</b>{name}
-      </span>
-    </li>)}
-  </ol>;
-}
+  const t = (uk: string, en: string) => (language === "uk" ? uk : en);
 
-type Review = { audit: HrResumeAudit; scope: string; casesCurrent: boolean };
-type ContextState = { key: string; context: HrAgentContext };
-type Route = { screen: HrScreen; from: "job" | "review"; action?: HrScreen };
+  const [activeTab, setActiveTab] = useState<CopilotTab>(initialVacancyId ? "tailoring" : "strategy");
+  const [context, setContext] = useState<HrAgentContext | null>(null);
+  const [profile, setProfile] = useState<HrCareerProfile | null>(null);
+  const [salaryBenchmark, setSalaryBenchmark] = useState<HrSalaryBenchmark | null>(null);
+  const [cases, setCases] = useState<HrUserCase[]>([]);
 
-export function HrAgentWorkspace({ initialVacancyId = "", invalidLink = false }: { initialVacancyId?: string; invalidLink?: boolean }) {
-  const { language } = useLanguage();
-  const t = (uk: string, en: string) => language === "uk" ? uk : en;
-  const [selectedId, setSelectedId] = useState(initialVacancyId);
-  const [linkedId, setLinkedId] = useState(initialVacancyId);
-  const [missingLink, setMissingLink] = useState(invalidLink);
-  const [usingList, setUsingList] = useState(true);
-  const [text, setText] = useState("");
-  const [builder, setBuilder] = useState("");
-  const [loaded, setLoaded] = useState<ContextState | null>(null);
-  const [contextError, setContextError] = useState<{ key: string; message: string } | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [review, setReview] = useState<Review | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [checkError, setCheckError] = useState<{ scope: string; message: string } | null>(null);
-  const [route, setRoute] = useState<Route>({ screen: "job", from: "job" });
-  const [submissionVisit, setSubmissionVisit] = useState(0);
-  const [recruitingVisited, setRecruitingVisited] = useState(false);
-  const [additionalVisited, setAdditionalVisited] = useState(false);
-  const [preferredLanguage, setPreferredLanguage] = useState<HrAgentLanguage | null>(null);
-  const [questions, setQuestions] = useState(new Map<string, { text: string; caseIds: string[] }>());
-  const [drafts, setDrafts] = useState(new Map<string, string>());
-  const loadedOnce = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const returnTarget = useRef<string | null>(null);
-  const latestCheck = useRef<AbortController | null>(null);
-  const session = useRef<{ key: string; request?: AbortController } | null>(null);
-  const key = JSON.stringify([language, builder, linkedId]);
-  const context = loaded?.key === key ? loaded.context : null;
-  const loadingError = contextError?.key === key ? contextError.message : "";
-  const loading = refreshing || (!loadingError && !context);
+  const [loading, setLoading] = useState(true);
+  const [contextError, setContextError] = useState("");
+  const [builderId, setBuilderId] = useState("");
+  const [selectedVacancyId, setSelectedVacancyId] = useState(initialVacancyId);
+  const [usePasteJob, setUsePasteJob] = useState(false);
+  const [pastedJobText, setPastedJobText] = useState("");
+  const [draftLanguage, setDraftLanguage] = useState<HrAgentLanguage>(language === "en" ? "en" : "uk");
+  const [showBuilderTailor, setShowBuilderTailor] = useState(false);
+  const [scriptPrefill, setScriptPrefill] = useState<HrMessageScenario | undefined>(undefined);
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    setContextError("");
+    try {
+      const query = new URLSearchParams({ language });
+      if (builderId) query.set("resumeBuilderDocumentId", builderId);
+      if (selectedVacancyId) query.set("selectedVacancyId", selectedVacancyId);
+
+      const [ctxRes, profRes, casesRes] = await Promise.all([
+        fetch(`/api/hr-agent?${query}`, { cache: "no-store" }),
+        fetch(`/api/hr-agent/profile?language=${language}`, { cache: "no-store" }),
+        fetch(`/api/hr-agent/cases?language=${language}`, { cache: "no-store" }),
+      ]);
+
+      const ctxData = await ctxRes.json().catch(() => ({}));
+      if (!ctxRes.ok || !Array.isArray(ctxData.vacancies)) {
+        throw new Error(ctxData.error || t("Не вдалося завантажити дані HR Agent.", "Failed to load HR Agent context."));
+      }
+      setContext(ctxData);
+
+      const profData = await profRes.json().catch(() => ({}));
+      if (profRes.ok) {
+        setProfile(profData.profile ?? null);
+        setSalaryBenchmark(profData.salaryBenchmark ?? null);
+      }
+
+      const casesData = await casesRes.json().catch(() => ({}));
+      if (casesRes.ok && Array.isArray(casesData.cases)) {
+        setCases(casesData.cases);
+      }
+    } catch (e) {
+      setContextError(e instanceof Error ? e.message : t("Помилка завантаження.", "Load error."));
+    } finally {
+      setLoading(false);
+    }
+  }, [builderId, language, selectedVacancyId]);
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, [loadWorkspace]);
+
   const resume = context?.resume ?? null;
-  const job = usingList ? context?.vacancies.find(item => item.id === selectedId) : undefined;
-  const pasted = usingList ? "" : text.trim();
-  const pair = useMemo(() => selectionKey(resume, job, pasted), [resume, job, pasted]);
-  const scope = useMemo(() => JSON.stringify([pair, language]), [pair, language]);
-  const audit = review?.scope === scope ? review.audit : null;
-  const rows = useMemo(() => audit ? findings(audit) : [], [audit]);
-  const screen = route.screen === "job" || !context || (route.from === "review" && !audit) ? "job" : route.screen;
-  const index = screen === "job" || (screen !== "review" && route.from === "job") ? 0 :
-    ["review", "details", "xray"].includes(screen) ? 1 : 2;
-  const draftLanguage = preferredLanguage ?? language;
-  const draftKey = JSON.stringify([pair, audit?.version, draftLanguage]);
-  const error = checkError?.scope === scope ? checkError.message : "";
+  const selectedJob = !usePasteJob ? context?.vacancies.find(v => v.id === selectedVacancyId) : undefined;
+  const effectiveExternalText = usePasteJob ? pastedJobText.trim() : "";
+  const hasJob = Boolean(selectedJob || effectiveExternalText.length >= 40);
+  const aiConfigured = Boolean(context?.ai.configured);
+  const aiProviders = context?.ai.providers ?? [];
 
-  const cancelCheck = useCallback(() => {
-    latestCheck.current?.abort();
-    latestCheck.current = null;
-    setChecking(false);
-    setCheckError(null);
-  }, []);
+  const tabs: Array<{ id: CopilotTab; num: string; uk: string; en: string; Icon: typeof CompassIcon }> = [
+    { id: "strategy", num: "1", uk: "Стратегія і Ринок", en: "Strategy & Market", Icon: CompassIcon },
+    { id: "tailoring", num: "2", uk: "Резюме і Листи", en: "Tailoring & Letters", Icon: FilePenLineIcon },
+    { id: "linkedin", num: "3", uk: "LinkedIn і Скрипти", en: "LinkedIn & Scripts", Icon: MessageSquareTextIcon },
+    { id: "crm", num: "4", uk: "Воронка (CRM)", en: "Funnel CRM", Icon: KanbanIcon },
+    { id: "interview", num: "5", uk: "Інтерв’ю та STAR", en: "Interview & STAR", Icon: MicIcon },
+    { id: "offers", num: "6", uk: "Офери і Торг", en: "Offers & Negotiation", Icon: CalculatorIcon },
+  ];
 
-  const load = useCallback(async () => {
-    const active = session.current;
-    if (!active || active.key !== key) return false;
-    active.request?.abort();
-    const request = new AbortController();
-    active.request = request;
-    const current = () => !request.signal.aborted && session.current === active && active.request === request;
-    cancelCheck();
-    setRefreshing(true);
-    setContextError(null);
-    const query = new URLSearchParams({ language });
-    if (builder) query.set("resumeBuilderDocumentId", builder);
-    if (linkedId) query.set("selectedVacancyId", linkedId);
-    const fallback = language === "uk" ? "Не вдалося завантажити дані. Повторіть спробу." : "Could not load the sources. Please retry.";
-    try {
-      const response = await fetch("/api/hr-agent?" + query, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]), cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!current()) return false;
-      if (response.status === 404 && data.code === "job_not_found" && linkedId) {
-        setMissingLink(true); setLinkedId(""); setSelectedId("");
-        return false;
-      }
-      if (!response.ok || !Array.isArray(data.vacancies) || !Array.isArray(data.builderResumes) ||
-        (builder && (data.resume?.source !== "builder" || data.resume.id !== builder))) {
-        setLoaded(null);
-        setContextError({ key, message: hrFailure(response.status, data?.error, language, fallback) });
-        return false;
-      }
-      setLoaded({ key, context: data });
-      return true;
-    } catch {
-      if (current()) { setLoaded(null); setContextError({ key, message: fallback }); }
-      return false;
-    } finally {
-      if (current()) setRefreshing(false);
-    }
-  }, [key, builder, linkedId, language, cancelCheck]);
-
-  useEffect(() => {
-    const active: { key: string; request?: AbortController } = { key };
-    session.current = active;
-    // The app shell hydrates in English, then restores the saved UI language.
-    // Don't issue a speculative English context request while that happens.
-    let restoring = false;
-    try { restoring = !loadedOnce.current && language === "en" && localStorage.getItem("job-search-language") === "uk"; }
-    catch { /* Storage is optional. */ }
-    const timer = window.setTimeout(() => {
-      if (session.current !== active) return;
-      loadedOnce.current = true;
-      void load();
-    }, restoring ? 180 : 0);
-    return () => {
-      window.clearTimeout(timer);
-      active.request?.abort();
-      latestCheck.current?.abort();
-      if (session.current === active) session.current = null;
-    };
-  }, [key, load, language]);
-
-  useEffect(() => {
-    const target = returnTarget.current;
-    if (!target) return;
-    const node = target === "heading" ? heading.current : document.querySelector<HTMLElement>(target);
-    const details = node?.closest("details");
-    if (details) details.open = true;
-    const focus = node ?? heading.current;
-    focus?.focus({ preventScroll: true });
-    if (focus === heading.current) focus?.closest("[data-hr-screen]")?.scrollIntoView({ block: "start", behavior: "instant" });
-    else focus?.scrollIntoView({ block: "center", behavior: "instant" });
-    returnTarget.current = null;
-  }, [route]);
-
-  function open(tool: HrScreen) {
-    cancelCheck();
-    const from = tool === "job" ? "job" : screen === "review" || tool === "review" ? "review" : route.from;
-    if (tool === "submission") setSubmissionVisit(value => value + 1);
-    if (isRecruiting(tool)) setRecruitingVisited(true);
-    if (isAdditional(tool)) setAdditionalVisited(true);
-    returnTarget.current = "heading";
-    setRoute({ screen: tool, from, action: tool });
-  }
-  function back() {
-    cancelCheck();
-    returnTarget.current = route.action ? '[data-hr-action="' + route.action + '"]' : "heading";
-    setRoute({ screen: route.from, from: route.from });
-  }
-
-  function chooseJob(id: string) {
-    cancelCheck();
-    setSelectedId(id);
-    if (linkedId && linkedId !== id) setLinkedId("");
-    setMissingLink(false);
-    setUsingList(true);
-    if (screen !== "job") open("job");
-  }
-
-  async function check() {
-    if (!resume || loading || latestCheck.current) return;
-    const fail = (message: string) => setCheckError({ scope, message });
-    setCheckError(null);
-    if (usingList && !job) {
-      fail(t("Оберіть вакансію зі списку або вставте опис.", "Choose a job from the list or paste its description."));
-      document.getElementById("hr-vacancy")?.focus();
-      return;
-    }
-    const issue = usingList ? null : descriptionError(pasted);
-    if ((job && !job.description.trim()) || issue) {
-      fail(issue === "link" ? t("Самого посилання недостатньо. Вставте повний опис вакансії.", "A link alone isn’t enough. Paste the full job description.")
-        : t("Вставте опис вакансії від 40 до 20 000 символів.", "Paste a job description of 40 to 20,000 characters."));
-      document.getElementById("hr-description")?.focus();
-      return;
-    }
-    if (!resume.text.trim()) {
-      fail(t("Не вдалося прочитати резюме. Перевірте текст або виберіть інше джерело.", "No readable resume text. Check the file or choose another source."));
-      return;
-    }
-    const request = new AbortController();
-    latestCheck.current = request;
-    const current = () => !request.signal.aborted && latestCheck.current === request;
-    setChecking(true);
-    const fallback = t("Перевірку не завершено. Повторіть спробу.", "The review didn’t finish. Please retry.");
-    try {
-      const response = await fetch("/api/hr-agent/resume-audit?language=" + language, {
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]), method: "POST", cache: "no-store", headers: { "content-type": "application/json" },
+  async function saveChecklist(next: Record<string, boolean>) {
+    if (!profile) {
+      await fetch(`/api/hr-agent/profile?language=${language}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          language, ...(job ? { selectedVacancyId: job.id } : { externalVacancyText: pasted }),
-          ...(resume.source === "builder" ? { resumeBuilderDocumentId: resume.id } : { resumeId: resume.id }),
+          targetRole: "",
+          roleFamily: "fullstack",
+          targetSeniority: "middle",
+          salaryCurrency: "USD",
+          englishLevel: "B2",
+          workFormat: "remote",
+          valueProposition: "",
+          linkedinChecklistState: next,
         }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!current()) return;
-      if (!response.ok) {
-        fail(hrFailure(response.status, data?.error, language, fallback));
-        return;
-      }
-      if (!sameAuditSource(data.audit, resume, job, pasted, language)) {
-        fail(t("Джерела змінилися. Оновіть дані й повторіть перевірку.", "The sources changed. Refresh your data and run a new check."));
-        return;
-      }
-      setReview({ audit: data.audit, scope, casesCurrent: true });
-      returnTarget.current = "heading";
-      setRoute({ screen: "review", from: "review" });
-    } catch {
-      if (current()) fail(fallback);
-    } finally {
-      if (current()) { setChecking(false); latestCheck.current = null; }
+      }).catch(() => {});
+      return;
     }
+    setProfile({ ...profile, linkedinChecklistState: next });
+    await fetch(`/api/hr-agent/profile?language=${language}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...profile, linkedinChecklistState: next }),
+    }).catch(() => {});
   }
 
-  const inFlow = screen === "job" || screen === "review";
-  const more = screen === "review";
-  return <div className={styles.root} data-native-i18n data-hr-step={["job","review","prepare"][index]} data-hr-screen={screen}>
-    <Progress index={index} />
-    <section className={styles.sheet} aria-labelledby="hr-title">
-      {screen === "job" ? <div className={styles.hero}>
+  return (
+    <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5 pb-10" data-native-i18n>
+      {/* Header */}
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 id="hr-title" ref={heading} tabIndex={-1}>{t(...titles.job)}</h1>
-          <p>{t("Оберіть вакансію. Побачите, що вже є в резюме, а де варто додати приклад.", "Choose a job. See what your resume shows and where to add an example.")}</p>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <SparklesIcon className="size-6 text-primary" />
+            {t("HR Agent — персональний IT кар’єрний помічник", "HR Agent — Personal IT Career Copilot")}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(
+              "Повний цикл пошуку роботи в IT: аудит профілю, матчинг резюме, LinkedIn і скрипти, CRM-воронка, підготовка до співбесід і переговори про офер.",
+              "End-to-end IT job search assistant: strategy & salaries, resume matching & letters, LinkedIn & scripts, Kanban CRM, mock interviews, and offer negotiation.",
+            )}
+          </p>
         </div>
-        <HrReviewArt className={styles.art} />
-      </div> : <div className={styles.intro}>
-        {screen !== "review" && <button className={styles.link} data-hr-action="back" onClick={back}>
-          <ChevronLeftIcon size={16} aria-hidden />{route.from === "review" ? t("До перевірки", "Back to review") : t("До вакансії", "Back to job")}
-        </button>}
-        <h1 id="hr-title" ref={heading} tabIndex={-1}>{t(...titles[screen])}</h1>
-        <div className={styles.pair}>
-          <div>
-            <strong>{job ? [job.title, job.companyName].filter(Boolean).join(" · ") : pasted ? t("Вставлений опис", "Pasted description") : t("Вакансію не вибрано", "No job selected")}</strong>
-            <span className={styles.caption}>{resume ? (builder ? t("Чернетка: ", "Draft: ") : t("Активне резюме: ", "Active resume: ")) + resume.title : t("Резюме не вибрано", "No resume selected")}</span>
-          </div>
-          <button className={styles.link} data-hr-action="change" onClick={() => open("job")}>{t("Змінити", "Change")} <PencilLineIcon size={15} aria-hidden /></button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
+              aiConfigured
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+            }`}
+          >
+            <span className={`size-2 rounded-full ${aiConfigured ? "bg-emerald-500" : "bg-amber-500"}`} />
+            {aiConfigured
+              ? aiProviders.length === 2
+                ? t("AI активний: OpenAI + Gemini резерв", "AI ready: OpenAI + Gemini fallback")
+                : `AI: ${aiProviders[0]?.toUpperCase() ?? "ON"}`
+              : t("AI не налаштовано (додайте OpenAI або Gemini ключ)", "AI not configured (add OpenAI or Gemini key)")}
+          </span>
+          <Button size="sm" variant="outline" disabled={loading} onClick={() => void loadWorkspace()}>
+            <RefreshCwIcon className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+            {t("Оновити", "Refresh")}
+          </Button>
         </div>
-      </div>}
-      <div className={styles.pad}>
-        {loadingError && <div role="alert" className={styles.error}>
-          <p>{loadingError}</p>
-          <div className={styles.stack}>
-            <button className={styles.link} onClick={() => void load()}>{t("Повторити завантаження", "Retry loading")}</button>
-            {builder && <button className={styles.link} onClick={() => setBuilder("")}>{t("Повернути активне резюме", "Use active resume")}</button>}
+      </header>
+
+      {/* Persistent Context Bar */}
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-xs">
+        <div className="grid gap-3 md:grid-cols-12">
+          {/* Resume Picker */}
+          <div className="space-y-1 md:col-span-4">
+            <label htmlFor="hr-ctx-resume" className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <FileTextIcon className="size-3.5" />
+              {t("Активне резюме", "Active Resume")}
+            </label>
+            <select
+              id="hr-ctx-resume"
+              value={builderId}
+              disabled={loading}
+              onChange={e => setBuilderId(e.target.value)}
+              className="h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+            >
+              <option value="">
+                {resume && !builderId
+                  ? `${t("Активне", "Active")}: ${resume.title}`
+                  : t("Автовибір активного резюме", "Auto-select active resume")}
+              </option>
+              {context?.builderResumes.map(item => (
+                <option key={item.id} value={item.id}>
+                  {t("Конструктор", "Builder")}: {item.title}
+                </option>
+              ))}
+            </select>
+            {!loading && !resume && (
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                {t("Резюме не знайдено.", "No resume found.")}{" "}
+                <Link href="/resume" className="underline">{t("Завантажити", "Upload")}</Link> /{" "}
+                <Link href="/resume-builder" className="underline">{t("Конструктор", "Builder")}</Link>
+              </p>
+            )}
           </div>
-        </div>}
-        {screen === "job" && <HrSources context={context} checking={checking} loading={loading} usingList={usingList}
-          changeSource={value => { cancelCheck(); setUsingList(value); }} job={job} chooseJob={chooseJob}
-          pasted={text} changeText={value => { cancelCheck(); setText(value); }} selection={builder}
-          changeResume={value => { cancelCheck(); setBuilder(value); }} refresh={() => void load()} check={check} error={error}
-          stale={!!review && !audit && !loading && !!context} missingLink={missingLink} />}
-        {screen === "review" && audit && <>
-          {error && <p role="alert" className={styles.error}>{error}</p>}
-          <HrEvidence rows={rows} casesCurrent={!!review?.casesCurrent} open={open} loading={checking} recheck={check} />
-        </>}
-        {screen === "letter" && <HrLetter title={job?.title} rows={rows} draftLanguage={draftLanguage} changeLanguage={setPreferredLanguage}
-          draft={drafts.get(draftKey)} edit={value => setDrafts(previous => new Map(previous).set(draftKey, value))}
-          record={() => open("submission")} />}
-        {screen === "practice" && <HrPractice title={job?.title ?? audit?.vacancy.title ?? ""} description={job?.description ?? pasted} pitch={() => open("pitch")} />}
-        {screen === "details" && audit && <div className={styles.aux}>
-          <HrAuditDetails audit={audit} />
-          {!review?.casesCurrent && <p className={styles.hint}>{t("Кейси змінилися. Оновіть перевірку.", "Your cases changed. Refresh the review.")}</p>}
-        </div>}
-        {["question","tailor","pitch","linkedin","outreach"].includes(screen) && <label className={styles.field + " mb-4"}>
-          {t("Мова чернеток", "Draft language")}
-          <NativeSelect id="hr-draft-language" value={draftLanguage} containerClassName="w-full sm:max-w-52" onChange={event => setPreferredLanguage(event.target.value as HrAgentLanguage)}>
-            <option value="uk">Українська</option><option value="en">English</option>
-          </NativeSelect>
-        </label>}
-        {context && recruitingVisited && <div hidden={!isRecruiting(screen)} className={styles.aux}>
-          <HrRecruitingWorkspace screen={screen}
-            questionDraft={questions.get(pair)}
-            updateQuestion={update => setQuestions(previous => {
-              const current = previous.get(pair) ?? { text: "", caseIds: [] };
-              return new Map(previous).set(pair, update(current));
-            })} submissionVisit={submissionVisit} scope={pair} open={open} resume={resume} selectedVacancyId={job?.id} externalVacancyText={pasted || undefined}
-            draftLanguage={draftLanguage} aiConfigured={context.ai.configured} loading={loading}
-            onCasesChanged={() => setReview(old => old ? { ...old, casesCurrent: false } : null)}
-            onRecorded={() => { if (job) setLoaded(old => old?.key === key ? { ...old, context: { ...old.context, appliedVacancyIds: [...new Set([...old.context.appliedVacancyIds, job.id])] } } : old); }} />
-        </div>}
-        {context && additionalVisited && <div hidden={!isAdditional(screen)} className={styles.aux}>
-          <HrAdditionalTools key={resume?.id} screen={screen} context={context} loading={loading} load={load} vacancyId={job?.id}
-            externalText={pasted} draftLanguage={draftLanguage} scope={pair} chooseJob={chooseJob} />
-        </div>}
-      </div>
-    </section>
-    {inFlow && context && <details key={screen} data-hr-tools>
-      <summary className={styles.disclosure}>
-        {more ? <ScanSearchIcon aria-hidden size={18} /> : <LayersIcon aria-hidden size={18} />}
-        <strong>{more ? t("Детальніше", "More details") : t("Інші інструменти", "Other tools")}</strong>
-        <span>{more ? t("Аудит резюме та аналіз із ШІ", "Resume audit and optional AI analysis") : t("Банк кейсів, LinkedIn, ATS та інші", "Cases, LinkedIn, ATS and more")}</span>
-        <ChevronDownIcon className={styles.chevron} aria-hidden size={17} />
-      </summary>
-      <div className={styles.tools}>{(more ? reviewTools : otherTools).map(([tool, Icon]) =>
-        <button className={styles.tool} data-hr-action={tool} key={tool} onClick={() => open(tool)}>
-          <Icon aria-hidden size={18} />{t(...titles[tool])}<ChevronRightIcon aria-hidden size={16} className={styles.chevron} />
-        </button>)}</div>
-      {context.warnings?.map((warning, i) => <p className={styles.caption} key={i}>{warning}</p>)}
-    </details>}
-  </div>;
+
+          {/* Target Vacancy Picker */}
+          <div className="space-y-1 md:col-span-6">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="hr-ctx-job" className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <BriefcaseBusinessIcon className="size-3.5" />
+                {t("Цільова вакансія", "Target Vacancy")}
+              </label>
+              <button
+                type="button"
+                onClick={() => setUsePasteJob(v => !v)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                <ClipboardListIcon className="size-3.5" />
+                {usePasteJob ? t("Обрати зі списку", "Pick from list") : t("Вставити текст вакансії", "Paste JD text")}
+              </button>
+            </div>
+            {!usePasteJob ? (
+              <select
+                id="hr-ctx-job"
+                value={selectedVacancyId}
+                disabled={loading}
+                onChange={e => setSelectedVacancyId(e.target.value)}
+                className="h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+              >
+                <option value="">{t("— Оберіть вакансію або натисніть «Вставити текст» —", "— Choose a vacancy or click Paste JD —")}</option>
+                {context?.vacancies.map(job => (
+                  <option key={job.id} value={job.id}>
+                    {job.title} · {job.companyName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <textarea
+                rows={3}
+                value={pastedJobText}
+                onChange={e => setPastedJobText(e.target.value)}
+                placeholder={t("Вставте повний опис будь-якої IT-вакансії (від 40 символів)…", "Paste full description of any IT vacancy (40+ chars)…")}
+                className="w-full rounded-lg border border-input bg-background p-2.5 text-xs leading-5"
+              />
+            )}
+            {invalidLink && (
+              <p className="text-xs text-muted-foreground">{t("Посилання на вакансію застаріло — оберіть іншу зі списку.", "Linked job is unavailable — pick another below.")}</p>
+            )}
+          </div>
+
+          {/* Draft Language */}
+          <div className="space-y-1 md:col-span-2">
+            <label htmlFor="hr-ctx-lang" className="text-xs font-semibold text-muted-foreground">
+              {t("Мова чернеток", "Draft Language")}
+            </label>
+            <select
+              id="hr-ctx-lang"
+              value={draftLanguage}
+              onChange={e => setDraftLanguage(e.target.value as HrAgentLanguage)}
+              className="h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+            >
+              <option value="uk">Українська</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      {contextError && (
+        <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+          {contextError}
+        </div>
+      )}
+
+      {/* 6-Stage Navigation Tabs */}
+      <nav aria-label={t("Етапи HR Agent", "HR Agent Stages")} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {tabs.map(tab => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${
+                active
+                  ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                  : "border-border bg-card text-foreground hover:bg-muted/60"
+              }`}
+            >
+              <tab.Icon className="size-4 shrink-0" />
+              <span className="truncate">{tab.num}. {t(tab.uk, tab.en)}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Main Content */}
+      {loading && !context ? (
+        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-8 text-sm text-muted-foreground">
+          <LoaderCircleIcon className="size-4 animate-spin" />
+          {t("Завантажуємо робочий простір HR Agent…", "Loading HR Agent workspace…")}
+        </div>
+      ) : (
+        <main className="min-w-0">
+          {activeTab === "strategy" && (
+            <TabStrategy
+              profile={profile}
+              salaryBenchmark={salaryBenchmark}
+              hasResume={Boolean(resume?.text.trim())}
+              resumeId={resume?.source === "uploaded" ? resume.id : undefined}
+              resumeBuilderDocumentId={resume?.source === "builder" ? resume.builderDocumentId ?? undefined : undefined}
+              aiConfigured={aiConfigured}
+              onProfileUpdated={(nextProfile, nextBench) => {
+                setProfile(nextProfile);
+                setSalaryBenchmark(nextBench);
+              }}
+            />
+          )}
+
+          {activeTab === "tailoring" && (
+            <div className="space-y-5">
+              <TabTailoring
+                hasResume={Boolean(resume?.text.trim())}
+                hasJob={hasJob}
+                resumeId={resume?.source === "uploaded" ? resume.id : undefined}
+                resumeBuilderDocumentId={resume?.source === "builder" ? resume.builderDocumentId ?? undefined : undefined}
+                selectedVacancyId={selectedJob?.id}
+                externalVacancyText={effectiveExternalText || undefined}
+                vacancyTitle={selectedJob?.title}
+                companyName={selectedJob?.companyName}
+                draftLanguage={draftLanguage}
+                aiConfigured={aiConfigured}
+                onOpenBuilderTailor={() => setShowBuilderTailor(v => !v)}
+              />
+              {showBuilderTailor && resume && (
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <h3 className="mb-3 text-sm font-semibold">{t("Зберегти окрему версію резюме в Конструкторі", "Save a Separate Tailored Copy in Resume Builder")}</h3>
+                  <HrTailorPanel
+                    input={{
+                      selectedVacancyId: selectedJob?.id,
+                      externalVacancyText: selectedJob ? undefined : effectiveExternalText || undefined,
+                      resumeId: resume.source === "uploaded" ? resume.id : undefined,
+                      resumeBuilderDocumentId: resume.source === "builder" ? resume.builderDocumentId ?? undefined : undefined,
+                      language,
+                    }}
+                    sourceKey={JSON.stringify([resume.id, selectedJob?.id ?? effectiveExternalText, language])}
+                    ready={hasJob && Boolean(resume)}
+                    loading={loading}
+                    aiConfigured={aiConfigured}
+                    cases={cases}
+                    draftLanguage={draftLanguage}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "linkedin" && (
+            <TabLinkedinScripts
+              profile={profile}
+              hasResume={Boolean(resume?.text.trim())}
+              resumeId={resume?.source === "uploaded" ? resume.id : undefined}
+              resumeBuilderDocumentId={resume?.source === "builder" ? resume.builderDocumentId ?? undefined : undefined}
+              selectedVacancyId={selectedJob?.id}
+              externalVacancyText={effectiveExternalText || undefined}
+              vacancyTitle={selectedJob?.title}
+              companyName={selectedJob?.companyName}
+              draftLanguage={draftLanguage}
+              aiConfigured={aiConfigured}
+              initialScenario={scriptPrefill}
+              onChecklistChange={next => void saveChecklist(next)}
+            />
+          )}
+
+          {activeTab === "crm" && (
+            <TabCrmFunnel
+              onJumpToScript={(scenario, vacancyId) => {
+                setSelectedVacancyId(vacancyId);
+                setUsePasteJob(false);
+                setScriptPrefill(scenario);
+                setActiveTab("linkedin");
+              }}
+            />
+          )}
+
+          {activeTab === "interview" && (
+            <TabInterview
+              hasJob={hasJob}
+              resumeId={resume?.source === "uploaded" ? resume.id : undefined}
+              resumeBuilderDocumentId={resume?.source === "builder" ? resume.builderDocumentId ?? undefined : undefined}
+              selectedVacancyId={selectedJob?.id}
+              externalVacancyText={effectiveExternalText || undefined}
+              vacancyTitle={selectedJob?.title}
+              companyName={selectedJob?.companyName}
+              aiConfigured={aiConfigured}
+            />
+          )}
+
+          {activeTab === "offers" && <TabOffers aiConfigured={aiConfigured} />}
+        </main>
+      )}
+    </div>
+  );
 }

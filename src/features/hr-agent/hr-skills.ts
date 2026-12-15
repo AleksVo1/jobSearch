@@ -299,6 +299,63 @@ export const HR_SKILLS_REGISTRY: readonly HrSkillDefinition[] = [
       ],
     },
   },
+  {
+    id: "hr-ba",
+    category: "role",
+    titleUk: "Бізнес- та системний аналіз",
+    titleEn: "Business & Systems Analysis",
+    summaryUk: "Збір і декомпозиція вимог, BPMN/UML, інтеграційні контракти та узгодження зі стейкхолдерами.",
+    summaryEn: "Requirements elicitation, BPMN/UML modeling, API contracts, and stakeholder alignment.",
+    triggers: [/\b(?:business analyst|systems analyst|requirements elicitation|bpmn|uml|user stories|acceptance criteria|gap analysis|functional specification|бізнес[- ]аналіт|системн\w+ аналіт)\b/iu],
+    promptGuidance:
+      "[hr-ba] Evaluate requirements clarity, edge-case discovery, stakeholder conflict resolution, domain modeling (BPMN/UML/ERD), and measurable business impact of delivered specifications.",
+    interviewProbes: {
+      uk: [
+        "Як ви узгоджуєте суперечливі вимоги між бізнес-стейкхолдерами та технічною командою?",
+      ],
+      en: [
+        "How do you resolve conflicting requirements between business stakeholders and engineering?",
+      ],
+    },
+  },
+  {
+    id: "hr-design",
+    category: "role",
+    titleUk: "UI/UX та продуктовий дизайн",
+    titleEn: "UI/UX & Product Design",
+    summaryUk: "Дослідження користувачів, дизайн-системи, Figma, прототипування, доступність і вплив на конверсію.",
+    summaryEn: "User research, design systems, Figma, prototyping, accessibility, and measurable UX outcomes.",
+    triggers: [/\b(?:product designer|ux designer|ui\/ux|ui designer|figma|design system|usability testing|wireframe|prototype|user research|information architecture|дизайнер інтерфейс|продуктов\w+ дизайн)\b/iu],
+    promptGuidance:
+      "[hr-design] Evaluate user research rigor, design-system scalability, developer handoff quality, accessibility (WCAG), and how design iterations impacted measurable user or product metrics.",
+    interviewProbes: {
+      uk: [
+        "Як ви перевіряєте гіпотези дизайну до розробки і як доводите їхній вплив після релізу?",
+      ],
+      en: [
+        "How do you validate design hypotheses before build and measure their impact after launch?",
+      ],
+    },
+  },
+  {
+    id: "hr-fullstack",
+    category: "role",
+    titleUk: "Fullstack-розробка",
+    titleEn: "Fullstack Engineering",
+    summaryUk: "Наскрізна реалізація фіч від UI до БД, типізація контрактів, продуктивність і відповідальність за продакшен.",
+    summaryEn: "End-to-end feature ownership from UI to database, API contracts, performance, and production reliability.",
+    triggers: [/\b(?:fullstack|full-stack|full stack|next\.js|node\.js|typescript|prisma|drizzle|trpc|graphql|rest api)\b/iu],
+    promptGuidance:
+      "[hr-fullstack] Evaluate end-to-end delivery ownership across frontend, backend, and database layers, API contract safety, pragmatic architectural trade-offs, and production debugging.",
+    interviewProbes: {
+      uk: [
+        "Опишіть фічу, яку ви реалізували наскрізно (UI → API → БД), і ключові компроміси, які прийняли.",
+      ],
+      en: [
+        "Walk through a feature you owned end-to-end (UI → API → DB) and the key trade-offs you made.",
+      ],
+    },
+  },
 ] as const;
 
 const WORKFLOW_SKILLS: Record<HrSkillWorkflow, string[]> = {

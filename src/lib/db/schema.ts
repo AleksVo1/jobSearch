@@ -397,6 +397,8 @@ export const applications = pgTable(
       .default("no_response"),
     responseDate: timestamp("response_date", { withTimezone: true }),
     notes: text("notes"),
+    channel: text("channel").notNull().default("job_board"),
+    nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -859,6 +861,60 @@ export const applicationSubmissionSnapshots = pgTable("application_submission_sn
   snapshot: jsonb("snapshot").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, table => [uniqueIndex("application_submission_snapshots_owner_request_uq").on(table.ownerKey, table.requestId), uniqueIndex("application_submission_snapshots_owner_hash_uq").on(table.ownerKey, table.requestHash), index("application_submission_snapshots_app_idx").on(table.ownerKey, table.applicationId, table.createdAt)]);
+
+export const hrCareerProfiles = pgTable("hr_career_profiles", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  targetRole: text("target_role").notNull().default(""),
+  roleFamily: text("role_family").notNull().default("engineering"),
+  targetSeniority: text("target_seniority").notNull().default("middle"),
+  targetSalaryMin: integer("target_salary_min"),
+  targetSalaryMax: integer("target_salary_max"),
+  salaryCurrency: text("salary_currency").notNull().default("USD"),
+  englishLevel: text("english_level").notNull().default("B2"),
+  workFormat: text("work_format").notNull().default("remote"),
+  valueProposition: text("value_proposition").notNull().default(""),
+  skillsGapSnapshot: jsonb("skills_gap_snapshot"),
+  linkedinChecklistState: jsonb("linkedin_checklist_state").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [uniqueIndex("hr_career_profiles_owner_uq").on(table.ownerKey)]);
+
+export const hrMockInterviews = pgTable("hr_mock_interviews", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  vacancyId: uuid("vacancy_id").references(() => vacancies.id, { onDelete: "set null" }),
+  roleTitle: text("role_title").notNull(),
+  vacancySnapshot: text("vacancy_snapshot").notNull(),
+  interviewType: text("interview_type").notNull().default("behavioral_star"),
+  language: text("language").notNull().default("uk"),
+  status: text("status").notNull().default("in_progress"),
+  turns: jsonb("turns").notNull().default([]),
+  overallScore: integer("overall_score"),
+  summaryFeedback: jsonb("summary_feedback"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("hr_mock_interviews_owner_updated_idx").on(table.ownerKey, table.updatedAt)]);
+
+export const hrJobOffers = pgTable("hr_job_offers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerKey: text("owner_key").notNull().default("default"),
+  applicationId: uuid("application_id").references(() => applications.id, { onDelete: "set null" }),
+  companyName: text("company_name").notNull(),
+  roleTitle: text("role_title").notNull(),
+  baseSalary: integer("base_salary").notNull(),
+  currency: text("currency").notNull().default("USD"),
+  period: text("period").notNull().default("monthly"),
+  employmentModel: text("employment_model").notNull().default("fop_3"),
+  bonusAnnual: integer("bonus_annual").notNull().default(0),
+  equityAnnual: integer("equity_annual").notNull().default(0),
+  ptoDays: integer("pto_days").notNull().default(20),
+  workFormat: text("work_format").notNull().default("remote"),
+  benefitsNotes: text("benefits_notes").notNull().default(""),
+  priorityScores: jsonb("priority_scores").notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [index("hr_job_offers_owner_updated_idx").on(table.ownerKey, table.updatedAt)]);
 
 export const englishGrammarTopics = pgTable(
   "english_grammar_topics",

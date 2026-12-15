@@ -61,6 +61,13 @@ export async function ensureApplicationsSchema() {
       ON "applications" USING btree ("owner_key","response_status");
     `);
 
+    await db.execute(sql`
+      ALTER TABLE "applications" ADD COLUMN IF NOT EXISTS "channel" text DEFAULT 'job_board' NOT NULL;
+    `);
+    await db.execute(sql`
+      ALTER TABLE "applications" ADD COLUMN IF NOT EXISTS "next_follow_up_at" timestamp with time zone;
+    `);
+
     const legacy = isNew ? await db.execute(sql`SELECT to_regclass('public.saved_vacancies') AS "existing"`) : [];
     if ((legacy[0] as { existing: string | null } | undefined)?.existing) {
     await db.execute(sql`
@@ -104,6 +111,8 @@ function isMissingApplicationsTableError(error: unknown) {
       message.includes('column "response_status" does not exist') ||
       message.includes('column "response_date" does not exist') ||
       message.includes('column "notes" does not exist') ||
+      message.includes('column "channel" does not exist') ||
+      message.includes('column "next_follow_up_at" does not exist') ||
       errorWithCode.code === "42P01" ||
       errorWithCode.code === "42703" ||
       errorWithCode.code === "42704"
@@ -143,6 +152,8 @@ function buildFallbackApplication(
     responseStatus: "no_response",
     responseDate: null,
     notes: null,
+    channel: "job_board",
+    nextFollowUpAt: null,
     createdAt: saved.createdAt,
     updatedAt: saved.createdAt,
   };

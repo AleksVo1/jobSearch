@@ -74,7 +74,11 @@ assert(aiBackend.activeSkills.some(s => s.id === "hr-backend" || s.id === "hr-ai
 const recruiting = load("../src/features/hr-agent/recruiting.ts");
 mocks["@/features/hr-agent/recruiting"] = recruiting;
 mocks["./recruiting"] = recruiting;
-mocks["@/env"] = { getAiEnv: () => ({ OPENAI_MODEL: "gpt-5.4-mini", OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }) };
+mocks["@/env"] = {
+  getAiEnv: () => ({ OPENAI_MODEL: "gpt-5.4-mini", OPENAI_API_KEY: "test", OPENAI_TIMEOUT_MS: 1000 }),
+  getHrAiAvailability: () => ({ configured: true, providers: ["openai", "gemini"], primary: "openai", model: "gpt-5.4-mini" }),
+};
+mocks["@/server/services/hr-ai-client"] = { callHrStructuredAi: async () => ({ result: {}, provider: "openai", model: "gpt-5.4-mini" }), HrAiClientError: class extends Error {} };
 mocks["@/server/services/hr-agent-service"] = { getHrAgentContext: async () => ({ resume: null, vacancies: [] }), validateHrAgentDraftLanguage: () => {} };
 mocks["@/server/services/hr-agent-case-service"] = { listHrUserCases: async () => [], getHrUserCase: async () => null };
 mocks["@/server/services/vacancy-query-service"] = { getVacancyById: async () => null };
