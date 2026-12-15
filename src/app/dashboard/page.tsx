@@ -80,7 +80,7 @@ export default async function DashboardPage() {
         </div>
         <div className="grid min-w-0 grid-cols-1 gap-2 min-[440px]:grid-cols-2 sm:flex sm:flex-wrap">
           <Link
-            href="/sources"
+            href="/settings#sources"
             className={buttonVariants({ variant: "outline", className: "w-full min-w-0 justify-center sm:w-auto" })}
           >
             <RefreshCwIcon />

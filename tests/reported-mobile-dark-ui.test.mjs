@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 const file = name => readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
-const sources = file('app/sources/page.tsx');
+const sources = file('app/settings/page.tsx') + file('app/settings/source-card.tsx');
 const vacancy = file('app/vacancies/[id]/page.tsx');
 const description = file('components/vacancies/vacancy-description-card.tsx');
 const header = file('components/layout/app-header.tsx');
 const account = file('components/layout/header-account-actions.tsx');
 const palette = file('app/globals.css');
 
-test('Sources uses paired surfaces/status colors and keeps its actual history link and expandable summaries', () => {
+test('Sources in Settings keeps paired colors, history, focus and expandable summaries', () => {
   assert.doesNotMatch(sources, /(?:bg|text|border)-(?:white|slate-|emerald-|amber-)|WebkitTextFillColor/);
   for (const pair of ['bg-card text-card-foreground','bg-muted text-foreground','bg-success text-success-foreground','bg-warning px-3 py-2 text-warning-foreground']) assert.ok(sources.includes(pair), pair);
   assert.match(sources, /<summary className="[^"]*focus-visible:ring-ring/);
-  assert.match(sources, /href="\/parser-runs"[\s\S]+?buttonVariants\(\)/);
+  assert.match(sources, /href="\/parser-runs"[^>]+buttonVariants\(/);
 });
 
 test('Vacancy title/back/action and translation states use semantic colors without changing the route or behavior', () => {

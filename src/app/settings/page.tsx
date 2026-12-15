@@ -1,64 +1,32 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { HistoryIcon, UserRoundIcon, XIcon } from "lucide-react";
 
 import { JobText } from "@/components/common/job-text";
-import { PageIntro } from "@/components/common/page-intro";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { SourceSyncButton } from "@/components/source-sync-button";
+import { SourceSyncButton, SyncProgress } from "@/components/source-sync-button";
 import { SyncScheduleStatus } from "@/components/settings/sync-schedule-status";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  AUTOMATIC_SYNC_TIMEZONE,
-  getAutomaticSyncTimes,
-  isAutomaticSyncConfigured,
-} from "@/server/cron/automatic-sync-schedule";
+import { buttonVariants } from "@/components/ui/button";
 import { formatVacancySource, vacancySources, type VacancySource } from "@/features/vacancies/types";
-import { summarizeSync, ukrainianSyncSummary } from "./sync-summary";
+import { getCurrentIdentity, resolveOwnerKey } from "@/lib/auth/identity";
+import { cn } from "@/lib/utils";
+import { isAutomaticSyncConfigured } from "@/server/cron/automatic-sync-schedule";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
-import { listRecentParserRuns, listSourceStatuses } from "@/server/services/source-monitoring-service";
-import { resolveOwnerKey } from "@/lib/auth/identity";
+import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { addSourceToPersonalFeed } from "@/server/services/vacancy-access";
+import { SourceCard } from "./source-card";
+import { sourceSettingsHref, summarizeSync, syncNotice, type SyncSearchParams } from "./sync-summary";
 
 export const maxDuration = 300;
-
 export const dynamic = "force-dynamic";
-
-const AUTOMATIC_SYNC_TIMES = getAutomaticSyncTimes();
 
 async function syncPersonalSource(source: VacancySource, ownerKey: string) {
   const options = { triggerType: "manual" };
   const result = await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
   if (result.status !== "failed") await addSourceToPersonalFeed(ownerKey, source);
   return result;
-}
-
-function formatSourceStateLabel(state: string, latestRunStatus: string | null) {
-  if (latestRunStatus === "running") return "Syncing…";
-  switch (state) {
-    case "healthy":
-      return "Healthy";
-    case "warning":
-      return latestRunStatus === "partial"
-        ? <JobText en="Partial sync" uk="Часткова синхронізація" />
-        : "Setup required";
-    case "error":
-      return "Failed";
-    case "idle":
-      return "Ready";
-    default:
-      return "Not specified";
-  }
-}
-
-function getStateBadgeVariant(state: string, latestRunStatus: string | null): "default" | "secondary" | "destructive" | "outline" {
-  if (latestRunStatus === "running") return "secondary";
-  if (state === "error") return "destructive";
-  if (state === "healthy") return "secondary";
-  return "outline";
 }
 
 function revalidateSyncPaths() {
@@ -73,7 +41,7 @@ function revalidateSyncPaths() {
 async function syncSelectedSources(sources: readonly VacancySource[]) {
   const ownerKey = await resolveOwnerKey().catch(() => null);
   if (!ownerKey || ownerKey === "default") {
-    redirect("/settings?status=error&message=A+personal+workspace+is+required");
+    redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
   }
 
   const outcomes = await Promise.allSettled(
@@ -81,167 +49,108 @@ async function syncSelectedSources(sources: readonly VacancySource[]) {
   );
   revalidateSyncPaths();
   const { status, message } = summarizeSync(sources.map(formatVacancySource), outcomes);
-  redirect(`/settings?status=${status}&message=${encodeURIComponent(message)}`);
+  redirect(sourceSettingsHref({ status, message }));
 }
 
-export default async function SettingsPage({
-  searchParams,
-}: {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>;
-}) {
-  const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
-  const status = typeof params.status === "string" ? params.status : undefined;
-  const message = typeof params.message === "string" ? params.message : undefined;
-  const ukMessage = message ? ukrainianSyncSummary(message) : null;
-  const [sources, recentRuns] = await Promise.all([
-    listSourceStatuses(),
-    listRecentParserRuns(12),
+async function runSourceAction(formData: FormData) {
+  "use server";
+
+  const source = formData.get("source");
+  if (source === "all") return syncSelectedSources(vacancySources);
+  const selected = vacancySources.find((item) => item === source);
+  if (!selected) {
+    redirect(sourceSettingsHref({ status: "error", message: "Source not specified" }));
+  }
+  return syncSelectedSources([selected]);
+}
+
+export default async function SettingsPage({ searchParams }: { searchParams?: Promise<SyncSearchParams> }) {
+  // Both the cards and the schedule use the same read of the shared run log.
+  // Only the workspace counts are personal; the actions resolve the owner again.
+  const [{ statuses, runs }, identity, params] = await Promise.all([
+    getParserOverview(12), getCurrentIdentity(), searchParams,
   ]);
-  const latestRun = recentRuns.find((run) => run.triggerType === "manual") ?? null;
-  const latestAutomaticRun = recentRuns.find((run) => run.triggerType === "cron") ?? null;
-  const automaticSyncConfigured = isAutomaticSyncConfigured();
-  const activeSources = sources.filter((source) => source.mode !== "planned");
-  const anyRunning = activeSources.some((source) => source.latestRunStatus === "running");
-
-  async function runSourceAction(formData: FormData) {
-    "use server";
-
-    const source = formData.get("source");
-    const selected = vacancySources.find((item) => item === source);
-    if (!selected) {
-      redirect("/settings?status=error&message=Source+not+specified");
-    }
-    await syncSelectedSources([selected]);
-  }
-
-  async function runAllSourcesAction() {
-    "use server";
-
-    await syncSelectedSources(vacancySources);
-  }
+  const notice = syncNotice(params);
+  const available = statuses.filter((s) => s.mode !== "planned" && s.configured);
+  const synced = available.filter((s) => s.latestRunStatus === "success").length;
+  const anyRunning = available.some((s) => s.latestRunStatus === "running");
+  const canSyncAll = available.length === vacancySources.length && !anyRunning;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6">
-      <PageIntro
-        title="Vacancy sources"
-        description="Review source health, inspect recent parser diagnostics, and run manual updates when you need fresh vacancies."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <form action={runAllSourcesAction}>
-              <SourceSyncButton
-                variant="default"
-                disabled={anyRunning}
-                label="Sync all sources"
-                pendingLabel="Syncing all…"
-              />
-            </form>
-            <Link href="/parser-runs" className={buttonVariants({ variant: "outline" })}>
-              View sync history
-            </Link>
-          </div>
-        }
-      />
+    <div className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 wrap-anywhere" data-native-i18n>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          <JobText en="Settings" uk="Налаштування" />
+        </h1>
+        {identity.authenticated ? (
+          <Link href="/account" prefetch={false} className={cn(buttonVariants({ variant: "ghost" }), "min-h-11 px-2")}>
+            <UserRoundIcon aria-hidden="true" />
+            <JobText en="Profile" uk="Профіль" />
+          </Link>
+        ) : null}
+      </header>
 
-      {message ? (
-        <Card className={status === "error" ? "border-red-200 bg-red-50/40" : status === "partial" ? "border-amber-200 bg-amber-50/40" : "border-emerald-200 bg-emerald-50/40"}>
-          <CardContent className="flex items-center justify-between gap-3 py-3.5 text-sm">
-            {ukMessage ? <JobText en={message} uk={ukMessage} /> : <span>{message}</span>}
-            <Link href="/settings" className="shrink-0 text-xs font-medium text-muted-foreground underline-offset-4 hover:underline">
-              Dismiss
-            </Link>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <section className="grid gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Automatic updates</CardTitle>
-            <CardDescription>
-              {automaticSyncConfigured
-                ? `Scheduled twice daily at ${AUTOMATIC_SYNC_TIMES.join(" and ")} ${AUTOMATIC_SYNC_TIMEZONE} (±10 min window).`
-                : null}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-2.5 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={automaticSyncConfigured ? "secondary" : "outline"}>
-                {automaticSyncConfigured ? "Enabled" : "Disabled"}
-              </Badge>
-              {automaticSyncConfigured && AUTOMATIC_SYNC_TIMES.map((time) => (
-                <Badge key={time} variant="outline">{time}</Badge>
-              ))}
+      <section id="sources" aria-labelledby="sources-title" tabIndex={-1} className="scroll-mt-20 space-y-4 rounded-xl">
+        <form action={runSourceAction} className="space-y-4">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="sources-title" className="text-xl font-semibold tracking-tight">
+                <JobText en="Vacancy sources" uk="Джерела вакансій" />
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                <JobText
+                  en={`Connected: ${available.length} of ${statuses.length} · Fully synced: ${synced}`}
+                  uk={`Підключено: ${available.length} із ${statuses.length} · Оновлено повністю: ${synced}`}
+                />
+              </p>
             </div>
-            <p className="text-muted-foreground">
-              <SyncScheduleStatus
-                automaticSyncConfigured={automaticSyncConfigured}
-                latestAutomaticRunAt={latestAutomaticRun?.startedAt ?? null}
-                latestManualRunAt={latestRun?.startedAt ?? null}
-              />
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {available.length > 0 ? <SourceSyncButton source="all" disabled={!canSyncAll} /> : null}
+              <Link href="/parser-runs" prefetch={false} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>
+                <HistoryIcon aria-hidden="true" />
+                <JobText en="History" uk="Історія" />
+                <span className="sr-only"><JobText en=" of syncs" uk=" оновлень" /></span>
+              </Link>
+            </div>
+          </div>
+          <SyncProgress />
+          {notice ? (
+            <div
+              role={notice.status === "error" ? "alert" : "status"}
+              className={cn(
+                "flex min-w-0 items-start justify-between gap-2 rounded-xl border p-2 pl-3 text-sm",
+                notice.status === "error" ? "border-destructive/40 bg-card text-card-foreground"
+                  : notice.status === "partial" ? "border-transparent bg-warning text-warning-foreground"
+                  : "border-transparent bg-success text-success-foreground",
+              )}
+            >
+              <p className="min-w-0 self-center">
+                {anyRunning ? <strong className="block"><JobText en="Previous request" uk="Попередній запит" /></strong> : null}
+                <JobText en={notice.en} uk={notice.uk} />
+              </p>
+              <Link href="/settings#sources" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-ring">
+                <XIcon className="size-4" aria-hidden="true" />
+                <span className="sr-only"><JobText en="Dismiss" uk="Закрити повідомлення" /></span>
+              </Link>
+            </div>
+          ) : null}
+          {statuses.length > 0 ? (
+            <div className="grid min-w-0 grid-cols-1 items-start gap-3 @min-[54rem]:grid-cols-3">
+              {statuses.map((source) => <SourceCard key={source.source} source={source} />)}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-border bg-card p-4 text-sm text-card-foreground">
+              <JobText en="No sources are available right now." uk="Зараз немає доступних джерел." />
             </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Connected sources</CardTitle>
-            <CardDescription>
-              Update individual sources or sync all at once. Expired vacancies older than 30 days are cleaned up automatically while saved applications remain intact.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {activeSources.map((source) => {
-              const isRunning = source.latestRunStatus === "running";
-              const stats = source.latestRunStats;
-              return (
-                <div
-                  key={source.source}
-                  className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 px-4 py-4 md:flex-row md:items-start md:justify-between"
-                >
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge>{source.name}</Badge>
-                      <Badge variant={getStateBadgeVariant(source.state, source.latestRunStatus)}>
-                        {formatSourceStateLabel(source.state, source.latestRunStatus)}
-                      </Badge>
-                      <Badge variant="outline">{source.vacancyCount} vacancies</Badge>
-                    </div>
-                    <p className="text-sm text-muted-foreground">{source.description}</p>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>
-                        Last update:{" "}
-                        {source.lastSuccessAt
-                          ? new Intl.DateTimeFormat("uk-UA", {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                              timeZone: "Europe/Kyiv",
-                            }).format(source.lastSuccessAt) + " (Kyiv)"
-                          : "Not updated yet"}
-                      </span>
-                      {stats ? (
-                        <span>
-                          Last run: {stats.fetchedCount} fetched · +{stats.createdCount} new · {stats.updatedCount} updated
-                          {stats.errorCount > 0 ? ` · ${stats.errorCount} errors` : ""}
-                        </span>
-                      ) : null}
-                    </div>
-                    {source.latestErrorMessage ? (
-                      <p className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-2 text-xs text-red-700">
-                        {source.latestErrorMessage}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <form action={runSourceAction} className="shrink-0">
-                    <input type="hidden" name="source" value={source.source} />
-                    <SourceSyncButton name={source.name} disabled={isRunning} />
-                  </form>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+          )}
+        </form>
       </section>
+
+      <SyncScheduleStatus
+        automaticSyncConfigured={isAutomaticSyncConfigured()}
+        latestAutomaticRunAt={runs.find((run) => run.triggerType === "cron")?.startedAt ?? null}
+        latestManualRunAt={runs.find((run) => run.triggerType === "manual")?.startedAt ?? null}
+      />
     </div>
   );
 }

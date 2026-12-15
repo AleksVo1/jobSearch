@@ -8,7 +8,7 @@ import { vacancyOwnedBy } from "@/server/services/vacancy-access";
 import { displayedRunStatus } from "./displayed-run-status";
 
 type SourceMode = "api" | "direct" | "planned";
-type SourceState = "healthy" | "warning" | "error" | "idle" | "planned";
+type SourceState = "healthy" | "warning" | "error" | "idle" | "planned" | "running";
 
 interface SourceDefinition {
   source: VacancySource;
@@ -24,6 +24,7 @@ export interface SourceStatusItem extends SourceDefinition {
   state: SourceState;
   lastRunAt: Date | null;
   lastSuccessAt: Date | null;
+  lastFullSuccessAt: Date | null;
   lastErrorAt: Date | null;
   latestRunStatus: string | null;
   latestErrorMessage: string | null;
@@ -31,6 +32,8 @@ export interface SourceStatusItem extends SourceDefinition {
   configured: boolean;
   latestRunStats: {
     fetchedCount: number;
+    deferredCount: number | null;
+    duplicateCount: number;
     createdCount: number;
     updatedCount: number;
     errorCount: number;
@@ -123,6 +126,26 @@ function isSourceConfigured(source: VacancySource) {
   }
 }
 
+// Some providers report a partial run without counting deferred listings.
+// A missing or invalid count must never be presented as a measured zero.
+function deferredCount(details: unknown): number | null {
+  if (!details || typeof details !== "object" || Array.isArray(details) || !("deferred" in details)) return null;
+  const count = details.deferred;
+  return typeof count === "number" && Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+// New rows start with database-default zeros. Only a completed parser writes
+// measured totals; expiring a run on read or via the stale sweep does not.
+function hasRecordedStats(run: typeof parserRuns.$inferSelect) {
+  if (run.status === "running" || !run.finishedAt) return false;
+  const details = run.details;
+  if (details && typeof details === "object" && "errorCode" in details && details.errorCode === "sync_stale_timeout") {
+    return false;
+  }
+  if (run.status === "success" || run.status === "partial") return true;
+  return run.durationMs != null || run.errorCount > 0 || run.fetchedCount > 0 || run.acceptedCount > 0;
+}
+
 function deriveSourceState(input: {
   mode: SourceMode;
   configured: boolean;
@@ -135,6 +158,9 @@ function deriveSourceState(input: {
   }
   if (!input.configured) {
     return "warning" satisfies SourceState;
+  }
+  if (input.latestRunStatus === "running") {
+    return "running" satisfies SourceState;
   }
   if (input.latestRunStatus === "failed") {
     return "error" satisfies SourceState;
@@ -176,6 +202,8 @@ export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$
       const latestRunIsStale = latestRun?.status === "running" && latestRunStatus === "failed";
       const latestError = errors.find((item) => item.source === definition.source) ?? null;
       const lastSuccessRun = runs.find((item) => item.source === definition.source && (item.status === "success" || (item.status === "partial" && (item.createdCount > 0 || item.updatedCount > 0 || item.acceptedCount > 0)))) ?? null;
+      // Keep the legacy partial-with-data timestamp for consumers that need it.
+      const lastFullRun = runs.find((item) => item.source === definition.source && item.status === "success");
       const countEntry = counts.find((item) => item.source === definition.source) ?? null;
       const configured = isSourceConfigured(definition.source);
 
@@ -186,13 +214,16 @@ export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$
         latestRunStatus,
         lastRunAt: latestRun?.startedAt ?? null,
         lastSuccessAt: lastSuccessRun?.finishedAt ?? lastSuccessRun?.startedAt ?? null,
+        lastFullSuccessAt: lastFullRun?.finishedAt ?? lastFullRun?.startedAt ?? null,
         lastErrorAt: latestError?.occurredAt ?? null,
         latestErrorMessage: latestError?.parserRunId === latestRun?.id
           ? latestError?.message ?? null
           : latestRunIsStale ? "The previous sync did not finish and was marked as stale. You can start a new sync." : null,
-        latestRunStats: latestRun
+        latestRunStats: latestRun && hasRecordedStats(latestRun)
           ? {
               fetchedCount: latestRun.fetchedCount,
+              deferredCount: deferredCount(latestRun.details),
+              duplicateCount: latestRun.duplicateCount,
               createdCount: latestRun.createdCount,
               updatedCount: latestRun.updatedCount,
               errorCount: latestRun.errorCount,
@@ -216,6 +247,7 @@ export async function listSourceStatuses(snapshot?: { runs: (typeof parserRuns.$
         state: definition.mode === "planned" ? "planned" : "idle",
         lastRunAt: null,
         lastSuccessAt: null,
+        lastFullSuccessAt: null,
         lastErrorAt: null,
         latestRunStatus: null,
         latestErrorMessage: null,
@@ -265,7 +297,7 @@ export async function listRecentParserErrors(limit = 20): Promise<ParserErrorLis
   }
 }
 
-export async function getParserOverview() {
+export async function getParserOverview(runLimit = 8) {
   const db = getDb();
   let allRuns: (typeof parserRuns.$inferSelect)[] = [];
   let allErrors: (typeof parserErrors.$inferSelect)[] = [];
@@ -280,7 +312,7 @@ export async function getParserOverview() {
   const now = Date.now();
   const recentErrors = allErrors.filter((item) => isSupportedSource(String(item.source))) as ParserErrorListItem[];
   const statuses = await listSourceStatuses({ runs: allRuns, errors: allErrors, now });
-  const runs = visibleParserRuns(allRuns, 8, now);
+  const runs = visibleParserRuns(allRuns, runLimit, now);
   const errors = recentErrors.slice(0, 8);
 
   return {
