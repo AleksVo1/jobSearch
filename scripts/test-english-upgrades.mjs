@@ -156,3 +156,36 @@ test("TTS helpers pick preferred local en-US/en-GB voices and clamp shadowing sp
   assert.equal(chosen?.name, "Samantha");
   assert.equal(tts.selectPreferredEnglishVoice([{ lang: "uk-UA", name: "Ukrainian", localService: true }]), null);
 });
+
+test("live speaking coach scenarios, schemas, and prompt instructions validate cleanly", () => {
+  const liveCoach = readTs("features/english-learning/live-coach");
+  assert.equal(liveCoach.liveCoachScenarios.length, 5);
+  for (const scenario of liveCoach.liveCoachScenarios) {
+    assert.ok(scenario.openingQuestion.length > 20);
+    assert.ok(scenario.openingHints.length >= 3);
+  }
+
+  assert.equal(
+    liveCoach.liveCoachRequestSchema.safeParse({ scenarioId: "daily_standup" }).success,
+    false
+  );
+  assert.equal(
+    liveCoach.liveCoachRequestSchema.safeParse({
+      scenarioId: "daily_standup",
+      level: "b1_b2",
+      correctionStyle: "detailed",
+      userText: "Yesterday I finish the API task and today I am working on tests.",
+    }).success,
+    true
+  );
+
+  const scenario = liveCoach.getLiveCoachScenario("job_interview");
+  const instructions = liveCoach.buildLiveCoachInstructions({
+    scenario,
+    level: "b2_c1",
+    correctionStyle: "detailed",
+  });
+  assert.match(instructions, /Hiring Manager/i);
+  assert.match(instructions, /replyHints/);
+  assert.match(instructions, /naturalUpgrade/);
+});

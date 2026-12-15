@@ -32,6 +32,7 @@ import { usePracticePlan } from "./use-practice-plan";
 const loading = () => <div className="min-h-48 rounded-xl bg-muted motion-safe:animate-pulse" aria-hidden />;
 const EnglishCoachPanel = dynamic(() => import("./english-coach-panel").then((module) => module.EnglishCoachPanel), { loading });
 const LiveSpeaking = dynamic(() => import("./live-speaking").then((module) => module.LiveSpeaking), { loading });
+const LiveSpeakingCoach = dynamic(() => import("./live-speaking-coach").then((module) => module.LiveSpeakingCoach), { loading });
 const SpeakingStudio = dynamic(() => import("./speaking-studio").then((module) => module.SpeakingStudio), { loading });
 const GrammarBrowser = dynamic(() => import("./grammar-browser").then((module) => module.GrammarBrowser), { loading });
 const WordPractice = dynamic(() => import("./word-practice").then((module) => module.WordPractice), { loading });
@@ -44,11 +45,12 @@ type HubProps = PracticeOwner & {
   phraseDay?: number;
   autoStart?: boolean;
   liveSpeaking?: boolean;
+  initialSpeakingMode?: "live" | "studio";
   initialLevel?: GrammarLevel;
   catalog: GrammarCatalog;
 };
 
-export function EnglishHubClient({ initialTab, liveSpeaking = false, userId, guestId, practiceScope, catalog, initialLevel, autoStart, phraseDay = 0 }: HubProps) {
+export function EnglishHubClient({ initialTab, liveSpeaking = false, initialSpeakingMode = "live", userId, guestId, practiceScope, catalog, initialLevel, autoStart, phraseDay = 0 }: HubProps) {
   const uk = useLanguage().language === "uk";
   return (
     <EnglishWorkspace tab={initialTab} key={`${initialTab}:${autoStart}:${initialLevel}`}>
@@ -60,7 +62,7 @@ export function EnglishHubClient({ initialTab, liveSpeaking = false, userId, gue
           <h1 className="sr-only">{uk ? "Розмова" : "Speaking"}</h1>
           {liveSpeaking && userId && practiceScope
             ? <LiveSpeaking key={practiceScope} scope={practiceScope} />
-            : <SpeakingStudio />}
+            : <SpeakingTabHub initialMode={initialSpeakingMode} />}
         </>
       )}
       {initialTab === "mistakes" && <MistakeBankPanel signedIn={Boolean(userId)} />}
@@ -75,6 +77,51 @@ export function EnglishHubClient({ initialTab, liveSpeaking = false, userId, gue
         </div>
       )}
     </EnglishWorkspace>
+  );
+}
+
+function SpeakingTabHub({ initialMode }: { initialMode: "live" | "studio" }) {
+  const uk = useLanguage().language === "uk";
+  const [mode, setMode] = useState<"live" | "studio">(initialMode);
+
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-4">
+      <div
+        role="tablist"
+        aria-label={uk ? "Режим розмовної практики" : "Speaking practice mode"}
+        className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-muted/60 p-1.5 sm:inline-grid sm:w-fit"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "live"}
+          onClick={() => setMode("live")}
+          className={cn(
+            "min-h-10 rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm",
+            mode === "live"
+              ? "bg-card text-primary shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {uk ? "Живий діалог з AI-коучем" : "Live AI dialogue"}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "studio"}
+          onClick={() => setMode("studio")}
+          className={cn(
+            "min-h-10 rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm",
+            mode === "studio"
+              ? "bg-card text-primary shadow-sm"
+              : "text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {uk ? "Запис відповіді (глибокий розбір)" : "Recorded answer review"}
+        </button>
+      </div>
+      {mode === "live" ? <LiveSpeakingCoach /> : <SpeakingStudio />}
+    </div>
   );
 }
 
@@ -326,8 +373,8 @@ function Dashboard({ userId, guestId, practiceScope, catalog, phraseDay, liveSpe
               <PracticeRow href={lastTopic ? `/english-learning/grammar/${lastTopic.id}` : "/english-learning?tab=grammar"} icon={BookOpenIcon}
                 title={lastTopic?.title[language] ?? (uk ? "Граматика" : "Grammar")} meta={grammarStatus} />
               <PracticeRow href="/english-learning?tab=speaking" icon={MicIcon} tone="bg-success text-success-foreground"
-                title={liveSpeaking ? (uk ? "Розмова з ШІ" : "Voice chat with AI") : (uk ? "Пробна співбесіда та IT-сценарії" : "Mock interview & IT scenarios")}
-                meta={liveSpeaking ? (uk ? "Короткі діалоги англійською" : "Short conversations in English") : (uk ? "Голос або текст · Дейлі, співбесіда, перемовини" : "Voice or text · Standup, interview, negotiation")} />
+                title={liveSpeaking ? (uk ? "Розмова з ШІ" : "Voice chat with AI") : (uk ? "Живий спікінг з AI-коучем" : "Live Speaking AI Coach")}
+                meta={liveSpeaking ? (uk ? "Короткі діалоги англійською" : "Short conversations in English") : (uk ? "Голосовий діалог + миттєві виправлення помилок" : "Real-time voice chat + instant mistake correction")} />
             </div>
           </section>
         </div>
