@@ -1,4 +1,5 @@
 import "server-only";
+import { X509Certificate } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
@@ -16,30 +17,33 @@ import { jobicySnapshotView, readJobicyView } from "./jobicy-pilot-local-mount";
 
 const READER = "jobsearch_jobicy_reader";
 const WRITER = "jobsearch_jobicy_writer";
+// postgres-js supplies TLS SNI for DNS names, but not for IP literals.
+const HOSTED_DB_DNS = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$/u;
 const OWNER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const SCOPE = { provider: "jobicy", country: "UA", filter: "qa", version: 1 } as const;
 const QA_TITLE = /(?:^|[^\p{L}\p{N}])(?:s?qa|aqa|qc|sdet|tester|engineer in test|quality (?:assurance|engineer|analyst|control)|test(?:ing)? (?:automation|engineer|analyst|lead|manager|specialist)|automation test(?:ing)?|тестувальни\p{L}*|тестування)(?![\p{L}\p{N}])/iu;
 type Connection = ReturnType<typeof connect>;
 type Database = Pick<Connection, "execute" | "transaction">;
 type Dependencies = {
-  database: (url: string) => Database;
+  database: (url: string, ca: string | undefined) => Database;
   fetchPage: Parameters<typeof createJobicyTransport>[0];
 };
 type Identity = Awaited<ReturnType<PilotAccessDependencies["identity"]>>;
 type Prior = Extract<Awaited<ReturnType<ReturnType<typeof createSourceRefreshStore>["read"]>>, {kind: "snapshot"}>;
 
-function connect(url: string) {
+function connect(url: string, ca: string | undefined) {
   return drizzle(postgres(url, {
-    max: 1, prepare: false, ssl: { rejectUnauthorized: true }, connect_timeout: 1, idle_timeout: 10,
+    max: 1, prepare: false, ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) }, connect_timeout: 1, idle_timeout: 10,
     connection: { statement_timeout: 1000, lock_timeout: 500, idle_in_transaction_session_timeout: 1500,
       timezone: "UTC", datestyle: "ISO, YMD", application_name: "jobsearch_jobicy" },
   }));
 }
 const clients = new Map<string, Connection>();
 const defaults: Dependencies = {
-  database(url) {
-    let db = clients.get(url);
-    if (!db) { db = connect(url); clients.set(url, db); }
+  database(url, ca) {
+    const key = JSON.stringify([url, ca]);
+    let db = clients.get(key);
+    if (!db) { db = connect(url, ca); clients.set(key, db); }
     return db;
   },
   fetchPage: (url, init) => fetch(url, init),
@@ -50,10 +54,24 @@ function dbTarget(raw: string | undefined, role: string) {
   const url = new URL(raw);
   // A pooler tenant suffix is allowed; the actual SQL session identity is checked separately.
   const tenant = url.username.split(".");
-  return (url.protocol === "postgresql:" || url.protocol === "postgres:") && url.hostname && !url.search &&
+  return (url.protocol === "postgresql:" || url.protocol === "postgres:") && HOSTED_DB_DNS.test(url.hostname) && !url.search &&
     !url.hash && url.password && /^\/[a-zA-Z0-9_-]+$/u.test(url.pathname) && tenant[0] === role &&
     (tenant.length === 1 || (tenant.length === 2 && /^[a-z0-9-]+$/u.test(tenant[1])))
     ? [url.host, url.pathname, tenant[1] ?? ""].join("|") : null;
+}
+
+function trustedCa(raw: string | undefined) {
+  if (raw === undefined) return undefined;
+  const pem = raw.trim().replaceAll("\r\n", "\n");
+  if (pem.length > 8192 || !/^-----BEGIN CERTIFICATE-----\n[A-Za-z0-9+/=\n]+\n-----END CERTIFICATE-----$/u.test(pem)) {
+    throw new Error("invalid_jobicy_ca");
+  }
+  const cert = new X509Certificate(pem);
+  const since = Date.parse(cert.validFrom), until = Date.parse(cert.validTo), now = Date.now();
+  if (!cert.ca || !Number.isFinite(since) || !Number.isFinite(until) || since > now || until <= now) {
+    throw new Error("invalid_jobicy_ca");
+  }
+  return cert.toString();
 }
 
 function settings(env: ReturnType<PilotAccessDependencies["environment"]>) {
@@ -67,7 +85,7 @@ function settings(env: ReturnType<PilotAccessDependencies["environment"]>) {
   if ((!preview && !prod) || !(mode === "read" || (preview && mode === "preview-smoke") || (prod && mode === "manual"))) return null;
   const target = dbTarget(reader, READER);
   if (!target || (mode !== "read" && (!writer || dbTarget(writer, WRITER) !== target))) return null;
-  return { owner, origin, reader, writer: mode === "read" ? null : writer, mode };
+  return { owner, origin, reader, writer: mode === "read" ? null : writer, mode, ca: trustedCa(env.JOBICY_DB_CA_PEM) };
 }
 
 const clock = {
@@ -95,14 +113,14 @@ export function hostedJobicy(access: PilotAccessDependencies, io: Dependencies =
   const enabled = () => {
     const current = configured();
     return current?.owner === cfg.owner && current.origin === cfg.origin && current.mode === cfg.mode &&
-      current.reader === cfg.reader && current.writer === cfg.writer;
+      current.reader === cfg.reader && current.writer === cfg.writer && current.ca === cfg.ca;
   };
   const owner = () => enabled() ? cfg.owner : null;
   let verified: Promise<Identity> | undefined;
   const identity = () => verified ??= access.identity();
   const withUtcReadSession = createJobicyUtcReadSession({
     mode: "owned-jobicy", authorized: enabled, readerRole: () => READER,
-    dedicatedConnection: () => io.database(cfg.reader),
+    dedicatedConnection: () => io.database(cfg.reader, cfg.ca),
   });
   const reader = composeJobicyPilotRuntime({
     identity, now: Date.now, configuredOwner: owner, read: { enabled, withUtcReadSession },
@@ -128,7 +146,7 @@ export function hostedJobicy(access: PilotAccessDependencies, io: Dependencies =
       const remaining = Math.floor(20_000 - (clock.monotonic() - started));
       if (!prior || signal.aborted || !enabled() || remaining < 2_000) return unavailable;
       const budget = AbortSignal.any([signal, AbortSignal.timeout(remaining)]);
-      const database = () => io.database(writer);
+      const database = () => io.database(writer, cfg.ca);
       const payload = createJobicyPayloadProjection("owned-jobicy");
       const base = createSourceRefreshStore({ database, enabled, ownedJobicy: { owner: cfg.owner, prior } });
       const store = withJobicyDetailPublication(base, {

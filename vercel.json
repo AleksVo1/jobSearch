@@ -5,6 +5,5 @@
     "deploymentEnabled": {
       "qa/jobicy-local-pilot-737d1a9": false
     }
-  },
-  "buildCommand": "node scripts/diagnose-jobicy-preview-db.mjs && npm run build"
+  }
 }
