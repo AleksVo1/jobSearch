@@ -5,6 +5,7 @@ import { vacancyDescriptionToText } from "@/lib/vacancy-description";
 const apiBase = "https://api.rabota.ua/vacancy";
 const pageSize = 20;
 const pageLimit = 8;
+const maxQueueSize = pageSize * pageLimit;
 const detailLimit = 48;
 const detailConcurrency = 3;
 const timeoutMs = 6_000;
@@ -32,7 +33,16 @@ const detailSchema = listingSchema.extend({
 
 export type RobotaVacancy = z.infer<typeof detailSchema>;
 
+export type RobotaProgress = {
+  pages: number;
+  hasMore: boolean;
+  deferred: number;
+  robotaQueueV1?: number[];
+};
+
 export class RobotaError extends Error {
+  progress?: RobotaProgress & { fetchedCount: number; errorCount: number };
+
   constructor(message: string, readonly code: string, readonly retryable = false) {
     super(message);
     this.name = "RobotaError";
@@ -68,9 +78,38 @@ function normalizeError(error: unknown) {
   return error instanceof RobotaError ? error : new RobotaError("Unexpected robota.ua sync error", "robota_unexpected_error");
 }
 
+// A checkpoint can only reorder still-pending IDs in this search. It cannot
+// create a request, skip a changed row, or establish that a vacancy closed.
+function orderPending(pending: number[], knownDates: ReadonlyMap<number, string | null>, previous: unknown) {
+  const remaining = new Set(pending);
+  const carried: number[] = [];
+  const fresh: number[] = [];
+  if (Array.isArray(previous) && previous.length <= maxQueueSize &&
+      previous.every((id) => Number.isSafeInteger(id) && id > 0) && new Set(previous).size === previous.length) {
+    for (const id of previous) {
+      if (remaining.delete(id)) carried.push(id);
+    }
+  }
+  for (const id of remaining) {
+    if (knownDates.has(id)) carried.push(id);
+    else fresh.push(id);
+  }
+
+  // When both lanes have work, keep two slots per batch for the backlog
+  // and one for new arrivals, even when the time budget expires early.
+  const result: number[] = [];
+  let oldIndex = 0, newIndex = 0;
+  while (oldIndex < carried.length && newIndex < fresh.length) {
+    result.push(carried[oldIndex++], fresh[newIndex++]);
+    if (oldIndex < carried.length) result.push(carried[oldIndex++]);
+  }
+  return result.concat(carried.slice(oldIndex), fresh.slice(newIndex));
+}
+
 export async function searchRobotaVacancies(
-  knownDates: ReadonlyMap<number, string> = new Map(),
-  keyword = "QA Engineer"
+  knownDates: ReadonlyMap<number, string | null> = new Map(),
+  keyword = "QA Engineer",
+  previousQueue?: unknown,
 ) {
   const deadline = Date.now() + syncBudgetMs;
   const listings = new Map<number, string | null>();
@@ -100,8 +139,11 @@ export async function searchRobotaVacancies(
   }
 
   const jobs: RobotaVacancy[] = [];
-  const pending = [...listings].filter(([id, date]) => !date || knownDates.get(id) !== date);
-  const candidates = pending.slice(0, detailLimit).map(([id]) => id);
+  const pending = orderPending(
+    [...listings].filter(([id, date]) => !date || knownDates.get(id) !== date).map(([id]) => id),
+    knownDates, previousQueue,
+  );
+  const candidates = pending.slice(0, detailLimit);
   let processed = 0;
   while (processed < candidates.length && Date.now() < deadline
     && !errors.some(({ error }) => error.code === "robota_rate_limited")) {
@@ -128,8 +170,16 @@ export async function searchRobotaVacancies(
 
   const deferred = pending.length - processed;
   const unchangedCount = listings.size - pending.length;
-  if (!jobs.length && !unchangedCount && (errors.length || deferred)) {
-    throw errors[0]?.error ?? new RobotaError("robota.ua request budget exhausted", "robota_timeout", true);
+  // Unwritten jobs stay first until the runner attempts persistence, followed
+  // by unrequested IDs and finally retries. No progress must not erase a queue.
+  const robotaQueueV1 = processed || (!deferred && !errors.length)
+    ? [...new Set([...jobs.map(({ id }) => id), ...pending.slice(processed), ...pending.slice(0, processed)])].slice(0, maxQueueSize)
+    : undefined;
+  const progress = { pages, hasMore, deferred, robotaQueueV1, fetchedCount: listings.size };
+  if (!jobs.length && !unchangedCount && (errors.length || processed < candidates.length)) {
+    const failure = errors[0]?.error ?? new RobotaError("robota.ua request budget exhausted", "robota_timeout", true);
+    failure.progress = { ...progress, errorCount: Math.max(1, errors.length) };
+    throw failure;
   }
-  return { jobs, errors, pages, hasMore, deferred, unchangedCount, fetchedCount: listings.size };
+  return { jobs, errors, ...progress, unchangedCount };
 }
