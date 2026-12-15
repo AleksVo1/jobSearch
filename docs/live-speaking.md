@@ -1,0 +1,145 @@
+# Speaking: opt-in voice conversation (staged, default off)
+
+This staged, turn-based voice chat is for **one approved tester in a dedicated
+Preview**, not a pronunciation test or a streaming phone call. A user can listen to the opening question on the device,
+then explicitly consent, record up to 20 seconds and press **Send**. Reaching
+the time limit does not send the clip. Every new recording requires a tap.
+The old, separate recording-and-review flow is available via
+`?tab=speaking&practice=review` and stays the default while the gate is off.
+
+## Privacy and failure behavior
+
+- The browser asks for the microphone only after a separate affirmative action.
+  Discard, backgrounding, unmount and end release it; no open mic during playback.
+  Requests already sent cannot be recalled. Navigation aborts pending requests
+  and clears the in-memory conversation, not any pre-existing review history.
+- Audio is decoded on the device. Only the submitted PCM clip goes to the
+  transcription model; the dialogue model receives the current transcript,
+  the opening question and at most two prior exchanges. No resume, account ID,
+  authentication cookies or personal metadata go to either model.
+- The page and API share the same server-side pilot check; the API additionally
+  checks the POST origin and current account scope before reading audio or
+  reserving budget. The app does not persist audio or dialogue and does not feed this flow into the existing scoring,
+  feedback, history or mistake-bank services. No transcript or response bodies
+  in logs. Disable any deployment-level request body/trace capture separately.
+- Only a browser-reported local English voice is selected for playback. No
+  external TTS, default voice fallback, cloud browser ASR, paid provider,
+  auto-resubmission, API retries or tool calls. If playback is blocked, tap
+  Listen. With no local voice, read the reply or retry after installing one.
+- Shared reservation failures, unknown statuses and unavailable storage fail
+  closed. Counters are not refunded after provider errors. Quota exhaustion
+  stops the conversation; after 00:00 UTC refresh to request a new turn.
+
+## One-account Preview only — release gates not performed by this patch
+
+1. Obtain approval to test with **one named tester** and a **dedicated,
+   genuinely Workers Free** account without paid Workers, unified billing or
+   AI Gateway. The app cannot check subscription status. The free-plan hard
+   stop, not the estimates below, prevents overages. Never configure a paid
+   account for this flag.
+2. Use the trusted Git branch `pilot/speaking` in a protected Vercel Preview
+   and a separate Supabase project with synthetic records and a test login.
+   Verify that its project ref is different from production. In Vercel, scope
+   the variables to **Preview → this Git branch only**; never add them to all
+   Preview branches or Production. Keep platform-managed system variables
+   enabled; don't manually spoof them, grant public bypasses or share Preview
+   secrets with untrusted/fork builds.
+3. In that isolated Preview database only, install
+   `drizzle/staged/0030_live_speaking_budget.sql` after approval. It is outside
+   the migration journal. This creates a restricted budget-writer role with
+   `NOLOGIN`: only that role has the granted reservation capability, and it
+   cannot read or write the counters directly. The reservation routine names
+   its private table explicitly and searches trusted schemas before `pg_temp`.
+   Have the authorized operator
+   enable that login only in the isolated project and assign its own secret.
+   Confirm public roles cannot access the schema/function, no other app-data
+   privileges were inherited, and deployment traces do not capture voice bodies.
+   Do not reuse the provider account across independently counted deployments.
+4. Use the protected **generated branch alias**. The server requires
+   `VERCEL=1`, `VERCEL_ENV=preview`, `VERCEL_TARGET_ENV=preview`, the exact Git
+   ref, and an exact TLS origin matching `VERCEL_BRANCH_URL`. Production
+   domains, deployment aliases other than the configured branch alias, and
+   missing system metadata all fail closed. Before enabling, set:
+   - `SPEAKING_PILOT_ORIGIN` to `https://` plus that exact branch hostname.
+   - `SPEAKING_PILOT_PROJECT_REF` to the isolated Supabase project ref.
+     The existing public Auth URL and active `DATABASE_URL` (or
+     `POSTGRES_URL` if unset) must agree on this ref. The DB must use the
+     documented Supabase direct or pooler endpoint for this project.
+   - `SPEAKING_PILOT_BUDGET_URL` to the separate
+     `jobsearch_voice_budget_writer` connection in that same Preview project
+     (append `.PROJECT-REF` to the username for the Supabase shared pooler).
+     The new voice-budget connection checks the TLS certificate and hostname;
+     it never falls back to the shared app login. Prepared statements are
+     off and the `pgbouncer=true` hint is not sent to PostgreSQL. If required, supply the
+     official Supabase root CA in `SPEAKING_PILOT_DB_CA_PEM`. Verify this
+     connection in Preview; do not relax certificate verification.
+   - `SPEAKING_PILOT_OWNER_ID` to the **single** authenticated tester UUID from
+     the isolated project's Auth records. No wildcards, lists, emails or
+     account keys taken from request data.
+   - Server-only `SPEAKING_CF_ACCOUNT_ID` and a least-privilege
+     `SPEAKING_CF_API_TOKEN` for that dedicated Free account. No personal user
+     keys or public copies.
+   - Finally, `SPEAKING_ACCESS_MODE=preview-one` and
+     `SPEAKING_FREE_ACCOUNT_CONFIRMED=true`.
+5. On the actual protected Preview, confirm that a guest, a different test
+   account and the wrong alias cannot see or exercise the pilot and don't
+   consume quota. Verify the approved tester's sign-in and scope on the same
+   auth project. Only with explicit approval, send synthetic/consented turns
+   and verify payload compatibility, latency and provider metering. Use
+   physical iPhone Safari and Android Chrome for interruption, local voice,
+   autoplay and slow-network checks. None of these hosted checks were run here.
+
+**Trust boundary:** Vercel metadata and configured project refs are
+consistency checks over server-controlled settings, not independent platform or
+account attestation. Isolation depends on the operator creating a separate
+project, restricting branch and environment access and verifying flags and
+credentials. Do not enable if these checks cannot be satisfied.
+
+**Stop:** Revoke the pilot's provider token and disable the protected
+Preview to stop existing immutable deployments as well as new ones; remove the
+pilot flags before redeploying. Changing the current project settings alone
+should not be assumed to disable previously created deployments.
+
+**All-user launch requires a separate decision and implementation.** This
+patch has no Production or signed-in-for-everyone mode behind a flag.
+An all-user release requires explicit approval, budget and rollout coverage,
+privacy/terms review, and new approved code and config, not an empty allowlist.
+
+## Proposed cost policy, not a provider guarantee
+
+UTC daily cap: **64 total reserved attempts**, **8 per account**. A single row
+is locked atomically in PostgreSQL. The single-account pilot can use at most
+eight total attempts; the shared cap is an additional backstop. The stored fields are UTC date, total attempts
+and counts indexed by daily HMACs of account IDs; contents are replaced on the
+first request of the next day. The final minute of the day rejects new requests
+to avoid a reservation straddling the billing reset. The per-user quota and
+daily identifier can change on service-token rotation; the global cap remains.
+
+For sizing, allow **128 Neurons per attempt**, or **8,192** of the current
+**10,000 Neurons/day** free allowance, including reserve for provider overhead.
+The app limits input to 20 seconds of mono 16 kHz PCM, a conversation context
+of up to 2,400 UTF-8 bytes and up to 384 generated tokens. At the pricing
+review, Whisper Turbo was 46.63 Neurons/audio minute, GPT-OSS-20B was
+18,182/27,273 per million input/output tokens. This is a conservative planning
+estimate, *not* a measurement, token ceiling for internal model processing,
+or proof of zero cost. Verify the account and current prices before enabling.
+
+References:
+[Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/),
+[Whisper input](https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/schema-input.json),
+[GPT-OSS-20B](https://developers.cloudflare.com/workers-ai/models/gpt-oss-20b/),
+[Chat API](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/),
+[local voice capability](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService),
+[Vercel runtime system variables](https://vercel.com/docs/environment-variables/system-environment-variables),
+[Vercel Deployment Protection](https://vercel.com/docs/deployment-protection), and
+[Supabase connection strings](https://supabase.com/docs/guides/database/connecting-to-postgres).
+
+## Local checks
+
+- `node --test tests/live-speaking.test.mjs` (mocked model transport, SSR/API Preview and single-account gates, scope and quota)
+- `CHROME_PATH=/path/to/chrome node --test scripts/test-live-speaking-ui.mjs`
+  (isolated Chromium with synthetic mic, mocked speech/HTTP and one real tone codec pass)
+- `bash scripts/test-external-source-stage1-local-pg.sh live-speaking`
+  (supply the same `STAGE1_PG_*` and `STAGE1_SCRATCH_ROOT` as the other PG 17.12 fixtures;
+  a new loopback cluster only, never an existing DB)
+- `next typegen`, `tsc --noEmit`, ESLint on the changed TypeScript and scripts.
