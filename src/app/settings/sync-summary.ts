@@ -7,6 +7,28 @@ interface SourceSyncResult {
   errorCount: number;
 }
 
+// Next 16.4.5 can leave one action identifier in hydrated FormData: a flag byte plus SHA-1 in lowercase hex.
+const ACTION_ID_FIELD = /^\$ACTION_ID_[0-9a-f]{42}$/u;
+
+export function parseSourceSyncForm<Source extends string>(
+  form: Pick<FormData, "entries">,
+  sources: readonly Source[],
+): Source | "jobicy" | "all" | null {
+  let source: Source | "jobicy" | "all" | null = null;
+  let seenActionId = false;
+  for (const [key, value] of form.entries()) {
+    if (key === "source") {
+      if (source !== null || typeof value !== "string") return null;
+      source = value === "jobicy" || value === "all" ? value : sources.find(item => item === value) ?? null;
+      if (source === null) return null;
+    } else {
+      if (seenActionId || key.length !== 53 || !ACTION_ID_FIELD.test(key)) return null;
+      seenActionId = true; // Framework metadata only; its value is not trusted or used.
+    }
+  }
+  return source;
+}
+
 // Promise.allSettled preserves input order, even when sources finish out of order.
 export function summarizeSync(
   names: readonly string[],

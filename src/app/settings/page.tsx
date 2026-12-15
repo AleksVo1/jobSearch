@@ -18,7 +18,7 @@ import { readJobicySourceStatus, requestJobicySourceSync, type JobicySyncResult 
 import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { addSourceToPersonalFeed } from "@/server/services/vacancy-access";
 import { JobicySourceCard, SourceCard } from "./source-card";
-import { sourceSettingsHref, summarizeSync, syncNotice, type SyncSearchParams } from "./sync-summary";
+import { parseSourceSyncForm, sourceSettingsHref, summarizeSync, syncNotice, type SyncSearchParams } from "./sync-summary";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -72,15 +72,13 @@ async function syncSelectedSources(sources: readonly VacancySource[], includeJob
 async function runSourceAction(formData: FormData) {
   "use server";
 
-  const fields = Array.from(formData.keys());
-  const source = fields.length === 1 && fields[0] === "source" ? formData.get("source") : null;
-  if (source === "all") return syncSelectedSources(vacancySources, true);
-  if (source === "jobicy") return syncSelectedSources([], true);
-  const selected = vacancySources.find((item) => item === source);
-  if (!selected) {
+  const source = parseSourceSyncForm(formData, vacancySources);
+  if (source === null) {
     redirect(sourceSettingsHref({ status: "error", message: "Source not specified" }));
   }
-  return syncSelectedSources([selected]);
+  if (source === "all") return syncSelectedSources(vacancySources, true);
+  if (source === "jobicy") return syncSelectedSources([], true);
+  return syncSelectedSources([source]);
 }
 
 export default async function SettingsPage({ searchParams }: { searchParams?: Promise<SyncSearchParams> }) {
