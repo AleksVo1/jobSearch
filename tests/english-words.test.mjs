@@ -233,3 +233,36 @@ test("separate guest/user scopes; no automatic reset of corrupt, legacy or newer
   assert.deepEqual(readWordProgress(null, "guest", "UTC"), { status: "invalid" });
   assert.deepEqual(read(raw), original);
 });
+
+test("persists and reloads a 2,000-word alphabetic catalog plus all legacy phrase cards", () => {
+  const lexemeId = (index) => {
+    const suffix = [index / 676, index / 26, index].map((part) => String.fromCharCode(97 + Math.floor(part) % 26)).join("");
+    return "vocab-" + "a".repeat(45) + suffix;
+  };
+  const cardIds = [...wordCards.map((card) => card.id), ...Array.from({ length: 2_000 }, (_, index) => lexemeId(index))];
+  const cards = Object.fromEntries(cardIds.map((id) => [id, { lastAt: now, streak: 1 }]));
+  const progress = { ...read(), revision: cardIds.length, cards };
+  const serialized = JSON.stringify(progress);
+  assert.ok(serialized.length > 65_536);
+  assert.deepEqual(read(serialized), progress);
+  assert.equal(readWordProgress(serialized, guest, "UTC").status, "owner-mismatch");
+  const extra = { ...first, id: lexemeId(2_001) };
+  const updated = answer(start([extra], progress));
+  assert.equal(updated.progress.revision, cardIds.length + 1);
+  assert.equal(Object.keys(read(JSON.stringify(updated.progress)).cards).length, cardIds.length + 1);
+  const wrong = { ...first, id: "vocab-too_long" };
+  const invalid = start([wrong], progress);
+  assert.equal(answer(invalid), invalid);
+});
+
+test("large vocabulary progress remains bounded without blocking existing cards", () => {
+  const id = (i) => "vocab-" + [i / 676, i / 26, i].map((v) => String.fromCharCode(97 + Math.floor(v) % 26)).join("");
+  const make = (count) => ({ ...read(), revision: count, cards: Object.fromEntries(Array.from({ length: count }, (_, i) => [id(i), { lastAt: now - 3 * 86_400_000, streak: 1 }])) });
+  const full = read(JSON.stringify(make(4_096)));
+  const existing = { ...first, id: id(0) };
+  assert.equal(answer(start([existing], full)).progress.revision, 4_097);
+  const next = start([{ ...first, id: id(4_096) }], full);
+  assert.equal(answer(next), next);
+  assert.equal(readWordProgress(JSON.stringify(make(4_097)), owner, "UTC").status, "invalid");
+  assert.equal(readWordProgress(" ".repeat(512 * 1_024 + 1), owner, "UTC").status, "invalid");
+});

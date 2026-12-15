@@ -2,19 +2,21 @@
 
 import { ArrowRightIcon, CheckCircle2Icon, Clock3Icon } from "lucide-react";
 import Link from "next/link";
+import type { WordDeck } from "@/features/english-learning/word-cards";
 import { useLanguage } from "@/components/providers/language-provider";
 
 type PracticeHeroProps = {
   due: number | null;
   fresh: number | null;
-  deck: "general" | "qa-interview";
+  deck: WordDeck;
+  disabled?: boolean;
   onStart?: () => void;
   remaining?: number;
 };
 
 const action = "mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white px-3 py-3 text-center text-sm font-bold text-[#152aac] hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white md:w-auto md:min-w-52";
 
-export function PracticeHero({ due, fresh, deck, onStart, remaining }: PracticeHeroProps) {
+export function PracticeHero({ due, fresh, deck, disabled, onStart, remaining }: PracticeHeroProps) {
   const uk = useLanguage().language === "uk";
   const size = due === null || fresh === null ? null : due + fresh;
   const interview = deck === "qa-interview";
@@ -22,11 +24,14 @@ export function PracticeHero({ due, fresh, deck, onStart, remaining }: PracticeH
   const done = !ongoing && size === 0;
   const title = ongoing ? (uk ? "Продовжуйте практику" : "Keep practising")
     : done ? (uk ? "Усе повторено" : "All caught up")
+    : deck === "vocabulary"
+      ? size === 5 ? (uk ? "5 слів у контексті" : "5 words in context") : (uk ? "Слова в контексті" : "Words in context")
     : size === 5
       ? interview ? (uk ? "5 фраз для співбесіди" : "5 interview phrases") : (uk ? "5 фраз для роботи" : "5 phrases for work")
       : interview ? (uk ? "Фрази для співбесіди" : "Interview phrases") : (uk ? "Фрази для роботи" : "Phrases for work");
   const caption = ongoing ? (uk ? `Залишилося: ${remaining}` : `Remaining: ${remaining}`)
     : done ? (uk ? "На сьогодні в цьому наборі більше немає карток." : "No more cards in this deck today.")
+    : size === null && deck === "vocabulary" ? (uk ? "Оберіть пропущене слово." : "Choose the missing word.")
     : size === null ? (uk ? "Пригадайте фразу в контексті." : "Recall a phrase in context.")
       : uk ? `На повторення: ${due} · Нові: ${fresh}` : `${due} to review · ${fresh} new`;
   const label = ongoing ? (uk ? "Продовжити" : "Continue")
@@ -43,7 +48,7 @@ export function PracticeHero({ due, fresh, deck, onStart, remaining }: PracticeH
       <h2 className="mt-3 mb-2 max-w-[65%] text-[clamp(1.5rem,5vw,2rem)] leading-[1.15] font-bold tracking-tight text-balance">{title}</h2>
       <p className="max-w-[69%] text-[13px] leading-snug text-indigo-50 sm:text-sm">{caption}</p>
       {onStart ? (
-        !done && <button type="button" className={action} onClick={onStart}>{label}<ArrowRightIcon size={19} aria-hidden /></button>
+        !done && <button type="button" className={action} disabled={disabled} onClick={onStart}>{label}<ArrowRightIcon size={19} aria-hidden /></button>
       ) : (
         <Link className={action} href={done ? "/english-learning?tab=words" : "/english-learning?tab=words&practice=1"}>
           {label}<ArrowRightIcon size={19} aria-hidden />

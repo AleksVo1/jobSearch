@@ -8,6 +8,10 @@ export const wordSessionSize = 5;
 const intervals = [1, 1, 3, 7, 14] as const;
 const dayMs = 86_400_000;
 const ownerKey = z.string().regex(/^(user|guest):[A-Za-z0-9_-]{8,128}$/);
+// Keep v1 IDs valid and leave bounded headroom for a 2,000-word catalog plus phrase decks.
+const progressCardId = z.string().regex(/^(?:(?:work|qa)-[0-9]{2,5}|vocab-[a-z]{1,48})$/);
+const maxProgressCards = 4_096;
+const maxSerializedProgress = 512 * 1_024;
 const timestamp = z.number().int().min(0).max(Date.UTC(9999, 11, 1));
 const entry = z.strictObject({
   lastAt: timestamp,
@@ -33,10 +37,12 @@ const schema = z.strictObject({
   owner: ownerKey,
   timeZone: z.string().max(80).refine(validTimeZone),
   revision: z.number().int().nonnegative(),
-  cards: z.record(z.string().regex(/^(work|qa)-[0-9]{2,5}$/), entry),
-}).refine(({ revision, cards }) =>
-  Object.values(cards).reduce((sum, card) => sum + Math.max(1, card.streak), 0) <= revision
-);
+  cards: z.record(progressCardId, entry),
+}).refine(({ revision, cards }) => {
+  const records = Object.values(cards);
+  return records.length <= maxProgressCards &&
+    records.reduce((sum, card) => sum + Math.max(1, card.streak), 0) <= revision;
+});
 
 export type WordProgress = z.infer<typeof schema>;
 type ReadResult =
@@ -50,7 +56,7 @@ export function wordProgressKey(owner: string) {
 }
 
 export function readWordProgress(raw: string | null, owner: string, initialTimeZone: string): ReadResult {
-  if (!ownerKey.safeParse(owner).success || (raw !== null && (typeof raw !== "string" || raw.length > 65_536))) {
+  if (!ownerKey.safeParse(owner).success || (raw !== null && (typeof raw !== "string" || raw.length > maxSerializedProgress))) {
     return { status: "invalid" };
   }
   try {
@@ -97,33 +103,44 @@ export type WordSession = {
   lastAt: number;
 };
 
-export function startWordSession(
+export function planWordSession<T extends Pick<WordCard, "id" | "deck">>(
   progress: WordProgress,
-  cards: readonly WordCard[],
+  cards: readonly T[],
   deck: WordDeck,
   now: number,
-): WordSession {
+) {
   const format = calendar(progress.timeZone);
   const today = localDay(format, timestamp.parse(now));
-  const due: { card: WordCard; day: number }[] = [];
-  const fresh: WordCard[] = [];
+  const due: { card: T; day: number }[] = [];
+  const fresh: T[] = [];
   const seen = new Set<string>();
   for (const card of cards) {
     if (card.deck !== deck || seen.has(card.id)) continue;
     seen.add(card.id);
     const record = progress.cards[card.id];
-    if (!record) fresh.push(card);
-    else {
+    if (!record) {
+      if (fresh.length < wordSessionSize) fresh.push(card);
+    } else {
       const day = dueDay(format, record);
       if (day <= today) due.push({ card, day });
     }
   }
   const reviews = due.sort((a, b) => a.day - b.day).slice(0, wordSessionSize).map(({ card }) => card);
   const additions = fresh.slice(0, wordSessionSize - reviews.length);
+  return { selected: { due: reviews.length, new: additions.length }, cards: [...reviews, ...additions] };
+}
+
+export function startWordSession(
+  progress: WordProgress,
+  cards: readonly WordCard[],
+  deck: WordDeck,
+  now: number,
+): WordSession {
+  const plan = planWordSession(progress, cards, deck, now);
   return {
     progress, attempts: [], lastAt: now, hinted: false,
-    selected: { due: reviews.length, new: additions.length },
-    queue: [...reviews, ...additions].map((card) => ({ card, retry: false })),
+    selected: plan.selected,
+    queue: plan.cards.map((card) => ({ card, retry: false })),
   };
 }
 
@@ -189,7 +206,9 @@ export function applyWordEvent(session: WordSession, event: WordEvent): WordSess
   const turn = queue[0];
   if (!turn || !event || event.owner !== progress.owner || event.cardId !== turn.card.id ||
       event.eventId !== progress.revision + 1 || !Number.isSafeInteger(event.eventId) ||
-      !timestamp.safeParse(event.at).success || event.at < session.lastAt) return session;
+      !timestamp.safeParse(event.at).success || event.at < session.lastAt ||
+      !progressCardId.safeParse(event.cardId).success ||
+      (!Object.hasOwn(progress.cards, event.cardId) && Object.keys(progress.cards).length >= maxProgressCards)) return session;
 
   const isHint = event.type === "hint";
   if (isHint && hinted) return session;

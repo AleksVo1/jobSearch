@@ -18,18 +18,15 @@ const pending: Plan = { goal: null, due: null, fresh: null, deck: "general", rea
 // Keep exercises out of the dashboard's initial JavaScript. Read scheduling
 // metadata only; this hook never starts a practice attempt or saves a record.
 async function loadPlan(owner: string | null): Promise<Plan> {
-  const [{ openPracticeGoal }, { openPracticeWords, suggestWordDeck }, { wordCards }, { startWordSession }] = await Promise.all([
+  const [{ openPracticeGoal }, { openPracticeWords, suggestWordDeck }] = await Promise.all([
     import("@/features/english-learning/practice-goal"),
     import("@/features/english-learning/practice-words"),
-    import("@/features/english-learning/word-cards"),
-    import("@/features/english-learning/words"),
   ]);
   const { goal } = openPracticeGoal(owner);
   const { progress, store } = openPracticeWords(owner);
   const at = Date.now();
-  const deck = suggestWordDeck(progress, at);
+  const { deck, selected } = suggestWordDeck(progress, at);
   if (store.mode !== "local") return { ...pending, goal, deck, ready: true };
-  const { selected } = startWordSession(progress, wordCards, deck, at);
   return { goal, deck, due: selected.due, fresh: selected.new, ready: true };
 }
 
