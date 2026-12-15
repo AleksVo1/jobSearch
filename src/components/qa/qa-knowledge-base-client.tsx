@@ -106,6 +106,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
   const [levelFilter, setLevelFilter] = useState("all");
   const [questions, setQuestions] = useState<QaQuestionItem[]>([]);
   const [totalQuestions, setTotalQuestions] = useState(0);
+  const [trainerRevision, setTrainerRevision] = useState(0);
   const [questionCounts, setQuestionCounts] = useState<QuestionCounts>({ all: 0, answered: 0, pending: 0, failed: 0 });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -274,6 +275,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
       }
 
       setProcessingSummary(payload);
+      if (payload.processed > 0) setTrainerRevision(value => value + 1);
       if (payload.processedIds?.length) {
         const processedIds = new Set(payload.processedIds);
         setQuestions((current) => current.map((item) => processedIds.has(item.id)
@@ -329,6 +331,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         }
       }
 
+      setTrainerRevision(value => value + 1);
       if (action === "delete") {
         setQuestions((current) => current.filter((item) => item.id !== id));
       } else if (action === "archive") {
@@ -372,6 +375,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         throw new Error(payload.error ?? "Failed to update question.");
       }
 
+      setTrainerRevision(value => value + 1);
       setEditQuestionId(null);
       await loadQuestions();
     } catch (saveError) {
@@ -525,7 +529,7 @@ export function QaKnowledgeBaseClient({ initialSearch = "", initialCategory = "a
         </div>
       </section>
 
-      <QaInterviewTrainer refreshRevision={totalQuestions + questions.filter((question) => question.status === "answered").length} />
+      <QaInterviewTrainer refreshRevision={trainerRevision} />
 
       <QaQuestionImportSheet
         open={isAddFormOpen}
