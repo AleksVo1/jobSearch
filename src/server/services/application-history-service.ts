@@ -9,7 +9,7 @@ import { applications, applicationPipelineEvents } from "@/lib/db/schema";
 export type ApplicationHistoryTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 export interface TrackedApplicationInput {
   vacancyId: string; applicationDate: Date; responseStatus: ApplicationResponseStatus;
-  responseDate?: Date | null; notes?: string | null; preserveExisting?: boolean;
+  responseDate?: Date | null; notes?: string | null; channel?: string | null; nextFollowUpAt?: Date | null; preserveExisting?: boolean;
 }
 let schemaReady: Promise<void> | undefined;
 export async function ensureApplicationHistorySchema() {
@@ -40,8 +40,9 @@ export async function upsertTrackedApplication(tx: ApplicationHistoryTransaction
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${ownerKey + ":" + input.vacancyId}, 0))`);
   const find = () => tx.select().from(applications).where(and(eq(applications.ownerKey, ownerKey), eq(applications.vacancyId, input.vacancyId))).limit(1).for("update");
   let [existing] = await find();
+  const channel = input.channel?.trim() || "job_board";
   if (!existing) {
-    const [created] = await tx.insert(applications).values({ ownerKey, vacancyId: input.vacancyId, applicationDate: input.applicationDate, responseStatus: input.responseStatus, responseDate: input.responseDate ?? null, notes: input.notes?.trim() || null, updatedAt: new Date() }).onConflictDoNothing().returning();
+    const [created] = await tx.insert(applications).values({ ownerKey, vacancyId: input.vacancyId, applicationDate: input.applicationDate, responseStatus: input.responseStatus, responseDate: input.responseDate ?? null, notes: input.notes?.trim() || null, channel, nextFollowUpAt: input.nextFollowUpAt ?? null, updatedAt: new Date() }).onConflictDoNothing().returning();
     if (created) {
       await tx.insert(applicationPipelineEvents).values({ ownerKey, applicationId: created.id, kind: "created", stage: "applied", fromStatus: null, toStatus: input.responseStatus, occurredAt: input.applicationDate });
       return created;
@@ -53,7 +54,15 @@ export async function upsertTrackedApplication(tx: ApplicationHistoryTransaction
   if (!history.length) await tx.insert(applicationPipelineEvents).values({ ownerKey, applicationId: existing.id, kind: "baseline", stage: null, fromStatus: null, toStatus: existing.responseStatus, occurredAt: new Date() });
   if (input.preserveExisting) return existing;
   if (history.some(event => event.kind === "milestone" && event.occurredAt.getTime() < input.applicationDate.getTime())) throw Error("APPLICATION_HISTORY_INVALID_DATE");
-  const [record] = await tx.update(applications).set({ applicationDate: input.applicationDate, responseStatus: input.responseStatus, responseDate: input.responseDate ?? null, notes: input.notes?.trim() || null, updatedAt: new Date() }).where(and(eq(applications.id, existing.id), eq(applications.ownerKey, ownerKey))).returning();
+  const [record] = await tx.update(applications).set({
+    applicationDate: input.applicationDate,
+    responseStatus: input.responseStatus,
+    responseDate: input.responseDate ?? null,
+    notes: input.notes?.trim() || null,
+    channel: input.channel ? channel : existing.channel,
+    nextFollowUpAt: input.nextFollowUpAt !== undefined ? input.nextFollowUpAt : existing.nextFollowUpAt,
+    updatedAt: new Date(),
+  }).where(and(eq(applications.id, existing.id), eq(applications.ownerKey, ownerKey))).returning();
   if (existing.responseStatus !== input.responseStatus) await tx.insert(applicationPipelineEvents).values({ ownerKey, applicationId: existing.id, kind: "status", stage: null, fromStatus: existing.responseStatus, toStatus: input.responseStatus, occurredAt: new Date() });
   if (!record) throw Error("APPLICATION_HISTORY_NOT_FOUND");
   return record;

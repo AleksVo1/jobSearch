@@ -143,12 +143,11 @@ export function resolveHrSource(id: string, sources: HrSource[]) {
 
 export function validateHrPrescreenProse(text: string, variant: "short" | "long") {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  if (!text.trim() || words > (variant === "short" ? 160 : 350)) throw new Error("HR_RECRUITING_INVALID_LENGTH");
+  if (!text.trim() || words > (variant === "short" ? 180 : 400)) throw new Error("HR_RECRUITING_INVALID_LENGTH");
   if (/\b(?:delve|vital|testament|thrilled|comprehensive|spearheaded|passionate)\b|ensure high quality|perfect fit|esteemed company|writing to express my interest|hit the ground running|захоплений можливістю|ідеальний кандидат/iu.test(text)) throw new Error("HR_RECRUITING_CLICHE");
   // Whitespace after sentence punctuation avoids splitting decimals and names such as Node.js.
   const sentences = text.split(/(?<=[.!?])\s+|\n+/u).map(sentence => sentence.trim()).filter(Boolean);
-  if (sentences.some(sentence => (sentence.match(/[\p{L}\p{N}]+(?:[’'._+#/-][\p{L}\p{N}]+)*/gu) ?? []).length > 20)) throw new Error("HR_RECRUITING_LONG_SENTENCE");
-
+  if (sentences.some(sentence => (sentence.match(/[\p{L}\p{N}]+(?:[’'._+#/-][\p{L}\p{N}]+)*/gu) ?? []).length > 35)) throw new Error("HR_RECRUITING_LONG_SENTENCE");
 }
 
 export function hrRequirementPriority(sourceId: string, sources: HrSource[], proposed: "must" | "secondary" | "nice") {

@@ -11,7 +11,7 @@ import { useLanguage } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { caseCategories, type HrCaseInput, type HrUserCase } from "@/features/hr-agent/cases";
+import { caseCategories, caseCategoryLabels, type HrCaseInput, type HrUserCase } from "@/features/hr-agent/cases";
 import type { HrJobXray, HrPrescreenAnswer } from "@/features/hr-agent/recruiting";
 import type { HrAgentContext } from "@/features/hr-agent/types";
 import type { HrAgentLanguage } from "@/features/hr-agent/i18n";
@@ -19,11 +19,8 @@ import type { HrAgentLanguage } from "@/features/hr-agent/i18n";
 const fieldClass = "grid min-w-0 gap-2 text-sm font-medium text-foreground";
 const textareaClass = "w-full min-w-0 rounded-lg border border-border bg-card p-3 text-sm font-normal leading-6 outline-none focus:border-ring focus:ring-2 focus:ring-ring/25 disabled:opacity-50";
 const selectClass = "min-h-11 w-full min-w-0 max-w-full rounded-lg border border-input bg-background px-3 pe-8 text-sm text-foreground dark:[color-scheme:dark] focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground";
-const emptyCase: HrCaseInput = { title: "", category: "bug_prevention", situation: "", action: "", result: "", keywords: [] };
-const categories: Record<HrCaseInput["category"], [string, string]> = {
-  bug_prevention: ["Запобігання помилкам", "Bug prevention"], api_backend: ["API та бекенд", "API and backend"], mobile: ["Мобільні застосунки", "Mobile applications"],
-  process_leadership: ["Процеси та лідерство", "Process and leadership"], test_automation: ["Автоматизація та інструменти", "Automation and tools"],
-};
+const emptyCase: HrCaseInput = { title: "", category: "delivery_architecture", situation: "", action: "", result: "", keywords: [] };
+const categories = caseCategoryLabels;
 
 async function recruitingRequest(url: string, language: HrAgentLanguage, method = "GET", body?: unknown) {
   const response = await fetch(`${url}?language=${language}`, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });

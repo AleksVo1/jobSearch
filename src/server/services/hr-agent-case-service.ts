@@ -17,7 +17,7 @@ async function ensureCaseSchema() {
           "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
           "owner_key" text DEFAULT 'default' NOT NULL,
           "title" text NOT NULL,
-          "category" text NOT NULL CHECK ("category" IN ('bug_prevention', 'api_backend', 'mobile', 'process_leadership', 'test_automation')),
+          "category" text NOT NULL,
           "situation" text NOT NULL,
           "action" text NOT NULL,
           "result" text NOT NULL,
@@ -25,6 +25,19 @@ async function ensureCaseSchema() {
           "created_at" timestamp with time zone DEFAULT now() NOT NULL,
           "updated_at" timestamp with time zone DEFAULT now() NOT NULL
         )
+      `);
+      await db.execute(sql`
+        DO $$
+        BEGIN
+          IF EXISTS (
+            SELECT 1 FROM pg_constraint WHERE conname = 'hr_user_cases_category_check'
+          ) THEN
+            ALTER TABLE "hr_user_cases" DROP CONSTRAINT "hr_user_cases_category_check";
+          END IF;
+        EXCEPTION
+          WHEN undefined_table THEN NULL;
+        END
+        $$;
       `);
       await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS "hr_user_cases_owner_id_uq" ON "hr_user_cases" ("owner_key", "id")`);
       await db.execute(sql`CREATE INDEX IF NOT EXISTS "hr_user_cases_owner_updated_idx" ON "hr_user_cases" ("owner_key", "updated_at")`);

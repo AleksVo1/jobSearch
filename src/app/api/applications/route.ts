@@ -33,6 +33,8 @@ const applicationSchema = z.object({
   responseStatus: z.enum(applicationResponseStatuses).optional(),
   responseDate: z.string().datetime().nullable().optional(),
   notes: z.string().max(4000).nullable().optional(),
+  channel: z.enum(["job_board", "direct_outreach", "referral", "inbound"]).optional(),
+  nextFollowUpAt: z.string().datetime().nullable().optional(),
   manualVacancy: manualVacancySchema.optional(),
 }).superRefine((value, context) => {
   if (!value.vacancyId && !value.manualVacancy) {
@@ -98,6 +100,8 @@ async function saveApplicationRequest(request: NextRequest) {
     responseStatus: parsed.data.responseStatus ?? "no_response",
     responseDate: parsed.data.responseDate ? new Date(parsed.data.responseDate) : null,
     notes: parsed.data.notes ?? null,
+    channel: parsed.data.channel,
+    nextFollowUpAt: parsed.data.nextFollowUpAt === undefined ? undefined : parsed.data.nextFollowUpAt ? new Date(parsed.data.nextFollowUpAt) : null,
   });
 
   if (!result) {

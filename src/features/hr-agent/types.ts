@@ -25,7 +25,12 @@ export interface HrAgentFunnel {
 export type HrAgentAiError = "configuration" | "authentication" | "permission" | "quota" | "rate_limit" | "timeout" | "output_truncated" | "output_validation" | "provider_error";
 
 export interface HrAgentContext {
-  ai: { configured: boolean; model: string | null };
+  ai: {
+    configured: boolean;
+    model: string | null;
+    providers?: Array<"openai" | "gemini">;
+    primary?: "openai" | "gemini" | null;
+  };
   builderResumes: { id: string; title: string }[];
   resume: {
     id: string;

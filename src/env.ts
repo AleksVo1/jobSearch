@@ -36,10 +36,13 @@ export const ALLOWED_OPENAI_MODELS = [
   "gpt-5.4",
   "gpt-5.4-pro-2026-03-05",
   "gpt-5.4-2026-03-05",
+  "gpt-4o-mini",
+  "gpt-4o",
 ] as const;
 
 export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini" as const;
 export const DEFAULT_OPENAI_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe" as const;
+export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash" as const;
 
 const allowedOpenAiTranscriptionModels = [
   "gpt-4o-mini-transcribe",
@@ -58,7 +61,10 @@ const publicEnvSchema = z.object({
 });
 
 function normalizeOpenAiModel(model?: string) {
-  return openAiModelSchema.parse(model?.trim() || DEFAULT_OPENAI_MODEL);
+  const trimmed = model?.trim();
+  if (!trimmed) return DEFAULT_OPENAI_MODEL;
+  const parsed = openAiModelSchema.safeParse(trimmed);
+  return parsed.success ? parsed.data : DEFAULT_OPENAI_MODEL;
 }
 
 export function getDatabaseEnv() {
@@ -84,6 +90,14 @@ export function getQaLeadGeminiEnv() {
   return { GEMINI_API_KEY: env.GEMINI_API_KEY, GEMINI_MODEL: env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite" };
 }
 
+export function getGeminiEnv() {
+  const env = qaLeadGeminiEnvSchema.parse(process.env);
+  return {
+    GEMINI_API_KEY: env.GEMINI_API_KEY,
+    GEMINI_MODEL: env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
+  };
+}
+
 export function getAiEnv() {
   const env = aiEnvSchema.parse(process.env);
 
@@ -93,7 +107,40 @@ export function getAiEnv() {
     OPENAI_TRANSCRIPTION_MODEL: openAiTranscriptionModelSchema.parse(
       env.OPENAI_TRANSCRIPTION_MODEL?.trim() || DEFAULT_OPENAI_TRANSCRIPTION_MODEL
     ),
-    OPENAI_TIMEOUT_MS: env.OPENAI_TIMEOUT_MS ?? 30_000,
+    OPENAI_TIMEOUT_MS: env.OPENAI_TIMEOUT_MS ?? 35_000,
+  };
+}
+
+export function getHrAiAvailability(): {
+  configured: boolean;
+  providers: Array<"openai" | "gemini">;
+  primary: "openai" | "gemini" | null;
+  model: string | null;
+} {
+  const providers: Array<"openai" | "gemini"> = [];
+  let model: string | null = null;
+
+  try {
+    const openai = getAiEnv();
+    providers.push("openai");
+    model = openai.OPENAI_MODEL;
+  } catch {
+    // OpenAI key absent; Gemini may still serve requests.
+  }
+
+  try {
+    const gemini = getGeminiEnv();
+    providers.push("gemini");
+    if (!model) model = gemini.GEMINI_MODEL;
+  } catch {
+    // Gemini key absent.
+  }
+
+  return {
+    configured: providers.length > 0,
+    providers,
+    primary: providers[0] ?? null,
+    model,
   };
 }
 

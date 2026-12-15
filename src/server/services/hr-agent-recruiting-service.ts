@@ -1,9 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import OpenAI from "openai";
-import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
-import { getAiEnv } from "@/env";
-import { withPromptPolicy } from "@/features/ai/prompt-policy";
+import { getHrAiAvailability } from "@/env";
+import { callHrStructuredAi, HrAiClientError } from "@/server/services/hr-ai-client";
 import { buildCoverLetterSources } from "@/features/ai/cover-letter-grounding";
 import { HR_RECRUITING_VERSION, distributeHrCriterionWeights, hrRequirementPriority, buildHrPrescreenModelSchema, buildHrXrayModelSchema, compactHrRecruitingSources, resolveHrSource, validateHrPrescreenProse, type HrJobXray, type HrPrescreenAnswer, type HrPrescreenInput, type HrSource, type HrXrayInput } from "@/features/hr-agent/recruiting";
 import type { HrUserCase } from "@/features/hr-agent/cases";
@@ -28,13 +26,13 @@ const choose = (language: Language, uk: string, en: string) => language === "en"
 export function hrRecruitingErrorMessage(code: HrRecruitingErrorCode, language: Language) {
   const messages: Record<HrRecruitingErrorCode, [string, string]> = {
     source_error: ["Не вдалося завантажити вакансію, резюме або кейси. Перевірте джерела даних; AI не викликано.", "The job, resume or cases could not be loaded. Check the data sources; AI was not called."],
-    configuration: ["AI не налаштовано на цьому сервері. Банк кейсів доступний без AI.", "AI is not configured on this server. The case bank remains available without AI."],
-    authentication: ["OpenAI відхилив ключ доступу.", "OpenAI rejected the API key."],
+    configuration: ["AI не налаштовано на цьому сервері (потрібен OPENAI_API_KEY або GEMINI_API_KEY). Банк кейсів доступний без AI.", "AI is not configured on this server (OPENAI_API_KEY or GEMINI_API_KEY required). The case bank remains available without AI."],
+    authentication: ["Провайдер AI відхилив ключ доступу. Перевірте OPENAI_API_KEY / GEMINI_API_KEY.", "The AI provider rejected the API key. Check OPENAI_API_KEY / GEMINI_API_KEY."],
     permission: ["Немає доступу до налаштованої моделі AI.", "The configured AI model is not accessible."],
-    quota: ["Вичерпано бюджет OpenAI.", "The OpenAI budget is exhausted."],
+    quota: ["Вичерпано бюджет AI-провайдера (OpenAI / Gemini).", "The AI provider budget is exhausted (OpenAI / Gemini)."],
     rate_limit: ["AI тимчасово обмежив запити. Повторіть пізніше.", "AI requests are temporarily rate limited. Try again later."],
     timeout: ["AI не відповів вчасно. Спробуйте ще раз.", "AI did not respond in time. Try again."],
-    validation: ["Відповідь AI не пройшла перевірку джерел або мови. Непідтверджений текст не показано.", "The AI response failed source or language validation. Unsupported text is not displayed."],
+    validation: ["Відповідь AI не пройшла перевірку джерел або формату. Спробуйте ще раз.", "The AI response failed source or format validation. Please retry."],
     provider_error: ["Сервіс AI зараз недоступний. Збережені кейси не змінено.", "The AI service is unavailable. Saved cases have not changed."],
     not_found: ["Вибрану вакансію, резюме або кейс не знайдено. Оновіть список.", "The selected job, resume or case was not found. Refresh the list."],
   };
@@ -42,6 +40,7 @@ export function hrRecruitingErrorMessage(code: HrRecruitingErrorCode, language: 
 }
 function providerError(error: unknown): HrRecruitingError {
   if (error instanceof HrRecruitingError) return error;
+  if (error instanceof HrAiClientError) return new HrRecruitingError(error.code);
   const info = error as { status?: number; code?: string; name?: string };
   if (/Timeout|Abort/i.test(info?.name ?? "")) return new HrRecruitingError("timeout");
   if (/LengthFinishReason|ContentFilter/i.test(info?.name ?? "")) return new HrRecruitingError("validation");
@@ -50,7 +49,11 @@ function providerError(error: unknown): HrRecruitingError {
   if (info?.status === 429) return new HrRecruitingError(info.code === "insufficient_quota" ? "quota" : "rate_limit");
   return new HrRecruitingError("provider_error");
 }
-function getConfig() { try { return getAiEnv(); } catch { throw new HrRecruitingError("configuration"); } }
+function getConfig() {
+  const availability = getHrAiAvailability();
+  if (!availability.configured || !availability.model) throw new HrRecruitingError("configuration");
+  return { OPENAI_MODEL: availability.model, provider: availability.primary };
+}
 function hash(value: unknown) { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 function redact(text: string) { return text.replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]").replace(/https?:\/\/\S+/gi, "[url]"); }
 function promptSources(sources: HrSource[]) { return sources.map(source => ({ id: source.id, text: redact(source.text) })); }
@@ -69,25 +72,24 @@ function remember(key: string, value: HrJobXray | HrPrescreenAnswer) {
 }
 function rememberFailure(key: string, error: HrRecruitingError) {
   if (failureCache.size >= 50) failureCache.delete(failureCache.keys().next().value!);
-  failureCache.set(key, { code: error.code, expiresAt: Date.now() + 30_000 });
+  failureCache.set(key, { code: error.code, expiresAt: Date.now() + 15_000 });
 }
 export async function callModel<T extends z.ZodType>(schema: T, name: string, instructions: string, payload: unknown, inputHash: string, promptVersion = HR_RECRUITING_VERSION) {
-  const env = getConfig();
   const start = Date.now();
-  const client = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: Math.min(env.OPENAI_TIMEOUT_MS, 20_000), maxRetries: 0 });
   try {
-    const completion = await client.chat.completions.parse({ model: env.OPENAI_MODEL, max_completion_tokens: 4000,
-      ...(env.OPENAI_MODEL.startsWith("gpt-5.4-mini") ? { reasoning_effort: "none" as const } : {}),
-      messages: [{ role: "developer", content: withPromptPolicy(instructions) }, { role: "user", content: JSON.stringify(payload) }], response_format: zodResponseFormat(schema, name),
+    const response = await callHrStructuredAi({
+      schema,
+      name,
+      instructions,
+      payload,
+      maxTokens: 4000,
+      pipeline: name,
     });
-    if (completion.choices[0]?.finish_reason === "length") throw new HrRecruitingError("validation");
-    const result = schema.safeParse(completion.choices[0]?.message.parsed);
-    if (!result.success) throw new HrRecruitingError("validation", result.error.issues.some(issue => issue.path.some(part => /source/i.test(String(part)))) ? "source_ids" : "schema");
-    console.info("hr-recruiting-ai", { pipeline: name, requestedModel: env.OPENAI_MODEL, actualModel: completion.model, durationMs: Date.now() - start, success: true, stage: "provider", inputHash, promptVersion, inputTokens: completion.usage?.prompt_tokens, outputTokens: completion.usage?.completion_tokens });
-    return { result: result.data as z.infer<T>, model: completion.model };
+    console.info("hr-recruiting-ai", { pipeline: name, provider: response.provider, actualModel: response.model, durationMs: Date.now() - start, success: true, stage: "provider", inputHash, promptVersion });
+    return { result: response.result as z.infer<T>, model: `${response.provider}:${response.model}` };
   } catch (error) {
     const safe = providerError(error);
-    console.info("hr-recruiting-ai", { pipeline: name, requestedModel: env.OPENAI_MODEL, actualModel: null, durationMs: Date.now() - start, success: false, errorCode: safe.code, validationReason: safe.validationReason ?? null, inputHash, promptVersion });
+    console.info("hr-recruiting-ai", { pipeline: name, actualModel: null, durationMs: Date.now() - start, success: false, errorCode: safe.code, validationReason: safe.validationReason ?? null, inputHash, promptVersion });
     throw safe;
   }
 }
@@ -640,7 +642,12 @@ export function validateHrCaseAnswer(text: string, evidence: string) {
   if ([...new Set(names.map(name => name.toLowerCase()))].some(name => contradictsExplicitToolUse(draftTools, citedTools, name))) {
     throw new Error("Unsupported tool use");
   }
-  const allowedAcronyms = new Set(["QA", "HR", "CV", "UI", "UX", "AI", "CI", "CD", "E2E", "SLA", "KPI", "CRM", "B2B", "B2C", "UAT", "SDK", "STAR", "JSON", "XML", "DB", "OS", "PR", "MVP", "IT", "SDLC", "STLC", "TDD", "BDD", "SSO", "RBAC", "API", "LLM"]);
+  const allowedAcronyms = new Set([
+    "QA", "HR", "CV", "UI", "UX", "AI", "CI", "CD", "E2E", "SLA", "KPI", "CRM", "B2B", "B2C", "UAT", "SDK", "STAR",
+    "JSON", "XML", "DB", "OS", "PR", "MVP", "IT", "SDLC", "STLC", "TDD", "BDD", "SSO", "RBAC", "API", "LLM", "SQL",
+    "HTTP", "HTTPS", "REST", "HTML", "CSS", "OKR", "PM", "PO", "BA", "KPI", "ROI", "SaaS", "PaaS", "IaC", "ETL", "ELT",
+    "RAG", "MCP", "JWT", "OAuth", "OWASP", "WCAG", "ISTQB", "GDPR", "DevOps", "NoSQL", "GraphQL", "TypeScript", "JavaScript",
+  ]);
   const identifiers = text.match(/\b(?:[A-Z]{2,}|[A-Z][a-z]+[A-Z][a-zA-Z]+)\b/g) ?? [];
   if (identifiers.some(name => !allowedAcronyms.has(name) && !normalized.includes(name.toLowerCase()))) throw new Error("Unsupported identifier");
   const seniority = [/\bsenior\b|(?:^|[^\p{L}])старш\p{L}*/iu, /\bjunior\b|(?:^|[^\p{L}])молодш\p{L}*/iu, /\bmiddle\b|(?:^|[^\p{L}])мідл\p{L}*/iu];
