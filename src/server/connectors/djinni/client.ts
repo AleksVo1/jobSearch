@@ -1,10 +1,12 @@
 import { vacancyDescriptionToText } from "@/lib/vacancy-description";
 import type { DjinniVacancyPayload } from "@/server/connectors/djinni/mapper";
+import { djinniSourceLink } from "./job-url";
 
 const DJINNI_BASE_URL = "https://djinni.co/jobs/";
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_DELAY_MS = 800;
 const MAX_RETRIES = 1;
+const MAX_INLINE_WAIT_MS = 10_000;
 
 export interface DjinniSearchParams {
   keyword?: string;
@@ -16,6 +18,7 @@ export interface DjinniSearchResponse {
   jobs: DjinniVacancyPayload[];
   currentPage: number;
   hasNextPage: boolean;
+  invalidJobCount?: number;
 }
 
 export class DjinniHtmlError extends Error {
@@ -32,6 +35,27 @@ export class DjinniHtmlError extends Error {
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function httpDateMs(value: string | null) {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  // Do not let Date.parse reinterpret malformed delays such as "1.5" as dates.
+  return Number.isFinite(ms) && new Date(ms).toUTCString() === value ? ms : null;
+}
+
+function retryAfterMs(headers: Headers, now: number) {
+  const value = headers.get("retry-after")?.trim();
+  if (!value) return null;
+  if (/^[0-9]+$/.test(value)) {
+    const ms = Number(value) * 1_000;
+    return Number.isSafeInteger(ms) ? Math.max(ms, 1_000) : null;
+  }
+  const until = httpDateMs(value);
+  if (until === null) return null;
+  // A fast local clock must not shorten the requested delay.
+  const reference = Math.min(now, httpDateMs(headers.get("date")) ?? now);
+  return Math.max(until - reference, 1_000);
 }
 
 function normalizeLocation(
@@ -84,7 +108,14 @@ function normalizeLocation(
   return remote ? "Remote" : undefined;
 }
 
-export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
+function sourceIdentifier(identifier: unknown): string | undefined {
+  const value = identifier && typeof identifier === "object"
+    ? (identifier as { value?: unknown }).value : identifier;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+function parseJsonLdPage(html: string) {
   const matches = [...html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   const items: Record<string, unknown>[] = [];
   const collect = (node: unknown): void => {
@@ -97,25 +128,16 @@ export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
   for (const match of matches) {
     try { collect(JSON.parse(match[1])); } catch { /* Another script may contain valid jobs. */ }
   }
-  if (!items.length) return [];
-
-  return items
-    .filter(
-      (item): item is Record<string, unknown> =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        item["@type"] === "JobPosting"
-    )
-    .map((item) => ({
-      id:
-        item.identifier != null
-          ? (typeof item.identifier === "object"
-            ? String((item.identifier as { value?: unknown }).value ?? item.url ?? "")
-            : String(item.identifier))
-          : typeof item.url === "string"
-            ? item.url
-            : undefined,
-      title: typeof item.title === "string" ? item.title : undefined,
+  const jobs: DjinniVacancyPayload[] = [];
+  for (const item of items) {
+    const url = djinniSourceLink(item.url)?.raw;
+    const id = sourceIdentifier(item.identifier) ?? url;
+    const title = typeof item.title === "string" ? item.title.trim() || undefined : undefined;
+    // Keep sparse listings; a bare schema node must not become a synthetic vacancy.
+    if (!id && !title) continue;
+    jobs.push({
+      id,
+      title,
       company:
         item.hiringOrganization &&
         typeof item.hiringOrganization === "object" &&
@@ -135,11 +157,17 @@ export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
         item.baseSalary && typeof item.baseSalary === "object"
           ? JSON.stringify(item.baseSalary)
           : undefined,
-      url: typeof item.url === "string" ? item.url : undefined,
+      url,
       postedAt:
         typeof item.datePosted === "string" ? item.datePosted : undefined,
       technologies: [],
-    }));
+    });
+  }
+  return { jobs, invalidJobCount: items.length - jobs.length };
+}
+
+export function parseJsonLdJobs(html: string): DjinniVacancyPayload[] {
+  return parseJsonLdPage(html).jobs;
 }
 
 function hasNextPage(html: string, currentPage: number) {
@@ -180,13 +208,22 @@ async function fetchDjinniPage(
       },
     });
 
-    if (response.status === 429 && attempt < MAX_RETRIES) {
-      const retryAfterHeader = response.headers.get("retry-after");
-      const retryAfterSeconds = Number(retryAfterHeader);
-      const waitMs = Number.isFinite(retryAfterSeconds)
-        ? Math.min(10, Math.max(1, retryAfterSeconds)) * 1000
-        : 5_000;
+    if (response.status === 429) {
+      const now = Date.now();
+      const waitMs = retryAfterMs(response.headers, now);
+      const stop = (reason: string) => new DjinniHtmlError(
+        `Djinni HTTP 429: ${reason}`, "djinni_rate_limited", 429, { page, reason, retryAfterMs: waitMs }
+      );
+      // Never truncate a provider delay to fit our local wait limit or run budget.
+      void response.body?.cancel().catch(() => undefined);
+      if (attempt >= MAX_RETRIES) throw stop("retry_limit_reached");
+      if (waitMs === null) throw stop("missing_or_invalid_retry_after");
+      const retryAt = now + waitMs;
+      if (params.deadline !== undefined && retryAt >= params.deadline) throw stop("retry_exceeds_deadline");
+      if (waitMs > MAX_INLINE_WAIT_MS) throw stop("retry_exceeds_wait_limit");
       await sleep(waitMs);
+      if (Date.now() < retryAt) throw stop("retry_delay_not_elapsed");
+      if (params.deadline !== undefined && Date.now() >= params.deadline) throw stop("retry_exceeds_deadline");
       return fetchDjinniPage(params, attempt + 1);
     }
 
@@ -194,26 +231,26 @@ async function fetchDjinniPage(
       const errorText = await response.text();
       throw new DjinniHtmlError(
         `Djinni request failed with status ${response.status}`,
-        response.status === 403
-          ? "djinni_forbidden"
-          : response.status === 429
-            ? "djinni_rate_limited"
-            : "djinni_http_error",
+        response.status === 403 ? "djinni_forbidden" : "djinni_http_error",
         response.status,
-        errorText.slice(0, 1000)
+        response.status >= 500 ? { page, status: response.status } : errorText.slice(0, 1000)
       );
     }
 
     const html = await response.text();
-    const jobs = parseJsonLdJobs(html);
-    if (!jobs.length && page === 1) {
-      throw new DjinniHtmlError("Djinni page does not contain job structured data", "djinni_html_structure_error");
+    const { jobs, invalidJobCount } = parseJsonLdPage(html);
+    // A missing JobPosting is not reliable evidence that a promised next page is empty.
+    if (!jobs.length) {
+      throw new DjinniHtmlError(
+        `Djinni page ${page} has no usable JobPosting data`, "djinni_html_structure_error", response.status, { page, invalidJobCount }
+      );
     }
 
     return {
       jobs,
       currentPage: page,
-      hasNextPage: jobs.length > 0 && hasNextPage(html, page),
+      ...(invalidJobCount ? { invalidJobCount } : {}),
+      hasNextPage: hasNextPage(html, page),
     };
   } catch (error) {
     if (error instanceof DjinniHtmlError) {

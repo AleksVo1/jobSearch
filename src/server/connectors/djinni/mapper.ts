@@ -1,5 +1,6 @@
 import type { RawVacancy } from "@/features/vacancies/types";
 import { normalizeVacancy } from "@/server/services/vacancy-normalization";
+import { djinniSourceLink } from "./job-url";
 
 export interface DjinniVacancyPayload {
   id?: string;
@@ -28,5 +29,7 @@ export function mapDjinniVacancy(payload: DjinniVacancyPayload) {
     payload,
   };
 
-  return normalizeVacancy(rawVacancy);
+  // Derive the existing external ID and content hash before resolving a relative URL.
+  const vacancy = normalizeVacancy(rawVacancy);
+  return { ...vacancy, vacancyUrl: djinniSourceLink(vacancy.vacancyUrl)?.href ?? "" };
 }

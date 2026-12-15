@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { summarizeSync } from "../src/app/settings/sync-summary.ts";
+import { summarizeSync, ukrainianSyncSummary } from "../src/app/settings/sync-summary.ts";
 
 const names = ["DOU", "Djinni", "robota.ua"];
 const done = (status, createdCount = 0, errorCount = 0) => ({
@@ -53,4 +53,22 @@ test("Sync all: completion order never reassigns a result to another source", as
   const result = summarizeSync(names, await batch);
   assert.equal(result.status, "partial");
   assert.equal(result.message, "DOU: +7 new, 0 updated · Djinni: sync failed · robota.ua: partial sync (+0 new, 0 updated, 0 errors)");
+});
+
+test("the existing redirect remains readable in English and Ukrainian with mixed results", () => {
+  const result = summarizeSync(names, [done("success", 7), rejected, done("partial", 3, 1)]);
+  assert.equal(result.message, "DOU: +7 new, 0 updated · Djinni: sync failed · robota.ua: partial sync (+3 new, 0 updated, 1 error)");
+  assert.equal(ukrainianSyncSummary(result.message),
+    "DOU: додано: 7, оновлено: 0 · Djinni: не вдалося синхронізувати · robota.ua: синхронізацію завершено частково (додано: 3, оновлено: 0, помилок: 1)");
+  assert.equal(ukrainianSyncSummary("Djinni: partial sync (+0 new, 12 updated, 2 errors)"),
+    "Djinni: синхронізацію завершено частково (додано: 0, оновлено: 12, помилок: 2)");
+  assert.equal(ukrainianSyncSummary("Djinni: partial sync (+0 new, 0 updated, 0 errors)"),
+    "Djinni: синхронізацію завершено частково (додано: 0, оновлено: 0, помилок: 0)");
+});
+
+test("unrelated redirect notices are not translated as trusted source summaries", () => {
+  for (const other of ["A personal workspace is required", "Other: sync failed",
+    "Djinni: sync failed and more", "Djinni: +2 new, 0 updated · unknown"]) {
+    assert.equal(ukrainianSyncSummary(other), null);
+  }
 });

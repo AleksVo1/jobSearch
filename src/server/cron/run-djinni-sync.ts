@@ -18,6 +18,13 @@ export interface DjinniSyncOptions {
 }
 
 const RUN_BUDGET_MS = 100_000;
+const RETRYABLE_FETCH_ERRORS = new Set(["djinni_timeout", "djinni_network_error", "djinni_rate_limited"]);
+
+function canKeepPartialResult(error: DjinniHtmlError) {
+  return error.code === "djinni_html_structure_error" || RETRYABLE_FETCH_ERRORS.has(error.code) ||
+    (error.code === "djinni_http_error" && typeof error.status === "number" &&
+      Number.isInteger(error.status) && error.status >= 500 && error.status <= 599);
+}
 
 export async function runDjinniSync(options: DjinniSyncOptions = {}) {
   const deadline = Date.now() + RUN_BUDGET_MS;
@@ -37,7 +44,27 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
 
   let hasMore = false;
   let pagesFetched = 0;
+  let invalidJobCount = 0;
   const active = new Set(keywords);
+
+  let interruption: DjinniHtmlError | undefined;
+
+  async function recordError(error: DjinniHtmlError) {
+    stats.errorCount += 1;
+
+    await logParserError(run.id, {
+      source: "djinni",
+      code: error.code,
+      message: error.message,
+      details:
+        error.details && typeof error.details === "object"
+          ? (error.details as Record<string, unknown>)
+          : error.details
+            ? { details: String(error.details) }
+            : undefined,
+      retryable: RETRYABLE_FETCH_ERRORS.has(error.code),
+    });
+  }
 
   // Alternate rows as well as pages so slow writes cannot monopolize the run.
   async function persistRound(batches: DjinniVacancyPayload[][]) {
@@ -70,17 +97,37 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
           if (Date.now() >= deadline) break;
           const response = await searchDjinniVacancies({ keyword, page, deadline });
           if (!response) break;
+          if (!response.jobs.length) {
+            throw new DjinniHtmlError(`No verified jobs on Djinni page ${page}`, "djinni_html_structure_error", 200, { page });
+          }
           pagesFetched++;
+          invalidJobCount += response.invalidJobCount ?? 0;
           stats.fetchedCount += response.jobs.length;
           batches.push(response.jobs);
-          if (!response.hasNextPage || !response.jobs.length) active.delete(keyword);
+          if (!response.hasNextPage) active.delete(keyword);
         }
+      } catch (error) {
+        if (!(error instanceof DjinniHtmlError) || !canKeepPartialResult(error)) throw error;
+        interruption = error;
+        hasMore = true;
       } finally {
-        // Keep rows already fetched if the next category fails, but propagate its error.
+        // A provider interruption must not discard other batches or mask a write error.
         await persistRound(batches);
       }
+      if (interruption) break;
     }
-    hasMore ||= active.size > 0;
+    // Keep walking mixed pages; a malformed sibling must not hide later valid jobs.
+    if (invalidJobCount) {
+      interruption ??= new DjinniHtmlError(
+        "Some Djinni job records had no identifier, URL or title", "djinni_html_structure_error", 200, { invalidJobCount }
+      );
+    }
+    hasMore ||= active.size > 0 || !!interruption;
+    if (interruption) {
+      if (!stats.acceptedCount) throw interruption;
+      // Partial sync follows the existing feed-association path for saved rows.
+      await recordError(interruption);
+    }
 
     if (options.triggerType === "cron") await refreshSubscribedVacancies("djinni");
     await completeParserRun(run.id, {
@@ -91,8 +138,10 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
         pages,
         pagesFetched,
         hasMore,
+        ...(interruption ? { errorCode: interruption.code } : {}),
+        ...(invalidJobCount ? { invalidJobCount } : {}),
       },
-    });
+    }, { skipRetention: !!interruption });
 
     return {
       runId: run.id,
@@ -108,23 +157,7 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
             "djinni_unexpected_error"
           );
 
-    stats.errorCount += 1;
-
-    await logParserError(run.id, {
-      source: "djinni",
-      code: normalizedError.code,
-      message: normalizedError.message,
-      details:
-        normalizedError.details && typeof normalizedError.details === "object"
-          ? (normalizedError.details as Record<string, unknown>)
-          : normalizedError.details
-            ? { details: String(normalizedError.details) }
-            : undefined,
-      retryable:
-        normalizedError.code === "djinni_timeout" ||
-        normalizedError.code === "djinni_network_error" ||
-        normalizedError.code === "djinni_rate_limited",
-    });
+    await recordError(normalizedError);
 
     await completeParserRun(run.id, {
       status: "failed",
