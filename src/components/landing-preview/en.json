@@ -2,7 +2,7 @@
   "meta": {
     "faq": {
       "title": "Frequently Asked Questions | JobSearch",
-      "description": "Find answers about browsing jobs, reviewing your resume, drafting cover letters, tracking applications and preparing for interviews in JobSearch."
+      "description": "Answers about JobSearch: find vacancies, review resumes, track interviews and assignments, use HR Agent, and practice English or SQL."
     },
     "about": {
       "title": "About JobSearch | How It Works",
@@ -22,7 +22,7 @@
     },
     "home": {
       "title": "JobSearch | Job Search and Application Tracker",
-      "description": "Filter jobs, compare your resume with job requirements, draft cover letters and track applications in JobSearch."
+      "description": "Browse job listings, check your resume for ATS readability, draft cover letters, track applications and prepare for interviews with English and SQL practice."
     }
   },
   "ui": {
@@ -54,13 +54,14 @@
   "home": {
     "title": "Your job search,",
     "emphasis": "with fewer tabs",
-    "deck": "Browse jobs, compare your resume with job requirements, and track applications in one place.",
-    "featuresTitle": "What you can do in JobSearch",
-    "featuresText": "Browse listings, prepare your materials or track your applications. Start with the step you need today.",
+    "deck": "Find jobs, tailor your resume and track applications. Prepare for interviews and practice English in the same workspace.",
+    "featuresTitle": "From the first job listing to your offer decision",
+    "featuresText": "Start with what you need today: find a role, prepare an application or practice for an interview.",
     "pdf": "Review a PDF",
     "faqTitle": "What to know before you start",
-    "faqText": "A few answers to get you started. Visit the FAQ page for the full list.",
-    "all": "All questions"
+    "faqText": "Find out how to look for jobs, prepare an application, track your progress and get ready for an interview.",
+    "all": "All questions",
+    "guide": "Explore the user guide"
   },
   "video": {
     "language": "Page and video language",
@@ -78,39 +79,46 @@
   },
   "services": {
     "search": {
-      "label": "Job feed",
-      "title": "Narrow down the listings worth opening",
-      "description": "Filter jobs by source, seniority and work arrangement. Open a listing to check the requirements and how to apply.",
-      "note": "Check location and terms with the employer before applying.",
+      "label": "Job search",
+      "title": "Find jobs worth a closer look",
+      "description": "Filter listings from different sources by experience and work arrangement. Check notifications for new roles and hide irrelevant listings where available.",
+      "note": "Check the original listing for current terms before applying.",
       "cta": "Browse jobs"
     },
     "file": {
-      "label": "Resume and ATS",
-      "title": "Review your file before sending it",
-      "description": "Upload a PDF for an ATS check, or build a resume and export it as a PDF. On a job listing, you can also compare your active resume with the role requirements.",
-      "note": "The suggestions can help estimate how readable your resume is to an ATS. They do not guarantee screening results.",
+      "label": "Resume and cover letter",
+      "title": "Show the experience this role calls for",
+      "description": "Build a resume or check your PDF for ATS readability. On supported listings, compare your resume with the requirements and draft a cover letter.",
+      "note": "Check the facts and send the letter yourself.",
       "cta": "Open resume builder"
-    },
-    "edit": {
-      "label": "Cover letter",
-      "title": "Draft a letter for a specific role",
-      "description": "For a supported listing, draft a letter based on your active resume. Add an example from your experience and check every claim before sending.",
-      "note": "A draft is not an application. The service does not send it to the employer automatically.",
-      "cta": "Choose a job"
     },
     "track": {
       "label": "Application tracker",
-      "title": "Keep track of replies and next steps",
-      "description": "Update the status and add notes when you hear back. Marking a job as applied helps you keep records, but does not send anything.",
-      "note": "Track applications you made outside the JobSearch feed as well.",
+      "title": "See where you stand",
+      "description": "Record replies, interview dates and test assignments. Your workspace shows how many applications got a reply and which stages are still active.",
+      "note": "You can also log applications from outside the feed.",
       "cta": "Open application tracker"
     },
     "chat": {
-      "label": "Interview preparation",
-      "title": "Review the requirements before your next conversation",
-      "description": "Use HR Agent to review the requirements, compare them with your experience and pick topics to prepare.",
-      "note": "Use the suggestions as a study plan, not a prediction of the employer’s questions.",
+      "label": "Career preparation",
+      "title": "Get ready for interviews and negotiations",
+      "description": "Use HR Agent to match requirements to your experience, choose examples for an interview and draft LinkedIn messages.",
+      "note": "Have several offers? Compare them before you negotiate.",
       "cta": "Open HR Agent"
+    },
+    "english": {
+      "label": "English",
+      "title": "Practice English for work",
+      "description": "Check your level, review vocabulary from a set of 2,000 words, work on grammar and practice answering out loud.",
+      "note": "Voice features depend on your device and settings.",
+      "cta": "Practice English"
+    },
+    "practice": {
+      "label": "Technical practice",
+      "title": "Sharpen your technical skills",
+      "description": "Pick a SQL exercise, explore the tables, write a query and check the results.",
+      "note": "The guide also links to a question bank and a practice exam.",
+      "cta": "Open SQL trainer"
     }
   },
   "faqs": [
@@ -158,18 +166,98 @@
       "label": "Applications and interviews",
       "questions": [
         {
+          "question": "What can I track after applying?",
+          "answer": "In Applications, record replies, recruiter and technical interviews, and test assignments. An assignment you received is not counted as completed until you mark it as done.",
+          "link": ""
+        },
+        {
           "question": "Does JobSearch apply for me?",
-          "answer": "No. Drafting a letter or marking a job as applied does not contact the employer. Follow the application instructions in the listing.",
+          "answer": "No. A letter draft or an Applied status does not contact the employer. Follow the instructions in the original listing.",
           "link": ""
         },
         {
-          "question": "Where do I track employer replies?",
-          "answer": "Record a status and a note in Applications. This is your record of the conversation, not an automatic email sync.",
+          "question": "Can I track jobs I found elsewhere?",
+          "answer": "Yes. Add an application manually and update its status or notes as you hear back. The tracker does not sync with your email.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "HR Agent",
+      "questions": [
+        {
+          "question": "How can HR Agent help me prepare for an interview?",
+          "answer": "Choose a vacancy or paste its description. Review which requirements your experience supports and which need more evidence. Then practice explaining what you did and what changed.",
           "link": ""
         },
         {
-          "question": "How can I prepare for an interview?",
-          "answer": "Open HR Agent to review job requirements and choose topics to practice. Check the suggestions against your experience and the listing.",
+          "question": "Can I review my LinkedIn profile or prepare for a negotiation?",
+          "answer": "Yes. HR Agent includes a LinkedIn review, outreach drafts and tools to compare offers or plan a negotiation. A draft is not sent to anyone.",
+          "link": ""
+        },
+        {
+          "question": "Can I rely on AI suggestions as written?",
+          "answer": "Use them as a starting point. Check dates, skills and results against your real experience. Some features require access to an AI service.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "English practice",
+      "questions": [
+        {
+          "question": "What can I practice in English?",
+          "answer": "Estimate your level, review 2,000 words with multiple-choice exercises, study grammar and revisit mistakes. The level check is for practice, not certification.",
+          "link": ""
+        },
+        {
+          "question": "Can I practice a conversation aloud?",
+          "answer": "In Speaking, answer by voice where supported or use text. A live AI conversation requires sign-in and depends on service settings and quota. Allow microphone access to use voice input.",
+          "link": ""
+        },
+        {
+          "question": "Does English progress follow me to another device?",
+          "answer": "Some practice progress is saved in your browser. It may not appear on another device and can be lost if you clear site data.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "Technical practice",
+      "questions": [
+        {
+          "question": "How do I practice SQL?",
+          "answer": "Choose an exercise, review the table schema, run a query and check the returned rows. The SQL exercises are in Ukrainian.",
+          "link": ""
+        },
+        {
+          "question": "Where can I review technical interview questions?",
+          "answer": "Use the knowledge base to review software-testing topics or add questions you want to revisit. Check AI-generated answers before relying on them.",
+          "link": ""
+        },
+        {
+          "question": "Can I try an ISTQB practice exam?",
+          "answer": "Yes. The Ukrainian question bank and mock exam are for practice. They are not an official certification exam.",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "label": "Workspace and progress",
+      "questions": [
+        {
+          "question": "What can I see in the workspace?",
+          "answer": "See new vacancies, applications, replies and active stages, including screenings, interviews and test assignments. Open a metric to go to the relevant section.",
+          "link": ""
+        },
+        {
+          "question": "Why don’t I see an ATS score yet?",
+          "answer": "The workspace shows the ATS score for your active resume in the builder, when available. For an uploaded PDF, see the result in Resume Review.",
+          "link": ""
+        },
+        {
+          "question": "Can I bring my guest records into an account?",
+          "answer": "After signing in, you can choose whether to transfer eligible guest records. Check what will be transferred before confirming.",
           "link": ""
         }
       ]

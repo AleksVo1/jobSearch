@@ -38,8 +38,8 @@ for (const [locale, digest] of [
     assert.equal(/[а-яіїєґ]/iu.test(text), locale === "uk");
     const content = JSON.parse(await readFile(new URL(locale + ".json", resources), "utf8"));
     assert.equal(Object.keys(content.meta).length, 6);
-    assert.equal(Object.keys(content.services).length, 5);
-    assert.equal(content.faqs.flatMap(group => group.questions).length, 12);
+    assert.deepEqual(Object.keys(content.services), ["search", "file", "track", "chat", "english", "practice"]);
+    assert.equal(content.faqs.flatMap(group => group.questions).length, 24);
     assert.match(content.docs.contact.notice, /не надсилаються|not sent/);
     const voiceNotice = content.docs.privacy.sections.find(section => section.body.includes("Cloudflare Workers AI"));
     assert.match(voiceNotice.body, locale === "uk" ? /Надіслати.*лічильники.*UTC/u : /Send.*counters.*UTC/u);

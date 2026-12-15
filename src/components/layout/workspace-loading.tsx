@@ -1,6 +1,8 @@
 import { LoaderCircleIcon } from "lucide-react";
 
-export default function Loading() {
+// Mount only in application segments. A root loading.tsx lets React stream
+// public documents into a hidden segment that JS-disabled readers cannot reveal.
+export default function WorkspaceLoading() {
   return (
     <div
       className="mx-auto w-full min-w-0 max-w-[1280px] space-y-5 py-6"

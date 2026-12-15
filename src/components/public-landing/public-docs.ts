@@ -10,6 +10,7 @@ export interface PublishedDocStep {
 
 export interface PublishedDocItem {
   title: string;
+  href?: string;
   body: string;
 }
 
@@ -40,87 +41,147 @@ export const publishedDocs: Record<Locale, Record<PublishedDocSlug, PublishedDoc
     guide: {
       metaTitle: "How JobSearch Works | User Guide",
       metaDescription:
-        "Step-by-step guide to browsing jobs, checking ATS readability, tracking applications, preparing with HR Agent, and practicing English in JobSearch.",
+        "Learn how to use the JobSearch feed, resume builder, application tracker, HR Agent, English exercises, SQL trainer and interview practice tools.",
       title: "How JobSearch Works",
       kicker: "User guide",
-      deck: "A practical walkthrough of every workspace module—from narrowing down job listings to interview prep and live English practice.",
+      deck: "Find the tools you need for a specific job, from reading the listing to comparing offers.",
       updatedLabel: "Updated December 2026",
       intro:
-        "JobSearch combines job discovery, resume tailoring, application tracking, career coaching, and English practice in one workspace so you can move from opening a listing to negotiating an offer without scattering notes across tabs.",
+        "Already have an interview lined up? Jump to English and technical practice. If you’re still choosing a role, start with the job feed.",
       primaryCta: { href: "/dashboard", label: "Open workspace" },
       sections: [
         {
           key: "workflow",
-          title: "Five-step job search workflow",
+          title: "Six ways to get started",
           steps: [
             {
-              title: "Curate a focused shortlist in Vacancies",
-              body: "Filter openings by source, seniority, and work format. Save roles worth revisiting, hide irrelevant listings, and always verify current availability on the employer’s original posting.",
+              title: "Narrow your search",
+              body: "Filter by source, seniority and work arrangement. Check where you can work from in the original listing.",
             },
             {
-              title: "Audit or build an ATS-readable resume",
-              body: "Upload an existing PDF in Resume Review for ATS readability checks, or assemble a structured version in Resume Builder and export a clean PDF.",
+              title: "Prepare your resume and letter",
+              body: "Build a PDF or check an existing one. On supported listings, compare your active resume with the requirements and draft a cover letter.",
             },
             {
-              title: "Tailor materials and prepare with HR Agent",
-              body: "Compare your active resume against a specific role, rewrite process bullets into measurable outcomes, generate tailored cover letters, run a STAR mock interview, and compare job offers.",
+              title: "Keep a record of each application",
+              body: "After applying, log the date, replies, interviews and test assignments. Leave a note about what comes next.",
             },
             {
-              title: "Track every stage in Applications",
-              body: "Log your application status (Saved, Applied, Screening, Interview, Offer, or Rejected), add interview notes, and track follow-up timing so no thread slips through the cracks.",
+              title: "Rehearse an interview with HR Agent",
+              body: "Choose a job or paste its description. Pick an example that demonstrates a required skill and practice explaining what you did and what changed.",
             },
             {
-              title: "Sharpen workplace English daily",
-              body: "Use the 15-minute routine in English Learning: spaced-repetition vocabulary, grammar labs, real-time Live Speaking AI Coach with instant corrections, and your Mistake Bank.",
+              title: "Practice workplace English",
+              body: "Check your level, then pick a short vocabulary, grammar or speaking exercise.",
+            },
+            {
+              title: "Work through a technical question",
+              body: "Try a SQL query or a practice question. Compare your reasoning with the result and revisit what you missed.",
             },
           ],
         },
         {
           key: "modules",
-          title: "What each section does",
+          title: "Jobs, applications and career tools",
           items: [
             {
-              title: "Job Feed & Saved Listings",
-              body: "Aggregates connected job sources with quick filters, search, saved bookmarks, and hidden-listing controls.",
+              title: "Workspace",
+              href: "/dashboard",
+              body: "See new jobs, applications, replies and active stages together. Check your resume’s ATS score when one is available.",
             },
             {
-              title: "Resume Review & Resume Builder",
-              body: "Checks PDF structure and ATS readability, imports existing PDF resumes into editable sections, and exports clean PDFs.",
+              title: "Job feed",
+              href: "/vacancies",
+              body: "Search across connected sources. Some listings only support viewing details and following the original link.",
             },
             {
-              title: "HR Agent Copilot",
-              body: "Universal IT career assistant covering Skills Gap Analysis, Resume-to-Vacancy matching, Bullet Point Rewriter, LinkedIn audit, networking scripts, Interview Prep Sheet, AI Mock Interview, and Offer Comparison.",
+              title: "Sources and settings",
+              href: "/settings#sources",
+              body: "Check source availability and recent updates. A saved selection does not mean the whole market has been searched.",
             },
             {
-              title: "Application Tracker",
-              body: "Personal CRM for tracking stages, conversion funnel diagnostics, company notes, and follow-up deadlines—including applications submitted outside JobSearch.",
+              title: "Notifications",
+              href: "/notifications",
+              body: "Find unread job alerts or search past notifications. An alert is not a match against your resume.",
             },
             {
-              title: "English Learning & Live Speaking",
-              body: "Includes 2,000+ spaced-repetition words, A2–C1 grammar topics, Speaking Studio (voice or text), real-time Live Speaking AI dialogue with instant corrections, shadowing playback, and a closed-loop Mistake Bank.",
+              title: "Hidden jobs",
+              href: "/hidden",
+              body: "Restore a hidden listing to the feed if you want to revisit it.",
+            },
+            {
+              title: "Resume review",
+              href: "/resume",
+              body: "Upload a PDF to check its structure and readability. The estimate does not predict how an employer will screen your resume.",
+            },
+            {
+              title: "Resume builder",
+              href: "/resume-builder",
+              body: "Start from scratch or import a PDF. Check the imported sections, edit your experience and export a new PDF.",
+            },
+            {
+              title: "Application tracker",
+              href: "/applications",
+              body: "Record applications from the feed or elsewhere. Track recruiter and technical interviews separately, and distinguish a test assignment you received from one you completed.",
+            },
+            {
+              title: "HR Agent",
+              href: "/hr-agent",
+              body: "Set a target role, identify skill gaps and tailor your materials. Review your LinkedIn profile and outreach drafts, inspect your application funnel, practice STAR answers and compare offers before negotiating. Some suggestions require AI access.",
+            },
+            {
+              title: "Employer contacts",
+              body: "Company research, contact details and outreach notes require sign-in and separate access. Drafting a message does not send it.",
+            },
+          ],
+        },
+        {
+          key: "practice",
+          title: "English and technical practice",
+          items: [
+            {
+              title: "English learning",
+              href: "/english-learning",
+              body: "Estimate your level, review 2,000 words with multiple-choice exercises, study grammar and revisit saved mistakes. The level check is for practice, not certification.",
+            },
+            {
+              title: "Speaking practice",
+              href: "/english-learning?tab=speaking",
+              body: "Practice a reply in the studio by voice or text and repeat a model answer aloud. Live conversations with an AI coach depend on sign-in, service configuration and available quota. Voice input requires microphone permission.",
+            },
+            {
+              title: "SQL trainer",
+              href: "/sql-trainer",
+              body: "Select a level, read the table schema, run a query and check the returned rows. Exercises are in Ukrainian.",
+            },
+            {
+              title: "QA knowledge base",
+              href: "/qa-knowledge-base",
+              body: "Look up interview topics or collect your own questions. Review saved answers and check any AI-generated explanations.",
+            },
+            {
+              title: "ISTQB CTFL practice",
+              href: "/istqb",
+              body: "Browse the Ukrainian question bank or try a mock exam. This is practice, not an official certification exam.",
             },
           ],
         },
         {
           key: "guest-account",
-          title: "Guest mode vs. signed-in account",
-          body: "You can explore core tools immediately in guest mode using a browser session identifier. Signing in lets you keep your resumes, applications, HR Copilot cases, and learning progress tied to your account across devices, and you can choose whether to transfer guest records after signing in.",
+          title: "Access and saved progress",
+          body: "You can try some tools as a guest. After signing in, you can choose whether to transfer eligible guest records to your account. Some learning progress stays in this browser. Clearing browser data can erase it, and practice may be temporary when storage is unavailable.",
         },
         {
           key: "best-practices",
-          title: "Practical tips for better results",
+          title: "Before you apply",
           items: [
             {
-              title: "Verify every AI suggestion against real facts",
-              body: "Treat ATS scores, resume rewrites, and cover letter drafts as structured assistance—never send unverified claims, metrics, or dates to an employer.",
+              title: "Verify the details",
+              body: "Check the job’s location, deadlines and application instructions. Review dates, figures and skills in the draft against your actual experience.",
             },
             {
-              title: "Apply directly through the employer’s channel",
-              body: "JobSearch helps you prepare and organize, but it never submits applications or emails to employers automatically.",
-            },
-            {
-              title: "Keep daily sessions short and consistent",
-              body: "Reviewing 5–10 targeted roles, updating your application tracker, and spending 15 minutes in English Learning beats occasional all-day marathons.",
+              title: "Send through the employer’s channel",
+              body: "Follow the instructions in the original listing. Saving a draft or marking a role as applied does not submit an application.",
             },
           ],
         },
@@ -273,87 +334,147 @@ export const publishedDocs: Record<Locale, Record<PublishedDocSlug, PublishedDoc
     guide: {
       metaTitle: "Як працює JobSearch | Гід по сервісу",
       metaDescription:
-        "Покроковий гід по JobSearch: пошук вакансій, перевірка ATS і конструктор резюме, трекер відгуків, HR Agent Copilot та вивчення англійської з Live Speaking.",
+        "Як користуватися стрічкою вакансій, конструктором резюме, відгуками, HR Agent, вправами з англійської та тренажером SQL у JobSearch.",
       title: "Як працює JobSearch",
       kicker: "Гід по сервісу",
-      deck: "Практичний путівник по всіх розділах робочого простору — від фільтрації вакансій і перевірки резюме до підготовки з HR Agent і живого спікінгу.",
+      deck: "Знайдіть інструменти для кожного етапу пошуку роботи: від першого перегляду вакансії до порівняння оферів.",
       updatedLabel: "Оновлено у грудні 2026",
       intro:
-        "JobSearch поєднує стрічку вакансій, роботу з резюме, облік відгуків, кар’єрного HR-помічника та практику робочої англійської в одному просторі — щоб шлях від першої вакансії до офера не губився між десятками вкладок.",
+        "Уже домовилися про співбесіду? Перейдіть до англійської й технічної практики. Якщо ще обираєте посаду, почніть зі стрічки вакансій.",
       primaryCta: { href: "/dashboard", label: "Відкрити робочий простір" },
       sections: [
         {
           key: "workflow",
-          title: "П’ять кроків системного пошуку роботи",
+          title: "Шість кроків від пошуку до підготовки",
           steps: [
             {
-              title: "Зберіть фокусний список у «Вакансіях»",
-              body: "Відфільтруйте оголошення за джерелом, рівнем досвіду та форматом роботи. Зберігайте цікаві ролі, приховуйте нерелевантні й завжди перевіряйте актуальність на сайті роботодавця.",
+              title: "Звузьте пошук",
+              body: "Відфільтруйте вакансії за джерелом, рівнем досвіду й форматом роботи. Звірте в оригіналі, з яких країн можна працювати.",
             },
             {
-              title: "Перевірте або зберіть ATS-дружнє резюме",
-              body: "Завантажте готовий PDF у розділі перевірки резюме для оцінки читабельності ATS або створіть структуроване резюме в конструкторі та експортуйте чистий PDF.",
+              title: "Підготуйте резюме й лист",
+              body: "Створіть PDF або перевірте готовий файл. Якщо у вакансії доступні відповідні інструменти, порівняйте активне резюме з вимогами й підготуйте чернетку супровідного листа.",
             },
             {
-              title: "Адаптуйте відгук і підготуйтеся в HR Agent",
-              body: "Порівняйте активне резюме з конкретною вакансією, перепишіть обов’язки в досягнення за формулою STAR/XYZ, згенеруйте супровідний лист, пройдіть тренувальну співбесіду й порівняйте офери.",
+              title: "Запишіть, куди ви відгукнулися",
+              body: "Після надсилання відгуку занотуйте дату й наступний крок. Додавайте відповіді, співбесіди й тестові завдання.",
             },
             {
-              title: "Фіксуйте кожен етап у «Відгуках»",
-              body: "Оновлюйте статуси (Збережено → Відгук → Скрінінг → Інтерв’ю → Офер / Відмова), додавайте нотатки по компанії та стежте за дедлайнами follow-up.",
+              title: "Підготуйтеся до співбесіди в HR Agent",
+              body: "Виберіть вакансію або вставте її опис. Згадайте приклад, який підтверджує потрібну навичку, і поясніть, що ви зробили та яким був результат.",
             },
             {
-              title: "Тренуйте робочу англійську по 15 хвилин щодня",
-              body: "Використовуйте щоденний план у розділі «Англійська»: слова за інтервальним повторенням, граматику A2–C1, живий голосовий діалог з AI-коучем та Банк помилок.",
+              title: "Попрактикуйте робочу англійську",
+              body: "Оцініть свій рівень і виберіть коротку вправу на лексику, граматику або усне мовлення.",
+            },
+            {
+              title: "Розберіть технічне запитання",
+              body: "Напишіть SQL-запит або дайте відповідь на тренувальне запитання. Звірте хід думок із результатом і розберіть помилки.",
             },
           ],
         },
         {
           key: "modules",
-          title: "За що відповідає кожен розділ",
+          title: "Вакансії, відгуки й кар’єра",
           items: [
             {
-              title: "Стрічка вакансій і «Збережені»",
-              body: "Збирає пропозиції з підключених джерел із фільтрами, пошуком, збереженням і приховуванням нерелевантних карток.",
+              title: "Робочий простір",
+              href: "/dashboard",
+              body: "Переглядайте нові вакансії, відгуки, відповіді й активні етапи в одному місці. Якщо для резюме є оцінка ATS, вона також з’явиться тут.",
             },
             {
-              title: "Перевірка резюме та Конструктор",
-              body: "Аналізує структуру PDF на читабельність для ATS, імпортує наявне резюме в редаговані секції та формує акуратний PDF.",
+              title: "Стрічка вакансій",
+              href: "/vacancies",
+              body: "Шукайте роботу серед оголошень із підключених джерел. Для деяких вакансій доступні лише перегляд деталей і перехід до оригіналу.",
             },
             {
-              title: "HR Agent Copilot",
-              body: "Універсальний IT кар’єрний помічник: Skills Gap Analysis, матчинг резюме з вакансією, підсилювач досягнень, аудит LinkedIn, скрипти нетворкінгу, картка підготовки до інтерв’ю, AI Mock Interview і калькулятор оферів.",
+              title: "Джерела й налаштування",
+              href: "/settings#sources",
+              body: "Перевіряйте доступність джерел і час останніх оновлень. Збережена добірка не охоплює всього ринку вакансій.",
             },
             {
-              title: "Трекер відгуків",
-              body: "Особиста CRM пошуку роботи зі статусами, діагностикою воронки конверсії, нотатками по компаніях і нагадуваннями про follow-up.",
+              title: "Сповіщення",
+              href: "/notifications",
+              body: "Переглядайте непрочитані сповіщення та шукайте попередні повідомлення про вакансії. Сповіщення не означає, що вакансію звірили з вашим резюме.",
             },
             {
-              title: "Англійська та Live Speaking",
-              body: "Каталог на 2 000+ слів (SRS), граматика A2–C1, Speaking Studio (голос або текст), живий голосовий діалог Live Speaking із миттєвим виправленням помилок, shadowing 0.8×/1.0× та замкнений Банк помилок.",
+              title: "Приховані вакансії",
+              href: "/hidden",
+              body: "Відновіть приховане оголошення, щоб повернути його до стрічки.",
+            },
+            {
+              title: "Перевірка резюме",
+              href: "/resume",
+              body: "Завантажте PDF, щоб перевірити його структуру й читабельність для системи відбору кандидатів (ATS). Оцінка не передбачає рішення роботодавця.",
+            },
+            {
+              title: "Конструктор резюме",
+              href: "/resume-builder",
+              body: "Почніть з нуля або імпортуйте PDF. Перевірте заповнені розділи, уточніть опис досвіду й збережіть оновлену версію у PDF.",
+            },
+            {
+              title: "Відгуки",
+              href: "/applications",
+              body: "Ведіть облік відгуків зі стрічки й інших джерел. Окремо позначайте розмови з рекрутером і технічні співбесіди, отримані й виконані тестові завдання.",
+            },
+            {
+              title: "HR Agent",
+              href: "/hr-agent",
+              body: "Виберіть бажану посаду, визначте, яких навичок бракує, й адаптуйте резюме та лист. Перевірте профіль LinkedIn і чернетки повідомлень, проаналізуйте етапи відбору, потренуйте відповіді за методом STAR і порівняйте офери перед переговорами. Частина підказок потребує доступу до ШІ.",
+            },
+            {
+              title: "Контакти роботодавців",
+              body: "Для пошуку компаній, перегляду контактів і ведення нотаток про спілкування потрібно ввійти в акаунт і мати окремий доступ. Чернетка повідомлення не надсилається автоматично.",
+            },
+          ],
+        },
+        {
+          key: "practice",
+          title: "Англійська й технічна практика",
+          items: [
+            {
+              title: "Англійська",
+              href: "/english-learning",
+              body: "Оцініть свій рівень, повторюйте лексику у вправах із вибором відповіді на основі 2 000 слів, вивчайте граматику й повертайтеся до збережених помилок. Перевірка рівня не замінює сертифікації.",
+            },
+            {
+              title: "Розмовна практика",
+              href: "/english-learning?tab=speaking",
+              body: "У студії дайте відповідь голосом або текстом і повторіть зразок уголос. Для живої розмови з ШІ потрібні вхід в акаунт, налаштований сервіс і доступний ліміт. Щоб говорити в мікрофон, надайте до нього доступ.",
+            },
+            {
+              title: "Тренажер SQL",
+              href: "/sql-trainer",
+              body: "Виберіть рівень, розгляньте схему таблиць, виконайте запит і перевірте отримані рядки. Умови вправ подано українською.",
+            },
+            {
+              title: "База знань QA",
+              href: "/qa-knowledge-base",
+              body: "Знайдіть тему для співбесіди або зберіть власні запитання. Переглядайте збережені відповіді та перевіряйте пояснення, які запропонував ШІ.",
+            },
+            {
+              title: "Підготовка до ISTQB CTFL",
+              href: "/istqb",
+              body: "Перегляньте україномовний банк запитань або пройдіть пробний іспит. Це тренування, а не офіційний сертифікаційний іспит.",
             },
           ],
         },
         {
           key: "guest-account",
-          title: "Гостьовий режим і власний акаунт",
-          body: "Основні інструменти можна спробувати одразу в гостьовому режимі без реєстрації. Вхід в акаунт закріплює резюме, відгуки, кейси HR Agent і прогрес навчання за вашим профілем між пристроями, а гостьові записи можна за бажанням перенести після входу.",
+          title: "Доступ і збереження прогресу",
+          body: "Деякими інструментами можна користуватися як гість. Після входу ви самі вирішуєте, чи переносити доступні гостьові записи в акаунт. Частина навчального прогресу зберігається лише в цьому браузері. Якщо очистити його дані, цей прогрес можна втратити. Коли сховище недоступне, результати вправ можуть бути тимчасовими.",
         },
         {
           key: "best-practices",
-          title: "Поради для найкращого результату",
+          title: "Перед надсиланням відгуку",
           items: [
             {
-              title: "Перевіряйте факти у згенерованих текстах",
-              body: "Оцінки ATS, переписані буліти та чернетки листів — це підказки для підготовки. Завжди звіряйте дати, цифри й технології перед надсиланням роботодавцю.",
+              title: "Перевірте деталі",
+              body: "Звірте локацію, строки й спосіб подання з оригіналом вакансії. Переконайтеся, що дати, цифри та навички в чернетці відповідають вашому досвіду.",
             },
             {
-              title: "Подавайте відгук безпосередньо за інструкцією вакансії",
-              body: "JobSearch допомагає підготуватися й вести облік, але ніколи не надсилає листи чи заявки роботодавцям автоматично.",
-            },
-            {
-              title: "Регулярність важливіша за марафони",
-              body: "5–10 релевантних вакансій, оновлення трекера та 15 хвилин практики англійської щодня дають значно кращу конверсію, ніж епізодичні довгі сесії.",
+              title: "Надішліть відгук за інструкцією роботодавця",
+              body: "Скористайтеся способом зв’язку, указаним в оголошенні. Чернетка листа й позначка про відгук не надсилають заявку.",
             },
           ],
         },

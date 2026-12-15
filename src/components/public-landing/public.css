@@ -102,9 +102,13 @@
   --icon-size: 26px;
   --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 20h12a1 1 0 0 0 1-1V8l-5-5H6a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1z'%3E%3C/path%3E%3Cpath d='M14 3v5h5M8 13h8m-8 3h6'%3E%3C/path%3E%3C/svg%3E");
 }
-.jobsearch-landing .service-edit .glyph {
+.jobsearch-landing .service-english .glyph {
   --icon-size: 26px;
-  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h16M6 16l1-4L16 3l4 4-9 9-5 1zM14 5l4 4'%3E%3C/path%3E%3C/svg%3E");
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h11M8 3v2M12 5C11 11 8 14 3 16M5 9c1 2 3 4 5 5m2 7 4.5-12L21 21m-7.5-4h6'%3E%3C/path%3E%3C/svg%3E");
+}
+.jobsearch-landing .service-practice .glyph {
+  --icon-size: 26px;
+  --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16'%3E%3C/path%3E%3C/svg%3E");
 }
 .jobsearch-landing .service-track .glyph {
   --icon-size: 26px;

@@ -48,3 +48,39 @@ test("published privacy policy transparently discloses OpenAI, Gemini, Cloudflar
     }
   }
 });
+
+test("both guides cover six steps and link to the same real, non-indexable workspace tools", () => {
+  const { WORKSPACE_ROUTE_ROOTS } = readTs("lib/seo/indexing");
+  const tools = [
+    "/dashboard", "/vacancies", "/settings#sources", "/notifications", "/hidden",
+    "/resume", "/resume-builder", "/applications", "/hr-agent", "/english-learning",
+    "/english-learning?tab=speaking", "/sql-trainer", "/qa-knowledge-base", "/istqb",
+  ];
+  for (const locale of ["en", "uk"]) {
+    const { sections } = docsMod.publishedDocs[locale].guide;
+    assert.equal(sections.find(section => section.key === "workflow").steps.length, 6);
+    const urls = Array.from(sections).flatMap(section =>
+      Array.from(section.items ?? [], item => item.href).filter(Boolean));
+    assert.deepEqual(urls, tools);
+    for (const href of urls) {
+      const root = new URL(href, "https://example.test").pathname.slice(1);
+      assert.ok(WORKSPACE_ROUTE_ROOTS.includes(root), "Missing noindex for " + root);
+      assert.ok(existsSync(new URL("../src/app/" + root + "/page.tsx", import.meta.url)), root);
+    }
+    assert.doesNotMatch(JSON.stringify(sections), /instant corrections|across devices|миттєвим виправленням|між пристроями/iu);
+  }
+});
+
+test("marketing pages have no inherited loading UI; application routes keep their loading state", () => {
+  const { WORKSPACE_ROUTE_ROOTS } = readTs("lib/seo/indexing");
+  const app = new URL("../src/app/", import.meta.url);
+  assert.ok(!existsSync(new URL("loading.tsx", app)), "A root loading boundary hides streamed public HTML without JS");
+  for (const pathname of themeMod.publicPagePaths.filter(path => path !== "/")) {
+    assert.ok(!existsSync(new URL(pathname.slice(1) + "/loading.tsx", app)), pathname);
+  }
+  for (const route of WORKSPACE_ROUTE_ROOTS) {
+    if (!existsSync(new URL(route + "/page.tsx", app))) continue; // API handlers are not pages.
+    const loader = readFileSync(new URL(route + "/loading.tsx", app), "utf8");
+    assert.equal(loader.trim(), 'export { default } from "@/components/layout/workspace-loading";');
+  }
+});

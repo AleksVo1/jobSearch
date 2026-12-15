@@ -10,25 +10,32 @@ type Dictionary = typeof copy.en;
 export type HomeContent = Pick<Dictionary, "home" | "video" | "services"> & {
   ui: Pick<Dictionary["ui"], "browse" | "features">;
   cues: Cues;
+  videoDuration?: string;
 };
 
-type VideoProps = Pick<HomeContent, "video" | "cues"> & { player: ReactNode };
+type VideoProps = Pick<HomeContent, "video" | "cues" | "videoDuration"> & { player: ReactNode; compact: boolean };
 
-function VideoTour({ video, cues, player }: VideoProps) {
+function VideoTour({ video, cues, player, compact, videoDuration = "0:29" }: VideoProps) {
   return (
     <section className="demoOuter" id="workflow">
       <div className="shell glass demoWrap" id="video-language">
         <div className="demo demo-live dual-video">
           <div className="demo-copy">
-            <div className="tag">{video.eyebrow}<span className="demo-time">0:29</span></div>
+            <div className="tag">{video.eyebrow}<span className="demo-time">{videoDuration}</span></div>
             <h2 tabIndex={-1}>{video.title}</h2>
             <p>{video.lead}</p>
-            <details className="demo-transcript">
-              <summary>{video.details}</summary>
-              <ol>
-                {cues.map(({ time, text }) => <li key={time}><span>{time}</span><span>{text}</span></li>)}
+            {compact ? (
+              <ol className="sr-only" data-public-video-story="">
+                {cues.map(({ time, text }) => <li key={time}>{text}</li>)}
               </ol>
-            </details>
+            ) : (
+              <details className="demo-transcript">
+                <summary>{video.details}</summary>
+                <ol>
+                  {cues.map(({ time, text }) => <li key={time}><span>{time}</span><span>{text}</span></li>)}
+                </ol>
+              </details>
+            )}
           </div>
           {player}
         </div>
@@ -40,39 +47,43 @@ function VideoTour({ video, cues, player }: VideoProps) {
 const actions = [
   ["search", "/vacancies"],
   ["file", "/resume-builder"],
-  ["edit", "/vacancies"],
   ["track", "/applications"],
   ["chat", "/hr-agent"],
+  ["english", "/english-learning"],
+  ["practice", "/sql-trainer"],
 ] as const;
 
 function Services({ home, ui, services, compact }: HomeContent & { compact: boolean }) {
   return (
-    <section className="shell rich-section" id="features">
-      <div className="rich-head">
-        <div className="tag">{ui.features}</div>
-        <h2 tabIndex={-1}>{home.featuresTitle}</h2>
-        <p>{home.featuresText}</p>
-      </div>
-      <div className="service-grid">
-        {actions.map(([key, href], index) => {
-          const service = services[key];
-          return (
-            <article key={key} className={"serviceCard service-" + key}>
-              <div className="service-top">
-                <span className="glyph">{!compact && <Icon name={key} />}</span>
-                <span className="service-num">0{index + 1} / 05</span>
-              </div>
-              <div className="service-label">{service.label}</div>
-              <h3>{service.title}</h3>
-              <p>{service.description}</p>
-              <p className="service-note">{service.note}</p>
-              <div className="service-links">
-                <a href={href}>{service.cta} {compact ? <span className="out-arrow" /> : <Arrow />}</a>
-                {key === "file" && <a href="/resume">{home.pdf} {compact ? <span className="out-arrow" /> : <Arrow />}</a>}
-              </div>
-            </article>
-          );
-        })}
+    <section className="feature-panel" id="features">
+      <div className="shell rich-section">
+        <div className="rich-head">
+          <div className="tag">{ui.features}</div>
+          <h2 tabIndex={-1}>{home.featuresTitle}</h2>
+          <p>{home.featuresText}</p>
+          {/* Plain links work in the standalone preview, too. */}
+          <a href="/guide" className="secondary-action">{home.guide} {compact ? <span className="out-arrow" /> : <Arrow />}</a>
+        </div>
+        <div className="service-grid">
+          {actions.map(([key, href], index) => {
+            const service = services[key];
+            return (
+              <article key={key} className={"serviceCard service-" + key}>
+                <div className="service-top">
+                  <span className="glyph">{!compact && <Icon name={key} />}</span>
+                  <span className="service-label"><span className="service-num">{String(index + 1).padStart(2, "0")} / </span>{service.label}</span>
+                </div>
+                <h3>{service.title}</h3>
+                <p>{service.description}</p>
+                <p className="service-note">{service.note}</p>
+                <div className="service-links">
+                  <a href={href}>{service.cta} {compact ? <span className="out-arrow" /> : <Arrow />}</a>
+                  {key === "file" && <a href="/resume">{home.pdf} {compact ? <span className="out-arrow" /> : <Arrow />}</a>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
     </section>
   );
@@ -119,7 +130,7 @@ export function HomeLayout({ content, player, compact = false }: {
           </section>
         </div>
       </div>
-      <VideoTour video={video} cues={cues} player={player} />
+      <VideoTour video={video} cues={cues} player={player} videoDuration={content.videoDuration} compact={compact} />
       <Services {...content} compact={compact} />
     </>
   );

@@ -16,9 +16,10 @@ import mark from "@/components/landing-preview/assets/mark.png";
 type Props = {
   page: "home" | PublishedSubpageSlug;
   content?: { en: HomeContent; uk: HomeContent };
-  uk: ReactNode;
-  en: ReactNode;
-};
+} & (
+  | { en: ReactNode; uk: ReactNode; localized?: never }
+  | { localized: ReactNode; en?: never; uk?: never }
+);
 
 function Brand() {
   return (
@@ -29,7 +30,7 @@ function Brand() {
   );
 }
 
-export function LandingFrame({ page, uk, en, content }: Props) {
+export function LandingFrame({ page, uk, en, content, localized }: Props) {
   const { signedIn, authEnabled } = useLandingSession();
   const { language, setLanguage, t } = useLanguage();
   const ua = language === "uk";
@@ -124,7 +125,7 @@ export function LandingFrame({ page, uk, en, content }: Props) {
       </header>
       <main id="main-content" tabIndex={-1}>
         {content && <HomeLayout compact content={content[language]} player={<TourPlayer video={content[language].video} />} />}
-        {ua ? uk : en}
+        {localized ?? (ua ? uk : en)}
       </main>
       <footer className="footer-v2">
         <div className="shell footer-grid">

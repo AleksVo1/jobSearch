@@ -59,7 +59,7 @@ test("the same private gate covers documents and direct file URLs", { skip: !ori
         assert.ok(!html.includes(locale === "uk" ? "/story-en." : "/story-uk."));
         assert.doesNotMatch(html, /<video\b|<source\b|as="video"|autoplay/i);
       } else if (page === "/faq") {
-        assert.equal(html.match(/<details>/g)?.length, 12);
+        assert.equal(html.match(/<details>/g)?.length, 24);
       } else if (page === "/contact") {
         assert.match(html, /<form[^>]+method="dialog"/);
         assert.match(html, /<fieldset disabled/);

@@ -6,10 +6,10 @@ import puppeteer from "puppeteer-core";
 
 const configured = process.env.LANDING_TEST_ORIGIN;
 const executablePath = process.env.LANDING_CHROMIUM_PATH;
-const widths = [320, 360, 390, 430, 768, 850, 851, 960, 1280, 1440];
+const widths = [320, 360, 390, 430, 620, 621, 768, 850, 851, 960, 1280, 1440];
 const labels = {
-  en: { module: "Job feed", open: "Menu" },
-  uk: { module: "Стрічка вакансій", open: "Меню" },
+  en: { module: "Job search", open: "Menu" },
+  uk: { module: "Пошук", open: "Меню" },
 };
 const isMobile = (width) => width <= 850;
 
@@ -88,7 +88,11 @@ async function observe(page, origin, width, lang) {
     }
     if (getComputedStyle(root).overflowX !== "visible") errors.push({ label: "blanket landing overflow clipping" });
     if (document.documentElement.classList.contains("dark")) errors.push({ label: "landing picked up workspace dark theme" });
-    if (cards.length !== 5) errors.push({ label: "module count", actual: cards.length });
+    if (cards.length !== 6) errors.push({ label: "module count", actual: cards.length });
+    const columns = new Set(cards.map(card => Math.round(card.getBoundingClientRect().left)));
+    if (columns.size !== (viewport <= 620 ? 1 : 2)) errors.push({ label: "module columns", actual: columns.size });
+    checkBox(features.querySelector("a[href='/guide']"), screen, "user guide");
+    checkText(features.querySelector(".rich-head"), screen, "feature heading");
 
     cards.forEach((card, i) => {
       const label = `module ${i + 1}`;
@@ -102,7 +106,7 @@ async function observe(page, origin, width, lang) {
     });
     const video = document.querySelector(".video-shell");
     checkBox(video, screen, "video");
-    for (const control of document.querySelectorAll(".video-languages button, .video-start, .actions a, footer a")) {
+    for (const control of document.querySelectorAll(".video-start, .actions a, footer a")) {
       checkBox(control, screen, "public action");
     }
     for (const section of document.querySelectorAll(".faqGroup, .demo-copy, .copy, footer")) {
@@ -143,7 +147,7 @@ test("public landing renders full module rows, controls and navigation before/af
     page.on("request", (request) => {
       const url = new URL(request.url());
       if (url.protocol === "data:" && request.resourceType() === "image") return void request.continue().catch(() => {});
-      const allowed = origins.has(url.origin) && (url.pathname === "/" || url.pathname.startsWith("/_next/") || url.pathname === "/landing-v5/OFL.txt" ||
+      const allowed = origins.has(url.origin) && (url.pathname === "/" || url.pathname.startsWith("/_next/") || url.pathname === "/landing-v5/OFL.txt" || /^\/landing-v6\/story-(en|uk)\.webp$/.test(url.pathname) ||
         ["/jobsearch-mark.jpeg", "/favicon.ico"].includes(url.pathname));
       void (allowed ? request.continue() : request.abort()).catch(() => {});
     });
