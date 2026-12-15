@@ -103,7 +103,7 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      <section className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
         {[
           {
             key: "new-vacancies",
@@ -146,17 +146,17 @@ export default async function DashboardPage() {
             href: "/resume",
           },
         ].map((kpi) => (
-          <Link href={kpi.href} key={kpi.key} className="block min-w-0">
-            <Card className="h-full rounded-xl shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-                  <span className="min-w-0 truncate"><JobText uk={kpi.ukLabel} en={kpi.enLabel} /></span>
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/8 text-primary">
+          <Link href={kpi.href} key={kpi.key} className="block min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-dashboard-metric={kpi.key}>
+            <Card className="h-full rounded-xl py-0 shadow-sm transition-all hover:border-primary/40 hover:shadow-md motion-safe:sm:hover:-translate-y-0.5 sm:py-(--card-spacing)">
+              <CardContent className="p-3 sm:p-5">
+                <div className="flex items-center justify-between gap-2 text-xs leading-4 text-muted-foreground sm:text-sm">
+                  <span className="min-w-0 [overflow-wrap:anywhere]"><JobText uk={kpi.ukLabel} en={kpi.enLabel} /></span>
+                  <span aria-hidden="true" className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-primary/8 text-primary sm:flex">
                     <kpi.icon className="size-4" />
                   </span>
                 </div>
-                <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{kpi.value}</p>
-                <p className="mt-2 text-xs text-muted-foreground">
+                <p className="mt-1 text-2xl leading-tight font-semibold tracking-tight tabular-nums sm:mt-3 sm:text-3xl">{kpi.value}</p>
+                <p className="mt-1 text-xs leading-4 text-muted-foreground [overflow-wrap:anywhere] sm:mt-2">
                   <JobText uk={kpi.ukDetail} en={kpi.enDetail} />
                 </p>
               </CardContent>
