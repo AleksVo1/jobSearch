@@ -30,6 +30,7 @@ export default async function EnglishLearningPage({
       guestId={identity.user ? undefined : scope}
       practiceScope={scope}
       liveSpeaking={liveSpeaking}
+      initialSpeakingMode={params.practice === "review" ? "studio" : "live"}
       catalog={catalog}
       phraseDay={new Date().getUTCDay()}
       initialLevel={catalog.find((item) => item.level === params.level)?.level}
