@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { resumeBuilderDataSchema } from "@/features/resume-builder/schemas";
 import { guardApiRoute } from "@/lib/security/api-guard";
 import { isValidUuid } from "@/lib/utils";
 import {
-  applyParsedResumeBuilderImport,
   applyResumeBuilderImport,
+  ResumeBuilderImportConflict,
 } from "@/server/services/resume-builder-import-service";
+
+// Bodyless callers use the stored preview. Never treat a malformed preview
+// as an instruction to apply the stored data to some other document.
+const applyBody = z.union([
+  z.strictObject({}).transform(() => undefined),
+  z.strictObject({ documentId: z.uuid(), parsedJson: resumeBuilderDataSchema }),
+]);
 
 export async function POST(
   request: Request,
@@ -21,45 +29,36 @@ export async function POST(
   if (guardResponse) return guardResponse;
 
   const { id } = await params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid import id." }, { status: 400 });
+  }
+
+  let preview: z.output<typeof applyBody>;
+  try {
+    const text = await request.text();
+    preview = applyBody.parse(text ? JSON.parse(text) : {});
+  } catch {
+    return NextResponse.json({ error: "Invalid import preview." }, { status: 400 });
+  }
 
   try {
-    const body = (await request.json().catch(() => null)) as
-      | {
-          documentId?: string;
-          parsedJson?: unknown;
-        }
-      | null;
-
-    if (body?.documentId && body.parsedJson) {
-      if (!isValidUuid(body.documentId)) {
-        return NextResponse.json({ error: "Invalid document id." }, { status: 400 });
-      }
-    } else if (!isValidUuid(id)) {
-      return NextResponse.json({ error: "Invalid import id." }, { status: 400 });
-    }
-
-    const result =
-      body?.documentId && body.parsedJson
-        ? {
-            importRecord: null,
-            document: await applyParsedResumeBuilderImport({
-              documentId: body.documentId,
-              parsedJson: resumeBuilderDataSchema.parse(body.parsedJson),
-            }),
-          }
-        : await applyResumeBuilderImport(id);
-
-    return NextResponse.json({
-      importRecord: result.importRecord,
-      document: result.document,
-    });
-  } catch (error) {
+    const { document, importRecord } = await applyResumeBuilderImport(id, preview);
+    // The editor already has the preview. Don't resend extracted text, the
+    // file URL or a second copy of the CV. Preserve the bodyless API shape.
+    const receipt = preview ? {
+      id: importRecord.id,
+      documentId: importRecord.documentId,
+      status: importRecord.status,
+      updatedAt: importRecord.updatedAt,
+    } : importRecord;
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Failed to apply import.",
-      },
-      { status: 400 }
+      { document, importRecord: receipt },
+      { headers: { "Cache-Control": "private, no-store" } }
     );
+  } catch (error) {
+    if (error instanceof ResumeBuilderImportConflict) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Failed to apply import." }, { status: 500 });
   }
 }

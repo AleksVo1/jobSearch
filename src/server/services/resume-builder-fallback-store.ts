@@ -308,6 +308,11 @@ export function updateFallbackResumeBuilderImport(input: {
     return null;
   }
 
+  // A late parser response must not reset a confirmed import.
+  if (existing.status === "applied" || existing.status === "parsed") {
+    return existing;
+  }
+
   const updated = resumeBuilderImportRecordSchema.parse({
     ...existing,
     status: input.status,

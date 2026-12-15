@@ -1,18 +1,20 @@
 import { and, desc, eq } from "drizzle-orm";
 
 import { resumeBuilderImportRecordSchema } from "@/features/resume-builder/schemas";
-import type { ResumeBuilderData } from "@/features/resume-builder/types";
+import type { ResumeBuilderData, ResumeBuilderDocumentRecord } from "@/features/resume-builder/types";
 import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
-import { resumeBuilderImports } from "@/lib/db/schema";
+import { resumeBuilderDocuments, resumeBuilderImports } from "@/lib/db/schema";
 import {
   createFallbackResumeBuilderImport,
+  getFallbackResumeBuilderDocumentById,
   getFallbackResumeBuilderImport,
   markFallbackResumeBuilderImportApplied,
+  saveFallbackResumeBuilderDraft,
   updateFallbackResumeBuilderImport,
 } from "@/server/services/resume-builder-fallback-store";
 import { generateResumeBuilderImportParse } from "@/server/services/openai-service";
-import { saveResumeBuilderDraft } from "@/server/services/resume-builder-service";
+import { getResumeBuilderDocumentById, saveResumeBuilderDraft } from "@/server/services/resume-builder-service";
 import { getErrorChain } from "@/lib/db/errors";
 
 
@@ -121,9 +123,16 @@ export async function parseResumeBuilderImport(
     throw new Error("Import record not found.");
   }
 
-  if (importRecord.parsedJson && importRecord.status === "parsed") {
+  if (importRecord.status === "applied" || (importRecord.status === "parsed" && importRecord.parsedJson)) {
     return importRecord;
   }
+
+  // Competing parses may finish after review or even after apply.
+  const unchanged = and(
+    eq(resumeBuilderImports.id, importId),
+    eq(resumeBuilderImports.ownerKey, ownerKey),
+    eq(resumeBuilderImports.status, importRecord.status)
+  );
 
   try {
     const parsed = await generateResumeBuilderImportParse({
@@ -140,15 +149,13 @@ export async function parseResumeBuilderImport(
           errorMessage: null,
           updatedAt: new Date(),
         })
-        .where(
-          and(
-            eq(resumeBuilderImports.id, importId),
-            eq(resumeBuilderImports.ownerKey, ownerKey)
-          )
-        )
+        .where(unchanged)
         .returning();
 
-      return updated ? mapImport(updated) : importRecord;
+      if (updated) return mapImport(updated);
+      const current = await getResumeBuilderImportById(importId, ownerKey);
+      if (!current) throw new Error("Import record not found.");
+      return current;
     } catch (error) {
       if (isMissingResumeBuilderImportsTableError(error)) {
         const updated = updateFallbackResumeBuilderImport({
@@ -181,12 +188,7 @@ export async function parseResumeBuilderImport(
           errorMessage: message,
           updatedAt: new Date(),
         })
-        .where(
-          and(
-            eq(resumeBuilderImports.id, importId),
-            eq(resumeBuilderImports.ownerKey, ownerKey)
-          )
-        );
+        .where(unchanged);
     } catch (updateError) {
       if (
         isMissingResumeBuilderImportsTableError(updateError) ||
@@ -238,61 +240,99 @@ export async function getResumeBuilderImportById(
   }
 }
 
-export async function applyResumeBuilderImport(
-  importId: string,
-  ownerKey?: string
-) {
-  ownerKey = await resolveOwnerKey(ownerKey);
-  const importRecord = await getResumeBuilderImportById(importId, ownerKey);
+type ReviewedImport = { documentId: string; parsedJson: ResumeBuilderData };
+type ImportRecord = ReturnType<typeof mapImport>;
 
-  if (!importRecord?.documentId || !importRecord.parsedJson) {
-    throw new Error("Parsed import data is not available.");
+export class ResumeBuilderImportConflict extends Error {
+  constructor() {
+    super("This import is unavailable or no longer matches the draft.");
   }
+}
 
-  const document = await saveResumeBuilderDraft({
-    documentId: importRecord.documentId,
-    ownerKey,
-    data: importRecord.parsedJson,
-    source: "imported_pdf",
-    versionName: "Imported from PDF",
-  });
-
-  const db = getDb();
-
-  try {
-    await db
-      .update(resumeBuilderImports)
-      .set({
-        status: "applied",
-        updatedAt: new Date(),
-      })
-      .where(eq(resumeBuilderImports.id, importId));
-  } catch (error) {
-    if (isMissingResumeBuilderImportsTableError(error)) {
-      markFallbackResumeBuilderImportApplied(importId, ownerKey);
-    } else {
-      throw error;
-    }
+function reviewedDraft(record: ImportRecord, preview?: ReviewedImport) {
+  if (
+    !record.documentId || !record.parsedJson ||
+    (record.status !== "parsed" && record.status !== "applied") ||
+    (preview && (
+      preview.documentId.toLowerCase() !== record.documentId ||
+      JSON.stringify(preview.parsedJson) !== JSON.stringify(record.parsedJson)
+    ))
+  ) {
+    throw new ResumeBuilderImportConflict();
   }
-
   return {
-    importRecord,
-    document,
+    documentId: record.documentId,
+    ownerKey: record.ownerKey,
+    data: record.parsedJson,
+    source: "imported_pdf" as const,
+    versionName: "Imported from PDF",
   };
 }
 
-export async function applyParsedResumeBuilderImport(input: {
-  documentId: string;
-  parsedJson: ResumeBuilderData;
-  ownerKey?: string;
-}) {
-  const ownerKey = await resolveOwnerKey(input.ownerKey);
+function replayImport(importRecord: ImportRecord, document: ResumeBuilderDocumentRecord | null) {
+  // A lost response can be retried. Never replace edits made since the import.
+  if (
+    !document?.activeVersion ||
+    document.activeVersion.documentId !== importRecord.documentId ||
+    JSON.stringify(document.activeVersion.data) !== JSON.stringify(importRecord.parsedJson)
+  ) {
+    throw new ResumeBuilderImportConflict();
+  }
+  return { importRecord, document };
+}
 
-  return saveResumeBuilderDraft({
-    documentId: input.documentId,
-    ownerKey,
-    data: input.parsedJson,
-    source: "imported_pdf",
-    versionName: "Imported from PDF",
-  });
+export async function applyResumeBuilderImport(importId: string, preview?: ReviewedImport) {
+  const ownerKey = await resolveOwnerKey();
+  let loadFallback = true;
+  try {
+    return await getDb().transaction(async (tx) => {
+      const ownedImport = and(
+        eq(resumeBuilderImports.id, importId),
+        eq(resumeBuilderImports.ownerKey, ownerKey)
+      );
+      // Lock both records before deciding whether this is a first apply or a retry.
+      const [row] = await tx.select({ record: resumeBuilderImports })
+        .from(resumeBuilderImports)
+        .innerJoin(resumeBuilderDocuments, and(
+          eq(resumeBuilderDocuments.id, resumeBuilderImports.documentId),
+          eq(resumeBuilderDocuments.ownerKey, ownerKey)
+        ))
+        .where(ownedImport)
+        .for("update");
+
+      loadFallback = false;
+      if (!row) throw new ResumeBuilderImportConflict();
+      const record = mapImport(row.record);
+      const draft = reviewedDraft(record, preview);
+      if (record.status === "applied") {
+        return replayImport(record, await getResumeBuilderDocumentById(draft.documentId, ownerKey, tx));
+      }
+
+      const document = await saveResumeBuilderDraft(draft, tx);
+      const [applied] = await tx.update(resumeBuilderImports)
+        .set({ status: "applied", updatedAt: new Date() })
+        .where(and(
+          ownedImport,
+          eq(resumeBuilderImports.documentId, draft.documentId),
+          eq(resumeBuilderImports.status, "parsed")
+        ))
+        .returning();
+      if (!applied) throw new ResumeBuilderImportConflict();
+      return { importRecord: mapImport(applied), document };
+    });
+  } catch (error) {
+    if (!loadFallback || !isMissingResumeBuilderImportsTableError(error)) throw error;
+    // A local fallback import is usable only with its matching fallback draft.
+    // Keep the check, write and status transition synchronous in this store.
+    const record = getFallbackResumeBuilderImport(importId, ownerKey);
+    if (!record) throw new ResumeBuilderImportConflict();
+    const draft = reviewedDraft(record, preview);
+    const current = getFallbackResumeBuilderDocumentById(draft.documentId, ownerKey);
+    if (!current) throw new ResumeBuilderImportConflict();
+    if (record.status === "applied") return replayImport(record, current);
+    const document = saveFallbackResumeBuilderDraft(draft);
+    const applied = markFallbackResumeBuilderImportApplied(importId, ownerKey);
+    if (!applied) throw new ResumeBuilderImportConflict();
+    return { importRecord: applied, document };
+  }
 }

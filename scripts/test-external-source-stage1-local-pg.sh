@@ -6,7 +6,8 @@ case "${1-}" in
   jobicy-hosted) suite=tests/jobicy-hosted.test.mjs ;;
   jobicy-bootstrap) suite=tests/jobicy-preview-bootstrap.test.mjs ;;
   notifications) suite=tests/notification-pagination.test.mjs ;;
-  *) printf 'Expected no argument, jobicy-hosted, jobicy-bootstrap or notifications\n' >&2; exit 2 ;;
+  resume-import) suite=tests/resume-builder-import.test.mjs ;;
+  *) printf 'Expected no argument, jobicy-hosted, jobicy-bootstrap, notifications or resume-import\n' >&2; exit 2 ;;
 esac
 
 # Caller supplies existing binaries and an explicitly writable directory.
