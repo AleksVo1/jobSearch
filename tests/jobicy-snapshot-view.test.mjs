@@ -382,9 +382,15 @@ test("hidden route ignores unsupported filters and keeps a literal search for al
 
 test("actual snapshot notice mounts a control only on the explicit server capability", () => {
   const { JobicySnapshotNotice } = load("src/components/vacancies/jobicy-snapshot-notice.tsx");
-  for (const state of ["stale", "unavailable", "ready"]) {
+  assert.equal(JobicySnapshotNotice({ state: "ready" }), null);
+  assert.equal(JobicySnapshotNotice({ state: "ready", showRefresh: true }).type, "JobicyRefreshControl");
+  for (const state of ["stale", "unavailable", "empty", "filtered_empty", "incomplete"]) {
     const idle = JobicySnapshotNotice({ state });
     assert.equal(idle.props["data-jobicy-state"], state);
+    assert.equal(idle.props.children[0].props.children, "Jobicy");
+    assert.equal(typeof idle.props.children[1].props.children.props.en, "string");
+    assert.equal(typeof idle.props.children[1].props.children.props.uk, "string");
+    assert.equal(idle.props.children.length, 3);
     assert.equal(idle.props.children.at(-1), null);
     assert.equal(JobicySnapshotNotice({ state, showRefresh: true }).props.children.at(-1).type, "JobicyRefreshControl");
   }

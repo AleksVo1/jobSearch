@@ -2,11 +2,7 @@ import { JobText } from "@/components/common/job-text";
 import { JobicyRefreshControl } from "@/components/vacancies/jobicy-refresh-control";
 import type { JobicySliceState } from "@/features/vacancies/jobicy-snapshot-view";
 
-const labels: Record<JobicySliceState, readonly [en: string, uk: string]> = {
-  ready: [
-    "Only some openings are shown. Find more on Jobicy.",
-    "Показуємо лише частину вакансій. Більше можна знайти на Jobicy.",
-  ],
+const labels: Record<Exclude<JobicySliceState, "ready">, readonly [en: string, uk: string]> = {
   stale: [
     "Any Jobicy listings shown are from an earlier update. Their availability has not been confirmed.",
     "Показані вакансії Jobicy завантажено раніше. Їхня актуальність не підтверджена.",
@@ -30,13 +26,13 @@ const labels: Record<JobicySliceState, readonly [en: string, uk: string]> = {
 };
 
 export function JobicySnapshotNotice({ state, showRefresh = false }: { state: JobicySliceState; showRefresh?: boolean }) {
+  if (state === "ready") return showRefresh ? <JobicyRefreshControl /> : null;
+
   const [en, uk] = labels[state];
   return <aside data-native-i18n data-testid="jobicy-snapshot-notice" data-jobicy-state={state}
     className="grid min-w-0 gap-1 rounded-xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
-    <p className="font-semibold text-card-foreground"><JobText en="Jobicy · selected listings" uk="Jobicy · частина вакансій" /></p>
+    <p className="font-semibold text-card-foreground">Jobicy</p>
     <p><JobText en={en} uk={uk} /></p>
-    <p><JobText en="Jobicy listings aren’t included in the database counts or pagination."
-      uk="Вакансії Jobicy не враховано в лічильниках і нумерації сторінок бази." /></p>
     {showRefresh ? <JobicyRefreshControl /> : null}
   </aside>;
 }
