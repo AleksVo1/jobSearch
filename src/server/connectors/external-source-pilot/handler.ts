@@ -96,9 +96,10 @@ type PilotMethod = { method: "GET" } | {
   method: "POST"; enabled: (environment: Readonly<Record<string, string | undefined>>) => boolean;
 };
 
-// Only a server-supplied Jobicy host capability can select a non-local owner.
-// The legacy endpoints and synthetic mount never receive this capability.
-export type JobicyHostGate = (url: URL, method: "GET" | "POST") => string | null;
+// Only the hosted, server-supplied Jobicy capability can opt in to signed-in
+// reads. It cannot authorize a write or widen the other provider endpoints.
+type HostAccess = string | Readonly<{ audience: "signed-in" }>;
+export type JobicyHostGate = (url: URL, method: "GET" | "POST") => HostAccess | null;
 export function createPrivateSourcePilotHandler(
   deps: PilotAccessDependencies, execute: (context: PilotAuthorizedRequest) => Promise<Response>,
   operation: PilotMethod = { method: "GET" },
@@ -112,22 +113,24 @@ export function createPrivateSourcePilotHandler(
   }
 
   return async function handle(request: Request): Promise<Response> {
-    let allowedOwner: string | null | undefined;
+    let access: HostAccess | null;
     const url = new URL(request.url);
     try {
       if (jobicyHost) {
-        allowedOwner = jobicyHost(url, operation.method);
+        access = jobicyHost(url, operation.method);
       } else {
         const env = deps.environment();
         if (!LOOPBACK.has(url.hostname) || (operation.method === "POST" && !operation.enabled(env))) {
           return pilotJson({ code: "not_found" }, 404);
         }
-        allowedOwner = configuredOwner(env);
+        access = configuredOwner(env);
       }
     } catch {
       return pilotJson({ code: "not_found" }, 404);
     }
-    if (!allowedOwner || !OWNER_ID.test(allowedOwner)) return pilotJson({ code: "not_found" }, 404);
+    const sharedRead = operation.method === "GET" && typeof access === "object" && access?.audience === "signed-in";
+    const allowedOwner = typeof access === "string" && OWNER_ID.test(access) ? access : null;
+    if (!sharedRead && !allowedOwner) return pilotJson({ code: "not_found" }, 404);
 
     let failureResponse: (issue: InterruptedPilot) => Response = () => pilotJson({ code: "unavailable" }, 503);
     try {
@@ -136,7 +139,8 @@ export function createPrivateSourcePilotHandler(
         if (signal.aborted) return pilotJson({ code: "request_aborted" }, 408);
         if (!identity.authenticated || !identity.user) return pilotJson({ code: "auth_required" }, 401);
         // On this repository base getCurrentIdentity returns ownerKey = verified user.id.
-        if (identity.ownerKey !== allowedOwner || identity.user.id !== identity.ownerKey) {
+        if (identity.user.id !== identity.ownerKey ||
+            (sharedRead ? !OWNER_ID.test(identity.user.id) : identity.user.id !== allowedOwner)) {
           return pilotJson({ code: "not_found" }, 404);
         }
         if (request.method !== operation.method) return pilotJson({ code: "method_not_allowed" }, 405, { Allow: operation.method });

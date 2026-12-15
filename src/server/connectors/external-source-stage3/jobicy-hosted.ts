@@ -3,7 +3,7 @@ import { X509Certificate } from "node:crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
-import type { PilotAccessDependencies } from "../external-source-pilot/handler";
+import type { JobicyHostGate, PilotAccessDependencies } from "../external-source-pilot/handler";
 import { createSourceRefreshStore } from "../../services/external-source-refresh-store";
 import { withJobicyDetailPublication } from "../../services/jobicy-detail-publication";
 import { createJobicyPayloadProjection } from "./jobicy-payload";
@@ -17,6 +17,7 @@ import { jobicySnapshotView, readJobicyView } from "./jobicy-pilot-local-mount";
 
 const READER = "jobsearch_jobicy_reader";
 const WRITER = "jobsearch_jobicy_writer";
+const SHARED_READER = "jobsearch_jobicy_shared_reader";
 // postgres-js supplies TLS SNI for DNS names, but not for IP literals.
 const HOSTED_DB_DNS = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])$/u;
 const OWNER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
@@ -76,7 +77,8 @@ function trustedCa(raw: string | undefined) {
 
 function settings(env: ReturnType<PilotAccessDependencies["environment"]>) {
   const { JOBICY_MODE: mode, JOBICY_OWNER_ID: owner, JOBICY_ORIGIN: origin,
-    JOBICY_READER_URL: reader, JOBICY_WRITER_URL: writer } = env;
+    JOBICY_READER_URL: reader, JOBICY_WRITER_URL: writer, JOBICY_READ_AUDIENCE: audience,
+    JOBICY_SHARED_READER_URL: sharedReader } = env;
   if (env.NODE_ENV !== "production" || env.VERCEL !== "1" || !owner || !OWNER_ID.test(owner) || !reader || !origin) return null;
   const preview = env.VERCEL_ENV === "preview" && origin !== "https://job-searches.vercel.app" &&
     [env.VERCEL_URL, env.VERCEL_BRANCH_URL].some(host => host && /^[a-z0-9-]+\.vercel\.app$/u.test(host) &&
@@ -85,7 +87,11 @@ function settings(env: ReturnType<PilotAccessDependencies["environment"]>) {
   if ((!preview && !prod) || !(mode === "read" || (preview && mode === "preview-smoke") || (prod && mode === "manual"))) return null;
   const target = dbTarget(reader, READER);
   if (!target || (mode !== "read" && (!writer || dbTarget(writer, WRITER) !== target))) return null;
-  return { owner, origin, reader, writer: mode === "read" ? null : writer, mode, ca: trustedCa(env.JOBICY_DB_CA_PEM) };
+  if (audience !== undefined && audience !== "owner" && audience !== "signed-in") return null;
+  const shared = audience === "signed-in";
+  if (shared && (!sharedReader || dbTarget(sharedReader, SHARED_READER) !== target)) return null;
+  return { owner, origin, reader, writer: mode === "read" ? null : writer, mode,
+    sharedReader: shared ? sharedReader : null, ca: trustedCa(env.JOBICY_DB_CA_PEM) };
 }
 
 const clock = {
@@ -113,17 +119,26 @@ export function hostedJobicy(access: PilotAccessDependencies, io: Dependencies =
   const enabled = () => {
     const current = configured();
     return current?.owner === cfg.owner && current.origin === cfg.origin && current.mode === cfg.mode &&
-      current.reader === cfg.reader && current.writer === cfg.writer && current.ca === cfg.ca;
+      current.reader === cfg.reader && current.writer === cfg.writer && current.sharedReader === cfg.sharedReader && current.ca === cfg.ca;
   };
   const owner = () => enabled() ? cfg.owner : null;
   let verified: Promise<Identity> | undefined;
   const identity = () => verified ??= access.identity();
-  const withUtcReadSession = createJobicyUtcReadSession({
+  const isOwner = (actor: Identity) =>
+    actor.authenticated && actor.user?.id === cfg.owner && actor.ownerKey === cfg.owner;
+  const withOwnerReadSession = createJobicyUtcReadSession({
     mode: "owned-jobicy", authorized: enabled, readerRole: () => READER,
     dedicatedConnection: () => io.database(cfg.reader, cfg.ca),
   });
+  const sharedUrl = cfg.sharedReader;
   const reader = composeJobicyPilotRuntime({
-    identity, now: Date.now, configuredOwner: owner, read: { enabled, withUtcReadSession },
+    identity, now: Date.now, configuredOwner: owner,
+    read: sharedUrl ? {
+      enabled, audience: "signed-in", withUtcReadSession: createJobicyUtcReadSession({
+        mode: "shared-jobicy", authorized: enabled, readerRole: () => SHARED_READER,
+        dedicatedConnection: () => io.database(sharedUrl, cfg.ca),
+      }),
+    } : { enabled, withUtcReadSession: withOwnerReadSession },
   });
   const bindings: JobicyPilotBindings = {
     list: reader.list, detail: reader.detail,
@@ -131,11 +146,11 @@ export function hostedJobicy(access: PilotAccessDependencies, io: Dependencies =
       const writer = cfg.writer;
       if (!writer || !enabled() || signal.aborted) return unavailable;
       const actor = await identity();
-      if (!enabled() || !actor.authenticated || actor.user?.id !== cfg.owner || actor.ownerKey !== cfg.owner) return unavailable;
+      if (!enabled() || !isOwner(actor)) return unavailable;
 
       // Consume the owner-bound preflight from the restricted reader, never the writer's connection.
       let prior: Prior | undefined;
-      await withUtcReadSession(async ({ database }) => {
+      await withOwnerReadSession(async ({ database }) => {
         if (signal.aborted || !enabled()) return;
         const ports = createJobicyPostgresReadPorts({ enabled, configuredOwner: owner,
           verifiedIdentity: () => actor, database: () => database });
@@ -161,14 +176,18 @@ export function hostedJobicy(access: PilotAccessDependencies, io: Dependencies =
       return run(budget);
     },
   };
-  const gate = (url: URL, method: "GET" | "POST") =>
-    url.origin === cfg.origin && (method === "GET" || cfg.writer) ? owner() : null;
+  const gate: JobicyHostGate = (url, method) => {
+    if (url.origin !== cfg.origin || !enabled()) return null;
+    if (method === "GET" && sharedUrl) return { audience: "signed-in" };
+    return method === "GET" || cfg.writer ? cfg.owner : null;
+  };
   return {
     routes: createJobicyPilotRoutes({ ...access, identity }, bindings, gate),
     vacancies: (readHost: () => Promise<string | null>) => readJobicyView(async signal => {
       if (!enabled() || await readHost() !== new URL(cfg.origin).host || signal.aborted) return null;
       const value = await bindings.list(signal);
-      return enabled() && !signal.aborted ? jobicySnapshotView(value, !!cfg.writer) : null;
+      const mayRefresh = !!cfg.writer && value.kind !== "off" && value.kind !== "denied" && isOwner(await identity());
+      return enabled() && !signal.aborted ? jobicySnapshotView(value, mayRefresh) : null;
     }),
   };
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { createSourceRefreshStore } from "../../services/external-source-refresh-store";
 import { withJobicyDetailPublication } from "../../services/jobicy-detail-publication";
-import { createJobicyCacheRead } from "./jobicy-cache-read";
+import { canReadJobicy, createJobicyCacheRead, type JobicyReadAudience } from "./jobicy-cache-read";
 import { createJobicyPayloadProjection } from "./jobicy-payload";
 import type { JobicyPilotBindings } from "./jobicy-pilot-routes";
 import { createJobicyPostgresReadPorts } from "./jobicy-postgres-read";
@@ -14,6 +14,7 @@ type RefreshResult = Awaited<ReturnType<JobicyPilotBindings["refresh"]>>;
 type ReadDatabase = ReturnType<Parameters<typeof createJobicyPostgresReadPorts>[0]["database"]>;
 type ReadAuthority = {
   enabled?: () => boolean;
+  audience?: JobicyReadAudience;
   // Approved holder pins an actual UTC session until this callback is done.
   // Two separate pooled calls, a timezone guess or a JavaScript Date are not a substitute.
   withUtcReadSession: (run: (session: Readonly<{ timezone: "UTC"; database: ReadDatabase }>) => Promise<void>) => Promise<void>;
@@ -51,23 +52,26 @@ export function composeJobicyPilotRuntime(options: Options): JobicyPilotBindings
       return typeof id === "string" && OWNER_ID.test(id) ? id : null;
     } catch { return null; }
   };
-  async function authorize(enable: (() => boolean) | undefined, signal: AbortSignal): Promise<Access> {
+  async function authorize(
+    enable: (() => boolean) | undefined, signal: AbortSignal, audience: JobicyReadAudience = "owner",
+  ): Promise<Access> {
     if (!on(enable) || signal.aborted) return { kind: "off" };
     const owner = configuredOwner();
     if (!owner) return { kind: "denied" };
     try {
       const verified = await options.identity();
       if (!on(enable) || signal.aborted) return { kind: "off" };
-      if (configuredOwner() !== owner || verified?.authenticated !== true || verified.ownerKey !== owner ||
-          verified.user?.id !== owner) return { kind: "denied" };
-      const identity = Object.freeze({ authenticated: verified.authenticated, ownerKey: verified.ownerKey, user: Object.freeze({ id: verified.user.id }) });
+      const id = verified?.user?.id;
+      if (configuredOwner() !== owner || !id || !canReadJobicy(verified, owner, audience)) return { kind: "denied" };
+      // Preserve the viewer. The configured operator only identifies the catalog.
+      const identity = Object.freeze({ authenticated: true, ownerKey: verified.ownerKey, user: Object.freeze({ id }) });
       return { kind: "authorized", owner, identity };
     } catch { return { kind: "denied" }; }
   }
 
   async function throughRead<T>(signal: AbortSignal, run: (binder: ReturnType<typeof createJobicyCacheRead>) => Promise<T>) {
     const read = options.read;
-    const access = await authorize(read?.enabled, signal);
+    const access = await authorize(read?.enabled, signal, read?.audience);
     if (access.kind !== "authorized") return { status: access.kind } as const;
     if (!read || typeof read.withUtcReadSession !== "function") return { status: "unavailable" } as const;
     const enabled = () => !signal.aborted && on(read.enabled) && configuredOwner() === access.owner;
@@ -81,10 +85,10 @@ export function composeJobicyPilotRuntime(options: Options): JobicyPilotBindings
         const database = session?.database;
         if (!enabled() || session?.timezone !== "UTC" || typeof database?.execute !== "function") return;
         const ports = createJobicyPostgresReadPorts({
-          enabled, configuredOwner, verifiedIdentity: () => access.identity, database: () => database,
+          enabled, configuredOwner, audience: read.audience, verifiedIdentity: () => access.identity, database: () => database,
         });
         const binder = createJobicyCacheRead({
-          ...ports, enabled, configuredOwner, identity: async () => access.identity, now: options.now,
+          ...ports, enabled, configuredOwner, audience: read.audience, identity: async () => access.identity, now: options.now,
         });
         result = await run(binder);
       });
