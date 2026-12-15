@@ -126,7 +126,7 @@ test("an active retry supersedes historical errors; stale or interrupted runs ne
   }
 });
 
-function settingsFixture(viewer, jobicy = {}) {
+function settingsFixture(viewer, jobicy = {}, renderModules = {}) {
   const called = [], writes = [];
   const sync = source => async ({ triggerType }) => {
     assert.equal(triggerType, "manual"); called.push(source);
@@ -147,12 +147,13 @@ function settingsFixture(viewer, jobicy = {}) {
     "@/lib/auth/identity": { resolveOwnerKey: async () => viewer.owner, getCurrentIdentity: async () => viewer },
     "@/server/services/jobicy-source-sync": jobicy,
     "@/server/services/vacancy-access": { addSourceToPersonalFeed: async (key, source) => writes.push([key, source]) },
+    ...renderModules,
   });
   function form(node) {
     if (node?.type === "form") return node.props.action;
     return [node?.props?.children].flat().filter(Boolean).map(form).find(Boolean);
   }
-  return { called, writes, action: async () => form(await settings({})) };
+  return { called, writes, action: async () => form(await settings({})), page: searchParams => settings({ searchParams }) };
 }
 
 const actionField = "$ACTION_ID_40" + "0123abcdef".repeat(4);
@@ -238,7 +239,7 @@ test("Jobicy uses the signed-in session, never native writes, and Sync all keeps
   assert.equal(requests.length, 3);
   assert.deepEqual(called, ["dou", "djinni", "robota"]);
   assert.deepEqual(writes, [["workspace-B", "dou"], ["workspace-B", "djinni"]]);
-  const notice = summaries.syncNotice(all);
+  const notice = summaries.syncNotice(all, { freshness: "stale", canSync: true, retryAt });
   assert.equal(notice.status, "partial");
   assert.match(notice.uk, /^DOU: .* · Djinni: .* · robota.ua: .* · Jobicy: показуємо/);
   assert.match(notice.en, /Jobicy: showing saved results$/);
@@ -252,4 +253,84 @@ test("Jobicy uses the signed-in session, never native writes, and Sync all keeps
   assert.equal(called.length, 12);
   assert.equal(requests.length, 4);
   assert.ok(writes.every(([, source]) => source !== "jobicy"));
+});
+
+test("Settings separates the Jobicy check, retry and retained count from native run times in UK and EN", async () => {
+  const jsx = await import("react/jsx-runtime");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const icon = () => null;
+  for (const locale of ["uk", "en"]) {
+    const uk = locale === "uk";
+    const base = {
+      "react/jsx-runtime": jsx,
+      "lucide-react": { Clock3Icon: icon, CircleDotIcon: icon, CircleCheckIcon: icon, CircleAlertIcon: icon, ChevronDownIcon: icon, RefreshCwIcon: icon },
+      "@/components/common/job-text": { JobText: props => props[locale] },
+    };
+    const schedule = load("components/settings/sync-schedule-status.tsx", {
+      ...base, "@/server/cron/automatic-sync-schedule": { AUTOMATIC_SYNC_TIMEZONE: "Europe/Kyiv", getAutomaticSyncTimes: () => [] },
+    });
+    const { JobicySourceCard } = load("app/settings/source-card.tsx", {
+      ...base, "next/link": { default: "a" }, "@/components/settings/sync-schedule-status": schedule,
+      "@/components/source-sync-button": { SourceSyncButton: () => jsx.jsx("button", { children: "Sync" }) },
+    });
+    const jobicy = { canSync: true, freshness: "fresh", selectedCount: 1, snapshotAt: "2026-12-15T21:52:04.000Z",
+      latestAttempt: { at: "2026-12-15T21:51:59.000Z", outcome: "complete" }, retryAt: "2026-12-15T22:51:59.000Z" };
+    const render = fields => renderToStaticMarkup(jsx.jsx(JobicySourceCard, { source: { ...jobicy, ...fields } }));
+    const full = render({});
+    const visible = full.split("<details")[0];
+    assert.match(visible, uk ? /Оновлено/ : /Synced/);
+    assert.match(visible, /23:52/);
+    assert.match(visible, /00:52/); // ceil the cutoff: 00:51 would send the user back too early
+    assert.doesNotMatch(visible, /23:51|16:25/);
+    assert.match(full, /23:51/);
+    assert.match(full, /<b[^>]*>1<\/b>/);
+    assert.match(full, /source=external-jobicy/);
+    assert.match(render({ selectedCount: 0 }), /<b[^>]*>0<\/b>/);
+    assert.doesNotMatch(render({ freshness: "unavailable", selectedCount: null, snapshotAt: null, retryAt: null, latestAttempt: null }),
+      /<time|<b[ >]|Оновлено|Synced/);
+    for (const outcome of ["running", "partial", "failed", "backoff", "interrupted"]) {
+      const old = render({ freshness: "stale", latestAttempt: { at: "2026-12-15T22:31:00Z", outcome }, retryAt: null });
+      assert.match(old, /23:52/);
+      assert.match(old, /00:31/);
+      assert.doesNotMatch(old, /Оновлено|Synced|00:52/);
+    }
+    const native = renderToStaticMarkup(jsx.jsx(schedule.SyncScheduleStatus, {
+      latestManualRunAt: new Date("2026-12-15T14:25:00Z"), latestAutomaticRunAt: null, automaticSyncConfigured: false,
+    }));
+    assert.match(native, /DOU.*Djinni.*robota\.ua.*16:25/);
+    assert.doesNotMatch(native, /Jobicy/);
+
+    const historical = "2099-12-15T20:10:11.000Z";
+    const verified = "2099-12-15T20:22:23.000Z";
+    const hidden = /Спробуйте оновити Jobicy після|Try Jobicy again after|2099-12-15T20:10:11/;
+    const bookmark = { jobicy: "cached", retryAt: historical };
+    const previous = uk ? /Попередній запит.*Jobicy: показуємо збережену добірку/ : /Previous request.*Jobicy: showing saved results/;
+    const current = { ...jobicy, freshness: "stale", retryAt: null };
+    const { page } = settingsFixture({ authenticated: true, owner: "fixture" }, {
+      readJobicySourceStatus: async () => current,
+    }, {
+      ...base, "lucide-react": { HistoryIcon: icon, UserRoundIcon: icon, XIcon: icon },
+      "next/link": { default: "a" },
+      "@/components/source-sync-button": { SyncProgress: () => null },
+      "./source-card": { JobicySourceCard },
+      "@/components/settings/sync-schedule-status": schedule,
+    });
+    for (const state of [
+      { latestAttempt: { ...jobicy.latestAttempt, outcome: "interrupted" }, retryAt: null, canSync: true },
+      { latestAttempt: { ...jobicy.latestAttempt, outcome: "backoff" }, retryAt: null, canSync: true },
+      { latestAttempt: jobicy.latestAttempt, retryAt: verified, canSync: false },
+      { latestAttempt: jobicy.latestAttempt, retryAt: "2020-12-15T20:10:11Z", canSync: true },
+    ]) {
+      Object.assign(current, state);
+      const html = renderToStaticMarkup(await page(Promise.resolve(bookmark)));
+      assert.match(html, previous);
+      assert.doesNotMatch(html, hidden);
+    }
+    Object.assign(current, { retryAt: verified, canSync: true });
+    const html = renderToStaticMarkup(await page(Promise.resolve(bookmark)));
+    assert.match(html, previous);
+    assert.match(html, uk ? /Спробуйте оновити Jobicy після/ : /Try Jobicy again after/);
+    assert.match(html, /dateTime="2099-12-15T20:22:23.000Z"/u);
+    assert.doesNotMatch(html, /2099-12-15T20:10:11/u);
+  }
 });

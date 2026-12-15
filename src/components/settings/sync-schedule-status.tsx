@@ -6,12 +6,15 @@ const kyivTime = { timeZone: AUTOMATIC_SYNC_TIMEZONE, dateStyle: "medium", timeS
 const en = new Intl.DateTimeFormat("en-GB", kyivTime);
 const uk = new Intl.DateTimeFormat("uk-UA", kyivTime);
 
-export function SyncTime({ date }: { date: Date | null }) {
-  return date ? (
+export function SyncTime({ date, notBefore = false }: { date: Date | null; notBefore?: boolean }) {
+  if (!date) return <JobText en="No recent record" uk="Немає даних" />;
+  // A minute-only label must not invite a retry before the gate opens.
+  const display = notBefore ? new Date(Math.ceil(date.getTime() / 60_000) * 60_000) : date;
+  return (
     <time dateTime={date.toISOString()}>
-      <JobText en={en.format(date)} uk={uk.format(date)} />
+      <JobText en={en.format(display)} uk={uk.format(display)} />
     </time>
-  ) : <JobText en="No recent record" uk="Немає даних" />;
+  );
 }
 
 export function SyncScheduleStatus({
@@ -29,7 +32,7 @@ export function SyncScheduleStatus({
     <section className="flex items-start gap-3 rounded-xl bg-muted px-4 py-3 text-sm text-foreground">
       <Clock3Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 space-y-1">
-        <h2 className="font-medium"><JobText en="Sync times · Kyiv" uk="Час оновлень за Києвом" /></h2>
+        <h2 className="font-medium"><JobText en="DOU, Djinni and robota.ua · Kyiv time" uk="DOU, Djinni й robota.ua · час за Києвом" /></h2>
         <p className="text-muted-foreground">
           <JobText en="Last manual start: " uk="Останній ручний запуск: " />
           <SyncTime date={latestManualRunAt} />

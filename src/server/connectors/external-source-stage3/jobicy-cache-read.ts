@@ -18,6 +18,12 @@ export function canReadJobicy(identity: Identity | null, owner: string, audience
     (audience === "signed-in" ? OWNER.test(id) : id === owner);
 }
 type GateFailure = { kind: "off" } | { kind: "denied" };
+export type JobicyReadTiming = {
+  latestAttempt: { at: string; outcome: string } | null;
+  cooldownActive: boolean;
+  retryAt: string | null;
+  fetchedAt: string | null;
+};
 type SnapshotStamp = { fence: string; snapshotAt: string };
 
 export type JobicyCacheRow = {
@@ -167,13 +173,28 @@ export function createJobicyCacheRead(deps: Dependencies) {
       return { raw, view: projectSnapshot(raw, deps.now()) };
     } catch { return { raw: null, view: unavailable("snapshot_unavailable") }; }
   }
-  async function list(): Promise<JobicyCacheFeed> {
+  // Read the attempt and publication from the same authorized snapshot. Only
+  // Settings consumes the timing; the feed and detail API shapes stay unchanged.
+  async function listWithTiming(): Promise<{ view: JobicyCacheFeed; timing?: JobicyReadTiming }> {
     const access = await gate();
-    if (access.kind !== "authorized") return access;
+    if (access.kind !== "authorized") return { view: access };
     const stopped = allow(access.ownerKey);
-    if (stopped) return stopped;
-    const { view } = await readOnce();
-    return allow(access.ownerKey) ?? view;
+    if (stopped) return { view: stopped };
+    const { raw, view } = await readOnce();
+    const revoked = allow(access.ownerKey);
+    if (revoked) return { view: revoked };
+    if (deps.audience !== "signed-in" || raw?.kind !== "snapshot" ||
+        (view.kind === "unavailable" && view.reason === "invalid_snapshot")) return { view };
+    const attempt = raw.latestAttempt;
+    return { view, timing: {
+      latestAttempt: attempt ? { at: attempt.at, outcome: attempt.outcome } : null,
+      cooldownActive: raw.cooldownActive,
+      retryAt: raw.retryAt,
+      fetchedAt: raw.fetchedAt,
+    } };
+  }
+  async function list(): Promise<JobicyCacheFeed> {
+    return (await listWithTiming()).view;
   }
   async function detail(selection: unknown): Promise<JobicyCacheDetail> {
     const access = await gate();
@@ -220,5 +241,5 @@ export function createJobicyCacheRead(deps: Dependencies) {
         : { kind: "unavailable", reason: "body_unavailable", row: currentRow };
     } catch { return { kind: "unavailable", reason: "snapshot_unavailable" }; }
   }
-  return Object.freeze({ list, detail });
+  return Object.freeze({ list, listWithTiming, detail });
 }

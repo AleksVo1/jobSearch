@@ -122,19 +122,24 @@ function jobicyReceipt({ jobicy, retryAt }: SyncSearchParams) {
   return { jobicy, ...entry, retryAt: retry };
 }
 
-export function syncNotice(params: SyncSearchParams = {}, freshness: JobicySourceStatus["freshness"] | null = "fresh") {
+export function syncNotice(
+  params: SyncSearchParams = {},
+  current: Pick<JobicySourceStatus, "freshness" | "canSync" | "retryAt"> | null = null,
+) {
   const native = nativeNotice(params);
-  if (!freshness || params.jobicy === undefined) return native && { ...native, retryAt: null };
+  if (!current || params.jobicy === undefined) return native && { ...native, retryAt: null };
   const receipt = jobicyReceipt(params);
   // A bookmark is not proof of a new publication. Don't turn a contradictory
   // native receipt, expired snapshot or missing selection into a green success.
   if (!receipt || (!native && (params.status !== undefined || params.message !== undefined))) return null;
-  if ((receipt.jobicy === "updated" && freshness !== "fresh") ||
-      (receipt.jobicy === "cached" && freshness === "unavailable")) return null;
+  if ((receipt.jobicy === "updated" && current.freshness !== "fresh") ||
+      (receipt.jobicy === "cached" && current.freshness === "unavailable")) return null;
   const status = !native || native.status === receipt.status ? receipt.status
     : native.status === "success" && receipt.status === "info" ? "info" : "partial";
+  // The URL preserves a historical receipt, not the current provider gate.
+  const earliest = receipt.jobicy !== "updated" && current.canSync && current.retryAt ? Date.parse(current.retryAt) : NaN;
   return {
-    status, retryAt: receipt.retryAt && receipt.retryAt.getTime() > Date.now() ? receipt.retryAt : null,
+    status, retryAt: earliest > Date.now() ? new Date(earliest) : null,
     en: [native?.en, `Jobicy: ${receipt.en}`].filter(Boolean).join(" · "),
     uk: [native?.uk, `Jobicy: ${receipt.uk}`].filter(Boolean).join(" · "),
   };

@@ -33,13 +33,14 @@ function stateLabel({ state, latestRunStatus, configured, mode }: SourceStatusIt
   return { ...neutral, en: "Ready", uk: "Готово" };
 }
 
-function SourceFrame({ source, name, badge, canSync, running, count, children }: {
+function SourceFrame({ source, name, badge, canSync, running, count, timing, children }: {
   source: VacancySource | "jobicy";
   name: string;
   badge: ReturnType<typeof stateLabel>;
   canSync: boolean;
   running?: boolean;
   count: ReactNode;
+  timing?: ReactNode;
   children: ReactNode;
 }) {
   const { icon: Icon, color, ...label } = badge;
@@ -57,6 +58,7 @@ function SourceFrame({ source, name, badge, canSync, running, count, children }:
         </div>
         {canSync ? <SourceSyncButton source={source} name={name} disabled={running} /> : null}
       </div>
+      {timing}
       <details className="group border-t border-border">
         <summary className="flex min-h-11 list-none flex-wrap items-center justify-between gap-2 rounded-b-xl px-3 py-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @sm:px-4 [&::-webkit-details-marker]:hidden">
           <span className="text-muted-foreground">{count}</span>
@@ -72,13 +74,34 @@ function SourceFrame({ source, name, badge, canSync, running, count, children }:
   );
 }
 
-// A stored selection is not a full parser run, and its size is not a personal count.
+const jobicyAttempts = {
+  complete: { en: "Completed", uk: "Завершено" },
+  running: { en: "Syncing", uk: "Оновлюємо" },
+  partial: { en: "Incomplete sync", uk: "Неповне оновлення" },
+  failed: { en: "Sync failed", uk: "Збій оновлення" },
+  backoff: { en: "Rate limited", uk: "Ліміт запитів" },
+  interrupted: { en: "Sync interrupted", uk: "Оновлення перервано" },
+} as const;
+
+function jobicyBadge({ canSync, freshness, latestAttempt }: JobicySourceStatus) {
+  const neutral = { icon: CircleDotIcon, color: "bg-muted text-foreground" };
+  if (!canSync) return { ...neutral, en: "Sync paused", uk: "Оновлення призупинено" };
+  if (latestAttempt && latestAttempt.outcome !== "complete") {
+    const running = latestAttempt.outcome === "running";
+    return {
+      icon: running ? RefreshCwIcon : CircleAlertIcon,
+      color: running ? "bg-info text-info-foreground" : "bg-warning text-warning-foreground",
+      ...jobicyAttempts[latestAttempt.outcome],
+    };
+  }
+  if (freshness === "fresh") return { icon: CircleCheckIcon, color: "bg-success text-success-foreground", en: "Synced", uk: "Оновлено" };
+  return freshness === "stale" ? { ...neutral, en: "Needs an update", uk: "Потрібне оновлення" }
+    : { ...neutral, en: "No recent data", uk: "Немає свіжих даних" };
+}
+
+// The shared catalog can be checked successfully without adding a new job.
 export function JobicySourceCard({ source }: { source: JobicySourceStatus }) {
-  const { canSync, freshness, selectedCount, snapshotAt, retryAt } = source;
-  const badge = !canSync ? { en: "Sync paused", uk: "Оновлення призупинено" }
-    : freshness === "stale" ? { en: "Needs an update", uk: "Потрібне оновлення" }
-    : freshness === "fresh" ? { en: "Saved results", uk: "Збережена добірка" }
-    : { en: "No recent data", uk: "Немає свіжих даних" };
+  const { canSync, freshness, selectedCount, snapshotAt, retryAt, latestAttempt } = source;
   const count = selectedCount === null || freshness === "unavailable" ? (
     <JobText en="Count unavailable" uk="Кількість невідома" />
   ) : (
@@ -87,27 +110,35 @@ export function JobicySourceCard({ source }: { source: JobicySourceStatus }) {
       <b className="font-semibold text-card-foreground tabular-nums">{selectedCount}</b>
     </>
   );
+  const timing = (
+    <div className="space-y-1 px-3 pb-3 text-xs text-muted-foreground @sm:px-4">
+      <p>
+        <JobText en="Last successful sync (Kyiv): " uk="Останнє успішне оновлення (Київ): " />
+        <SyncTime date={snapshotAt ? new Date(snapshotAt) : null} />
+      </p>
+      {canSync && retryAt ? (
+        <p>
+          <JobText en="Next check no earlier than (Kyiv): " uk="Наступна перевірка не раніше (Київ): " />
+          <SyncTime date={new Date(retryAt)} notBefore />
+        </p>
+      ) : null}
+    </div>
+  );
   return (
     <SourceFrame source="jobicy" name="Jobicy" canSync={canSync} count={count}
-      badge={{ icon: CircleDotIcon, color: "bg-muted text-foreground", ...badge }}>
+      badge={jobicyBadge(source)} timing={timing}>
+      {latestAttempt ? (
+        <p>
+          <JobText en="Last attempt (Kyiv): " uk="Остання спроба (Київ): " />
+          <SyncTime date={new Date(latestAttempt.at)} /> · <JobText {...jobicyAttempts[latestAttempt.outcome]} />
+        </p>
+      ) : null}
       <p className="text-muted-foreground">
         <JobText
-          en="A selection of remote jobs from Jobicy. The feed may not include all openings."
-          uk="Добірка віддалених вакансій із Jobicy. До стрічки можуть потрапити не всі оголошення."
+          en="All accounts share this selection. Jobicy is checked at most once an hour. If there are no new matches, the count may stay the same."
+          uk="Добірка спільна для всіх акаунтів. Перевіряти Jobicy можна не частіше ніж раз на годину. Якщо нових збігів немає, кількість вакансій може не змінитися."
         />
       </p>
-      <dl className="grid gap-3 @sm:grid-cols-2">
-        <div>
-          <dt className="text-xs text-muted-foreground"><JobText en="Last update · Kyiv" uk="Останнє оновлення · Київ" /></dt>
-          <dd><SyncTime date={snapshotAt ? new Date(snapshotAt) : null} /></dd>
-        </div>
-        {retryAt && canSync ? (
-          <div>
-            <dt className="text-xs text-muted-foreground"><JobText en="Next sync available · Kyiv" uk="Наступне оновлення доступне · Київ" /></dt>
-            <dd><SyncTime date={new Date(retryAt)} /></dd>
-          </div>
-        ) : null}
-      </dl>
       <Link href="/vacancies?source=external-jobicy" prefetch={false}
         className="inline-flex min-h-11 items-center rounded-lg font-medium text-primary underline underline-offset-4 focus-visible:outline-ring">
         <JobText en="View Jobicy jobs" uk="Переглянути вакансії Jobicy" />
