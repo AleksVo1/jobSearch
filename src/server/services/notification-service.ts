@@ -56,8 +56,7 @@ export async function createNotificationsForSubscribedOwners(input: {
   companyName: string;
   vacancyUrl: string;
   ownerKey?: string;
-}) {
-  const db = getDb();
+}, transaction?: Pick<ReturnType<typeof getDb>, "transaction">) {
   let directOwnerKey: string | null = null;
   try {
     const resolved = await resolveOwnerKey(input.ownerKey);
@@ -71,7 +70,7 @@ export async function createNotificationsForSubscribedOwners(input: {
   const message = `A new matching vacancy was found at ${input.companyName}.`;
 
   try {
-    await db.execute(sql`
+    const insert = sql`
       INSERT INTO notifications (owner_key, vacancy_id, type, title, message, vacancy_url)
       SELECT DISTINCT recipient.owner_key,
         ${input.vacancyId}::uuid,
@@ -85,10 +84,18 @@ export async function createNotificationsForSubscribedOwners(input: {
         SELECT ${directOwnerKey}::text AS owner_key WHERE ${directOwnerKey}::text IS NOT NULL
       ) AS recipient
       WHERE recipient.owner_key <> 'default'
+        AND NOT EXISTS (
+          SELECT 1 FROM hidden_vacancies h
+          WHERE h.owner_key = recipient.owner_key AND h.vacancy_id = ${input.vacancyId}::uuid
+        )
       ON CONFLICT (owner_key, vacancy_id, type) DO NOTHING
-    `);
+    `;
+    // In a transaction, roll back a missing optional inbox to a savepoint.
+    // Any other failure must roll back the relevance change so it can be retried.
+    if (transaction) await transaction.transaction(async savepoint => { await savepoint.execute(insert); });
+    else await getDb().execute(insert);
   } catch (error) {
-    if (isMissingNotificationsTableError(error)) {
+    if (isMissingInboxStorage(error)) {
       return;
     }
 

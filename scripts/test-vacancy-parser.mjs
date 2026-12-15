@@ -39,6 +39,8 @@ const {
   normalizeWorkFormat,
   normalizeSalary,
   calculateQaRelevance,
+  hasNewQaEvidence,
+  normalizeVacancy,
 } = req(path.join(root, "src/server/services/vacancy-normalization.ts"));
 const { douDate } = req(path.join(root, "src/server/connectors/dou/listings-client.ts"));
 const { mapDouVacancy } = req(path.join(root, "src/server/connectors/dou/mapper.ts"));
@@ -85,6 +87,41 @@ const nonQa = calculateQaRelevance(
   "Hiring QA engineers and developers for IT projects."
 );
 assert.equal(nonQa.score < crmQa.score, true);
+
+// 3a. Short but precise role names cross the normal threshold without inflating
+// already-relevant jobs or changing their identity. Salary is not a QA signal.
+for (const title of [
+  "Mobile QA", "QA Mobile", "Senior Mobile QA", "QA Lead", "Lead QA", "QA Team Lead",
+  "QA Tech Lead", "Head of QA", "Quality Assurance Lead", "Senior SDET", "SDET (Java)",
+  "Software Development Engineer in Test", "Software Engineer in Test", "Software Developer in Test",
+]) {
+  const result = calculateQaRelevance(title);
+  assert.deepEqual(result, { isRelevant: true, score: 35 }, title);
+}
+assert.equal(inferQaType("Senior SDET"), "automation");
+assert.equal(inferQaType("Software Development Engineer in Test"), "automation");
+assert.equal(inferQaType("SDET", "Manual testing and automated tests."), "mixed");
+assert.deepEqual(calculateQaRelevance("Mobile QA Engineer"), { isRelevant: true, score: 64 });
+assert.deepEqual(calculateQaRelevance("QA"), { isRelevant: false, score: 30 });
+for (const [title, description, companyName] of [
+  ["QA Lead Generator"], ["SDETrainee"], ["Executive Assistant to QA Lead"],
+  ["Sales", "Mobile QA"], ["Recruiter", "Hiring a Senior SDET."],
+  ["Customer Support", "Reports to the QA Lead."], ["Receptionist", "", "Senior SDET"],
+  ["QA Lead", "Pharmaceutical GMP"], ["QA Lead", "HACCP for food safety"],
+  ["QA Lead", "Call center quality monitoring"], ["Mobile QA", "", "MilTech Ltd"],
+  ["Senior SDET", "Defence Tech"], ["QA Lead", "Оборонна промисловість"],
+]) {
+  assert.equal(normalizeVacancy({ source: "dou", title, description, companyName }).isRelevant, false, title);
+}
+assert.equal(mapRobotaVacancy({ id: 52, name: "QA Lead", companyName: "MedTech", salary: 12000 }).isRelevant, true);
+const initial = normalizeVacancy({ source: "dou", title: "QA" });
+const improved = { ...initial, description: "Write test cases for web applications. API testing with Postman." };
+assert.equal(hasNewQaEvidence(initial, improved), true);
+assert.equal(hasNewQaEvidence(improved, { ...improved, companyName: "Mobile QA" }), false);
+for (const title of ["Software Engineer", "HR Recruiter", "QA Recruiter", "Customer Success"]) {
+  assert.equal(hasNewQaEvidence(initial, { ...improved, title }), false, title);
+}
+assert.equal(hasNewQaEvidence(initial, { ...improved, companyName: "Mil-Tech" }), false);
 
 // 4. Work format must prioritize location/title and ignore 'remote debugging' or 'no remote'
 assert.equal(
