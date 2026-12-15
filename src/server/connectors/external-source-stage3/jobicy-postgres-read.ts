@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { createSourceRefreshStore, SourceRefreshBlocked, SourceRefreshScope } from "../../services/external-source-refresh-store";
 import { externalId, fullDescription, record, sameScope } from "../external-source-stage2/shape";
-import type { JobicyCacheDetailKey } from "./jobicy-cache-read";
+import { canReadJobicy, type JobicyCacheDetailKey, type JobicyReadAudience } from "./jobicy-cache-read";
 
 const SCOPE = Object.freeze({ provider: "jobicy", country: "UA", filter: "qa", version: 1 } as const satisfies SourceRefreshScope);
 const OWNER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
@@ -15,6 +15,7 @@ type VerifiedIdentity = { authenticated: boolean; ownerKey: string; user: { id: 
 type Dependencies = {
   enabled?: () => boolean;
   configuredOwner: () => string | null;
+  audience?: JobicyReadAudience;
   // Trusted, already-verified request context only; never parse HTTP identity here.
   verifiedIdentity: () => VerifiedIdentity | null;
   database: Parameters<typeof createSourceRefreshStore>[0]["database"];
@@ -82,10 +83,12 @@ export function createJobicyPostgresReadPorts(deps: Dependencies) {
       const owner = deps.configuredOwner();
       if (typeof owner !== "string" || !OWNER_ID.test(owner)) return null;
       const identity = deps.verifiedIdentity();
-      return identity?.authenticated === true && identity.ownerKey === owner && identity.user?.id === owner ? owner : null;
+      return canReadJobicy(identity, owner, deps.audience) ? owner : null;
     } catch { return null; }
   };
-  // Fixed owner-mediated RPCs only. No legacy reader or writer credentials.
+  // Fixed, separately granted RPCs only; the operator is the catalog key, never
+  // a viewer credential or client-supplied selector. All results are reprojected.
+  const shared = deps.audience === "signed-in";
   const snapshot = Object.freeze({
     async read(scope: SourceRefreshScope) {
       const owner = trustedOwner();
@@ -93,7 +96,9 @@ export function createJobicyPostgresReadPorts(deps: Dependencies) {
       if (!sameScope(scope, SCOPE)) return blocked("invalid_scope");
       try {
         if (trustedOwner() !== owner) return blocked("disabled");
-        const rows = await deps.database().execute<{ value: unknown }>(sql`SELECT jobsearch_source_stage1.read_owned_jobicy_scope(${owner}::uuid) AS value`);
+        const rows = await deps.database().execute<{ value: unknown }>(shared
+          ? sql`SELECT jobsearch_source_stage1.read_shared_jobicy_scope(${owner}::uuid) AS value`
+          : sql`SELECT jobsearch_source_stage1.read_owned_jobicy_scope(${owner}::uuid) AS value`);
         if (trustedOwner() !== owner) return blocked("disabled");
         return rows.length === 1 ? ownedSnapshot(rows[0]?.value) : blocked("unavailable");
       } catch { return blocked("unavailable"); }
@@ -108,12 +113,17 @@ export function createJobicyPostgresReadPorts(deps: Dependencies) {
       try {
         // Function owns the one-statement current pointer/TTL/link check. The
         // raw stamp must match both the RPC lookup and the returned receipt.
-        const rows = await deps.database().execute<{ value: unknown }>(sql`SELECT jobsearch_source_stage1.read_owned_jobicy_detail(
+        const rows = await deps.database().execute<{ value: unknown }>(shared
+          ? sql`SELECT jobsearch_source_stage1.read_shared_jobicy_detail(
+            ${key.ownerKey}::uuid, ${key.fence}::bigint, ${key.externalId}::text, ${key.sourceUrl}::text, ${key.applicationUrl}::text, ${key.snapshotAt}::text
+          ) AS value`
+          : sql`SELECT jobsearch_source_stage1.read_owned_jobicy_detail(
           ${key.ownerKey}::uuid, ${key.fence}::bigint, ${key.externalId}::text, ${key.sourceUrl}::text, ${key.applicationUrl}::text, ${key.snapshotAt}::text
         ) AS value`);
         if (trustedOwner() !== owner || rows.length !== 1) return null;
         const value = rows[0]?.value;
-        if (!record(value) || value.kind !== "detail" || value.ownerId !== owner ||
+        if (!record(value) || value.kind !== "detail" ||
+          (shared ? Object.hasOwn(value, "ownerId") : value.ownerId !== owner) ||
           value.provider !== SCOPE.provider || value.country !== SCOPE.country || value.filter !== SCOPE.filter || value.version !== SCOPE.version ||
           value.fence !== key.fence || value.externalId !== key.externalId || value.snapshotAt !== key.snapshotAt ||
           value.sourceUrl !== key.sourceUrl || value.applicationUrl !== key.applicationUrl ||
