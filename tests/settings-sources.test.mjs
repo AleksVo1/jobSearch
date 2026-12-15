@@ -126,8 +126,7 @@ test("an active retry supersedes historical errors; stale or interrupted runs ne
   }
 });
 
-test("all and individual actions re-check ownership; only success or partial may update this workspace", async () => {
-  let owner = "default";
+function settingsFixture(viewer, jobicy = {}) {
   const called = [], writes = [];
   const sync = source => async ({ triggerType }) => {
     assert.equal(triggerType, "manual"); called.push(source);
@@ -145,21 +144,84 @@ test("all and individual actions re-check ownership; only success or partial may
     "@/server/cron/run-dou-sync": { runDouSync: sync("dou") }, "@/server/cron/run-djinni-sync": { runDjinniSync: sync("djinni") },
     "@/server/cron/run-robota-sync": { runRobotaSync: sync("robota") },
     "@/server/services/source-monitoring-service": { getParserOverview: async () => ({ statuses: [], runs: [] }) },
-    "@/lib/auth/identity": { resolveOwnerKey: async () => owner, getCurrentIdentity: async () => ({ authenticated: false }) },
+    "@/lib/auth/identity": { resolveOwnerKey: async () => viewer.owner, getCurrentIdentity: async () => viewer },
+    "@/server/services/jobicy-source-sync": jobicy,
     "@/server/services/vacancy-access": { addSourceToPersonalFeed: async (key, source) => writes.push([key, source]) },
   });
   function form(node) {
     if (node?.type === "form") return node.props.action;
     return [node?.props?.children].flat().filter(Boolean).map(form).find(Boolean);
   }
-  const action = form(await settings({}));
-  const submit = value => action(new URLSearchParams({ source: value }));
+  return { called, writes, action: async () => form(await settings({})) };
+}
+
+test("all and individual actions re-check ownership; only success or partial may update this workspace", async () => {
+  const viewer = { owner: "default", authenticated: false };
+  const { called, writes, action } = settingsFixture(viewer);
+  const run = await action();
+  const submit = value => run(new URLSearchParams({ source: value }));
   await assert.rejects(submit("all"), /A\+personal\+workspace\+is\+required#sources$/);
-  owner = "workspace-B";
+  viewer.owner = "workspace-B";
   await assert.rejects(submit("unsupported"), /Source\+not\+specified#sources$/);
   assert.equal(called.length, 0);
   await assert.rejects(submit("dou"), /status=success&message=DOU.*#sources$/);
   await assert.rejects(submit("all"), error => error.message.includes("status=partial") && !error.message.includes("private"));
   assert.deepEqual(called, ["dou", "dou", "djinni", "robota"]);
   assert.deepEqual(writes, [["workspace-B", "dou"], ["workspace-B", "dou"], ["workspace-B", "djinni"]]);
+});
+
+test("Jobicy uses the signed-in session, never native writes, and Sync all keeps every native result", async () => {
+  const viewer = { owner: "workspace-A", authenticated: true };
+  let current = { canSync: true }, outcome = "cached";
+  const retryAt = "2099-12-15T10:39:01.000Z";
+  const requests = [];
+  const { action, called, writes } = settingsFixture(viewer, {
+    readJobicySourceStatus: async () => current,
+    requestJobicySourceSync: async (...args) => {
+      requests.push([viewer.owner, args]);
+      if (outcome === "throw") throw Error("private cause");
+      return { outcome, retryAt };
+    },
+  });
+  const run = await action();
+  async function submit(input) {
+    const error = await run(new URLSearchParams(input)).catch(e => e);
+    assert.match(error.message, /^\/settings\?.*#sources$/);
+    assert.doesNotMatch(error.message, /private|workspace-/);
+    return Object.fromEntries(new URL(error.message, "https://local.invalid").searchParams);
+  }
+  for (const bad of ["source=jobicy&source=dou", "source=all&source=jobicy", "source=jobicy&ownerKey=foreign", "source=external-jobicy"]) {
+    assert.equal((await submit(bad)).message, "Source not specified");
+  }
+  assert.equal(requests.length + called.length, 0);
+  viewer.authenticated = false;
+  viewer.owner = "anonymous:B";
+  assert.equal((await submit("source=jobicy")).status, "error");
+  assert.equal(requests.length, 0);
+  viewer.authenticated = true;
+  for (const name of ["workspace-A", "workspace-B"]) {
+    viewer.owner = name;
+    assert.deepEqual(await submit("source=jobicy"), { jobicy: "cached", retryAt });
+  }
+  assert.equal(writes.length + called.length, 0);
+  assert.deepEqual(requests, [["workspace-A", []], ["workspace-B", []]]);
+
+  const all = await submit("source=all");
+  assert.equal(requests.length, 3);
+  assert.deepEqual(called, ["dou", "djinni", "robota"]);
+  assert.deepEqual(writes, [["workspace-B", "dou"], ["workspace-B", "djinni"]]);
+  const notice = summaries.syncNotice(all);
+  assert.equal(notice.status, "partial");
+  assert.match(notice.uk, /^DOU: .* · Djinni: .* · robota.ua: .* · Jobicy: показуємо/);
+  assert.match(notice.en, /Jobicy: showing saved results$/);
+  outcome = "throw";
+  assert.equal((await submit("source=all")).jobicy, "failed");
+  for (current of [null, { canSync: false }]) {
+    const native = await submit("source=all");
+    assert.equal(native.jobicy, undefined);
+    assert.equal(native.message, all.message);
+  }
+  assert.equal(called.length, 12);
+  assert.equal(requests.length, 4);
+  assert.ok(writes.every(([, source]) => source !== "jobicy"));
 });

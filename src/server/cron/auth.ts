@@ -1,5 +1,4 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { NextRequest } from "next/server";
 
 import { getCronEnv } from "@/env";
 
@@ -12,7 +11,7 @@ export function safeSecretEqual(candidate: string | null | undefined, expected: 
   return timingSafeEqual(sha256(candidate), sha256(expected));
 }
 
-export function isCronAuthorized(request: NextRequest): boolean {
+export function isCronAuthorized(request: Pick<Request, "headers">): boolean {
   const secret = getCronEnv().CRON_SECRET;
   const bearer = request.headers.get("authorization");
   const cronHeader = request.headers.get("x-cron-secret");

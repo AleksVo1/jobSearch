@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/providers/language-provider";
 import type { VacancySource } from "@/features/vacancies/types";
 
 type SyncTarget =
-  | { source: VacancySource; name: string }
+  | { source: VacancySource | "jobicy"; name: string }
   | { source: "all"; name?: never };
 
 export function SourceSyncButton({ source, name, disabled = false }: SyncTarget & { disabled?: boolean }) {

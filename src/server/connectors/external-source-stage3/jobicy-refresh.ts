@@ -30,6 +30,10 @@ type Clock = {
   wait: (ms: number, signal: AbortSignal) => Promise<void>;
 };
 type Identity = { authenticated: boolean; ownerKey: string; user: { id: string } | null };
+// Minted inside the authorized hosted request. A catalog key is a resource
+// binding, never an authenticated user's identity or an outbound API field.
+export type JobicyCatalogPermit = Readonly<{ catalogKey: string; allowed: () => boolean }>;
+
 export type JobicyStage3Request = {
   scope: typeof SCOPE;
   query: Readonly<typeof QUERY & { cursor: string | null }>;
@@ -152,8 +156,16 @@ type OwnerDependencies = Omit<Dependencies,"mode"> & {
 export function createOwnedJobicyRefresh(deps: OwnerDependencies) {
   return createRefresh(deps, "owned-jobicy", deps.pageLimit === 3 ? 3 : 1);
 }
+type CatalogDependencies = Omit<OwnerDependencies, "mode" | "owner" | "identity"> & {
+  mode: "catalog-jobicy";
+  permit: JobicyCatalogPermit;
+};
+export function createCatalogJobicyRefresh(deps: CatalogDependencies) {
+  return createRefresh(deps, "catalog-jobicy", deps.pageLimit === 3 ? 3 : 1);
+}
 
-function createRefresh(deps: Dependencies | OwnerDependencies, expectedMode: "synthetic" | "owned-jobicy", maxPages: number) {
+type RefreshDependencies = Dependencies | OwnerDependencies | CatalogDependencies;
+function createRefresh(deps: RefreshDependencies, expectedMode: RefreshDependencies["mode"], maxPages: number) {
   return async function refresh(signal: AbortSignal): Promise<Outcome> {
     const { clock } = deps;
     let store: Store | undefined;
@@ -161,7 +173,10 @@ function createRefresh(deps: Dependencies | OwnerDependencies, expectedMode: "sy
     let held: ReturnType<typeof projectStage2Snapshot>["retained"] = null;
     let lease: SourceRefreshLease | undefined;
     const enabled = () => {
-      try { return deps.mode === expectedMode && deps.enabled?.() === true && (!store || store.enabled()); }
+      try {
+        return deps.mode === expectedMode && deps.enabled?.() === true &&
+          (deps.mode !== "catalog-jobicy" || deps.permit.allowed() === true) && (!store || store.enabled());
+      }
       catch { return false; }
     };
     const readView = (stale: boolean): ReadView => {
@@ -180,11 +195,12 @@ function createRefresh(deps: Dependencies | OwnerDependencies, expectedMode: "sy
       ({ attempt, reason, retryAt: storeTime(retryAt), view: readView(lease !== undefined) });
     try {
       if (!enabled()) return result("disabled");
-      const owner = deps.owner();
-      if (typeof owner !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(owner)) return result("denied");
-      const who = await bounded(clock, signal, STORE_MS, deps.identity);
-      if (who.kind !== "value" || who.value?.authenticated !== true || who.value.ownerKey !== owner || who.value.user?.id !== owner) {
-        return result("denied");
+      const catalogKey = deps.mode === "catalog-jobicy" ? deps.permit.catalogKey : deps.owner();
+      if (typeof catalogKey !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(catalogKey)) return result("denied");
+      if (deps.mode !== "catalog-jobicy") {
+        const who = await bounded(clock, signal, STORE_MS, deps.identity);
+        if (who.kind !== "value" || who.value?.authenticated !== true ||
+            who.value.ownerKey !== catalogKey || who.value.user?.id !== catalogKey) return result("denied");
       }
       if (!enabled() || signal.aborted) return result("disabled");
       const call = deps.store();
@@ -270,7 +286,7 @@ function createRefresh(deps: Dependencies | OwnerDependencies, expectedMode: "sy
         pages++;
         for (const raw of decoded.jobs) {
           try {
-            if (deps.mode === "owned-jobicy" && record(raw) && typeof raw.jobTitle === "string" &&
+            if (deps.mode !== "synthetic" && record(raw) && typeof raw.jobTitle === "string" &&
                 raw.jobTitle.trim() && !deps.include(raw)) continue;
             const row = deps.normalizeRow(raw);
             if (!record(row)) { invalid++; continue; }
