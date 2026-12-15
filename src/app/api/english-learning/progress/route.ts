@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { getCurrentIdentity } from "@/lib/auth/identity";
+import { getEnglishPracticeScope } from "@/lib/auth/english-practice-scope";
+
 import {
   englishAttemptSchema,
   englishProgressImportSchema,
@@ -19,6 +22,20 @@ export const dynamic = "force-dynamic";
 
 const noStoreHeaders = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 4096;
+
+// A tab opened by a different owner must not sync its offline queue into
+// the current session. Identity always comes from the server, never this header.
+// Older clients omit the header and continue using the service's identity check.
+async function progressOwner(request: NextRequest) {
+  const scope = request.headers.get("x-english-practice-scope");
+  if (scope === null) return undefined;
+  const { ownerKey } = await getCurrentIdentity();
+  return getEnglishPracticeScope(ownerKey) === scope ? ownerKey : null;
+}
+
+function ownerChanged() {
+  return NextResponse.json({ code: "session_changed" }, { status: 409, headers: noStoreHeaders });
+}
 
 function requestBodyTooLarge(request: NextRequest) {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
@@ -81,10 +98,12 @@ function errorResponse(error: unknown) {
 }
 
 export async function GET(request: NextRequest) {
+  const ownerKey = await progressOwner(request);
+  if (ownerKey === null) return ownerChanged();
   if (request.nextUrl.searchParams.get("overview") === "1") {
     try {
       return NextResponse.json(
-        { progress: await getEnglishProgressOverview() },
+        { progress: await getEnglishProgressOverview(ownerKey) },
         { headers: noStoreHeaders }
       );
     } catch (error) {
@@ -104,7 +123,7 @@ export async function GET(request: NextRequest) {
 
   try {
     return NextResponse.json(
-      { progress: await getEnglishProgress(parsed.data.topicId) },
+      { progress: await getEnglishProgress(parsed.data.topicId, ownerKey) },
       { headers: noStoreHeaders }
     );
   } catch (error) {
@@ -113,6 +132,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const ownerKey = await progressOwner(request);
+  if (ownerKey === null) return ownerChanged();
   const body = await readBoundedJson(request).catch(() => null);
   if (!body) {
     return NextResponse.json(
@@ -135,7 +156,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    return NextResponse.json(await saveEnglishAttempt(parsed.data), {
+    return NextResponse.json(await saveEnglishAttempt(parsed.data, ownerKey), {
       headers: noStoreHeaders,
     });
   } catch (error) {
@@ -144,6 +165,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const ownerKey = await progressOwner(request);
+  if (ownerKey === null) return ownerChanged();
   const body = await readBoundedJson(request).catch(() => null);
   if (!body) {
     return NextResponse.json(
@@ -167,7 +190,7 @@ export async function PUT(request: NextRequest) {
 
   try {
     return NextResponse.json(
-      { progress: await importEnglishProgress(parsed.data) },
+      { progress: await importEnglishProgress(parsed.data, ownerKey) },
       { headers: noStoreHeaders }
     );
   } catch (error) {
@@ -176,6 +199,8 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const ownerKey = await progressOwner(request);
+  if (ownerKey === null) return ownerChanged();
   const parsed = englishProgressQuerySchema.safeParse(
     Object.fromEntries(request.nextUrl.searchParams.entries())
   );
@@ -187,7 +212,7 @@ export async function DELETE(request: NextRequest) {
   }
 
   try {
-    await resetEnglishProgress(parsed.data.topicId);
+    await resetEnglishProgress(parsed.data.topicId, ownerKey);
     return NextResponse.json({ success: true }, { headers: noStoreHeaders });
   } catch (error) {
     return errorResponse(error);

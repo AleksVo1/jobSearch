@@ -44,11 +44,20 @@ interface CoachTurn {
 const PATTERNS_STORAGE_KEY = "jobsearch.english-coach.patterns.v1";
 
 const categoryStyles: Record<EnglishCoachCategory, string> = {
-  Spelling: "border-rose-200 bg-rose-50 text-rose-800",
-  Grammar: "border-amber-200 bg-amber-50 text-amber-900",
-  "Word Choice": "border-sky-200 bg-sky-50 text-sky-800",
-  Punctuation: "border-slate-200 bg-slate-100 text-slate-700",
-  Expression: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  Spelling: "border-border bg-warning text-warning-foreground",
+  Grammar: "border-border bg-accent text-accent-foreground",
+  "Word Choice": "border-border bg-info text-info-foreground",
+  Punctuation: "border-border bg-muted text-muted-foreground",
+  Expression: "border-border bg-secondary text-secondary-foreground",
+};
+
+// Keep the coach's category keys stable in saved patterns and API requests.
+const categoryLabels: Record<EnglishCoachCategory, { uk: string; en: string }> = {
+  Spelling: { uk: "Правопис", en: "Spelling" },
+  Grammar: { uk: "Граматика", en: "Grammar" },
+  "Word Choice": { uk: "Добір слів", en: "Word choice" },
+  Punctuation: { uk: "Пунктуація", en: "Punctuation" },
+  Expression: { uk: "Формулювання", en: "Phrasing" },
 };
 
 const learnLabels: Record<
@@ -57,24 +66,24 @@ const learnLabels: Record<
 > = {
   phrase_of_the_day: { uk: "Фраза дня", en: "Phrase of the day" },
   grammar_tip: { uk: "Граматична порада", en: "Grammar tip" },
-  level_up: { uk: "Level up", en: "Level up" },
+  level_up: { uk: "Як сказати природніше", en: "More natural phrasing" },
   common_mistake: { uk: "Типова помилка", en: "Common mistake" },
 };
 
 const copy = {
   uk: {
-    badge: "English Coach v2",
-    title: "English Coach — практика в живому діалозі",
+    badge: "Мовний коуч",
+    title: "Англійська для роботи",
     description:
-      "Пишіть звичайні робочі питання або повідомлення англійською: коуч спершу відповість по суті, потім м'яко виправить помилки (до 5 за раз), відстежить повторювані патерни та підкаже 1 нову фразу або правило.",
+      "Напишіть повідомлення англійською. Коуч відповість, пояснить виправлення й запропонує корисну фразу або правило.",
     difficultyLabel: "Рівень",
     difficulties: {
       auto: "Авто",
-      beginner: "Beginner",
-      intermediate: "Intermediate",
-      advanced: "Advanced",
+      beginner: "Початковий",
+      intermediate: "Середній",
+      advanced: "Просунутий",
     },
-    focusLabel: "Фокус",
+    focusLabel: "Акцент",
     focuses: {
       balanced: "Баланс",
       grammar: "Граматика",
@@ -83,30 +92,37 @@ const copy = {
     },
     maxLabel: "Макс. правок",
     reset: "Очистити чат",
-    recurringTitle: "Повторювані патерни",
+    recurringTitle: "Часті помилки",
     recurringEmpty: "Поки що без повторюваних помилок",
     clearPatterns: "Скинути",
-    scenariosLabel: "Швидкі сценарії для старту",
+    scenariosLabel: "Сценарії для розмови",
+    messageLabel: "Повідомлення англійською",
     placeholder:
-      "Напишіть англійською будь-яке питання, статус для менеджера або фразу зі стендапу... (Ctrl/⌘ + Enter для відправки)",
+      "Поставте запитання або опишіть, як просувається робота. Надіслати: Ctrl/⌘ + Enter.",
     send: "Надіслати",
-    sending: "Коуч аналізує...",
+    sending: "Коуч відповідає…",
     you: "Ви",
-    coach: "English Coach",
-    correctionsTitle: "English Corrections",
+    coach: "Коуч",
+    correctionsTitle: "Розбір повідомлення",
     recurringBadge: "Повторювана помилка",
     omittedNote: "Частину дрібних правок пропущено, щоб не перевантажувати.",
     exampleLabel: "Приклад",
-    detectedLevel: "Визначений рівень",
+    detectedLevel: "Орієнтовний рівень",
+    errors: {
+      auth: "Увійдіть у профіль, щоб продовжити розмову з коучем.",
+      input: "Перевірте повідомлення. Воно має містити від 1 до 2 000 символів.",
+      limited: "Забагато запитів. Зачекайте трохи й повторіть спробу.",
+      failed: "Не вдалося отримати відповідь коуча. Спробуйте ще раз.",
+    },
     emptyStateTitle: "Почніть короткий діалог англійською",
     emptyStateHint:
-      "Оберіть готовий сценарій вище або напишіть власне речення — коуч відповість по суті й розбере формулювання.",
+      "Оберіть сценарій або напишіть власне повідомлення.",
   },
   en: {
-    badge: "English Coach v2",
-    title: "English Coach — practice through real conversation",
+    badge: "English coach",
+    title: "English for work",
     description:
-      "Write real work questions or messages in English: the coach answers first, gently fixes up to 5 key mistakes, tracks recurring patterns, and teaches one new tip or phrase every turn.",
+      "Write a message in English. Your coach will reply, explain any corrections and suggest a useful phrase or grammar tip.",
     difficultyLabel: "Level",
     difficulties: {
       auto: "Auto",
@@ -123,24 +139,31 @@ const copy = {
     },
     maxLabel: "Max fixes",
     reset: "Reset chat",
-    recurringTitle: "Recurring patterns",
+    recurringTitle: "Recurring mistakes",
     recurringEmpty: "No recurring mistakes tracked yet",
     clearPatterns: "Clear",
-    scenariosLabel: "Quick starter scenarios",
+    scenariosLabel: "Conversation starters",
+    messageLabel: "Message in English",
     placeholder:
-      "Write any English question, Slack update, or standup message... (Ctrl/⌘ + Enter to send)",
+      "Ask a question or share a work update. Press Ctrl/⌘ + Enter to send.",
     send: "Send",
-    sending: "Coaching...",
+    sending: "Coach is replying…",
     you: "You",
-    coach: "English Coach",
-    correctionsTitle: "English Corrections",
-    recurringBadge: "Recurring pattern",
+    coach: "Coach",
+    correctionsTitle: "Writing feedback",
+    recurringBadge: "Recurring mistake",
     omittedNote: "A few minor issues were omitted to keep feedback focused.",
     exampleLabel: "Example",
-    detectedLevel: "Detected level",
+    detectedLevel: "Estimated level",
+    errors: {
+      auth: "Sign in to continue chatting with your coach.",
+      input: "Check your message. It must be between 1 and 2,000 characters long.",
+      limited: "Too many requests. Wait a moment and try again.",
+      failed: "Your coach couldn’t reply. Please try again.",
+    },
     emptyStateTitle: "Start a short conversation in English",
     emptyStateHint:
-      "Pick a starter scenario above or write your own message — the coach answers first, then gives focused feedback.",
+      "Choose a conversation starter or write your own message.",
   },
 } as const;
 
@@ -208,7 +231,7 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
     }
   }, [rawPatterns]);
   const [isSending, setIsSending] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<keyof typeof text.errors | null>(null);
 
   const persistPatterns = React.useCallback((next: EnglishCoachPattern[]) => {
     try {
@@ -253,14 +276,16 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
         });
 
         const payload = (await response.json().catch(() => null)) as
-          | { reply?: EnglishCoachResponse; error?: string }
+          | { reply?: EnglishCoachResponse }
           | null;
 
         if (!response.ok || !payload?.reply) {
-          throw new Error(
-            payload?.error ??
-              "Could not get a response from English Coach."
-          );
+          // Keep a key so an open alert follows the current UI language.
+          if (response.status === 401) setError("auth");
+          else if (response.status === 400) setError("input");
+          else if (response.status === 429) setError("limited");
+          else setError("failed");
+          return;
         }
 
         const nextTurn: CoachTurn = {
@@ -273,12 +298,8 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
         setTurns((current) => [...current, nextTurn]);
         persistPatterns(mergePatterns(patterns, payload.reply));
         setMessage("");
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Could not get a response from English Coach."
-        );
+      } catch {
+        setError("failed");
       } finally {
         setIsSending(false);
       }
@@ -301,7 +322,7 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
   );
 
   return (
-    <Card className="border-border bg-card">
+    <Card className="min-w-0 border-border bg-card [overflow-wrap:anywhere]">
       <CardHeader className="gap-3 border-b border-border/70 pb-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-1">
@@ -311,9 +332,9 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                 {text.badge}
               </Badge>
               {turns.length > 0 ? (
-                <Badge variant="secondary">
+                <Badge variant="secondary" className="block max-w-full whitespace-normal">
                   {text.detectedLevel}:{" "}
-                  {turns[turns.length - 1].reply.detectedLevel}
+                  {text.difficulties[turns[turns.length - 1].reply.detectedLevel]}
                 </Badge>
               ) : null}
             </div>
@@ -427,9 +448,9 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
         </div>
 
         {recurringPatterns.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-warning px-3.5 py-2.5 text-warning-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
                 <RepeatIcon className="size-3.5" />
                 {text.recurringTitle}:
               </span>
@@ -437,9 +458,9 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                 <Badge
                   key={`${item.category}:${item.patternKey}`}
                   variant="outline"
-                  className="border-amber-300 bg-white text-xs text-amber-900"
+                  className="block max-w-full border-border bg-card text-xs whitespace-normal text-card-foreground"
                 >
-                  {item.category}: {item.patternKey} ×{item.count}
+                  {categoryLabels[item.category][language]}: <span lang="en">{item.patternKey}</span> ×{item.count}
                 </Badge>
               ))}
             </div>
@@ -447,7 +468,7 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
               type="button"
               variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs text-amber-900 hover:bg-amber-100"
+              className="h-7 px-2 text-xs text-warning-foreground hover:bg-card hover:text-card-foreground"
               onClick={() => persistPatterns([])}
             >
               {text.clearPatterns}
@@ -482,14 +503,14 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                       {text.coach}
                     </span>
                     {turn.reply.encouragement ? (
-                      <span className="text-xs font-medium text-emerald-700">
+                      <span lang="en" className="text-xs font-medium text-success-foreground">
                         {turn.reply.encouragement}
                       </span>
                     ) : null}
                   </div>
 
                   {/* Part 1: Normal Response */}
-                  <div className="whitespace-pre-wrap text-sm leading-6 text-foreground">
+                  <div lang="en" className="whitespace-pre-wrap text-sm leading-6 text-foreground">
                     {turn.reply.normalResponse}
                   </div>
 
@@ -502,10 +523,10 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                       {!turn.reply.hasErrors ? (
                         <Badge
                           variant="outline"
-                          className="border-emerald-200 bg-emerald-50 text-emerald-800"
+                          className="max-w-full border-border bg-success whitespace-normal text-success-foreground"
                         >
                           <CheckCircle2Icon className="mr-1 size-3.5" />
-                          {turn.reply.correctionSummary}
+                          <span lang="en">{turn.reply.correctionSummary}</span>
                         </Badge>
                       ) : null}
                     </div>
@@ -518,33 +539,33 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                             className="rounded-lg border border-border/80 bg-muted/20 px-3.5 py-2.5 text-sm"
                           >
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-muted-foreground line-through">
+                              <span lang="en" className="text-muted-foreground line-through">
                                 {item.original}
                               </span>
                               <span className="text-muted-foreground">→</span>
-                              <span className="font-semibold text-foreground">
+                              <span lang="en" className="font-semibold text-foreground">
                                 {item.corrected}
                               </span>
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  "text-[11px]",
+                                  "max-w-full text-[11px] whitespace-normal",
                                   categoryStyles[item.category]
                                 )}
                               >
-                                {item.category}
+                                {categoryLabels[item.category][language]}
                               </Badge>
                               {item.isRecurring ? (
                                 <Badge
                                   variant="outline"
-                                  className="border-amber-300 bg-amber-50 text-[11px] text-amber-900"
+                                  className="max-w-full border-border bg-warning text-[11px] whitespace-normal text-warning-foreground"
                                 >
                                   <RepeatIcon className="mr-1 size-3" />
                                   {text.recurringBadge}
                                 </Badge>
                               ) : null}
                             </div>
-                            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                            <p lang="en" className="mt-1 text-xs leading-5 text-muted-foreground">
                               {item.explanation}
                             </p>
                           </div>
@@ -559,28 +580,28 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                   </div>
 
                   {/* Part 3: Learn Something New */}
-                  <div className="rounded-lg border border-sky-200/80 bg-sky-50/50 px-3.5 py-3">
+                  <div className="rounded-lg border border-border bg-info px-3.5 py-3 text-info-foreground">
                     <div className="flex flex-wrap items-center gap-2">
-                      <LightbulbIcon className="size-4 text-sky-700" />
-                      <span className="text-xs font-semibold uppercase tracking-[0.1em] text-sky-900">
+                      <LightbulbIcon className="size-4 shrink-0" />
+                      <span className="text-xs font-semibold uppercase tracking-[0.1em]">
                         {
                           learnLabels[turn.reply.learnSomethingNew.type][
                             language
                           ]
                         }
                       </span>
-                      <span className="text-sm font-semibold text-foreground">
+                      <span lang="en" className="text-sm font-semibold text-foreground">
                         {turn.reply.learnSomethingNew.title}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-sm leading-6 text-foreground">
+                    <p lang="en" className="mt-1.5 text-sm leading-6 text-foreground">
                       {turn.reply.learnSomethingNew.content}
                     </p>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">
                       <span className="font-medium text-foreground">
                         {text.exampleLabel}:
                       </span>{" "}
-                      {turn.reply.learnSomethingNew.example}
+                      <span lang="en">{turn.reply.learnSomethingNew.example}</span>
                     </p>
                   </div>
                 </div>
@@ -592,10 +613,10 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
         {error ? (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-card px-3 py-2 text-sm text-card-foreground"
           >
-            <AlertCircleIcon className="size-4 shrink-0" />
-            <span>{error}</span>
+            <AlertCircleIcon className="size-4 shrink-0 text-destructive" />
+            <span>{text.errors[error]}</span>
           </div>
         ) : null}
 
@@ -615,10 +636,11 @@ export function EnglishCoachPanel({ userId }: { userId: string }) {
                 void sendMessage();
               }
             }}
+            aria-label={text.messageLabel}
             placeholder={text.placeholder}
             rows={3}
             maxLength={2000}
-            className="flex min-h-[84px] w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-h-[84px] w-full rounded-xl border border-input bg-background px-3.5 py-2.5 text-sm outline-none transition placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
