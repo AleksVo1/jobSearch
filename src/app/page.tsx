@@ -4,7 +4,7 @@ import { DashboardLanding } from "@/components/dashboard/dashboard-landing";
 import { SEARCH_SITE_ORIGIN } from "@/lib/seo/indexing";
 
 const landingTitle = "JobSearch | Job Search and Application Tracker";
-const landingDescription = "Browse job listings, check your resume for ATS readability, track applications, and prepare for interviews.";
+const landingDescription = "Browse job listings, check your resume for ATS readability, draft cover letters, track applications and prepare for interviews with English and SQL practice.";
 const canonical = `${SEARCH_SITE_ORIGIN}/`;
 const socialImage = {
   url: `${SEARCH_SITE_ORIGIN}/jobsearch-mark.jpeg`,

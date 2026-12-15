@@ -8,7 +8,7 @@ const mode = process.env.SEO_TEST_MODE;
 const publicOrigin = "https://job-searches.vercel.app";
 
 const title = "JobSearch | Job Search and Application Tracker";
-const description = "Browse job listings, check your resume for ATS readability, track applications, and prepare for interviews.";
+const description = "Browse job listings, check your resume for ATS readability, draft cover letters, track applications and prepare for interviews with English and SQL practice.";
 const canonical = `${publicOrigin}/`;
 const shareImage = `${publicOrigin}/jobsearch-mark.jpeg`;
 
@@ -115,6 +115,8 @@ test("the SEO policy agrees across page headers, robots.txt and sitemap.xml", {
     ["/auth/claim", [200, 307]],
     ["/account", [200, 307]],
     ["/saved", [200, 307]],
+    ["/istqb", [200, 307]],
+    ["/sql-trainer", [200, 307]],
   ]) {
     const response = await get(path);
     // Next may send an HTML redirect for a streamed page instead of a 307.

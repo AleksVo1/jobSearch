@@ -9,6 +9,7 @@ export const WORKSPACE_ROUTE_ROOTS = [
   "english-learning",
   "hidden",
   "hr-agent",
+  "istqb",
   "notifications",
   "parser-runs",
   "qa-knowledge-base",
@@ -18,6 +19,7 @@ export const WORKSPACE_ROUTE_ROOTS = [
   "saved",
   "settings",
   "sources",
+  "sql-trainer",
   "vacancies",
 ] as const;
 

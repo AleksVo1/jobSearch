@@ -12,7 +12,8 @@ const glyphs = {
     <path d="M6 20h12a1 1 0 0 0 1-1V8l-5-5H6a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1z" />
     <path d="M14 3v5h5M8 13h8m-8 3h6" />
   </>,
-  edit: <path d="M4 20h16M6 16l1-4L16 3l4 4-9 9-5 1zM14 5l4 4" />,
+  english: <path d="M3 5h11M8 3v2M12 5C11 11 8 14 3 16M5 9c1 2 3 4 5 5m2 7 4.5-12L21 21m-7.5-4h6" />,
+  practice: <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />,
   track: <><rect x="4" y="6" width="16" height="14" rx="2" /><path d="M8 6V3m8 3V3m-9 9 2 2 4-4m-6 8h9" /></>,
   chat: <path d="M5 17l-2 3v-5a3 3 0 0 1-1-2V7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5zM7 9h10m-10 4h7" />,
   contact: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
