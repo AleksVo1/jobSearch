@@ -14,7 +14,6 @@ import {
   GraduationCapIcon,
   LanguagesIcon,
   LayoutDashboardIcon,
-  Link2Icon,
   ContactRoundIcon,
   SearchIcon,
   Settings2Icon,
@@ -60,7 +59,6 @@ const careerNav = [
 ];
 
 const systemNav = [
-  { title: "Job Sources", href: "/sources", icon: Link2Icon },
   { title: "Settings", href: "/settings", icon: Settings2Icon },
 ];
 
@@ -80,20 +78,24 @@ function SidebarSection({
       {label ? <SidebarGroupLabel className="h-7 px-2 text-xs font-medium tracking-normal text-muted-foreground group-data-[collapsible=icon]:hidden">{label}</SidebarGroupLabel> : null}
       <SidebarGroupContent>
         <SidebarMenu>
-          {items.map((item) => (
-            <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton
-                isActive={pathname === item.href || pathname.startsWith(`${item.href}/`)}
-                render={<Link href={item.href} />}
-                tooltip={item.title}
-                onClick={onNavigate}
-                className="h-11 rounded-lg px-2.5 text-sm text-sidebar-foreground transition-[background-color,color,transform] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.98] data-[active=true]:bg-primary data-[active=true]:font-medium data-[active=true]:text-primary-foreground hover:bg-sidebar-accent md:h-9"
-              >
-                <item.icon />
-                <span>{item.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {items.map((item) => {
+            const child = pathname.startsWith(`${item.href}/`) || (item.href === "/settings" && pathname === "/parser-runs");
+            const current = pathname === item.href ? "page" : child ? "location" : undefined;
+            return (
+              <SidebarMenuItem key={item.title}>
+                <SidebarMenuButton
+                  isActive={Boolean(current)}
+                  render={<Link href={item.href} aria-current={current} />}
+                  tooltip={item.title}
+                  onClick={onNavigate}
+                  className="h-11 rounded-lg px-2.5 text-sm text-sidebar-foreground transition-[background-color,color,transform] duration-150 [transition-timing-function:var(--ease-out-ui)] active:scale-[0.98] data-[active=true]:bg-primary data-[active=true]:font-medium data-[active=true]:text-primary-foreground hover:bg-sidebar-accent md:h-9"
+                >
+                  <item.icon />
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
@@ -108,7 +110,7 @@ export function AppSidebar() {
   const localizedSections = [
     { label: t("nav.mainMenu"), items: [...primaryNav, ...jobManagementNav].map((item) => ({ ...item, title: t(`nav.${item.title === "Job Feed" ? "jobFeed" : item.title === "Hidden Jobs" ? "hiddenJobs" : item.title === "Job Search" ? "qaLeads" : item.title.toLowerCase()}`) })) },
   { label: t("nav.profileData"), items: careerNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Account" ? "account" : item.title === "HR Agent" ? "hrAgent" : item.title === "My Resume" ? "myResume" : item.title === "Resume Builder" ? "resumeBuilder" : item.title === "QA Knowledge Base" ? "qaKnowledgeBase" : item.title === "English Learning" ? "englishLearning" : item.title === "ISTQB CTFL" ? "istqbCtfl" : "sqlTrainer"}`) })) },
-    { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t(`nav.${item.title === "Job Sources" ? "jobSources" : "settings"}`) })) },
+    { label: t("nav.manageIntegrations"), items: systemNav.map((item) => ({ ...item, title: t("nav.settings") })) },
   ];
 
   const handleNavigate = () => {

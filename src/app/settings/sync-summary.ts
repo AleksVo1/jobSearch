@@ -56,3 +56,33 @@ export function ukrainianSyncSummary(message: string) {
   }
   return translated.join(" · ");
 }
+
+export type SyncSearchParams = Record<string, string | string[] | undefined>;
+type SyncStatus = "success" | "partial" | "error";
+
+function isSyncStatus(value: SyncSearchParams[string]): value is SyncStatus {
+  return value === "success" || value === "partial" || value === "error";
+}
+
+// Do not reflect unrecognised provider messages, URL parameters or raw errors.
+export function syncNotice({ status, message }: SyncSearchParams = {}) {
+  if (!message || typeof message !== "string") return null;
+  const uk = message === "A personal workspace is required" ? "Для оновлення потрібен особистий робочий простір."
+    : message === "Source not specified" ? "Виберіть джерело вакансій."
+    : message.length <= 500 ? ukrainianSyncSummary(message) : null;
+  if (!uk || !isSyncStatus(status)) return null;
+  // A mismatched or stale link must not present a failed run as a green success.
+  const rows = message.split(" · ");
+  const expected = rows.every(row => row.endsWith(": sync failed") || !row.includes(": ")) ? "error"
+    : rows.every(row => row.includes(": +")) ? "success" : "partial";
+  if (status !== expected) return null;
+  return { status, en: message, uk };
+}
+
+export function sourceSettingsHref(params: SyncSearchParams = {}) {
+  const notice = syncNotice(params);
+  const query = new URLSearchParams();
+  if (isSyncStatus(params.status)) query.set("status", params.status);
+  if (notice) query.set("message", notice.en);
+  return `/settings${query.size ? `?${query}` : ""}#sources`;
+}
