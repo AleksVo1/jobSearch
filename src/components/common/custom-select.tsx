@@ -1,14 +1,15 @@
 "use client";
 
-import { Popover } from "@base-ui/react/popover";
-import * as React from "react";
+import { Select } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
 export interface CustomSelectOption {
   value: string;
   label: string;
+  disabled?: boolean;
 }
 
 export function CustomSelect({
@@ -17,7 +18,14 @@ export function CustomSelect({
   defaultValue,
   onValueChange,
   name,
+  id,
   ariaLabel,
+  ariaDescribedBy,
+  ariaErrorMessage,
+  ariaInvalid,
+  disabled = false,
+  required = false,
+  placeholder = "—",
   className,
   buttonClassName,
   dropdownClassName,
@@ -27,84 +35,102 @@ export function CustomSelect({
   defaultValue?: string;
   onValueChange?: (value: string) => void;
   name?: string;
+  id?: string;
   ariaLabel?: string;
+  ariaDescribedBy?: string;
+  ariaErrorMessage?: string;
+  ariaInvalid?: React.AriaAttributes["aria-invalid"];
+  disabled?: boolean;
+  required?: boolean;
+  placeholder?: string;
   className?: string;
   buttonClassName?: string;
   dropdownClassName?: string;
 }) {
-  const isControlled = value !== undefined;
-  const fallbackValue = defaultValue ?? options[0]?.value ?? "";
-  const [internalValue, setInternalValue] = React.useState(fallbackValue);
-  const [open, setOpen] = React.useState(false);
-  const selectedValue = isControlled ? value : internalValue;
-  const selectedOption = options.find((option) => option.value === selectedValue) ?? options[0];
+  const controlled = value !== undefined;
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [current, setCurrent] = React.useState(defaultValue);
+  const enabled = options.filter(option => !option.disabled);
+  const initial = enabled.find(option => option.value === defaultValue) ?? enabled[0];
+  // Never show an unrelated label or submit a stale value. Controlled callers
+  // own their choice; an uncontrolled field falls back to its valid default.
+  const selected = controlled
+    ? enabled.find(option => option.value === value)
+    : enabled.find(option => option.value === current) ?? initial;
 
-  const handleSelect = (nextValue: string) => {
-    if (!isControlled) {
-      setInternalValue(nextValue);
-    }
-    onValueChange?.(nextValue);
-    setOpen(false);
-  };
+  React.useLayoutEffect(() => {
+    const input = inputRef.current;
+    const form = input?.form;
+    if (controlled || !input || !form) return;
+
+    // Keep the native reset (including immediate FormData reads) and React in sync.
+    const reset = (event: Event) => {
+      input.defaultValue = initial?.value ?? "";
+      queueMicrotask(() => {
+        if (!event.defaultPrevented) setCurrent(initial?.value);
+      });
+    };
+    form.addEventListener("reset", reset);
+    return () => form.removeEventListener("reset", reset);
+  }, [controlled, initial?.value]);
+
+  function handleChange(next: string | null) {
+    if (next === null || !enabled.some(option => option.value === next)) return;
+    if (!controlled) setCurrent(next);
+    onValueChange?.(next);
+  }
 
   return (
     <div className={cn("relative min-w-0", className)}>
-      {name ? <input type="hidden" name={name} value={selectedValue ?? ""} /> : null}
-      <Popover.Root open={open} onOpenChange={setOpen}>
-        <Popover.Trigger
+      <Select.Root<string>
+        items={options}
+        value={selected?.value ?? null}
+        name={selected ? name : undefined}
+        inputRef={inputRef}
+        disabled={disabled || enabled.length === 0}
+        required={required}
+        onValueChange={handleChange}
+      >
+        <Select.Trigger
           type="button"
-          aria-haspopup="listbox"
+          id={id}
           aria-label={ariaLabel}
-          aria-expanded={open}
+          aria-describedby={ariaDescribedBy}
+          aria-errormessage={ariaErrorMessage}
+          aria-invalid={ariaInvalid ?? (controlled && value !== "" && !selected && enabled.length > 0 ? true : undefined)}
           className={cn(
-            "flex w-full items-center justify-between gap-2 rounded-xl border border-input bg-card ps-3 text-left text-sm text-card-foreground shadow-sm transition hover:border-ring/40",
+            "group flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-input bg-card ps-3 text-left text-sm text-card-foreground shadow-sm transition hover:border-ring/40 disabled:cursor-not-allowed disabled:opacity-60 dark:border-input dark:bg-card dark:text-card-foreground",
             buttonClassName,
-            "pe-[14px]"
+            "h-auto pe-[14px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11"
           )}
         >
-          <span className="min-w-0 flex-1 break-words py-1 leading-5">{selectedOption?.label ?? ""}</span>
-          <ChevronDownIcon
-            aria-hidden="true"
-            className={cn(
-              "size-4 shrink-0 text-current opacity-70 transition-transform",
-              open && "rotate-180"
-            )}
-          />
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner align="start" sideOffset={4} collisionPadding={8} className="z-[110]">
-            <Popover.Popup initialFocus={false}
-              className={cn(
-                "max-h-[min(16rem,var(--available-height))] w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg",
-                dropdownClassName
-              )}
-            >
-              <div role="listbox" aria-label={ariaLabel} className="grid gap-1">
-                {options.map((option) => {
-                  const active = option.value === selectedValue;
-
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      onClick={() => handleSelect(option.value)}
-                      className={cn(
-                        "flex min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-popover-foreground transition hover:bg-muted",
-                        active && "bg-primary text-primary-foreground hover:bg-primary"
-                      )}
-                    >
-                      <span className="min-w-0 flex-1 break-words pr-1">{option.label}</span>
-                      {active ? <CheckIcon className="size-4 shrink-0" /> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+          <Select.Value placeholder={placeholder} className="min-w-0 flex-1 py-1 leading-5 [overflow-wrap:anywhere]" />
+          <ChevronDownIcon aria-hidden className="size-4 shrink-0 opacity-70 transition-transform group-aria-expanded:rotate-180" />
+        </Select.Trigger>
+        <Select.Portal>
+          <Select.Positioner align="start" sideOffset={4} collisionPadding={8} alignItemWithTrigger={false} className="z-[110]">
+            <Select.Popup className={cn(
+              "w-[var(--anchor-width)] max-w-[var(--available-width)] min-w-[min(11rem,var(--available-width))] rounded-xl border border-border bg-popover text-popover-foreground shadow-lg",
+              dropdownClassName
+            )}>
+              <Select.List aria-label={ariaLabel} className="grid max-h-[min(16rem,var(--available-height))] gap-1 overflow-y-auto overscroll-contain p-1">
+                {options.map(option => (
+                  <Select.Item
+                    key={option.value}
+                    value={option.value}
+                    disabled={option.disabled}
+                    label={option.label}
+                    className="flex min-h-10 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm text-popover-foreground outline-none pointer-coarse:min-h-11 data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:outline-solid data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-ring aria-selected:bg-primary aria-selected:text-primary-foreground aria-selected:data-highlighted:outline-primary-foreground"
+                  >
+                    <Select.ItemText className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.label}</Select.ItemText>
+                    <Select.ItemIndicator><CheckIcon aria-hidden className="size-4 shrink-0" /></Select.ItemIndicator>
+                  </Select.Item>
+                ))}
+              </Select.List>
+            </Select.Popup>
+          </Select.Positioner>
+        </Select.Portal>
+      </Select.Root>
     </div>
   );
 }
