@@ -332,6 +332,48 @@ test("notification inbox on disposable PostgreSQL 17.12", { skip: !dsn && !clust
     assert.deepEqual(await recipients(remote.vacancyId), [owner, "excluded"]);
   });
 
+  await t.test("delayed discoveries lead the first page; duplicate and edited imports cannot bump old jobs", async () => {
+    const connection = { "@/lib/db": { getDb: () => db }, "@/lib/db/schema": schema };
+    const feed = load("server/services/vacancy-query-service.ts", {
+      ...connection, "node:crypto": require("node:crypto"),
+      "@/features/vacancies/types": load("features/vacancies/types.ts"),
+      "@/lib/auth/identity": { resolveOwnerKey: async () => owner },
+      "@/server/services/vacancy-access": load("server/services/vacancy-access.ts", connection),
+      "@/server/services/vacancy-library-service": { listHiddenVacancyIds: async () => [] },
+    });
+    // Publication and discovery are opposite. Two discovery dates tie
+    // across the page boundary; only id, never last update, resolves that tie.
+    const fixtures = [];
+    for (let n = 0; n < 13; n++) {
+      const role = {
+        ...job("late-" + n, "Mobile QA " + n), isRelevant: n !== 8,
+        publishedAt: new Date(Date.UTC(2026, 1, n + 1)),
+      };
+      const { vacancyId } = await write(role);
+      const discovery = new Date(Date.UTC(2026, 2, 19 - (n === 10 ? 9 : n)));
+      await client`update vacancies set discovered_at = ${discovery.toISOString()} where id = ${vacancyId}`;
+      await client`insert into user_vacancies(owner_key, vacancy_id) values (${n === 12 ? other : owner}, ${vacancyId})`;
+      fixtures.push({ id: vacancyId, role, discovery });
+    }
+    const ids = rows => Array.from(rows, r => r.id);
+    const expected = fixtures.slice(0, 12).sort((a, b) => b.discovery - a.discovery || a.id.localeCompare(b.id));
+    for (const list of [feed.listVacancySummaries, feed.listVacancies]) {
+      const filters = { source: "djinni", search: "Mobile QA", sort: "discovered", limit: 10, onlyRelevant: false };
+      assert.deepEqual(ids(await list(filters)), ids(expected.slice(0, 10)));
+      assert.deepEqual(ids(await list({ ...filters, offset: 10 })), ids(expected.slice(10)));
+      assert.deepEqual(ids(await list({ ...filters, hiddenVacancyIds: [expected[0].id] })), ids(expected.slice(1, 11)));
+      assert.deepEqual(ids(await list({ ...filters, onlyRelevant: true })), ids(expected.filter(f => f.role.isRelevant).slice(0, 10)));
+      assert.equal((await list({ ...filters, sort: "newest" }))[0].id, fixtures[11].id);
+      assert.equal((await list({ ...filters, sort: "oldest" }))[0].id, fixtures[0].id);
+    }
+    const stale = fixtures[11];
+    assert.equal((await write(stale.role)).action, "duplicate");
+    assert.equal((await write({ ...stale.role, publishedAt: new Date("2026-09-01") })).action, "updated");
+    const page = await feed.listVacancySummaries({ sort: "discovered", limit: 12, onlyRelevant: false });
+    assert.deepEqual(ids(page), ids(expected));
+    assert.equal(page.at(-1).discoveredAt.toISOString(), stale.discovery.toISOString());
+  });
+
   await t.test("a write error leaves a retryable transition; a missing optional inbox still saves the job", async () => {
     const initial = await write(job("retry", "Accountant"));
     const upgrade = job("retry", "QA Team Lead");

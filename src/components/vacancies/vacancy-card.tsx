@@ -90,6 +90,7 @@ export function VacancyCard({
 
 export function VacancyCardWithActions({
   vacancy,
+  showDiscoveryDate,
   detailsHref,
   score,
   application,
@@ -98,6 +99,7 @@ export function VacancyCardWithActions({
   relatedStatus,
 }: {
   vacancy: VacancyRecord | VacancySummary;
+  showDiscoveryDate?: boolean;
   detailsHref?: string;
   score?: number;
   application?: ApplicationButtonState | null;
@@ -127,6 +129,7 @@ export function VacancyCardWithActions({
     {visibilityError && <VacancyVisibilityError />}
     <VacancyCardBase
       vacancy={vacancy}
+      showDiscoveryDate={showDiscoveryDate}
       detailsHref={detailsHref}
       score={score}
       actions={actions}
@@ -136,8 +139,20 @@ export function VacancyCardWithActions({
   </div>;
 }
 
+// The SSR and browser clocks can disagree on the calendar day near midnight.
+function feedDates(locale: string) {
+  const options = { timeZone: "Europe/Kyiv", day: "2-digit", month: "2-digit", year: "numeric" } as const;
+  return {
+    found: new Intl.DateTimeFormat(locale, { ...options, hour: "2-digit", minute: "2-digit" }),
+    published: new Intl.DateTimeFormat(locale, options),
+  };
+}
+
+const feedDateFormats = { uk: feedDates("uk-UA"), en: feedDates("en-GB") };
+
 function VacancyCardBase({
   vacancy,
+  showDiscoveryDate = false,
   detailsHref = `/vacancies/${vacancy.id}`,
   score,
   actions,
@@ -145,6 +160,7 @@ function VacancyCardBase({
   relatedStatus,
 }: {
   vacancy: VacancyCardRecord;
+  showDiscoveryDate?: boolean;
   detailsHref?: string;
   score?: number;
   actions?: ReactNode;
@@ -196,7 +212,26 @@ function VacancyCardBase({
             <div data-native-i18n className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
               <span className="inline-flex min-w-0 items-start gap-1.5"><Building2Icon className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{vacancy.companyName}</span></span><span>·</span>
               <span className="inline-flex min-w-0 items-start gap-1.5"><MapPinIcon className="mt-0.5 size-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{vacancy.locationNormalized ?? (uk ? "Локацію не вказано" : "Location not specified")}</span></span><span>·</span>
-              <span className="inline-flex items-center gap-1.5"><Clock3Icon className="size-3.5" />{publishedAt ? <JobDate date={publishedAt} pattern="dd MMM" /> : uk ? "Дату не вказано" : "Date not specified"}</span>
+              {showDiscoveryDate ? (
+                <>
+                  <span className="inline-flex min-w-0 items-start gap-1.5 text-foreground">
+                    <Clock3Icon className="mt-0.5 size-3.5 shrink-0" />
+                    <span>
+                      {uk ? "Знайдено" : "Found"}:{" "}
+                      <time dateTime={vacancy.discoveredAt.toISOString()}>{feedDateFormats[language].found.format(vacancy.discoveredAt)}</time>
+                      {uk ? " (Київ)" : " (Kyiv)"}
+                    </span>
+                  </span>
+                  {vacancy.publishedAt && (
+                    <span>
+                      {uk ? "Опубліковано" : "Published"}:{" "}
+                      <time dateTime={vacancy.publishedAt.toISOString()}>{feedDateFormats[language].published.format(vacancy.publishedAt)}</time>
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1.5"><Clock3Icon className="size-3.5" />{publishedAt ? <JobDate date={publishedAt} pattern="dd MMM" /> : uk ? "Дату не вказано" : "Date not specified"}</span>
+              )}
             </div>
             <p data-native-i18n className="text-sm leading-5 text-muted-foreground [overflow-wrap:anywhere]">{descriptionPreview ?? (uk ? "Опис не надано." : "No description provided.")}{vacancy.description && vacancy.description.replace(/\s+/g, " ").trim().length > 150 ? "…" : ""}</p>
           </div>

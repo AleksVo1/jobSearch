@@ -199,6 +199,7 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     const window = match("JobicyWindow")[0];
     return { calls, window: window && { key: window.key, positions: json(window.props.positions) },
       cards: match("VacancyCardWithActions").map(el => [el.props.vacancy.id, el.props.detailsHref]),
+      dates: match("VacancyCardWithActions").map(el => el.props.showDiscoveryDate),
       nativeCount: match("PageIntro")[0].props.meta.props.children[1].props.children[0].props.children,
       external: match("JobicySnapshotCard").map(el => el.props),
       order: all.filter(el => ["VacancyCardWithActions", "JobicySnapshotCard"].includes(el.type)).map(el => el.key),
@@ -236,6 +237,36 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     assert.equal(filtered.filters[key], value);
   }
   assert.match(filtered.pager[0].nextHref, /qaType=mixed.*source=dou.*page=2#vacancy-list$/);
+  await t.test("recently found keeps the native window, appends unranked Jobicy and round-trips filters", async () => {
+    const params = { search: "QA", workFormat: "remote", sort: "discovered" };
+    const supply = ready([job("1"), job("2", { publishedAt: "2026-12-14T15:00:00Z" })]);
+    const first = await render(params, supply);
+    assert.equal(first.calls[0].sort, "discovered");
+    assert.equal(first.filters.sort, "discovered");
+    assert.equal(first.nativeCount, defaults.nativeCount);
+    assert.deepEqual(first.order, [...rows.slice(0, 10).map(r => r.id), "external:jobicy:1", "external:jobicy:2"]);
+    assert.deepEqual(first.dates, Array(10).fill(true));
+    assert.equal(defaults.dates.some(Boolean), false);
+    const list = "/vacancies?search=QA&workFormat=remote&sort=discovered&limit=10&page=";
+    const from = href => new URL(href, "https://fixture.invalid").searchParams.get("fromList");
+    assert.equal(from(first.cards[0][1]), list + "1#vacancy-list");
+    assert.equal(first.pager[0].nextHref, list + "2#vacancy-list");
+    const second = await render({ ...params, page: "2" }, supply);
+    assert.equal(second.calls[0].offset, 10);
+    assert.deepEqual(second.order, rows.slice(10).map(r => r.id));
+    assert.equal(second.pager[0].previousHref, list + "1#vacancy-list");
+    assert.equal(from(second.cards[0][1]), list + "2#vacancy-list");
+    const filtered = await render({ ...params, onlyRelevant: "true", limit: "20", source: "dou" }, supply);
+    assert.equal(filtered.calls[0].onlyRelevant, true);
+    assert.equal(filtered.filters.onlyRelevant, true);
+    assert.equal(filtered.filters.limit, 20);
+    assert.equal(filtered.external.length, 0);
+    const jobicy = await render({ source: "external-jobicy", sort: "discovered" }, supply);
+    assert.deepEqual(jobicy.calls, []);
+    assert.equal(jobicy.filters.sort, "newest");
+    assert.deepEqual(jobicy.order, ["external:jobicy:2", "external:jobicy:1"]);
+    assert.deepEqual(await render({ sort: ["discovered", "oldest"] }), defaults);
+  });
   await t.test("Jobicy reveals only a frozen, sorted selection, leaving every native row and link alone", async () => {
     const jobs = Array.from({ length: 16 }, (_, i) => job(String(i + 1), {
       title: "Manual QA", publishedAt: new Date(now - (i + 2) * 30 * 60_000).toISOString(),
@@ -342,6 +373,40 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
   const dev = await render({}, null, { NODE_ENV: "development", JOB_SEARCH_EXTERNAL_FEED_FIXTURE: "synthetic" }, true);
   assert.deepEqual(dev.synthetic, ["jobicy", "himalayas"]);
   assert.equal(dev.filters.externalJobicyOnly, false);
+});
+
+test("UA/EN discovery choice is available without JS only for the native or mixed feed", () => {
+  const modules = {
+    react, "react/jsx-runtime": jsxRuntime, "next/link": { default: "a" },
+    "lucide-react": { SlidersHorizontalIcon: () => null },
+    "@/components/ui/native-select": { NativeSelect: "select" },
+    "@/components/ui/input": { Input: "input" },
+    "@/components/ui/badge": { Badge: "span" },
+    "@/components/ui/button": { Button: "button", buttonVariants: () => "" },
+    "@/features/vacancies/labels": load("src/features/vacancies/labels.ts"),
+    "@/lib/utils": { cn: () => "" },
+  };
+  modules["@/components/common/get-filter-select"] = load("src/components/common/get-filter-select.tsx", { modules });
+  for (const language of ["uk", "en"]) {
+    modules["@/components/providers/language-provider"] = { useLanguage: () => ({ language }) };
+    const { VacancyFilters } = load("src/components/vacancies/vacancy-filters.tsx", { modules });
+    const render = (props = {}) => renderToStaticMarkup(react.createElement(VacancyFilters, {
+      sort: "discovered", onlyRelevant: true, limit: 20, externalPilotEnabled: true, ...props,
+    }));
+    for (const source of ["all", "djinni"]) {
+      const html = render({ source });
+      assert.equal(html.match(/name="sort"/g)?.length, 1);
+      assert.match(html, /value="discovered" selected=""/);
+      assert(html.includes(language === "uk" ? "Знайдені останніми" : "Recently found"));
+      assert.match(html, /name="onlyRelevant" value="true"/);
+      assert.match(html, /name="limit" value="20"/);
+    }
+    for (const props of [{ source: "external-jobicy" }, { basePath: "/hidden" }]) {
+      const html = render(props);
+      assert.doesNotMatch(html, /value="discovered"/);
+      assert.match(html, /value="newest" selected=""/);
+    }
+  }
 });
 
 test("hidden route ignores unsupported filters and keeps a literal search for all in page and detail links", async () => {

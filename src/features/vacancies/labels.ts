@@ -9,6 +9,7 @@ const translatedValues: Record<string, readonly [en: string, uk: string]> = {
   hybrid: ["Hybrid", "Гібрид"],
   newest: ["Newest", "Найновіші"],
   oldest: ["Oldest", "Найстаріші"],
+  discovered: ["Recently found", "Знайдені останніми"],
   trainee: ["Trainee", "Стажер"],
   dou: ["DOU", "DOU"],
   djinni: ["Djinni", "Djinni"],

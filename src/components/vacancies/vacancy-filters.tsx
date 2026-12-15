@@ -13,8 +13,11 @@ import { externalFilterSource, externalSourceOptions, pilotProvider } from "@/fe
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import {
   experienceLevels,
+  publicationSorts,
   qaTypes,
+  resolveVacancySort,
   vacancyFacet,
+  vacancySorts,
   vacancySources,
   workFormats,
 } from "@/features/vacancies/types";
@@ -26,6 +29,8 @@ interface VacancyFiltersProps {
   workFormat?: string;
   source?: string;
   sort?: string;
+  onlyRelevant?: boolean;
+  limit?: number;
   basePath?: string;
   externalPilotEnabled?: boolean;
   externalJobicyOnly?: boolean;
@@ -41,6 +46,8 @@ export function VacancyFilters({
   workFormat,
   source,
   sort,
+  onlyRelevant,
+  limit,
   basePath = "/vacancies",
   externalPilotEnabled = false,
   externalJobicyOnly = false,
@@ -70,7 +77,13 @@ export function VacancyFilters({
       }),
     };
   });
-  const sortOptions = ["newest", "oldest"].map(value => ({ value, label: formatVacancyFacetLabel(value, uk) }));
+  const renderSort = (selectedSource?: string) => {
+    const choices = basePath === "/vacancies" && !externalFilterSource(selectedSource) ? vacancySorts : publicationSorts;
+    const options = choices.map(value => ({ value, label: formatVacancyFacetLabel(value, uk) }));
+    const applied = resolveVacancySort(sort, basePath !== "/vacancies" || externalFilterSource(source) !== null);
+    return <GetFilterSelect name="sort" label={uk ? "Сортування" : "Sort"} options={options}
+      defaultValue={applied} resetValue={applied} dynamicOptions />;
+  };
   const activeFilterCount = Number(Boolean(search)) + filters.filter(field => field.defaultValue !== "all").length;
   const mobileSummaryLabel = activeFilterCount > 0 ? (uk ? `Фільтри · активних: ${activeFilterCount}` : `Filters · ${activeFilterCount} active`) : (uk ? "Фільтри" : "Filters");
 
@@ -86,10 +99,12 @@ export function VacancyFilters({
         />
       </label>
 
+      {onlyRelevant && <input type="hidden" name="onlyRelevant" value="true" />}
+      {limit && limit !== 10 ? <input type="hidden" name="limit" value={limit} /> : null}
       {filters.map(field => (
-        <GetFilterSelect key={field.name} dynamicOptions={field.name === "source"} {...field} />
+        <GetFilterSelect key={field.name} {...field} dynamicOptions={field.name === "source"}
+          renderAfter={field.name === "source" ? renderSort : undefined} />
       ))}
-      <GetFilterSelect name="sort" label={uk ? "Сортування" : "Sort"} options={sortOptions} defaultValue={sort} />
     </>
   );
 
@@ -97,7 +112,7 @@ export function VacancyFilters({
     <div className="col-span-full flex min-w-0 flex-col gap-2 border-t border-border pt-3">
       <div className="flex flex-wrap items-center gap-2">
         {activeFilterCount > 0 ? (
-          <Badge variant="secondary">{uk ? `Активних фільтрів: ${activeFilterCount}` : `${activeFilterCount} active filters`}</Badge>
+          <Badge variant="secondary">{uk ? `Активних фільтрів: ${activeFilterCount}` : `${activeFilterCount} active ${activeFilterCount === 1 ? "filter" : "filters"}`}</Badge>
         ) : (
           <Badge variant="outline" className="bg-muted text-muted-foreground">{uk ? "Немає активних фільтрів" : "No active filters"}</Badge>
         )}
@@ -120,7 +135,7 @@ export function VacancyFilters({
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 shrink-0 text-muted-foreground" />
       </summary>
-      <form key={JSON.stringify([basePath, search, qaType, experienceLevel, workFormat, source, sort])} method="get" action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
+      <form key={JSON.stringify([basePath, search, qaType, experienceLevel, workFormat, source, sort, onlyRelevant, limit])} method="get" action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
         {filterControls}
         {filterFooter}
       </form>

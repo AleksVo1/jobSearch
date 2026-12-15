@@ -1,18 +1,23 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { CustomSelect, type CustomSelectOption } from "@/components/common/custom-select";
 import { NativeSelect } from "@/components/ui/native-select";
 
 // A single successful field before and after hydration, even with scripts off.
 // Do not replace a native picker while it has focus or an unsent change.
-export function GetFilterSelect({ name, label, options, defaultValue, dynamicOptions = false }: {
+export function GetFilterSelect({ name, label, options, defaultValue, dynamicOptions = false, renderAfter, resetValue }: {
   name: string;
   label: string;
   options: CustomSelectOption[];
   defaultValue?: string;
   dynamicOptions?: boolean;
+  // Render a dependent field from the current, not just submitted, choice.
+  renderAfter?: (value: string | undefined) => ReactNode;
+  // A dependent picker may temporarily omit its applied value while its
+  // parent is being edited. Reset restores both applied values together.
+  resetValue?: string;
 }) {
   const id = useId();
   const field = useRef<HTMLDivElement>(null);
@@ -35,12 +40,12 @@ export function GetFilterSelect({ name, label, options, defaultValue, dynamicOpt
     const reset = (event: Event) => {
       // Controlled fields own reset. Native FormData must agree immediately.
       const input = form.elements.namedItem(name);
-      if (input instanceof HTMLInputElement) input.defaultValue = initial ?? "";
+      if (input instanceof HTMLInputElement) input.defaultValue = resetValue ?? initial ?? "";
       queueMicrotask(() => { if (!event.defaultPrevented) setDraft(undefined); });
     };
     form.addEventListener("reset", reset);
     return () => form.removeEventListener("reset", reset);
-  }, [dynamicOptions, enhanced, initial, name]);
+  }, [dynamicOptions, enhanced, initial, name, resetValue]);
 
   useLayoutEffect(() => {
     if (enhanced) return;
@@ -59,13 +64,18 @@ export function GetFilterSelect({ name, label, options, defaultValue, dynamicOpt
       if (native.value !== next) native.value = next;
       nativeChoice.current = next;
     }
-    const remember = () => { nativeChoice.current = native.value; };
+    const remember = () => {
+      nativeChoice.current = native.value;
+      if (renderAfter) setDraft(native.value);
+    };
     const reset = () => { queueMicrotask(remember); schedule(); };
     const form = native.form;
     let frame = 0;
     function schedule() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        // A user can change the native source before React attaches.
+        if (native && renderAfter && native.value !== (initial ?? "")) remember();
         if (native && document.activeElement !== native && native.value === (initial ?? "")) {
           setEnhanced(true);
         }
@@ -81,9 +91,9 @@ export function GetFilterSelect({ name, label, options, defaultValue, dynamicOpt
       native.removeEventListener("change", remember);
       form?.removeEventListener("reset", reset);
     };
-  }, [dynamicOptions, enhanced, initial, options]);
+  }, [dynamicOptions, enhanced, initial, options, renderAfter]);
 
-  return (
+  const control = (
     <div ref={field} className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">{label}</label>
       {enhanced ? (
@@ -101,4 +111,5 @@ export function GetFilterSelect({ name, label, options, defaultValue, dynamicOpt
       )}
     </div>
   );
+  return renderAfter ? <>{control}{renderAfter(draft ?? initial)}</> : control;
 }
