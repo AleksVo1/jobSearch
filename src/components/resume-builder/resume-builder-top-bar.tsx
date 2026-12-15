@@ -164,7 +164,7 @@ export function ResumeBuilderTopBar({
   const tabLabels = { edit: uk ? "Редактор" : "Edit", preview: uk ? "Перегляд" : "Preview", ats: "ATS", ai: uk ? "ШІ" : "AI" };
 
   return (
-    <Card data-native-i18n className="min-w-0 bg-card max-sm:rounded-t-[18px] max-sm:rounded-b-none max-sm:border-b-0 max-sm:py-0 sm:sticky sm:top-0 sm:z-30 sm:shadow-sm">
+    <Card data-native-i18n className="min-w-0 bg-card max-sm:rounded-t-[18px] max-sm:rounded-b-none max-sm:border-b-0 max-sm:py-0 sm:[@media(min-height:640px)]:sticky sm:top-0 sm:z-30 sm:shadow-sm">
       <CardContent className="flex flex-col gap-2 px-3 pt-3 pb-2 sm:p-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
