@@ -1,15 +1,14 @@
 import { randomUUID } from "node:crypto";
 
 import type { SpeakingEvaluationResult } from "@/features/english-learning/schemas";
-import { speakingRoles } from "@/features/english-learning/speaking";
+import { speakingRoles, SPEAKING_UPLOAD_LIMIT_SECONDS } from "@/features/english-learning/speaking";
 import {
   evaluateSpeakingTranscript,
   transcribeSpeakingAudio,
 } from "@/server/services/openai-service";
 
 const MIN_WORDS = 5;
-const MAX_DURATION_SECONDS = 180;
-const FILLER_PATTERN = /\b(?:um+|uh+|erm+|like|actually|basically)\b|\byou know\b/giu;
+const FILLER_PATTERN = /\b(?:um+|uh+|erm+)\b/giu;
 
 export class SpeakingEvaluationError extends Error {
   constructor(public readonly code: "too_short" | "too_long" | "invalid_scenario" | "transcription_unavailable", message: string) {
@@ -18,35 +17,22 @@ export class SpeakingEvaluationError extends Error {
   }
 }
 
+// A transcript is evidence of wording, not a recording of pauses or pronunciation.
+// Reject numeric/non-Latin noise without claiming to detect the spoken language.
 function countWords(value: string) {
-  return value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.length ?? 0;
+  return value.match(/[a-z]+(?:['’][a-z]+)*/gi)?.length ?? 0;
 }
 
-function calculateFluencyScore(input: {
-  wordsPerMinute: number;
-  pauseCount: number;
-  fillerWordCount: number;
-  wordCount: number;
-}) {
-  const { wordsPerMinute } = input;
-  let paceScore = 90;
-  if (wordsPerMinute < 60 || wordsPerMinute > 200) paceScore = 48;
-  else if (wordsPerMinute < 80 || wordsPerMinute > 180) paceScore = 65;
-  else if (wordsPerMinute < 100 || wordsPerMinute > 160) paceScore = 78;
-
-  const pausePenalty = Math.min(20, input.pauseCount * 3);
-  const fillerRate = input.wordCount ? input.fillerWordCount / input.wordCount : 0;
-  const fillerPenalty = Math.min(18, Math.round(fillerRate * 180));
-  return Math.max(20, Math.min(100, paceScore - pausePenalty - fillerPenalty));
-}
-
-function cefrFromScore(score: number): SpeakingEvaluationResult["overallCefr"] {
-  if (score < 45) return "A2";
-  if (score < 58) return "B1";
-  if (score < 68) return "B1+";
-  if (score < 78) return "B2";
-  if (score < 88) return "B2+";
-  return "C1";
+function measuredPauses(words: { start: number; end: number }[], wordCount: number) {
+  if (words.length !== wordCount || words.length < 2) return null;
+  let pauses = 0;
+  for (const [index, word] of words.entries()) {
+    const previousEnd = words[index - 1]?.end ?? 0;
+    if (!Number.isFinite(word.start) || !Number.isFinite(word.end) ||
+        word.start < previousEnd || word.end < word.start) return null;
+    if (index && word.start - previousEnd > 1.5) pauses += 1;
+  }
+  return pauses;
 }
 
 function normalizeForEvidence(value: string) {
@@ -64,7 +50,7 @@ export async function evaluateSpeakingAudio(input: {
 }) {
   const role = speakingRoles.find((item) => item.id === input.roleId);
   const question = input.question?.trim() || role?.questions[input.questionIndex];
-  if (!role || !question) {
+  if (!role || !role.questions[input.questionIndex] || !question) {
     throw new SpeakingEvaluationError("invalid_scenario", "Speaking scenario is invalid.");
   }
 
@@ -76,8 +62,7 @@ export async function evaluateSpeakingAudio(input: {
       mimeType: input.mimeType,
       durationSeconds: input.durationSeconds,
     });
-  } catch (error) {
-    console.error("Speaking transcription failed", error);
+  } catch {
     throw new SpeakingEvaluationError(
       "transcription_unavailable",
       "Сервіс транскрипції тимчасово недоступний. Спробуйте ще раз пізніше."
@@ -87,27 +72,16 @@ export async function evaluateSpeakingAudio(input: {
   if (wordCount < MIN_WORDS) {
     throw new SpeakingEvaluationError("too_short", "Запишіть щонайменше 5 англійських слів для надійного аналізу.");
   }
-  if (transcription.durationSeconds > MAX_DURATION_SECONDS) {
+  if (transcription.durationSeconds > SPEAKING_UPLOAD_LIMIT_SECONDS) {
     throw new SpeakingEvaluationError("too_long", "Запис має бути коротшим за 3 хвилини.");
   }
 
-  const estimatedDurationSeconds = wordCount > 0 ? (wordCount / 130) * 60 : 1;
-  const durationSeconds = Math.max(1, transcription.durationSeconds || estimatedDurationSeconds);
-  const wordsPerMinute = Math.round((wordCount / durationSeconds) * 60);
-  const pauseCount = transcription.words.reduce((count, word, index, words) => {
-    if (!index) return count;
-    return count + (word.start - words[index - 1].end > 1.5 ? 1 : 0);
-  }, 0);
+  const duration = transcription.durationSeconds;
+  const durationSeconds = Number.isFinite(duration) && duration > 0 ? duration : null;
+  const wordsPerMinute = durationSeconds === null ? null : Math.round((wordCount / durationSeconds) * 60);
+  const pauseCount = measuredPauses(transcription.words, wordCount);
   const fillerWordCount = transcription.text.match(FILLER_PATTERN)?.length ?? 0;
-  const fluencyScore = calculateFluencyScore({ wordsPerMinute, pauseCount, fillerWordCount, wordCount });
-  const metrics = {
-    durationSeconds: Math.round(durationSeconds * 10) / 10,
-    wordCount,
-    wordsPerMinute,
-    pauseCount,
-    fillerWordCount,
-    fluencyScore,
-  };
+  const metrics = { durationSeconds, wordCount, wordsPerMinute, pauseCount, fillerWordCount };
   const evaluation = await evaluateSpeakingTranscript({
     transcript: transcription.text,
     question,
@@ -118,34 +92,32 @@ export async function evaluateSpeakingAudio(input: {
   const transcriptEvidence = normalizeForEvidence(transcription.text);
   const sentenceComparisons = evaluation.result.sentenceComparisons.filter((item) => {
     const evidence = normalizeForEvidence(item.original);
-    return evidence.length >= 3 && transcriptEvidence.includes(evidence);
+    return evidence.length >= 3 && (" " + transcriptEvidence + " ").includes(" " + evidence + " ");
   });
   const scores = {
     grammar: evaluation.result.grammarScore,
-    fluency: fluencyScore,
+    fluency: null,
     vocabulary: evaluation.result.vocabularyScore,
     relevance: evaluation.result.relevanceScore,
   };
-  const overallScore = Math.round((scores.grammar + scores.fluency + scores.vocabulary + scores.relevance) / 4);
 
   return {
     sessionId: randomUUID(),
-    overallCefr: cefrFromScore(overallScore),
+    overallCefr: null,
     transcript: transcription.text,
     scores,
-    metrics: {
-      durationSeconds: metrics.durationSeconds,
-      wordCount,
-      wordsPerMinute,
-      pauseCount,
-      fillerWordCount,
-    },
+    metrics,
+    summaryEn: evaluation.result.summaryEn,
     summaryUk: evaluation.result.summaryUk,
     strengths: evaluation.result.strengths,
     improvements: evaluation.result.improvements,
     sentenceComparisons,
     vocabularyBooster: evaluation.result.vocabularyBooster,
-    autoGeneratedDrills: evaluation.result.autoGeneratedDrills.slice(0, sentenceComparisons.length),
+    // There is no drill → correction ID. If any quote is rejected, let the
+    // client build exercises only from the validated corrections.
+    autoGeneratedDrills: sentenceComparisons.length === evaluation.result.sentenceComparisons.length
+      ? evaluation.result.autoGeneratedDrills.slice(0, sentenceComparisons.length)
+      : [],
     model: evaluation.model,
   } satisfies SpeakingEvaluationResult & { model: string };
 }

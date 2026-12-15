@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { desc, eq, sql } from "drizzle-orm";
 
-import type { SpeakingEvaluationResult, SpeakingSessionSummary } from "@/features/english-learning/schemas";
+import { speakingEvaluationResultSchema, type SpeakingEvaluationResult, type SpeakingSessionSummary } from "@/features/english-learning/schemas";
 import { getDb } from "@/lib/db";
 import { englishMistakeBank, englishSpeakingSessions } from "@/lib/db/schema";
 
@@ -33,14 +33,17 @@ export async function saveSpeakingSession(input: {
       question: input.question,
       grammarTarget: input.grammarTarget,
       transcript: input.result.transcript,
-      overallCefr: input.result.overallCefr,
+      // Legacy NOT NULL columns cannot represent an unmeasured value. Never
+      // project these compatibility sentinels into learner-facing responses.
+      overallCefr: "unassessed",
       grammarScore: input.result.scores.grammar,
-      fluencyScore: input.result.scores.fluency,
+      fluencyScore: 0,
       vocabularyScore: input.result.scores.vocabulary,
       relevanceScore: input.result.scores.relevance,
-      metrics: input.result.metrics,
+      metrics: { ...input.result.metrics, version: 2, fluency: null },
       feedback: {
         summaryUk: input.result.summaryUk,
+        summaryEn: input.result.summaryEn,
         strengths: input.result.strengths,
         improvements: input.result.improvements,
         sentenceComparisons: input.result.sentenceComparisons,
@@ -108,6 +111,16 @@ export async function saveSpeakingMistakes(input: {
   return corrections.length;
 }
 
+function historyMetrics(value: unknown) {
+  // v1 silently substituted 130 WPM and zero pauses. Old timing data
+  // cannot be distinguished from measured values, so do not expose it.
+  const parsed = speakingEvaluationResultSchema.shape.metrics.safeParse(value);
+  if (parsed.success && value && typeof value === "object" && "version" in value && value.version === 2) {
+    return parsed.data;
+  }
+  return null;
+}
+
 export async function listSpeakingSessions(ownerKey: string, limit = 8): Promise<SpeakingSessionSummary[]> {
   try {
     const rows = await getDb()
@@ -115,9 +128,7 @@ export async function listSpeakingSessions(ownerKey: string, limit = 8): Promise
         id: englishSpeakingSessions.id,
         roleId: englishSpeakingSessions.roleId,
         question: englishSpeakingSessions.question,
-        overallCefr: englishSpeakingSessions.overallCefr,
         grammar: englishSpeakingSessions.grammarScore,
-        fluency: englishSpeakingSessions.fluencyScore,
         vocabulary: englishSpeakingSessions.vocabularyScore,
         relevance: englishSpeakingSessions.relevanceScore,
         metrics: englishSpeakingSessions.metrics,
@@ -132,14 +143,14 @@ export async function listSpeakingSessions(ownerKey: string, limit = 8): Promise
       id: row.id,
       roleId: row.roleId,
       question: row.question,
-      overallCefr: row.overallCefr as SpeakingSessionSummary["overallCefr"],
+      overallCefr: null,
       scores: {
         grammar: row.grammar,
-        fluency: row.fluency,
+        fluency: null,
         vocabulary: row.vocabulary,
         relevance: row.relevance,
       },
-      metrics: row.metrics as SpeakingSessionSummary["metrics"],
+      metrics: historyMetrics(row.metrics),
       createdAt: row.createdAt.toISOString(),
     }));
   } catch (error) {

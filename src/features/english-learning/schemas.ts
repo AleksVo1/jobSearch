@@ -24,6 +24,7 @@ export const speakingAiEvaluationSchema = z.object({
   vocabularyScore: z.number().int().min(0).max(100),
   relevanceScore: z.number().int().min(0).max(100),
   summaryUk: z.string().trim().min(1).max(600),
+  summaryEn: z.string().trim().min(1).max(600),
   strengths: z.array(z.string().trim().min(1).max(240)).max(3),
   improvements: z.array(z.string().trim().min(1).max(240)).max(3),
   sentenceComparisons: z.array(z.object({
@@ -31,6 +32,7 @@ export const speakingAiEvaluationSchema = z.object({
     grammarFix: z.string().trim().min(1).max(500),
     seniorUpgrade: z.string().trim().min(1).max(500),
     ruleUk: z.string().trim().min(1).max(300),
+    ruleEn: z.string().trim().min(1).max(300),
   })).max(3),
   vocabularyBooster: z.array(z.object({
     basic: z.string().trim().min(1).max(120),
@@ -42,10 +44,9 @@ export const speakingAiEvaluationSchema = z.object({
     prompt: z.string().trim().min(1).max(600),
     expectedAnswer: z.string().trim().min(1).max(500),
     ruleUk: z.string().trim().min(1).max(300),
+    ruleEn: z.string().trim().min(1).max(300),
   })).max(3),
 });
-
-export const speakingCefrSchema = z.enum(["A2", "B1", "B1+", "B2", "B2+", "C1"]);
 
 export const personalizedSpeakingQuestionsSchema = z.object({
   questions: z.array(z.string().trim().min(10).max(400)).length(5),
@@ -54,22 +55,23 @@ export const personalizedSpeakingQuestionsSchema = z.object({
 
 export const speakingEvaluationResultSchema = z.object({
   sessionId: z.string().uuid(),
-  overallCefr: speakingCefrSchema,
+  overallCefr: z.null(),
   transcript: z.string(),
   scores: z.object({
     grammar: z.number().int().min(0).max(100),
-    fluency: z.number().int().min(0).max(100),
+    fluency: z.null(),
     vocabulary: z.number().int().min(0).max(100),
     relevance: z.number().int().min(0).max(100),
   }),
   metrics: z.object({
-    durationSeconds: z.number().nonnegative(),
+    durationSeconds: z.number().nonnegative().nullable(),
     wordCount: z.number().int().nonnegative(),
-    wordsPerMinute: z.number().int().nonnegative(),
-    pauseCount: z.number().int().nonnegative(),
+    wordsPerMinute: z.number().int().nonnegative().nullable(),
+    pauseCount: z.number().int().nonnegative().nullable(),
     fillerWordCount: z.number().int().nonnegative(),
   }),
   summaryUk: z.string(),
+  summaryEn: z.string(),
   strengths: z.array(z.string()),
   improvements: z.array(z.string()),
   sentenceComparisons: speakingAiEvaluationSchema.shape.sentenceComparisons,
@@ -81,9 +83,9 @@ export const speakingSessionSummarySchema = z.object({
   id: z.string().uuid(),
   roleId: z.string(),
   question: z.string(),
-  overallCefr: speakingCefrSchema,
+  overallCefr: z.null(),
   scores: speakingEvaluationResultSchema.shape.scores,
-  metrics: speakingEvaluationResultSchema.shape.metrics,
+  metrics: speakingEvaluationResultSchema.shape.metrics.nullable(),
   createdAt: z.string().datetime(),
 });
 
