@@ -15,7 +15,7 @@ const labels = {
   uk: {
     title: "Розмова з ШІ", heading: "Співрозмовник", you: "Ви", end: "Завершити й очистити",
     detail: "Дайте коротку відповідь англійською. ШІ підхопить вашу думку й поставить наступне запитання.",
-    privacy: "Після натискання «Надіслати» ваш запис і до двох попередніх пар реплік отримає Cloudflare Workers AI. Ми не зберігаємо аудіо й текст у профілі. До 8 спроб на добу, доки є спільний безкоштовний ліміт. Не називайте приватних даних.",
+    privacy: "Коли ви натискаєте «Надіслати», Cloudflare Workers AI обробляє запис, його текст і до двох попередніх пар реплік. Не згадуйте особистих даних. Ми рахуємо спроби, але не зберігаємо розмову в профілі. Безкоштовно до 8 спроб на акаунт і 64 на весь сервіс за добу (UTC).",
     consent: "Погоджуюся на обробку для цієї розмови",
     first: "Почати запис", next: "Відповісти", send: "Надіслати", discard: "Скасувати запис",
     replay: "Прослухати", skip: "Зупинити озвучення", alternate: "Запис із розбором замість діалогу",
@@ -35,7 +35,7 @@ const labels = {
   en: {
     title: "Voice chat with AI", heading: "Practice partner", you: "You", end: "End and clear",
     detail: "Give a short answer in English. Your AI partner will follow up on what you say.",
-    privacy: "When you tap Send, Cloudflare Workers AI receives your recording and up to two previous exchanges. We don’t save audio or text to your profile. Up to 8 attempts a day, subject to the shared free limit. Leave out personal details.",
+    privacy: "When you tap Send, Cloudflare Workers AI processes your recording, its transcript and up to two previous exchanges. Leave out personal details. We count attempts but don’t save the conversation to your profile. Each UTC day includes up to 8 free attempts per account and 64 across the service.",
     consent: "I agree to this processing for this conversation",
     first: "Start recording", next: "Reply", send: "Send", discard: "Discard recording",
     replay: "Listen", skip: "Stop playback", alternate: "Practise a recorded answer with feedback instead",
@@ -49,7 +49,7 @@ const labels = {
     unavailable: "We couldn’t get a response. We won’t resend your recording automatically.",
     busy: "The service is busy. Please try again later.", auth: "Your session changed. Refresh and sign in again.",
     noVoice: "No local English voice is available. Read the reply or try listening again.",
-    tap: "Your browser couldn’t play the reply. Tap Listen.", hidden: "Conversation cleared because you left this page.",
+    tap: "Your browser couldn’t play the reply. Tap Listen.", hidden: "Conversation cleared while this page was inactive.",
     finishing: "Finishing your recording…", duration: "Up to 20 seconds per turn. Only you can start the microphone.",
   },
 };

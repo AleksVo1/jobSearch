@@ -26,6 +26,21 @@ const fixtureEnv = {
   DATABASE_URL: "postgresql://postgres." + project + ":synthetic@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true",
   SPEAKING_PILOT_BUDGET_URL: "postgresql://jobsearch_voice_budget_writer." + project + ":synthetic@aws-0-eu-west-1.pooler.supabase.com:6543/postgres?pgbouncer=true",
 };
+const productionHost = "job-searches.vercel.app";
+const productionOrigin = "https://" + productionHost;
+const productionHeaders = { host: productionHost, origin: productionOrigin };
+const productionEnv = {
+  ...fixtureEnv,
+  SPEAKING_ACCESS_MODE: "production-signed-in", SPEAKING_PILOT_OWNER_ID: undefined,
+  SPEAKING_PILOT_ORIGIN: productionOrigin,
+  VERCEL_ENV: "production", VERCEL_TARGET_ENV: "production",
+  VERCEL_GIT_PROVIDER: "github", VERCEL_GIT_REPO_ID: "1273185192",
+  VERCEL_GIT_COMMIT_REF: "main", VERCEL_BRANCH_URL: "job-searches-git-main-team.vercel.app",
+};
+const permanentUser = id => ({ authenticated: true, user: { id, is_anonymous: false }, ownerKey: id });
+const productionPage = { env: productionEnv, identity: permanentUser(owner), requestHeaders: new Headers(productionHeaders) };
+const productionFixture = (overrides = {}) => fixture({ env: productionEnv, identity: permanentUser(owner), ...overrides });
+
 const route = (await build({
   entryPoints: ["src/app/api/english/live-speaking/route.ts"], bundle: true, write: false,
   platform: "node", format: "cjs", target: "node22",
@@ -146,7 +161,7 @@ test("no verified free-only configuration, no route or cloud call", async () => 
   assert.equal(f.events.length, 0);
 });
 
-test("production, other branches, foreign origins and unknown deployment metadata cannot arm the pilot", async () => {
+test("production, other branches, foreign origins and unknown deployment metadata cannot arm preview-one", async () => {
   const wrongEnv = [
     { VERCEL_ENV: "production" }, { VERCEL_TARGET_ENV: "production" }, { VERCEL_TARGET_ENV: "test" },
     { VERCEL_ENV: "development" }, { NODE_ENV: "development" }, { VERCEL: "0" },
@@ -170,6 +185,139 @@ test("production, other branches, foreign origins and unknown deployment metadat
   assert.equal((await f.post(payload(), { host: "another.test", "x-forwarded-host": host })).status, 403);
   assert.equal((await f.post(payload(), { origin: "https://some-alias.vercel.app" }, undefined, "https://some-alias.vercel.app")).status, 403);
   assert.deepEqual(f.events, []);
+});
+
+test("production-signed-in requires explicit server opt-in, GitHub main, canonical app, verified Free and scoped storage", async () => {
+  const wrong = [
+    ...Object.keys(productionEnv).filter(key => !["VERCEL_BRANCH_URL", "SPEAKING_PILOT_OWNER_ID"].includes(key)).map(key => ({ [key]: undefined })),
+    { SPEAKING_ACCESS_MODE: "preview-one" }, { SPEAKING_ACCESS_MODE: "all" },
+    { SPEAKING_FREE_ACCOUNT_CONFIRMED: "false" },
+    { VERCEL_ENV: "preview" }, { VERCEL_TARGET_ENV: "preview" }, { VERCEL: "0" },
+    { VERCEL_GIT_PROVIDER: "gitlab" }, { VERCEL_GIT_REPO_ID: "1273185193" },
+    { VERCEL_GIT_COMMIT_REF: "dev" }, { VERCEL_GIT_COMMIT_REF: "pilot/speaking" },
+    { VERCEL_PROJECT_PRODUCTION_URL: host }, { SPEAKING_PILOT_ORIGIN: origin },
+    { SPEAKING_PILOT_ORIGIN: productionOrigin + "/" }, { SPEAKING_PILOT_ORIGIN: productionOrigin + ":443" },
+    { SPEAKING_PILOT_OWNER_ID: "*" }, { SPEAKING_PILOT_OWNER_ID: owner },
+    { SPEAKING_PILOT_BUDGET_URL: productionEnv.DATABASE_URL },
+    { SPEAKING_PILOT_BUDGET_URL: productionEnv.SPEAKING_PILOT_BUDGET_URL.replace(project, anotherProject) },
+    { NEXT_PUBLIC_SUPABASE_URL: "https://" + anotherProject + ".supabase.co" },
+    { DATABASE_URL: productionEnv.DATABASE_URL.replace(project, anotherProject) },
+    { SPEAKING_PILOT_DB_CA_PEM: "not-a-certificate" },
+  ];
+  for (const changes of wrong) {
+    const env = { ...productionEnv, ...changes };
+    const f = productionFixture({ env });
+    assert.equal((await pageProps({ ...productionPage, env })).props.liveSpeaking, false, Object.keys(changes).join(","));
+    assert.deepEqual(await f.post(payload(), productionHeaders, undefined, productionOrigin),
+      { status: 503, data: { code: "disabled" } });
+    assert.deepEqual(f.events, []);
+  }
+});
+
+test("production-signed-in does not serve a branch alias or accept a different POST origin", async () => {
+  const f = productionFixture();
+  for (const alias of [host, productionEnv.VERCEL_BRANCH_URL, "unrelated.vercel.app"]) {
+    const aliasOrigin = "https://" + alias;
+    const requestHeaders = new Headers({ host: alias });
+    assert.equal((await pageProps({ ...productionPage, requestHeaders })).props.liveSpeaking, false);
+    for (const [headers, url] of [[{ host: alias }, productionOrigin], [{ origin: aliasOrigin }, productionOrigin],
+      [{}, aliasOrigin], [{ "sec-fetch-site": "cross-site" }, productionOrigin]]) {
+      assert.equal((await f.post(payload(), { ...productionHeaders, ...headers }, undefined, url)).status, 403);
+    }
+  }
+  assert.deepEqual(f.events, []);
+});
+
+test("guests, anonymous Auth sessions, missing account type and stale scopes never reserve or send in production", async () => {
+  for (const identity of [
+    { authenticated: false, ownerKey: "anonymous:guest", user: null },
+    { authenticated: true, ownerKey: owner, user: { id: owner, is_anonymous: true } },
+    { authenticated: true, ownerKey: owner, user: { id: owner } },
+    { ...permanentUser(owner), ownerKey: secondOwner }, { ...permanentUser(secondOwner), ownerKey: owner },
+    permanentUser("default"), permanentUser("anonymous:guest"),
+  ]) {
+    const f = productionFixture({ identity });
+    const currentScope = createHash("sha256").update("english-learning:" + identity.ownerKey).digest("hex");
+    for (const tab of ["speaking", "dashboard"]) {
+      assert.equal((await pageProps({ ...productionPage, identity }, { tab })).props.liveSpeaking, false);
+    }
+    const result = await f.post(payload(), { ...productionHeaders, "X-Practice-Scope": currentScope }, undefined, productionOrigin);
+    assert.equal(result.status, identity.authenticated ? 403 : 401);
+    assert.deepEqual(f.events, []);
+  }
+  const stale = productionFixture();
+  assert.equal((await stale.post(payload(), { ...productionHeaders, "X-Practice-Scope": "old" }, undefined, productionOrigin)).status, 403);
+  assert.deepEqual(stale.events, []);
+});
+
+test("production allows both permanent accounts on their own scopes, with different counters and no shared context", async () => {
+  const claims = new Set();
+  for (const [id, otherId] of [[owner, secondOwner], [secondOwner, owner]]) {
+    const identity = permanentUser(id);
+    const current = { ...productionPage, identity };
+    const currentScope = createHash("sha256").update("english-learning:" + id).digest("hex");
+    const otherScope = createHash("sha256").update("english-learning:" + otherId).digest("hex");
+    for (const tab of ["speaking", "dashboard"]) {
+      const shown = await pageProps(current, { tab });
+      assert.equal(shown.props.liveSpeaking, true);
+      assert.equal(shown.props.practiceScope, currentScope);
+      assert.doesNotMatch(JSON.stringify(shown), /synthetic@|not-a-real-credential|previewvoices0000001/);
+    }
+    assert.equal((await pageProps(current, { tab: "speaking", practice: "review" })).props.liveSpeaking, false);
+    const f = productionFixture({ identity });
+    const headers = { ...productionHeaders, "X-Practice-Scope": currentScope };
+    assert.equal((await f.post(payload(), { ...headers, "X-Practice-Scope": otherScope }, undefined, productionOrigin)).status, 403);
+    for (const consent of ["", "cloudflare-voice-v1"]) {
+      assert.equal((await f.post({ ...payload(), consent }, headers, undefined, productionOrigin)).status, 400);
+    }
+    assert.deepEqual(f.events, []);
+    f.provider.push(speak(), answer());
+    const result = await f.post(payload(), headers, undefined, productionOrigin);
+    assert.deepEqual(result, { status: 200, data: { transcript: "I checked our release.", reply: "How did the release go?" } });
+    assert.equal(f.events.length, 3);
+    assert.match(f.events[0].actor, /^[a-f0-9]{64}$/);
+    claims.add(f.events[0].actor);
+    for (const event of f.events.slice(1)) {
+      assert.equal(new URL(event.url).origin, "https://api.cloudflare.com");
+      for (const secret of [id, otherId, currentScope, otherScope, productionEnv.SPEAKING_CF_API_TOKEN, productionEnv.SPEAKING_PILOT_BUDGET_URL]) {
+        assert.ok(!event.options.body.includes(secret));
+      }
+    }
+    assert.deepEqual(JSON.parse(JSON.parse(f.events[2].options.body).messages[1].content).recent, []);
+  }
+  assert.equal(claims.size, 2);
+});
+
+test("signed identity keeps Supabase permanent/anonymous status server-side and fails closed for missing status", async () => {
+  const source = (await build({
+    entryPoints: ["src/lib/auth/proxy-identity-header.ts"], bundle: true, write: false,
+    platform: "node", format: "cjs", target: "node22",
+  })).outputFiles[0].text;
+  const exports = {};
+  const service = { exports };
+  vm.runInNewContext(source, {
+    module: service, exports, require: createRequire(import.meta.url), Buffer,
+    process: { env: { CRON_SECRET: "synthetic-offline-signing-only" } },
+  });
+  const { createProxyUserHeader, verifyProxyUserHeader } = service.exports;
+  for (const is_anonymous of [true, false, undefined]) {
+    const verified = verifyProxyUserHeader(createProxyUserHeader({ id: owner, is_anonymous }));
+    assert.equal(verified.is_anonymous, is_anonymous);
+    const identity = { authenticated: true, user: verified, ownerKey: owner };
+    assert.equal((await pageProps({ ...productionPage, identity })).props.liveSpeaking, is_anonymous === false);
+  }
+});
+
+test("production-signed-in stops on reservation failure, exhausted quota or unavailable provider; no paid fallback", async () => {
+  for (const [reservation, status] of [["quota", 429], ["busy", 429], ["disabled", 503], [null, 503]]) {
+    const f = productionFixture({ reserve: () => [{ reservation }] });
+    assert.equal((await f.post(payload(), productionHeaders, undefined, productionOrigin)).status, status);
+    assert.deepEqual(f.events, []);
+  }
+  const f = productionFixture();
+  f.provider.push(new Response(null, { status: 429 }));
+  assert.equal((await f.post(payload(), productionHeaders, undefined, productionOrigin)).status, 429);
+  assert.equal(f.events.length, 2);
 });
 
 test("require the same isolated Supabase project for Auth and active database DSN", async () => {

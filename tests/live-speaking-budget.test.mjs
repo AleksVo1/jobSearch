@@ -80,6 +80,15 @@ test("shared voice budget on a new disposable local PostgreSQL cluster only", {
     assert.equal(claims.filter(value => value === "quota").length, 24);
     assert.deepEqual(await count(), { attempts: 8, actors: { [actor(1)]: 8 } });
   });
+  await t.test("reaching one account's cap leaves a separate allowance for a second account", async () => {
+    await yesterday();
+    for (let attempt = 0; attempt < 8; attempt++) {
+      assert.equal(await reserve(actor(1)), "granted");
+    }
+    assert.equal(await reserve(actor(1)), "quota");
+    assert.equal(await reserve(actor(2)), "granted");
+    assert.deepEqual(await count(), { attempts: 9, actors: { [actor(1)]: 8, [actor(2)]: 1 } });
+  });
   await t.test("100 participants share 64 daily reservations across workers, unaffected by DB session timezone", async () => {
     await yesterday();
     const claims = await Promise.all(Array.from({ length: 100 }, (_, i) => reserve(actor(i + 10))));

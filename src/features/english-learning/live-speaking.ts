@@ -1,7 +1,7 @@
 export const sampleRate = 16_000;
 export const maxTurnSeconds = 20;
 export const previousTurns = 2;
-export const consentVersion = "cloudflare-voice-v1";
+export const consentVersion = "cloudflare-voice-v2";
 export const openingQuestion = "What did you work on today, and how did it go?";
 export type ConversationTurn = { transcript: string; reply: string };
 
