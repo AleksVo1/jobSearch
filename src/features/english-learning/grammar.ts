@@ -1166,36 +1166,28 @@ export function getGrammarExercisesForTopic(topicId: string) {
   ];
 }
 
-export function evaluateGrammarAnswer(
-  exercise: GrammarExercise,
-  answer: string,
-  selectedSegment?: number | null
-) {
-  const answerMatches = exercise.answers
-    .map(normalizeGrammarAnswer)
-    .includes(normalizeGrammarAnswer(answer));
-  const fragmentMatches =
-    exercise.type !== "proofreader" ||
-    selectedSegment === exercise.errorSegmentIndex;
+export { evaluateGrammarAnswer, normalizeGrammarAnswer } from "./grammar-evaluation";
 
-  return answerMatches && fragmentMatches;
+// Keep the full exercise bank on the server. The dashboard and catalogue need
+// only the bilingual index, and a lesson needs just its own three sets.
+export function getGrammarCatalog() {
+  return grammarCatalogTopics.filter((item) => item.status === "available")
+    .map(({ id, level, title, careerFocused }) => ({
+      id, level, title, careerFocused,
+      total: getGrammarExercisesForTopic(id).length,
+    }));
 }
 
-export function normalizeGrammarAnswer(value: string) {
-  return value
-    .normalize("NFKC")
-    .trim()
-    .toLocaleLowerCase("en")
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\bcan't\b/g, "cannot")
-    .replace(/\bwon't\b/g, "will not")
-    .replace(/\b(i|you|we|they)'ve\b/g, "$1 have")
-    .replace(/\b(i|you|we|they)'re\b/g, "$1 are")
-    .replace(/\b(i)'m\b/g, "$1 am")
-    .replace(/\b(\w+)n't\b/g, "$1 not")
-    .replace(/[‐‑‒–—-]/g, " ")
-    .replace(/[.,;:!?()[\]{}"']/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+export function getGrammarLesson(topicId: string) {
+  if (!grammarCatalogTopics.some((item) => item.id === topicId && item.status === "available")) return null;
+  const topic = grammarTopics.find((item) => item.id === topicId);
+  if (!topic) return null;
+  return {
+    topic,
+    combining: sentenceCombiningExercises.filter((item) => item.topicId === topicId),
+    proofreader: proofreaderExercises.filter((item) => item.topicId === topicId),
+  };
 }
+
+export type GrammarCatalog = ReturnType<typeof getGrammarCatalog>;
+export type GrammarLesson = NonNullable<ReturnType<typeof getGrammarLesson>>;

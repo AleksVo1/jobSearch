@@ -1,19 +1,33 @@
 import { getCurrentIdentity } from "@/lib/auth/identity";
+import { getEnglishPracticeScope } from "@/lib/auth/english-practice-scope";
 import { EnglishHubClient } from "@/components/english-learning/english-hub-client";
+import { getGrammarCatalog } from "@/features/english-learning/grammar";
 
-const availableTabs = ["dashboard", "grammar", "speaking"] as const;
-type EnglishHubTab = (typeof availableTabs)[number];
+const availableTabs = ["dashboard", "words", "grammar", "speaking", "placement", "coach"] as const;
 
 export default async function EnglishLearningPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; practice?: string; level?: string }>;
 }) {
   const params = await searchParams;
-  const initialTab: EnglishHubTab = availableTabs.includes(params.tab as EnglishHubTab)
-    ? (params.tab as EnglishHubTab)
-    : "dashboard";
-
   const identity = await getCurrentIdentity();
-  return <EnglishHubClient initialTab={initialTab} userId={identity.user?.id} />;
+  const tab = availableTabs.find((id) => id === params.tab);
+  const initialTab = !tab || (tab === "coach" && !identity.user) ? "dashboard" : tab;
+  const scope = getEnglishPracticeScope(identity.ownerKey);
+  const catalog = initialTab === "grammar" || initialTab === "dashboard" ? getGrammarCatalog() : [];
+
+  return (
+    <EnglishHubClient
+      key={scope}
+      initialTab={initialTab}
+      userId={identity.user?.id}
+      guestId={identity.user ? undefined : scope}
+      practiceScope={scope}
+      catalog={catalog}
+      phraseDay={new Date().getUTCDay()}
+      initialLevel={catalog.find((item) => item.level === params.level)?.level}
+      autoStart={initialTab === "words" && params.practice === "1"}
+    />
+  );
 }

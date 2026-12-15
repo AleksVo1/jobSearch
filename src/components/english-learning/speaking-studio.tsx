@@ -32,11 +32,21 @@ import {
   SPEAKING_UPLOAD_LIMIT_SECONDS,
   speakingAudioExtension,
   speakingRoles,
+  type SpeakingRoleId,
 } from "@/features/english-learning/speaking";
 import type { PersonalizedSpeakingQuestions, SpeakingEvaluationResult, SpeakingSessionSummary } from "@/features/english-learning/schemas";
 import { cn } from "@/lib/utils";
 
 type RecorderState = "idle" | "requesting" | "recording" | "paused" | "review" | "writing";
+
+// The HR prompts are for a general interview, not a recruiter role.
+const roleNamesUk: Record<SpeakingRoleId, string> = {
+  qa: "Тестувальник",
+  automation: "Автоматизація тестування",
+  developer: "Розробник",
+  product: "Менеджер продукту",
+  hr: "Співбесіда з HR",
+};
 
 const ui = {
   uk: {
@@ -608,7 +618,7 @@ export function SpeakingStudio() {
       <section className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <Badge className="rounded-md bg-info text-info-foreground hover:bg-info"><Mic2Icon className="mr-1 size-3.5" />{text.eyebrow}</Badge>
-          <h3 className="mt-3 text-2xl font-medium tracking-[-0.025em] text-foreground">{text.title}</h3>
+          <h2 className="mt-3 text-2xl font-medium tracking-[-0.025em] text-foreground">{text.title}</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{text.description}</p>
         </div>
       </section>
@@ -629,7 +639,7 @@ export function SpeakingStudio() {
                   item.id === role.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-input hover:bg-muted"
                 )}
               >
-                {item.shortTitle}
+                {language === "uk" ? roleNamesUk[item.id] : item.shortTitle}
               </button>
             ))}
           </CardContent>
@@ -639,7 +649,7 @@ export function SpeakingStudio() {
           <Card>
             <CardHeader className="gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{role.title}</Badge><span className="text-xs text-muted-foreground">{text.questionCounter(questionIndex + 1, activeQuestions.length)}</span>{personalized ? <Badge className="max-w-full whitespace-normal bg-accent text-accent-foreground hover:bg-accent">{text.personalized}: {personalized.focusLabel}</Badge> : null}</div>
+                <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{language === "uk" ? roleNamesUk[role.id] : role.title}</Badge><span className="text-xs text-muted-foreground">{text.questionCounter(questionIndex + 1, activeQuestions.length)}</span>{personalized ? <Badge className="max-w-full whitespace-normal bg-accent text-accent-foreground hover:bg-accent">{text.personalized}: {personalized.focusLabel}</Badge> : null}</div>
                 <div className="flex min-w-0 flex-wrap gap-2">
                   <Button variant="outline" size="sm" disabled={questionIndex === 0 || locked} onClick={() => changeQuestion(-1)}><ChevronLeftIcon />{text.previous}</Button>
                   <Button variant="outline" size="sm" disabled={questionIndex === activeQuestions.length - 1 || locked} onClick={() => changeQuestion(1)}>{text.next}<ChevronRightIcon data-icon="inline-end" /></Button>
@@ -647,11 +657,11 @@ export function SpeakingStudio() {
               </div>
               <div>
                 <CardDescription>{text.question}</CardDescription>
-                <CardTitle className="mt-2 max-w-prose text-2xl font-medium leading-8">{activeQuestions[questionIndex]}</CardTitle>
+                <CardTitle lang="en" className="mt-2 max-w-prose text-2xl font-medium leading-8">{activeQuestions[questionIndex]}</CardTitle>
               </div>
               <div><Button type="button" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-2" variant="outline" disabled={locked} onClick={() => void personalizeQuestions()}>{personalizing ? <LoaderCircleIcon className="animate-spin" /> : <SparklesIcon />}{personalizing ? text.personalizing : text.personalize}</Button></div>
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent px-3 py-2.5 text-sm text-accent-foreground">
-                <ShieldCheckIcon className="size-4 shrink-0 text-accent-foreground" /><span className="font-medium">{text.grammar}:</span><span>{role.grammarTarget}</span>
+                <ShieldCheckIcon className="size-4 shrink-0 text-accent-foreground" /><span className="font-medium">{text.grammar}:</span><span lang="en">{role.grammarTarget}</span>
               </div>
             </CardHeader>
           </Card>
@@ -677,7 +687,7 @@ export function SpeakingStudio() {
                     />
                   </label>
                   <p className="rounded-xl bg-info p-3 text-sm text-info-foreground">
-                    {draft.trim() ? text.writeTip : role.hints[0]}
+                    {draft.trim() ? text.writeTip : <span lang="en">{role.hints[0]}</span>}
                   </p>
                   <Button variant="outline" onClick={() => setState(audioBlob ? "review" : "idle")}>{text.voice}</Button>
                 </>
@@ -698,7 +708,7 @@ export function SpeakingStudio() {
               {showStallHints && state === "recording" ? (
                 <div className="rounded-xl border border-border bg-warning p-4 text-warning-foreground">
                   <div className="flex gap-3"><LightbulbIcon className="mt-0.5 size-4 shrink-0" /><div><p className="text-sm font-semibold">{text.stallTitle}</p><p className="mt-1 text-xs leading-5 text-warning-foreground">{text.stallDescription}</p></div></div>
-                  <div className="mt-3 flex flex-wrap gap-2">{role.hints.map((hint) => <Badge key={hint} variant="outline" className="border-border bg-card text-warning-foreground">{hint}</Badge>)}</div>
+                  <div lang="en" className="mt-3 flex flex-wrap gap-2">{role.hints.map((hint) => <Badge key={hint} variant="outline" className="border-border bg-card text-warning-foreground">{hint}</Badge>)}</div>
                 </div>
               ) : null}
 
@@ -744,7 +754,7 @@ function RecentSpeakingSessions({ sessions, title, language }: { sessions: Speak
           <div key={session.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
             <HeadphonesIcon className="size-5 shrink-0 text-primary" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-foreground">{session.question}</p>
+              <p lang="en" className="text-sm font-medium text-foreground">{session.question}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{date.format(new Date(session.createdAt))}</p>
             </div>
           </div>
@@ -781,7 +791,7 @@ function SpeakingReport({ report, text, language }: { report: SpeakingEvaluation
     <section className="grid gap-4" aria-labelledby="speaking-report-title">
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
         <div>
-          <h3 id="speaking-report-title" className="mt-1 text-2xl font-medium text-foreground">{text.report}</h3>
+          <h2 id="speaking-report-title" className="mt-1 text-2xl font-medium text-foreground">{text.report}</h2>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-muted-foreground">{text.scope}</p>
         </div>
         <p className="max-w-2xl text-sm leading-6 text-muted-foreground">{language === "uk" ? report.summaryUk : report.summaryEn}</p>
