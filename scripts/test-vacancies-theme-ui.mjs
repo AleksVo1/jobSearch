@@ -270,19 +270,25 @@ async function runMatrix(origin) {
         await assertColorToken(page, searchBox, "background");
         await page.keyboard.press("Tab");
         assert.equal(await page.$eval(menuTrigger, el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"), true, "Custom filter focus is visible.");
-        const triggerName = await page.$eval(menuTrigger, el => el.getAttribute("aria-labelledby").split(" ").map(id => document.getElementById(id).textContent).join(" "));
+        const triggerName = await page.$eval(menuTrigger, el => {
+          const label = document.querySelector('label[for="' + el.id + '"]');
+          if (!label || label.textContent !== el.getAttribute("aria-label")) return null;
+          return [label.textContent, el.textContent.trim()].join(" ");
+        });
         assert.equal(triggerName, language === "uk" ? "Напрям Усі" : "Type All");
         await page.keyboard.press("Enter");
-        const listbox = '[role="listbox"]';
-        try {
-          await page.waitForSelector(listbox, { visible: true, timeout: 7000 });
-        } catch (error) {
-          console.error({ errors, button: await page.$eval(menuTrigger, el => ({ focused: document.activeElement === el, expanded: el.getAttribute("aria-expanded"), html: el.outerHTML })) });
-          throw error;
-        }
-        await assertColorToken(page, 'details:has([role="listbox"]) [role="listbox"] > button[aria-selected="true"]', "primary");
-        assert(await contrast(page, `${listbox} button[aria-selected=true]`) >= 4.5);
-        assert.deepEqual(await page.$$eval(`${listbox} button`, options => options.map(option => option.textContent.trim())), language === "uk"
+        // Base UI portals its popup and can keep other, hidden lists mounted.
+        await page.waitForFunction(selector => {
+          const id = document.querySelector(selector)?.getAttribute("aria-controls");
+          const list = id && document.getElementById(id);
+          return list?.getAttribute("role") === "listbox" && list.offsetWidth > 0;
+        }, { timeout: 7000 }, menuTrigger);
+        const listId = await page.$eval(menuTrigger, el => el.getAttribute("aria-controls"));
+        const listbox = '[role="listbox"][id=' + JSON.stringify(listId) + ']';
+        const selected = listbox + ' [role="option"][aria-selected="true"]';
+        await assertColorToken(page, selected, "primary");
+        assert(await contrast(page, selected) >= 4.5);
+        assert.deepEqual(await page.$$eval(listbox + ' [role="option"]', options => options.map(option => option.textContent.trim())), language === "uk"
           ? ["Усі", "Ручне тестування", "Автоматизація", "Ручне тестування й автоматизація", "Не вказано"]
           : ["All", "Manual", "Automation", "Manual + Automation", "Not specified"]);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, "No horizontal document overflow with menu.");
@@ -290,7 +296,7 @@ async function runMatrix(origin) {
         if ((width === 390 && language === "uk") || (width !== 390 && language === "en")) await snapshot(page, `feed-${width}-${theme}-${language}`);
 
         await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "option");
-        assert.equal(await page.$eval(`${listbox} button[aria-selected=true]`, el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"), true, "Opening the list focuses the selected option.");
+        assert.equal(await page.$eval(selected, el => el.matches(":focus-visible") && getComputedStyle(el).outlineStyle !== "none"), true, "Opening the list focuses the selected option.");
         await page.keyboard.press("Escape");
         await page.waitForSelector(listbox, { hidden: true });
         assert.equal(await page.$eval(menuTrigger, el => el.matches(":focus-visible")), true, "Escape restores focus to the filter.");
@@ -303,7 +309,8 @@ async function runMatrix(origin) {
         assert.equal(await page.evaluate(() => document.activeElement.previousElementSibling.getAttribute("aria-selected")), "true");
         await page.keyboard.press("Enter");
         await page.waitForSelector(listbox, { hidden: true });
-        assert.equal(await page.$eval('details input[name="qaType"]', el => el.value), "manual", "Keyboard selects the targeted filter value.");
+        await page.waitForFunction(selector => document.querySelector(selector)?.getAttribute("aria-expanded") === "false", {}, menuTrigger);
+        assert.deepEqual(await page.$eval("details form", form => new FormData(form).getAll("qaType")), ["manual"], "Keyboard selects exactly one submitted filter value.");
 
         if (theme === "dark" && width !== 1440) {
           const hideSelector = `#vacancy-list button[aria-label="${copy.hide}"]`;

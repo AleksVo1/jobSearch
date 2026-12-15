@@ -16,6 +16,12 @@ export const experienceLevels = [
 
 export const workFormats = ["remote", "hybrid", "office", "unknown"] as const;
 
+// GET parameters can be repeated, stale, or outside the current source mode.
+// Only the same single values offered by the picker may reach enum predicates.
+export function vacancyFacet<T extends string>(value: unknown, allowed: readonly T[]): T | "all" | undefined {
+  return value === "all" ? value : allowed.find(option => option === value);
+}
+
 export type VacancySource = (typeof vacancySources)[number];
 
 export function formatVacancySource(source: string) {

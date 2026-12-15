@@ -28,6 +28,7 @@ const detail = (row, changes = {}) => ({
 const json = value => JSON.parse(JSON.stringify(value));
 const file = name => new URL(`../${name}`, import.meta.url);
 const dependencies = {
+  "@/features/vacancies/types": "src/features/vacancies/types.ts",
   "./external-pilot-feed": "src/features/vacancies/external-pilot-feed.ts",
   "@/features/vacancies/external-pilot-feed": "src/features/vacancies/external-pilot-feed.ts",
   "@/features/vacancies/external-pilot-fixtures": "src/features/vacancies/external-pilot-fixtures.ts",
@@ -57,6 +58,8 @@ function load(path, { services, env = {} } = {}) {
       if (specifier === "@/server/connectors/external-source-stage3/jobicy-pilot-runtime") {
         return { getJobicyPilotVacancies: async () => ({ snapshot: null, allowRefresh: false, allowDetails: false }) };
       }
+      if (specifier === "next/link") return { default: "Link" };
+      if (specifier === "@/components/ui/button") return { buttonVariants: () => "" };
       if (dependencies[specifier]) return open(dependencies[specifier]);
       if (specifier === "@/features/vacancies/labels") return { formatVacancyFacetLabel: String };
       if (specifier.startsWith("@/components/")) return new Proxy({}, { get: (_obj, key) => String(key) });
@@ -206,6 +209,25 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     assert.equal(enabled.filters.externalJobicyOnly, true);
     assert.equal(enabled.external.length, Object.keys(params).length === 0 ? 1 : 0);
   }
+  // Facets must agree in the server call, selected values, cards and return URLs.
+  const defaults = await render({});
+  const withSnapshot = json(await render({}, snapshot));
+  for (const value of ["retired", "", ["manual", "manual"], ["old", "all"]]) {
+    const query = { qaType: value, experienceLevel: value, workFormat: value, source: value, sort: value };
+    assert.deepEqual(await render(query), defaults);
+    assert.deepEqual(json(await render(query, snapshot)), withSnapshot);
+  }
+  for (const source of ["external-jobicy", "external-himalayas"]) {
+    assert.deepEqual(await render({ source }), defaults, "inactive providers are not selectable");
+  }
+  assert.deepEqual(json(await render({ source: "external-himalayas" }, snapshot)), withSnapshot);
+  const valid = { qaType: "mixed", experienceLevel: "unknown", workFormat: "remote", source: "dou", sort: "oldest" };
+  const filtered = await render(valid);
+  for (const [key, value] of Object.entries(valid)) {
+    assert.equal(filtered.calls[0][key], value);
+    assert.equal(filtered.filters[key], value);
+  }
+  assert.match(filtered.pager[0].nextHref, /qaType=mixed.*source=dou.*page=2#vacancy-list$/);
   const yes = await render({}, snapshot);
   assert.equal(yes.showRefresh, false, "read readiness alone does not authorize refresh");
   assert.equal(yes.external[0].detailFence, null, "read readiness alone does not mount lazy detail");
@@ -251,6 +273,42 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
   const dev = await render({}, null, { NODE_ENV: "development", JOB_SEARCH_EXTERNAL_FEED_FIXTURE: "synthetic" }, true);
   assert.deepEqual(dev.synthetic, ["jobicy", "himalayas"]);
   assert.equal(dev.filters.externalJobicyOnly, false);
+});
+
+test("hidden route ignores unsupported filters and keeps a literal search for all in page and detail links", async () => {
+  const rows = Array.from({ length: 12 }, (_, index) => ({
+    id: String(index), title: index < 11 ? "All roles" : "Other", discoveredAt: new Date(now - index),
+    qaType: "manual", experienceLevel: "middle", workFormat: "remote", source: index ? "dou" : "djinni",
+  }));
+  const view = load("src/app/hidden/page.tsx", { services: {
+    listHiddenVacancySummaries: async () => rows,
+    listApplicationsByVacancyIds: async () => new Map(),
+    listCachedResumeMatchesForVacancies: async () => new Map(),
+  } });
+  async function render(params) {
+    const root = await view.default({ searchParams: Promise.resolve(params) });
+    const nodes = [];
+    function visit(node) {
+      if (Array.isArray(node)) node.forEach(visit);
+      else if (node?.props) { nodes.push(node); visit(node.props.children); }
+    }
+    visit(root);
+    const matching = name => nodes.filter(item => item.type === name).map(item => item.props);
+    return json({ filters: matching("VacancyFilters")[0], cards: matching("VacancyCardWithActions").map(card => card.detailsHref),
+      pages: matching("Link").map(link => link.href) });
+  }
+  const defaults = await render({});
+  assert.equal(defaults.cards.length, 10);
+  for (const value of ["retired", "", "external-jobicy", "external-himalayas", ["dou", "dou"]]) {
+    assert.deepEqual(await render({ qaType: value, experienceLevel: value, workFormat: value, source: value, sort: value }), defaults);
+  }
+  const filtered = await render({ source: "djinni", qaType: "manual", experienceLevel: "middle", workFormat: "remote" });
+  assert.equal(filtered.cards.length, 1);
+  assert.equal(filtered.filters.source, "djinni");
+  const exact = await render({ search: "all", source: "external-jobicy" });
+  assert.deepEqual(exact.pages, ["/hidden?search=all&sort=newest&page=2#hidden-list"]);
+  assert.equal(new URL(exact.cards[0], "https://fixture.invalid").searchParams.get("fromList"), "/hidden?search=all&sort=newest&page=1#hidden-list");
+  assert.equal((await render({ search: "all", page: "2" })).cards.length, 1);
 });
 
 test("actual snapshot notice mounts a control only on the explicit server capability", () => {

@@ -38,8 +38,18 @@ function service(getDb, current = owner) {
 }
 
 function renderPage(api, language, params) {
+  const native = load("components/ui/native-select.tsx", {
+    "lucide-react": { ChevronDownIcon: () => null },
+    "@/lib/utils": { cn: (...classes) => classes.filter(Boolean).join(" ") },
+  });
+  const filter = load("components/common/get-filter-select.tsx", {
+    react: require("react"),
+    "@/components/ui/native-select": native,
+    "@/components/common/custom-select": { CustomSelect: () => assert.fail("GET controls must work before hydration") },
+  });
   const controls = load("components/notifications/notification-controls.tsx", {
     "next/link": { default: "a" },
+    "@/components/common/get-filter-select": filter,
     "@/components/providers/language-provider": { useLanguage: () => ({ language }) },
     "@/components/common/page-intro": { PageIntro: ({ meta }) => meta },
     "@/components/ui/button": { buttonVariants: () => "fixture" },
@@ -68,6 +78,16 @@ test("UA/EN controls keep only supported filters and never drop the final page",
       assert.equal(html.includes(uk ? "Попередня сторінка" : "Previous page"), page > 1);
       assert.equal(html.includes(uk ? "Наступна сторінка" : "Next page"), page < 3);
       assert.ok(html.includes('name="type" value="' + type + '"'));
+      for (const [name, value, label] of [
+        ["status", "unread", uk ? "Стан" : "Status"],
+        ["sort", "oldest", uk ? "Сортування" : "Sort"],
+      ]) {
+        assert.equal(html.split('name="' + name + '"').length - 1, 1);
+        const select = html.match(new RegExp('<select[^>]*name="' + name + '"[^>]*>[\\s\\S]*?</select>'))?.[0];
+        assert.ok(select?.includes('aria-label="' + label + '"'));
+        assert.match(select, new RegExp('<option[^>]*value="' + value + '"[^>]*selected=""'));
+      }
+      assert.ok(!html.includes(other), "Do not round-trip an unsupported query key");
       const links = Array.from(html.matchAll(/href="(\/notifications\?[^"]+)"/g), m => new URL(m[1].replaceAll("&amp;", "&"), "https://fixture.invalid"));
       assert.deepEqual(links.map(url => Number(url.searchParams.get("page"))), [page - 1, page + 1].filter(p => p > 0 && p <= 3));
       for (const url of links) {

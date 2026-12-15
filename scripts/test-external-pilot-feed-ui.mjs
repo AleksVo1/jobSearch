@@ -171,6 +171,20 @@ try {
     await page.waitForSelector(dialog, wait);
     return control;
   };
+  const sourceTrigger = 'details form button[role="combobox"][aria-label="Source"]';
+  const openSource = async () => {
+    await page.click("details summary");
+    const trigger = await page.waitForSelector(sourceTrigger, { visible: true, ...wait });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(selector => {
+      const id = document.querySelector(selector)?.getAttribute("aria-controls");
+      const list = id && document.getElementById(id);
+      return list?.getAttribute("role") === "listbox" && list.offsetWidth > 0 && list.contains(document.activeElement);
+    }, wait, sourceTrigger);
+    const id = await trigger.evaluate(button => button.getAttribute("aria-controls"));
+    return '[role="listbox"][id=' + JSON.stringify(id) + ']';
+  };
   const close = async () => { await page.keyboard.press("Escape"); await page.waitForSelector(dialog, { hidden: true, ...wait }); };
 
   await page.setViewport({ width: 1440, height: 920 });
@@ -180,11 +194,10 @@ try {
   assert.equal(await page.$$('[data-testid="external-pilot-feed-notice"]').then((notes) => notes.length), 0);
   assert.equal(await page.$$('#vacancy-list [data-slot="card"]').then((cards) => cards.length), 10);
   assert.match(await page.$eval("#vacancy-list", (element) => element.innerText), /Applied|Applied on/);
-  await page.click("details summary");
-  await page.$eval("input[name=source]", (input) => input.nextElementSibling.click());
-  await page.waitForSelector('[role="listbox"]', wait);
-  assert.doesNotMatch(await page.$eval('[role="listbox"]', (element) => element.innerText), /Jobicy|Himalayas/);
+  const nativeSources = await openSource();
+  assert.doesNotMatch(await page.$eval(nativeSources, (element) => element.innerText), /Jobicy|Himalayas/);
   await page.keyboard.press("Escape");
+  await page.waitForSelector(nativeSources, { hidden: true, ...wait });
   console.log("PASS 1440 EN off: same owned cards/actions/pagination and no external source options");
   await locale("uk", "dark");
 
@@ -246,12 +259,13 @@ try {
   assert.equal(await page.$$(card).then((cards) => cards.length), 0);
   assert.equal(await page.$$('#vacancy-list [data-slot="card"]').then((cards) => cards.length), 2);
   await go("/vacancies");
-  await page.click("details summary");
-  await page.$eval("input[name=source]", (input) => input.nextElementSibling.click());
-  await page.waitForSelector('[role="listbox"]', wait);
+  const pilotSources = await openSource();
+  assert.deepEqual(await page.$$eval(pilotSources + ' [role="option"]', options =>
+    options.slice(-2).map(option => option.textContent.trim())), ["Jobicy", "Himalayas"]);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  assert.equal(await page.$eval("input[name=source]", (node) => node.value), "external-himalayas");
+  await page.waitForSelector(pilotSources, { hidden: true, ...wait });
+  assert.deepEqual(await page.$eval("details form", form => new FormData(form).getAll("source")), ["external-himalayas"]);
   await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click('form[action="/vacancies"] button[type="submit"]')]);
   await checkedText(himalayas, "Updated on Himalayas");
   assert.equal(await page.$$('#vacancy-list [data-slot="card"]').then((cards) => cards.length), 1);
