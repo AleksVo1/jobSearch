@@ -78,6 +78,10 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   const selector = 'textarea[placeholder="One bullet per line"]';
   await page.waitForSelector(selector);
+  const experience = "#resume-section-work-experience";
+  assert.equal(await page.$eval(experience, node => Boolean(node.closest("[data-native-i18n]"))), true);
+  assert.match(await page.$eval(experience + " details details > summary", node => node.textContent), /^Bullet 1:/);
+  assert.equal(await page.$eval(experience, node => node.textContent.includes("Є дієслово дії")), false);
   await page.focus(selector);
   await page.keyboard.press("End");
   await page.keyboard.type(" and documented 12 defects");
@@ -99,19 +103,19 @@ try {
       button.click();
     }, text);
   }
-  await clickText("Покращити через AI");
+  await clickText("Improve with AI");
   await page.waitForFunction(() => document.body.textContent.includes("Choice 1"));
   assert.equal(aiRequest.evidence, "Documented 32 defects");
   assert.match(aiRequest.data.workExperience[0].bullets[0], /12 defects/);
-  await clickText("Застосувати цей варіант");
+  await clickText("Apply this option");
   await page.waitForFunction(() => window.testDraft.workExperience[0].bullets[0].includes("32 defects"));
   assert.match(await page.$eval(selector, element => element.value), /32 defects/);
   assert.equal(await page.evaluate(() => document.body.textContent.includes("Choice 1")), false, "Applied results must be invalidated");
   mode = "error";
-  await clickText("Покращити через AI");
+  await clickText("Improve with AI");
   await page.waitForFunction(() => document.body.textContent.includes("Test AI unavailable"));
   mode = "delay";
-  await clickText("Покращити через AI");
+  await clickText("Improve with AI");
   await page.waitForFunction(() => document.querySelector('details button')?.disabled);
   await page.focus(selector);
   await page.keyboard.type(" changed");
