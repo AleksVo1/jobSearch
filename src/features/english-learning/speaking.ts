@@ -84,3 +84,23 @@ export const speakingRoles: SpeakingRole[] = [
 
 export const SPEAKING_ANSWER_LIMIT_SECONDS = 120;
 export const SPEAKING_STALL_THRESHOLD_MS = 4_000;
+
+export const SPEAKING_UPLOAD_LIMIT_SECONDS = 180;
+export const SPEAKING_UPLOAD_LIMIT_BYTES = 4 * 1024 * 1024;
+
+const audioExtensions: Readonly<Record<string, string>> = {
+  "audio/webm": "webm",
+  "audio/mp4": "mp4",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/ogg": "ogg",
+};
+
+export function speakingAudioExtension(type: string) {
+  const mime = type.split(";")[0].trim().toLowerCase();
+  return Object.hasOwn(audioExtensions, mime) ? audioExtensions[mime] : null;
+}
