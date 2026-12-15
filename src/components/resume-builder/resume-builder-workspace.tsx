@@ -80,16 +80,18 @@ export function ResumeBuilderWorkspace({
   const [isActiveForComparison, setIsActiveForComparison] = React.useState(isComparisonSource);
   const [aiSuggestionRevision, setAiSuggestionRevision] = React.useState(0);
   const [atsCheck, setAtsCheck] = React.useState<AtsCheckResult | null>(null);
-  const [layoutPageCount, setLayoutPageCount] = React.useState<number | null>(null);
-  const [layoutWarning, setLayoutWarning] = React.useState<string | null>(null);
-  const [atsTemplateWarning, setAtsTemplateWarning] = React.useState<string | null>(null);
+  const [analysis, setAnalysis] = React.useState<{
+    draft: ResumeBuilderData;
+    templateId: typeof templateId;
+    pageCount: number | null;
+    warning: string | null;
+    atsWarning: string | null;
+  } | null>(null);
+  const layout = analysis?.draft === draft && analysis.templateId === selectedTemplateId ? analysis : null;
   const [aiSuggestions, setAiSuggestions] =
     React.useState<ResumeBuilderAiSuggestions | null>(null);
   const [aiBaseline, setAiBaseline] = React.useState(resume);
   const [aiSnapshot, setAiSnapshot] = React.useState<string | null>(null);
-  const [previewDraft, setPreviewDraft] = React.useState(resume);
-  const [previewTemplateId, setPreviewTemplateId] =
-    React.useState<"ats-classic" | "modern-two-column">(templateId);
   const [pendingVacancyKeywords, setPendingVacancyKeywords] = React.useState(vacancyKeywords);
 
   const validateDraft = React.useCallback((value: ResumeBuilderData) => {
@@ -137,12 +139,6 @@ export function ResumeBuilderWorkspace({
     [draft, validateDraft]
   );
 
-  const openPreview = React.useCallback(() => {
-    setPreviewDraft(draft);
-    setPreviewTemplateId(selectedTemplateId);
-    setActiveTab("preview");
-  }, [draft, selectedTemplateId]);
-
   const activateForComparison = React.useCallback(async () => {
     if (isSaving || isExporting || isActivatingForComparison || isActiveForComparison) return;
     setIsActivatingForComparison(true);
@@ -163,17 +159,8 @@ export function ResumeBuilderWorkspace({
     }
   }, [documentId, isActivatingForComparison, isActiveForComparison, isExporting, isSaving, saveDraft, saveState]);
 
-  React.useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      startTransition(() => {
-        setPreviewDraft(draft);
-        setPreviewTemplateId(selectedTemplateId);
-      });
-    }, 850);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [draft, selectedTemplateId]);
-
+  // The preview only mounts while selected. Switch its source immediately so
+  // an old PDF or warning cannot be mistaken for the newly selected template.
   React.useEffect(() => {
     if (activeTab !== "preview") return;
     const controller = new AbortController();
@@ -188,8 +175,8 @@ export function ResumeBuilderWorkspace({
               "content-type": "application/json",
             },
             body: JSON.stringify({
-              data: previewDraft,
-              templateId: previewTemplateId,
+              data: draft,
+              templateId: selectedTemplateId,
             }),
           }
         );
@@ -210,19 +197,20 @@ export function ResumeBuilderWorkspace({
         }
 
         if (controller.signal.aborted) return;
-        setLayoutPageCount(payload.analysis.pageCount ?? null);
-        setLayoutWarning(payload.analysis.warning ?? null);
-        setAtsTemplateWarning(payload.analysis.atsWarning ?? null);
+        setAnalysis({
+          draft,
+          templateId: selectedTemplateId,
+          pageCount: payload.analysis.pageCount ?? null,
+          warning: payload.analysis.warning ?? null,
+          atsWarning: payload.analysis.atsWarning ?? null,
+        });
       } catch {
-        if (controller.signal.aborted) return;
-        setLayoutPageCount(null);
-        setLayoutWarning(null);
-        setAtsTemplateWarning(null);
+        if (!controller.signal.aborted) setAnalysis(null);
       }
     }, 250);
 
     return () => { window.clearTimeout(timeoutId); controller.abort(); };
-  }, [activeTab, documentId, previewDraft, previewTemplateId]);
+  }, [activeTab, documentId, draft, selectedTemplateId]);
 
   const handleDownloadPdf = React.useCallback(async () => {
     if (isExporting || isSaving || isActivatingForComparison) return;
@@ -408,7 +396,7 @@ export function ResumeBuilderWorkspace({
     onPreview: () => {
       focusAfterDialog.current = "resume-tab-preview";
       setDialogOpen(false);
-      openPreview();
+      setActiveTab("preview");
     },
     onActivateForComparison: () => {
       setDialogOpen(false);
@@ -452,7 +440,7 @@ export function ResumeBuilderWorkspace({
         notice={notice}
         onDownload={() => void handleDownloadPdf()}
         activeTab={activeTab}
-        onTabChange={tab => tab === "preview" ? openPreview() : setActiveTab(tab)}
+        onTabChange={setActiveTab}
         actionsOpen={dialogOpen}
         onActions={() => {
           focusAfterDialog.current = "resume-actions";
@@ -550,11 +538,11 @@ export function ResumeBuilderWorkspace({
         {activeTab === "preview" && <MobileAppearance {...appearance} />}
         <div className="mx-auto max-w-5xl">
           {activeTab === "preview" && <ResumeBuilderPreviewPanel
-            resume={previewDraft}
-            templateId={previewTemplateId}
-            pageCount={layoutPageCount}
-            warning={layoutWarning}
-            atsWarning={atsTemplateWarning}
+            resume={draft}
+            templateId={selectedTemplateId}
+            pageCount={layout?.pageCount ?? null}
+            warning={layout?.warning ?? null}
+            atsWarning={layout?.atsWarning ?? null}
           />}
         </div>
       </section>
