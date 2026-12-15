@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, X509Certificate } from "node:crypto";
+import { rootCertificates } from "node:tls";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
@@ -50,7 +51,7 @@ function load(file) {
     require(name) {
       if (name === "server-only") return {};
       if (name === "node:async_hooks") return { AsyncLocalStorage };
-      if (name === "node:crypto") return { createHash };
+      if (name === "node:crypto") return { createHash, X509Certificate };
       if (name === "drizzle-orm") return { sql };
       if (name === "drizzle-orm/postgres-js") return { drizzle };
       if (name === "postgres") return { default:NO_IO };
@@ -76,7 +77,41 @@ test("owner mount fails closed without explicit host, scope and distinct dedicat
     {JOBICY_WRITER_URL:env.JOBICY_WRITER_URL.replace("/jobs","/other")},
     {JOBICY_READER_URL:env.JOBICY_READER_URL.replace(READER,"postgres")},
   ]) assert.equal(hostedJobicy(access({...env,...bad}),noIO),null);
+  for (const host of ["127.0.0.1", "[::1]", "localhost", "fixture.invalid."]) {
+    assert.equal(hostedJobicy(access({...preview,
+      JOBICY_READER_URL: preview.JOBICY_READER_URL.replace("fixture.invalid",host),
+      JOBICY_WRITER_URL: preview.JOBICY_WRITER_URL.replace("fixture.invalid",host),
+    }),noIO),null);
+  }
   assert.equal(hostedJobicy(access({...preview, JOBICY_MODE:"manual"}),noIO),null);
+  const ca = rootCertificates.find(pem => {
+    const cert = new X509Certificate(pem);
+    return cert.ca && Date.parse(cert.validFrom) < Date.now() && Date.parse(cert.validTo) > Date.now();
+  });
+  assert.ok(ca);
+  assert.ok(hostedJobicy(access({...preview, JOBICY_DB_CA_PEM: ca}), noIO));
+  for (const invalid of ["", "not a certificate", ca + "\n" + ca, "-----BEGIN PRIVATE KEY-----\nAA==\n-----END PRIVATE KEY-----"]) {
+    assert.equal(hostedJobicy(access({...preview, JOBICY_DB_CA_PEM: invalid}),noIO),null);
+  }
+});
+test("valid Preview CA reaches the reader while absent CA keeps default trust", async () => {
+  const ca = rootCertificates.find(pem => {
+    const cert = new X509Certificate(pem);
+    return cert.ca && Date.parse(cert.validFrom) < Date.now() && Date.parse(cert.validTo) > Date.now();
+  });
+  assert.ok(ca);
+  for (const value of [ca.replaceAll("\n", "\r\n"), undefined]) {
+    const seen = [];
+    const runtime = hostedJobicy(access({...preview, JOBICY_DB_CA_PEM: value}), {
+      database(url, configuredCa) {
+        seen.push([url, configuredCa]);
+        throw new Error("stop at synthetic connection boundary");
+      },
+      fetchPage: NO_IO,
+    });
+    await runtime.vacancies(async()=>new URL(PREVIEW).host);
+    assert.deepEqual(seen, [[preview.JOBICY_READER_URL, value ? new X509Certificate(ca).toString() : undefined]]);
+  }
 });
 test("wrong origin, body, method, guest and other owner do not touch PostgreSQL or the provider", async () => {
   const touched = [];
