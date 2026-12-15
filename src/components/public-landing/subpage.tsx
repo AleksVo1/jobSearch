@@ -3,11 +3,16 @@ import type { Metadata } from "next";
 import { DashboardLanding } from "@/components/dashboard/dashboard-landing";
 import { copy } from "@/components/landing-preview/routes";
 import { SEARCH_SITE_ORIGIN } from "@/lib/seo/indexing";
+import { publishedDocs, type PublishedSubpageSlug } from "./public-docs";
 
-type Subpage = "about" | "faq";
-
-export function subpageMetadata(page: Subpage): Metadata {
-  const { title, description } = copy.en.meta[page];
+export function subpageMetadata(page: PublishedSubpageSlug): Metadata {
+  const { title, description } =
+    page === "about" || page === "faq"
+      ? copy.en.meta[page]
+      : {
+          title: publishedDocs.en[page].metaTitle,
+          description: publishedDocs.en[page].metaDescription,
+        };
   const canonical = SEARCH_SITE_ORIGIN + "/" + page;
   const image = { url: SEARCH_SITE_ORIGIN + "/jobsearch-mark.jpeg", alt: "JobSearch logo" };
   return {
@@ -22,6 +27,6 @@ export function subpageMetadata(page: Subpage): Metadata {
   };
 }
 
-export function PublicSubpage({ page }: { page: Subpage }) {
+export function PublicSubpage({ page }: { page: PublishedSubpageSlug }) {
   return <DashboardLanding page={page} />;
 }

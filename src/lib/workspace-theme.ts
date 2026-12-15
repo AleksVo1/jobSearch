@@ -1,6 +1,14 @@
 // Public marketing pages always use the light palette. Match exact paths,
 // never a prefix that could include a workspace or a protected preview.
-export const publicPagePaths = ["/", "/about", "/faq"] as const;
+export const publicPagePaths = [
+  "/",
+  "/about",
+  "/guide",
+  "/faq",
+  "/contact",
+  "/terms",
+  "/privacy",
+] as const;
 
 export function isPublicPage(pathname: string) {
   return publicPagePaths.some(path => path === pathname);

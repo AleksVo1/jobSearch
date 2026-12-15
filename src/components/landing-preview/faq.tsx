@@ -1,3 +1,4 @@
+import { publishedFaqExtras } from "@/components/public-landing/public-docs";
 import { Arrow } from "./icons";
 import { copy, route, type Locale } from "./routes";
 
@@ -7,13 +8,20 @@ export function FAQ({ locale, full = false, published = false }: {
   published?: boolean;
 }) {
   const { ui, docs, home } = copy[locale];
-  // Exclude whole answers that discuss the draft policy or test contact form.
-  // Filtering only their links would still put unpublished claims in the HTML.
+  const publishedCopy = publishedFaqExtras[locale];
   const faqs = copy[locale].faqs.map(({ label, questions }) => ({
-    label: published && questions.some(item => item.link)
-      ? (locale === "uk" ? "Доступ до сервісу" : "Access to features")
-      : label,
-    questions: published ? questions.filter(item => item.link === "") : questions,
+    label,
+    questions: published
+      ? questions.map((item) => {
+          if (item.link === "privacy") {
+            return { ...item, answer: publishedCopy.privacyAnswer };
+          }
+          if (item.link === "contact") {
+            return { ...item, answer: publishedCopy.contactAnswer };
+          }
+          return item;
+        })
+      : questions,
   }));
   const id = (i: number) => (full ? "faq-topic-" : "faq-") + (i + 1);
   const Heading = full ? "h2" : "h3";
@@ -42,8 +50,11 @@ export function FAQ({ locale, full = false, published = false }: {
                   <details key={question}>
                     <summary>{question}</summary>
                     <p>{answer}</p>
-                    {(link === "privacy" || link === "contact") &&
-                      <a href={route(locale, link)}>{docs[link].title} <Arrow /></a>}
+                    {(link === "privacy" || link === "contact") && (
+                      <a href={published ? `/${link}` : route(locale, link)}>
+                        {docs[link].title} {published ? <span className="out-arrow" /> : <Arrow />}
+                      </a>
+                    )}
                   </details>
                 ))}
               </div>

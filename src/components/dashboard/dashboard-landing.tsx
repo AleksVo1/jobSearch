@@ -6,6 +6,8 @@ import { FAQ } from "@/components/landing-preview/faq";
 import type { HomeContent } from "@/components/landing-preview/home-layout";
 import { copy, type Locale } from "@/components/landing-preview/routes";
 import { LandingFrame } from "@/components/public-landing/landing-frame";
+import { PublicDocument } from "@/components/public-landing/public-document";
+import type { PublishedSubpageSlug } from "@/components/public-landing/public-docs";
 import "@/components/landing-preview/assets/landing.css";
 import "@/components/public-landing/public.css";
 
@@ -43,11 +45,12 @@ function publicHome(locale: Locale): HomeContent {
 }
 
 const content = { en: publicHome("en"), uk: publicHome("uk") };
-type PublicPage = "home" | "about" | "faq";
+type PublicPage = "home" | PublishedSubpageSlug;
 
 function PublicContent({ page, locale }: { page: PublicPage; locale: Locale }) {
-  return page === "home" ? <FAQ locale={locale} published />
-    : <DocumentPage page={page} locale={locale} published />;
+  if (page === "home") return <FAQ locale={locale} published />;
+  if (page === "about" || page === "faq") return <DocumentPage page={page} locale={locale} published />;
+  return <PublicDocument page={page} locale={locale} />;
 }
 
 export function DashboardLanding({ page = "home" }: { page?: PublicPage }) {
