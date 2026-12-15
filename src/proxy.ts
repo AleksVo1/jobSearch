@@ -82,6 +82,7 @@ export async function proxy(request: NextRequest) {
       email: data.user.email,
       created_at: data.user.created_at,
       email_confirmed_at: data.user.email_confirmed_at,
+      is_anonymous: data.user.is_anonymous,
     });
     if (signedHeader) {
       requestHeaders.set(PROXY_USER_HEADER, signedHeader);

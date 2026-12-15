@@ -412,7 +412,7 @@
         {
           "key": "section-4",
           "title": "AI and external services",
-          "body": "For some features, such as comparing a resume with a job, drafting a letter or analyzing your experience, JobSearch may send resume text, the job description and examples you enter to OpenAI. Speaking practice may involve sending audio. If the company outreach tool is available, it may send resume text and company details to Google Gemini to draft a message. This does not send an email to the employer.",
+          "body": "For some features, such as comparing a resume with a job, drafting a letter or analyzing your experience, JobSearch may send resume text, the job description and examples you enter to OpenAI. Recorded answers submitted for feedback may be sent to OpenAI. In the separate Voice chat with AI feature, after you consent and tap Send, Cloudflare Workers AI processes your recording, its transcript and up to two previous exchanges. JobSearch does not add that conversation to your practice history. For daily limits, we count attempts using account identifiers that change daily. We replace those counters on the first attempt of a new UTC day. If the company outreach tool is available, it may send resume text and company details to Google Gemini to draft a message. This does not send an email to the employer.",
           "steps": [],
           "items": [],
           "example": "",

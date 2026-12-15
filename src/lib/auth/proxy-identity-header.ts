@@ -7,6 +7,7 @@ export interface ProxyVerifiedUser {
   email?: string;
   created_at?: string;
   email_confirmed_at?: string;
+  is_anonymous?: boolean;
 }
 
 interface SignedPayload extends ProxyVerifiedUser {
@@ -36,6 +37,7 @@ export function createProxyUserHeader(user: ProxyVerifiedUser): string | null {
     email: user.email,
     created_at: user.created_at,
     email_confirmed_at: user.email_confirmed_at,
+    is_anonymous: user.is_anonymous,
     exp: Date.now() + 30_000,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
@@ -75,6 +77,7 @@ export function verifyProxyUserHeader(value: string | null | undefined): ProxyVe
     return {
       id: parsed.id,
       email: typeof parsed.email === "string" ? parsed.email : undefined,
+      is_anonymous: typeof parsed.is_anonymous === "boolean" ? parsed.is_anonymous : undefined,
       created_at: typeof parsed.created_at === "string" ? parsed.created_at : undefined,
       email_confirmed_at:
         typeof parsed.email_confirmed_at === "string" ? parsed.email_confirmed_at : undefined,

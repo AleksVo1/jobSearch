@@ -169,6 +169,9 @@ for (const lang of ["uk", "en"]) for (const dark of [false, true]) for (const wi
   test("consent, response, local playback, clear and reflow: " + [lang, dark ? "dark" : "light", width].join(" "), async t => {
     const { page, begin, send, click, shown, log } = await fixture(t, "normal", lang, width, dark);
     assert.equal(await page.$eval("button", el => el.disabled), true);
+    const privacy = await page.$eval("#live-privacy", el => el.textContent);
+    assert.match(privacy, /Cloudflare Workers AI.*8.*64.*UTC|Cloudflare Workers AI.*UTC.*8.*64/u);
+    assert.match(privacy, lang === "uk" ? /Надіслати.*попередніх пар реплік/u : /Send.*previous exchanges/u);
     assert.equal((await log()).asks, 0);
     await checkLayout(page);
     await begin();
@@ -181,7 +184,7 @@ for (const lang of ["uk", "en"]) for (const dark of [false, true]) for (const wi
     const events = await log();
     assert.equal(events.sends.length, 1);
     assert.deepEqual(events.sends[0], {
-      url: "/api/english/live-speaking", scope: "fixture-scope", history: [], consent: "cloudflare-voice-v1",
+      url: "/api/english/live-speaking", scope: "fixture-scope", history: [], consent: "cloudflare-voice-v2",
       pcmBytes: 32000, micReleased: 1, cache: "no-store", redirect: "error",
     });
     assert.deepEqual(events.spoken, [["Tell me more about topic 1?", "en-GB", true]]);

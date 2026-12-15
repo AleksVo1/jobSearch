@@ -41,6 +41,8 @@ for (const [locale, digest] of [
     assert.equal(Object.keys(content.services).length, 5);
     assert.equal(content.faqs.flatMap(group => group.questions).length, 12);
     assert.match(content.docs.contact.notice, /не надсилаються|not sent/);
+    const voiceNotice = content.docs.privacy.sections.find(section => section.body.includes("Cloudflare Workers AI"));
+    assert.match(voiceNotice.body, locale === "uk" ? /Надіслати.*лічильники.*UTC/u : /Send.*counters.*UTC/u);
     for (const name of ["privacy", "terms"]) {
       assert.match(content.docs[name].notice, /Не чинна|not (?:yet )?in effect|not (?:the )?current|not (?:yet )?effective/i);
     }
