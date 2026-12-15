@@ -1,9 +1,13 @@
+import { createHash } from "node:crypto";
+import type { ReactNode } from "react";
+
 import { VacancyFeedEmpty } from "@/components/vacancies/vacancy-feed-empty";
 import { ExternalPilotFeedNotice } from "@/components/vacancies/external-pilot-feed-notice";
 import { ExternalPilotFixtureCard, JobicySnapshotCard } from "@/components/vacancies/external-pilot-vacancy-card";
 import { externalFilterSource, externalIdentity, isExternalFixtureEnabled, mixVisibleVacancies, visiblePilotRows } from "@/features/vacancies/external-pilot-feed";
 import { JobicySnapshotNotice } from "@/components/vacancies/jobicy-snapshot-notice";
-import { hasJobicySnapshotSlot, jobicyFilterSource, projectJobicyFirstSlice, type JobicySnapshotView } from "@/features/vacancies/jobicy-snapshot-view";
+import { JobicyWindow } from "@/components/vacancies/jobicy-window";
+import { hasJobicySnapshotSlot, jobicyFilterSource, jobicyWindowSize, projectJobicySelection, type JobicySnapshotView } from "@/features/vacancies/jobicy-snapshot-view";
 import { VacancyFeedPagination } from "@/components/vacancies/vacancy-feed-pagination";
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import { vacancyFeedEmptyMode } from "@/features/vacancies/feed-empty";
@@ -77,7 +81,7 @@ async function renderVacanciesPage(
     .filter((preview) => !externalSource || preview.scope.source === externalSource) : [];
   const externalFilters = { source, search, qaType, experienceLevel, workFormat, onlyRelevant };
   const jobicySlice = jobicyEnabled && canShowExternal && page === 1
-    ? projectJobicyFirstSlice(jobicySnapshot, externalFilters, Date.now()) : null;
+    ? projectJobicySelection(jobicySnapshot, externalFilters, Date.now()) : null;
   const jobicyDetailFence = jobicyDetailsAllowed === true && jobicySnapshot?.kind === "ready" && jobicySlice?.state === "ready"
     ? jobicySnapshot.fence : null;
   const externalRows = jobicySlice?.rows ?? (fixture
@@ -102,6 +106,18 @@ async function renderVacanciesPage(
     listApplicationsByVacancyIds(visibleVacancies.map((item) => item.id)),
     findRelatedVacancyStatuses(visibleVacancies, appliedIds, hiddenIds),
   ]);
+
+  // Only the server-selected cards are ever revealable. A different result set
+  // starts at six again, even when the new snapshot has the same number of jobs.
+  function windowCards(cards: ReactNode[]) {
+    if (jobicySnapshot?.kind !== "ready" || !jobicySlice || jobicySlice.rows.length <= jobicyWindowSize) return cards;
+    const key = createHash("sha256").update(JSON.stringify([
+      externalFilters, sort, visibleLimit, jobicySnapshot.fence, jobicySnapshot.snapshotAt,
+      jobicySlice.state, jobicyDetailsAllowed, jobicySlice.rows.map(row => row.job.externalId),
+    ])).digest("hex");
+    const positions = displayRows.flatMap((row, index) => row.kind === "external" ? [index] : []);
+    return <JobicyWindow key={key} positions={positions}>{cards}</JobicyWindow>;
+  }
 
   const buildVacanciesUrl = (nextPage: number) => {
     const query = new URLSearchParams();
@@ -152,7 +168,7 @@ async function renderVacanciesPage(
         <div id="vacancy-list" className="order-2 grid min-w-0 content-start scroll-mt-24 gap-3 xl:order-none xl:col-start-1 xl:row-start-1">
           {jobicySlice ? <JobicySnapshotNotice state={jobicySlice.state} showRefresh={jobicyRefreshAllowed === true} />
             : canShowExternal && !jobicyEnabled ? <ExternalPilotFeedNotice previews={previews} firstPage={page === 1} externalOnly={externalSource !== null} /> : null}
-          {displayRows.length > 0 ? displayRows.map((row) => {
+          {displayRows.length > 0 ? windowCards(displayRows.map((row) => {
             if (row.kind === "external") {
               const key = externalIdentity(row.value.job);
               if (!jobicySlice) return <ExternalPilotFixtureCard key={key} row={row.value} />;
@@ -195,7 +211,7 @@ async function renderVacanciesPage(
                 isHidden={hiddenIds.includes(vacancy.id)}
               />
             );
-          }) : jobicySlice && externalSource ? null : externalSource && page === 1 ? (
+          })) : jobicySlice && externalSource ? null : externalSource && page === 1 ? (
             <Card size="sm">
               <CardHeader>
                 <CardTitle>{incompleteExternal ? <JobText uk="Немає результатів для показу" en="No results available to show" />
