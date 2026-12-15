@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 import test from "node:test";
+import * as react from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const now = Date.parse("2026-12-14T16:00:00Z");
@@ -38,7 +42,7 @@ const dependencies = {
 };
 const transpiled = new Map();
 class FixtureClock extends Date { static now() { return now; } }
-function load(path, { services, env = {} } = {}) {
+function load(path, { services, env = {}, modules = {} } = {}) {
   const context = createContext({ Date: FixtureClock, URL, URLSearchParams, TextEncoder, process: { env },
     fetch() { throw Error("Network is not part of a Jobicy view"); } });
   const loaded = new Map();
@@ -54,6 +58,7 @@ function load(path, { services, env = {} } = {}) {
     const whiteBoxPort = name === "src/app/vacancies/page.tsx" ? "\nexports.renderVacanciesPage = renderVacanciesPage;" : "";
     const fn = runInContext(`(function(exports,require){${productionCode}${whiteBoxPort}\n})`, context, { filename: name });
     fn(exports, specifier => {
+      if (Object.hasOwn(modules, specifier)) return modules[specifier];
       if (specifier === "react/jsx-runtime") return { jsx: component, jsxs: component, Fragment: "Fragment" };
       if (specifier === "@/server/connectors/external-source-stage3/jobicy-pilot-runtime") {
         return { getJobicyPilotVacancies: async () => ({ snapshot: null, allowRefresh: false, allowDetails: false }) };
@@ -64,6 +69,7 @@ function load(path, { services, env = {} } = {}) {
       if (specifier === "@/features/vacancies/labels") return { formatVacancyFacetLabel: String };
       if (specifier.startsWith("@/components/")) return new Proxy({}, { get: (_obj, key) => String(key) });
       if (services && specifier.startsWith("@/server/services/")) return services;
+      if (specifier === "node:crypto") return { createHash };
       throw Error(`Unexpected import: ${specifier}`);
     });
     return exports;
@@ -71,7 +77,7 @@ function load(path, { services, env = {} } = {}) {
   return open(path);
 }
 const modelPath = "src/features/vacancies/jobicy-snapshot-view.ts";
-const { projectJobicyFirstSlice: project, hasJobicySnapshotSlot, cachedJobicyModal, jobicyFilterSource } = load(modelPath);
+const { projectJobicySelection: project, hasJobicySnapshotSlot, cachedJobicyModal, jobicyFilterSource } = load(modelPath);
 const { externalLocationKnown } = load(dependencies["./external-pilot-feed"]);
 
 test("null, off and denied never expose a slot, while unavailable is not empty", () => {
@@ -86,13 +92,13 @@ test("null, off and denied never expose a slot, while unavailable is not empty",
   assert.equal(project(ready([job("1")]), { search: "no synthetic match" }, now).state, "filtered_empty");
 });
 
-test("canonical first slice deduplicates same provider IDs, suppresses expired or excluded and does not promote same title", () => {
+test("canonical selection deduplicates same provider IDs, suppresses expired or excluded and does not promote same title", () => {
   const a = job("1");
   const expired = job("2", { expiresAt: new Date(now).toISOString() });
   const excluded = job("3", { geography: { ...a.geography, providerSignal: "ukraine_excluded" } });
   const rows = project(ready([a, expired, excluded, a, ...Array.from({ length: 8 }, (_, i) => job(String(4 + i)))]),
     { source: "external-jobicy", workFormat: "remote" }, now).rows;
-  assert.deepEqual(Array.from(rows, r => r.job.externalId), ["1", "4", "5", "6", "7", "8"]);
+  assert.deepEqual(Array.from(rows, r => r.job.externalId), ["1", "4", "5", "6", "7", "8", "9", "10", "11"]);
   assert(rows.every(r => r.job.title === a.title));
   for (const filters of [{ qaType: "automation" }, { qaType: "manual" }, { onlyRelevant: true }, { source: "djinni" }]) {
     assert.equal(project(ready([a]), filters, now).rows.length, 0);
@@ -163,7 +169,7 @@ test("only exact cache scope, fence, provider, IDs and URLs expose a full struct
   }
 });
 
-test("actual /vacancies view defaults off, preserves synthetic old fixtures, and shares native query/window/counts", async () => {
+test("actual /vacancies view defaults off, preserves synthetic old fixtures, and shares native query/window/counts", async t => {
   const rows = Array.from({ length: 13 }, (_, idx) => ({ id: `native-${idx}`,
     publishedAt: new Date(Date.parse("2026-12-14T13:00:00Z") - idx * 30 * 60_000), discoveredAt: null }));
   const snapshotJob = job("1");
@@ -190,7 +196,9 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     }
     walk(root);
     const match = type => all.filter(el => el.type === type);
-    return { calls, cards: match("VacancyCardWithActions").map(el => [el.props.vacancy.id, el.props.detailsHref]),
+    const window = match("JobicyWindow")[0];
+    return { calls, window: window && { key: window.key, positions: json(window.props.positions) },
+      cards: match("VacancyCardWithActions").map(el => [el.props.vacancy.id, el.props.detailsHref]),
       nativeCount: match("PageIntro")[0].props.meta.props.children[1].props.children[0].props.children,
       external: match("JobicySnapshotCard").map(el => el.props),
       order: all.filter(el => ["VacancyCardWithActions", "JobicySnapshotCard"].includes(el.type)).map(el => el.key),
@@ -228,6 +236,67 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     assert.equal(filtered.filters[key], value);
   }
   assert.match(filtered.pager[0].nextHref, /qaType=mixed.*source=dou.*page=2#vacancy-list$/);
+  await t.test("Jobicy reveals only a frozen, sorted selection, leaving every native row and link alone", async () => {
+    const jobs = Array.from({ length: 16 }, (_, i) => job(String(i + 1), {
+      title: "Manual QA", publishedAt: new Date(now - (i + 2) * 30 * 60_000).toISOString(),
+    }));
+    const selected = ready(jobs, { coverage: "bounded" });
+    const mixed = await render({}, selected, undefined, false, false, true);
+    for (const field of ["calls", "cards", "nativeCount", "pager"]) assert.deepEqual(mixed[field], defaults[field]);
+    const keys = jobs.map(item => "external:jobicy:" + item.externalId);
+    assert.deepEqual(mixed.window.positions.map(index => mixed.order[index]), keys);
+    assert(mixed.external.every(card => card.detailFence === "41" && card.description === null));
+    assert.equal(mixed.external.at(-1).row.job.applicationLink, url("16"));
+    const initial = (model, language) => {
+      const { JobicyWindow } = load("src/components/vacancies/jobicy-window.tsx", { modules: {
+        react, "react/jsx-runtime": jsxRuntime, "@/components/ui/button": { Button: "button" },
+        "@/components/providers/language-provider": { useLanguage: () => ({ language }) },
+      } });
+      return renderToStaticMarkup(react.createElement(JobicyWindow, {
+        positions: model.window.positions, children: model.order.map(id => react.createElement("i", { key: id }, id)),
+      }));
+    };
+    const ids = html => Array.from(html.matchAll(/<i>(.*?)<\/i>/g), match => match[1]);
+    const uk = initial(mixed, "uk");
+    assert.match(uk, /показано 6 із 16 у цій вибірці/);
+    assert.match(uk, /Показати ще вакансії Jobicy/);
+    assert.deepEqual(ids(uk), mixed.order.filter(id => !keys.slice(6).includes(id)));
+    const oldest = await render({ source: "external-jobicy", sort: "oldest" }, selected);
+    const en = initial(oldest, "en");
+    assert.match(en, /Show more Jobicy listings/);
+    assert.deepEqual(ids(en), keys.slice().reverse().slice(0, 6));
+    assert.deepEqual(oldest.pager, []);
+    assert.deepEqual(oldest.calls, []);
+
+    const key = async (query, value = selected) => (await render(query, value)).window?.key;
+    const base = await key({});
+    assert.match(base, /^[0-9a-f]{64}$/);
+    assert.equal(await key({ jobicyIds: "999", cursor: "ignored" }), base);
+    for (const query of [{ qaType: "manual" }, { search: "QA" }, { workFormat: "remote" },
+      { experienceLevel: "unknown" }, { source: "external-jobicy" }, { sort: "oldest" }, { limit: "11" }]) {
+      const next = await key(query);
+      assert(next && next !== base, JSON.stringify(query));
+    }
+    for (const change of [{ fence: "42" }, { snapshotAt: "2026-12-14T15:41:00Z" },
+      { freshness: "stale" }, { rows: ready([...jobs.slice(0, -1), job("17")]).rows }]) {
+      assert.notEqual(await key({}, { ...selected, ...change }), base);
+    }
+    for (const change of [{ source: "dou" }, { page: "2" }, { onlyRelevant: "true" }, { qaType: "automation" }]) {
+      assert.equal(await key(change), undefined);
+    }
+    const stale = await render({}, { ...selected, freshness: "stale" }, undefined, false, false, true);
+    assert.equal(stale.notice, "stale");
+    assert(stale.external.every(card => card.detailFence === null && card.row.job.availability === "unknown"));
+    for (const value of [null, { kind: "off" }, { kind: "denied" }, { kind: "unavailable" }, ready(jobs.slice(0, 6))]) {
+      assert.equal(await key({}, value), undefined);
+    }
+    const excluded = { ...jobs[6].geography, providerSignal: "ukraine_excluded" };
+    const six = ready([...jobs.slice(0, 6), jobs[5], job("7", { geography: excluded }),
+      job("8", { expiresAt: new Date(now).toISOString() })]);
+    assert.equal(await key({}, six), undefined, "duplicates, expired or excluded rows do not make a continuation");
+    assert(await key({}, ready(jobs.slice(0, 7))));
+    assert.equal(project(ready(Array.from({ length: 51 }, (_, i) => job(String(i + 1)))), {}, now).state, "unavailable");
+  });
   const yes = await render({}, snapshot);
   assert.equal(yes.showRefresh, false, "read readiness alone does not authorize refresh");
   assert.equal(yes.external[0].detailFence, null, "read readiness alone does not mount lazy detail");
@@ -330,7 +399,7 @@ test("age-only Jobicy snapshots are stale without implying a failed refresh", ()
   assert.equal(message.uk, "Показані вакансії Jobicy завантажено раніше. Їхня актуальність не підтверджена.");
 });
 
-test("Jobicy direction filter uses explicit role words, then applies the six-row window", () => {
+test("Jobicy direction filter uses explicit role words across the cached selection", () => {
   const many = Array.from({ length: 6 }, (_, i) => job(String(i + 1)));
   const snapshot = ready([...many, job("7", { title: "Senior Manual QA" }),
     job("8", { title: "Automation QA" }), job("9", { title: "SDET" }),
@@ -346,5 +415,5 @@ test("Jobicy direction filter uses explicit role words, then applies the six-row
   assert.deepEqual(ids("invalid"), []);
   assert.deepEqual(ids("automation", "sdet"), ["9"]);
   assert.deepEqual(ids("manual", "sdet"), []);
-  assert.deepEqual(ids("all"), ["1", "2", "3", "4", "5", "6"]);
+  assert.deepEqual(ids("all"), Array.from({ length: 13 }, (_, index) => String(index + 1)));
 });

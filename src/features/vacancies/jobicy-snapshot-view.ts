@@ -48,10 +48,10 @@ export interface JobicyCachedDetails {
 
 type Filters = Parameters<typeof visiblePilotRows>[1];
 export type JobicySliceState = "ready" | "stale" | "empty" | "filtered_empty" | "incomplete" | "unavailable";
-export type JobicyFirstSlice = {
+export type JobicySelection = {
   state: JobicySliceState; rows: readonly PilotVisibleRow[]; fullDetails: ReadonlyMap<string, PilotDescription>;
 };
-const limit = 6;
+export const jobicyWindowSize = 6;
 const oneHour = 60 * 60 * 1_000;
 const signals = {
   ukraine: "provider_reported_ukraine",
@@ -64,7 +64,7 @@ const signals = {
 function correctScope(input: JobicyReadScope | null | undefined) {
   return input?.provider === "jobicy" && input.country === "UA" && input.filter === "qa" && input.version === 1;
 }
-function empty(state: JobicySliceState): JobicyFirstSlice { return { state, rows: [], fullDetails: new Map() }; }
+function empty(state: JobicySliceState): JobicySelection { return { state, rows: [], fullDetails: new Map() }; }
 function positiveId(value: unknown): value is string {
   return typeof value === "string" && /^[1-9]\d{0,15}$/u.test(value) && Number.isSafeInteger(Number(value));
 }
@@ -134,7 +134,7 @@ function titleDirection(title: string) {
   return "unknown";
 }
 
-export function projectJobicyFirstSlice(snapshot: JobicySnapshotView | null, filters: Filters, now: number): JobicyFirstSlice | null {
+export function projectJobicySelection(snapshot: JobicySnapshotView | null, filters: Filters, now: number): JobicySelection | null {
   if (!hasJobicySnapshotSlot(snapshot) || !snapshot) return null;
   if (snapshot.kind !== "ready") return empty("unavailable");
   const receivedAt = pilotDate(snapshot.snapshotAt);
@@ -157,11 +157,11 @@ export function projectJobicyFirstSlice(snapshot: JobicySnapshotView | null, fil
     version: 1, scope: { source: "jobicy", country: "UA", filter: "qa" },
     state: stale ? "stale" : "ready", coverage, fetchedAt: snapshot.snapshotAt, issue: null, retryAt: null, jobs,
   } as const;
-  // Jobicy has no direction field. Keep native facet semantics and filter before taking the window.
+  // Filter the whole bounded snapshot first. Apply the UI window only after
+  // merging by date, otherwise oldest-first can hide the oldest matches.
   const direction = filters.qaType;
-  const candidate = visiblePilotRows([preview], { ...filters, qaType: "all" }, now)
+  const rows = visiblePilotRows([preview], { ...filters, qaType: "all" }, now)
     .filter(({ job }) => !direction || direction === "all" || direction === titleDirection(job.title));
-  const rows = candidate.slice(0, limit);
   if (!rows.length) {
     if (stale) return empty("stale");
     if (snapshot.coverage !== "complete") return empty("incomplete");
