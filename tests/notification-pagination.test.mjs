@@ -52,6 +52,7 @@ function renderPage(api, language, params) {
     "@/components/common/get-filter-select": filter,
     "@/components/providers/language-provider": { useLanguage: () => ({ language }) },
     "@/components/common/page-intro": { PageIntro: ({ meta }) => meta },
+    "@/components/notifications/styles": load("components/notifications/styles.ts"),
     "@/components/ui/button": { buttonVariants: () => "fixture" },
   });
   const Page = load("app/notifications/page.tsx", {

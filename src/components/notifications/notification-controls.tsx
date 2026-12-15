@@ -4,7 +4,10 @@ import Link from "next/link";
 import { GetFilterSelect } from "@/components/common/get-filter-select";
 import { useLanguage } from "@/components/providers/language-provider";
 import { PageIntro } from "@/components/common/page-intro";
+import { notificationFocusClass } from "@/components/notifications/styles";
 import { buttonVariants } from "@/components/ui/button";
+
+const filterActionClass = `min-h-10 px-2 pointer-coarse:min-h-11 ${notificationFocusClass}`;
 
 export function NotificationIntro({ unread, total }: { unread: number; total: number }) {
   const { language } = useLanguage();
@@ -41,10 +44,10 @@ export function NotificationFilters({ search, status, sort, type, maxLength }: {
       <GetFilterSelect name="status" label={uk ? "Стан" : "Status"} options={statusOptions} defaultValue={status} />
       <GetFilterSelect name="sort" label={uk ? "Сортування" : "Sort"} options={sortOptions} defaultValue={sort} />
       <div className="grid grid-cols-2 gap-2">
-        <button type="submit" className={buttonVariants({ size: "sm", className: "min-h-10 px-2 pointer-coarse:min-h-11" })}>
+        <button type="submit" className={buttonVariants({ size: "sm", className: filterActionClass })}>
           {uk ? "Застосувати" : "Apply"}
         </button>
-        <Link href="/notifications" className={buttonVariants({ variant: "outline", size: "sm", className: "min-h-10 px-2 pointer-coarse:min-h-11" })}>
+        <Link href="/notifications" className={buttonVariants({ variant: "outline", size: "sm", className: filterActionClass })}>
           {uk ? "Скинути" : "Clear"}
         </Link>
       </div>
@@ -54,10 +57,10 @@ export function NotificationFilters({ search, status, sort, type, maxLength }: {
 
 export function NotificationEmpty({ filtered, invalidLimit }: { filtered: boolean; invalidLimit?: number }) {
   const { language } = useLanguage();
-  if (invalidLimit) return <p role="alert" className="text-sm text-destructive">{language === "uk"
+  if (invalidLimit) return <p role="alert" className="rounded-xl border border-destructive/50 bg-card p-4 text-sm text-card-foreground">{language === "uk"
     ? `Некоректний запит. Введіть один пошуковий запит до ${invalidLimit} символів.`
     : `Invalid search. Enter a single search term of up to ${invalidLimit} characters.`}</p>;
-  return <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{language === "uk" ? (filtered ? "За цими фільтрами сповіщень не знайдено." : "Сповіщень поки немає.") : (filtered ? "No notifications match these filters." : "No notifications yet.")}</div>;
+  return <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">{language === "uk" ? (filtered ? "За цими фільтрами сповіщень не знайдено." : "Сповіщень поки немає.") : (filtered ? "No notifications match these filters." : "No notifications yet.")}</div>;
 }
 
 export function NotificationPagination({ page, total, previous, next }: {
@@ -70,9 +73,9 @@ export function NotificationPagination({ page, total, previous, next }: {
   const uk = language === "uk";
   return (
     <nav aria-label={uk ? "Сторінки сповіщень" : "Notification pages"} className="flex items-center justify-center gap-2 pt-2">
-      {previous && <Link href={previous} aria-label={uk ? "Попередня сторінка" : "Previous page"} className={buttonVariants({ variant: "outline" })}>←</Link>}
+      {previous && <Link href={previous} aria-label={uk ? "Попередня сторінка" : "Previous page"} className={buttonVariants({ variant: "outline", className: notificationFocusClass })}>←</Link>}
       <span className="px-2 text-sm">{uk ? "Сторінка" : "Page"} {page} / {total}</span>
-      {next && <Link href={next} aria-label={uk ? "Наступна сторінка" : "Next page"} className={buttonVariants({ variant: "outline" })}>→</Link>}
+      {next && <Link href={next} aria-label={uk ? "Наступна сторінка" : "Next page"} className={buttonVariants({ variant: "outline", className: notificationFocusClass })}>→</Link>}
     </nav>
   );
 }
