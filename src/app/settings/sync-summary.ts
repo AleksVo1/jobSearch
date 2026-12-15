@@ -1,3 +1,5 @@
+import type { JobicySourceStatus, JobicySyncResult } from "@/server/services/jobicy-source-sync";
+
 interface SourceSyncResult {
   status: string;
   createdCount: number;
@@ -65,7 +67,7 @@ function isSyncStatus(value: SyncSearchParams[string]): value is SyncStatus {
 }
 
 // Do not reflect unrecognised provider messages, URL parameters or raw errors.
-export function syncNotice({ status, message }: SyncSearchParams = {}) {
+function nativeNotice({ status, message }: SyncSearchParams = {}) {
   if (!message || typeof message !== "string") return null;
   const uk = message === "A personal workspace is required" ? "Для оновлення потрібен особистий робочий простір."
     : message === "Source not specified" ? "Виберіть джерело вакансій."
@@ -79,10 +81,52 @@ export function syncNotice({ status, message }: SyncSearchParams = {}) {
   return { status, en: message, uk };
 }
 
+// Shared feed results never borrow native created/updated counts. Only canonical
+// receipt codes travel in the URL; both languages are rendered from this table.
+const jobicyReceipts = {
+  updated: { status: "success", en: "selection updated", uk: "добірку оновлено" },
+  partial: { status: "partial", en: "partial sync; the selection was not updated", uk: "синхронізацію завершено частково, добірку не оновлено" },
+  cached: { status: "info", en: "showing saved results", uk: "показуємо збережену добірку" },
+  paused: { status: "info", en: "sync paused; try again later", uk: "оновлення призупинено, спробуйте пізніше" },
+  busy: { status: "info", en: "sync already in progress", uk: "оновлення вже триває" },
+  failed: { status: "error", en: "sync failed; try again later", uk: "не вдалося оновити, спробуйте пізніше" },
+} as const satisfies Record<JobicySyncResult["outcome"], { status: SyncStatus | "info"; en: string; uk: string }>;
+
+function jobicyReceipt({ jobicy, retryAt }: SyncSearchParams) {
+  if (typeof jobicy !== "string" || !Object.hasOwn(jobicyReceipts, jobicy)) return null;
+  const entry = jobicyReceipts[jobicy as keyof typeof jobicyReceipts];
+  const date = typeof retryAt === "string" && retryAt.length === 24 ? new Date(retryAt) : null;
+  const retry = jobicy !== "updated" && date && Number.isFinite(date.getTime()) && date.toISOString() === retryAt ? date : null;
+  return { jobicy, ...entry, retryAt: retry };
+}
+
+export function syncNotice(params: SyncSearchParams = {}, freshness: JobicySourceStatus["freshness"] | null = "fresh") {
+  const native = nativeNotice(params);
+  if (!freshness || params.jobicy === undefined) return native && { ...native, retryAt: null };
+  const receipt = jobicyReceipt(params);
+  // A bookmark is not proof of a new publication. Don't turn a contradictory
+  // native receipt, expired snapshot or missing selection into a green success.
+  if (!receipt || (!native && (params.status !== undefined || params.message !== undefined))) return null;
+  if ((receipt.jobicy === "updated" && freshness !== "fresh") ||
+      (receipt.jobicy === "cached" && freshness === "unavailable")) return null;
+  const status = !native || native.status === receipt.status ? receipt.status
+    : native.status === "success" && receipt.status === "info" ? "info" : "partial";
+  return {
+    status, retryAt: receipt.retryAt && receipt.retryAt.getTime() > Date.now() ? receipt.retryAt : null,
+    en: [native?.en, `Jobicy: ${receipt.en}`].filter(Boolean).join(" · "),
+    uk: [native?.uk, `Jobicy: ${receipt.uk}`].filter(Boolean).join(" · "),
+  };
+}
+
 export function sourceSettingsHref(params: SyncSearchParams = {}) {
-  const notice = syncNotice(params);
+  const notice = nativeNotice(params);
   const query = new URLSearchParams();
   if (isSyncStatus(params.status)) query.set("status", params.status);
   if (notice) query.set("message", notice.en);
+  const receipt = jobicyReceipt(params);
+  if (receipt) {
+    query.set("jobicy", receipt.jobicy);
+    if (receipt.retryAt) query.set("retryAt", receipt.retryAt.toISOString());
+  }
   return `/settings${query.size ? `?${query}` : ""}#sources`;
 }

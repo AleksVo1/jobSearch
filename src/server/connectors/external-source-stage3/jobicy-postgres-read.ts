@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { createSourceRefreshStore, SourceRefreshBlocked, SourceRefreshScope } from "../../services/external-source-refresh-store";
 import { externalId, fullDescription, record, sameScope } from "../external-source-stage2/shape";
 import { canReadJobicy, type JobicyCacheDetailKey, type JobicyReadAudience } from "./jobicy-cache-read";
+import type { JobicyCatalogPermit } from "./jobicy-refresh";
 
 const SCOPE = Object.freeze({ provider: "jobicy", country: "UA", filter: "qa", version: 1 } as const satisfies SourceRefreshScope);
 const OWNER_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
@@ -54,6 +55,19 @@ function ownedSnapshot(value: unknown): Snapshot | SourceRefreshBlocked {
   }
   // Retain the exact canonical PostgreSQL string, including six fractional digits.
   return { kind: "snapshot", freshness, fence, fetchedAt, jobs, latestAttempt: attempt, cooldownActive, retryAt };
+}
+
+// Catalog activation preflight reads only the already verified shared publication.
+// It has no viewer identity, details port, or fallback to the owner's private reader.
+export async function readSharedJobicyPreflight(permit: JobicyCatalogPermit, database: ReturnType<Dependencies["database"]>) {
+  const key = permit.catalogKey;
+  try {
+    if (!OWNER_ID.test(key) || permit.allowed() !== true) return blocked("disabled");
+    const rows = await database.execute<{ value: unknown }>(
+      sql`SELECT jobsearch_source_stage1.read_shared_jobicy_scope(${key}::uuid) AS value`);
+    if (permit.allowed() !== true) return blocked("disabled");
+    return rows.length === 1 ? ownedSnapshot(rows[0]?.value) : blocked("unavailable");
+  } catch { return blocked("unavailable"); }
 }
 
 function nativeLink(value: unknown): value is string {

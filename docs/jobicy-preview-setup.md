@@ -12,29 +12,20 @@
 
 Файл формується з того самого коду міграцій: node scripts/build-jobicy-preview-bootstrap.mjs > Jobicy-Preview-Setup.sql. Застосуйте його лише після того, як гілка тестового сайту містить приватну інтеграцію Jobicy. Окремо запускати 0025–0028 або db:migrate для Jobicy не потрібно.
 
-## 2. Задайте два паролі без SQL-історії
+## 2. Задайте два паролі через Supabase Dashboard
 
-У Supabase **Connect → Session pooler** скопіюйте хост і project ref того самого тестового проєкту. В **Database Settings → SSL Configuration** завантажте CA. У локальному терміналі з psql:
+1. У перевіреному Preview-проєкті переконайтеся, що обидві створені ролі не мають зайвих прав, членства в інших ролях і доступу до таблиць застосунку. Насамперед перевірте, що активний саме потрібний тестовий проєкт.
+2. У SQL Editor цього проєкту дозвольте ролям вхід **без пароля**. За старого стану NOLOGIN форма пароля недоступна. Нижче немає секретів:
 
-~~~sh
-PGSSLMODE=verify-full PGSSLROOTCERT="/шлях/до/завантаженого-сертифіката.crt" \
-  psql -X -W -h "<SESSION_POOLER_HOST>" -p 5432 -d postgres -U "postgres.<PREVIEW_PROJECT_REF>"
-~~~
-
-psql окремо запитає пароль адміністратора БД. Не вставляйте його в команду. У цьому сеансі, з двома різними випадковими паролями зі свого менеджера:
-
-~~~psql
-\set ON_ERROR_STOP on
+~~~sql
 BEGIN;
-\password jobsearch_jobicy_reader
-\password jobsearch_jobicy_writer
-ALTER ROLE jobsearch_jobicy_reader LOGIN;
-ALTER ROLE jobsearch_jobicy_writer LOGIN;
+ALTER ROLE jobsearch_jobicy_reader LOGIN PASSWORD NULL;
+ALTER ROLE jobsearch_jobicy_writer LOGIN PASSWORD NULL;
 COMMIT;
-\q
 ~~~
 
-Перед ALTER ROLE переконайтеся, що обидва запити паролів завершилися успішно. Якщо один не вдався, виконайте ROLLBACK; ролі залишаться NOLOGIN. [Команда psql \password](https://www.postgresql.org/docs/17/app-psql.html) не пише відкритого пароля в історію або журнал SQL. Використовуйте фактичні [параметри Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres#direct-connections), а не вигадуйте хост за назвою регіону.
+3. У **Database → Roles** для кожної з цих двох ролей відкрийте **⋯ → Reset password**. Задайте різні випадкові паролі і перевірте обидва підтвердження. Не вставляйте паролі в SQL Editor чи чат. Якщо не вдалося задати обидва, не зберігайте конфігурацію підключення і поверніть ці дві тестові ролі в NOLOGIN.
+4. У **Connect → Session pooler** візьміть фактичний хост, порт та project ref саме цієї тестової бази. Для TLS за потреби скористайтеся сертифікатом **Database → Settings → SSL Configuration**.
 
 ## 3. Додайте змінні до однієї Preview-гілки
 

@@ -1,8 +1,11 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, CircleDotIcon, RefreshCwIcon } from "lucide-react";
 import { JobText } from "@/components/common/job-text";
 import { SyncTime } from "@/components/settings/sync-schedule-status";
 import { SourceSyncButton } from "@/components/source-sync-button";
 import type { VacancySource } from "@/features/vacancies/types";
+import type { JobicySourceStatus } from "@/server/services/jobicy-source-sync";
 import type { SourceStatusItem } from "@/server/services/source-monitoring-service";
 
 const descriptions = {
@@ -30,39 +33,99 @@ function stateLabel({ state, latestRunStatus, configured, mode }: SourceStatusIt
   return { ...neutral, en: "Ready", uk: "Готово" };
 }
 
-export function SourceCard({ source }: { source: SourceStatusItem }) {
-  const { icon: Icon, color, ...label } = stateLabel(source);
-  const running = source.latestRunStatus === "running";
-  const stats = source.latestRunStats;
-  const titleId = `source-${source.source}`;
+function SourceFrame({ source, name, badge, canSync, running, count, children }: {
+  source: VacancySource | "jobicy";
+  name: string;
+  badge: ReturnType<typeof stateLabel>;
+  canSync: boolean;
+  running?: boolean;
+  count: ReactNode;
+  children: ReactNode;
+}) {
+  const { icon: Icon, color, ...label } = badge;
+  const titleId = `source-${source}`;
 
   return (
     <article aria-labelledby={titleId} className="@container rounded-xl border border-border bg-card text-card-foreground shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 @sm:p-4">
         <div className="flex min-w-0 flex-1 basis-28 flex-col items-start gap-1.5 @sm:flex-row @sm:items-center @sm:gap-3">
-          <h3 id={titleId} className="min-w-0 text-base font-semibold wrap-anywhere">{source.name}</h3>
+          <h3 id={titleId} className="min-w-0 text-base font-semibold wrap-anywhere">{name}</h3>
           <span className={`inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${color}`}>
             <Icon aria-hidden="true" className="size-3.5 shrink-0" />
             <JobText {...label} />
           </span>
         </div>
-        {source.mode !== "planned" && source.configured ? (
-          <SourceSyncButton source={source.source} name={source.name} disabled={running} />
-        ) : null}
+        {canSync ? <SourceSyncButton source={source} name={name} disabled={running} /> : null}
       </div>
       <details className="group border-t border-border">
         <summary className="flex min-h-11 list-none flex-wrap items-center justify-between gap-2 rounded-b-xl px-3 py-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @sm:px-4 [&::-webkit-details-marker]:hidden">
-          <span className="text-muted-foreground">
-            <JobText en="Jobs in your workspace: " uk="У вашій базі: " />
-            <b className="font-semibold text-card-foreground tabular-nums">{source.vacancyCount}</b>
-          </span>
+          <span className="text-muted-foreground">{count}</span>
           <span className="inline-flex items-center gap-1 font-medium text-primary">
             <JobText en="Details" uk="Деталі" />
-            <span className="sr-only"> {source.name}</span>
+            <span className="sr-only"> {name}</span>
             <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0 motion-safe:transition-transform group-open:rotate-180" />
           </span>
         </summary>
-        <div className="space-y-3 border-t border-border p-3 text-sm @sm:p-4">
+        <div className="space-y-3 border-t border-border p-3 text-sm @sm:p-4">{children}</div>
+      </details>
+    </article>
+  );
+}
+
+// A stored selection is not a full parser run, and its size is not a personal count.
+export function JobicySourceCard({ source }: { source: JobicySourceStatus }) {
+  const { canSync, freshness, selectedCount, snapshotAt, retryAt } = source;
+  const badge = !canSync ? { en: "Sync paused", uk: "Оновлення призупинено" }
+    : freshness === "stale" ? { en: "Needs an update", uk: "Потрібне оновлення" }
+    : freshness === "fresh" ? { en: "Saved results", uk: "Збережена добірка" }
+    : { en: "No recent data", uk: "Немає свіжих даних" };
+  const count = selectedCount === null || freshness === "unavailable" ? (
+    <JobText en="Count unavailable" uk="Кількість невідома" />
+  ) : (
+    <>
+      <JobText en="Jobs in this selection: " uk="Вакансій у добірці: " />
+      <b className="font-semibold text-card-foreground tabular-nums">{selectedCount}</b>
+    </>
+  );
+  return (
+    <SourceFrame source="jobicy" name="Jobicy" canSync={canSync} count={count}
+      badge={{ icon: CircleDotIcon, color: "bg-muted text-foreground", ...badge }}>
+      <p className="text-muted-foreground">
+        <JobText
+          en="A selection of remote jobs from Jobicy. The feed may not include all openings."
+          uk="Добірка віддалених вакансій із Jobicy. До стрічки можуть потрапити не всі оголошення."
+        />
+      </p>
+      <dl className="grid gap-3 @sm:grid-cols-2">
+        <div>
+          <dt className="text-xs text-muted-foreground"><JobText en="Last update · Kyiv" uk="Останнє оновлення · Київ" /></dt>
+          <dd><SyncTime date={snapshotAt ? new Date(snapshotAt) : null} /></dd>
+        </div>
+        {retryAt && canSync ? (
+          <div>
+            <dt className="text-xs text-muted-foreground"><JobText en="Next sync available · Kyiv" uk="Наступне оновлення доступне · Київ" /></dt>
+            <dd><SyncTime date={new Date(retryAt)} /></dd>
+          </div>
+        ) : null}
+      </dl>
+      <Link href="/vacancies?source=external-jobicy" prefetch={false}
+        className="inline-flex min-h-11 items-center rounded-lg font-medium text-primary underline underline-offset-4 focus-visible:outline-ring">
+        <JobText en="View Jobicy jobs" uk="Переглянути вакансії Jobicy" />
+      </Link>
+    </SourceFrame>
+  );
+}
+
+export function SourceCard({ source }: { source: SourceStatusItem }) {
+  const running = source.latestRunStatus === "running";
+  const stats = source.latestRunStats;
+  return (
+    <SourceFrame source={source.source} name={source.name} badge={stateLabel(source)}
+      canSync={source.mode !== "planned" && source.configured} running={running}
+      count={<>
+        <JobText en="Jobs in your workspace: " uk="У вашій базі: " />
+        <b className="font-semibold text-card-foreground tabular-nums">{source.vacancyCount}</b>
+      </>}>
           {source.latestRunStatus === "failed" ? (
             <p className="rounded-lg bg-warning px-3 py-2 text-warning-foreground">
               <JobText en="Sync didn’t finish. Check the history and try again." uk="Оновлення не завершилося. Перевірте історію та спробуйте ще раз." />
@@ -112,8 +175,6 @@ export function SourceCard({ source }: { source: SourceStatusItem }) {
               </dl>
             </div>
           ) : null}
-        </div>
-      </details>
-    </article>
+    </SourceFrame>
   );
 }

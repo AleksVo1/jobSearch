@@ -72,3 +72,42 @@ test("unrelated redirect notices are not translated as trusted source summaries"
     assert.equal(ukrainianSyncSummary(other), null);
   }
 });
+
+test("shared Jobicy receipts join native outcomes in both languages without personal counts or false success", async () => {
+  const { sourceSettingsHref, syncNotice } = await import("../src/app/settings/sync-summary.ts");
+  const states = { updated: "success", partial: "partial", cached: "info", paused: "info", busy: "info", failed: "error" };
+  const outcomes = [ok, partial, failed, rejected];
+  const retryAt = "2099-12-15T13:01:02.000Z";
+  for (const [jobicy, status] of Object.entries(states)) {
+    const single = syncNotice({ jobicy, retryAt });
+    assert.equal(single.status, status);
+    assert.equal(single.retryAt?.toISOString() ?? null, jobicy === "updated" ? null : retryAt);
+    assert.match(single.uk, /^Jobicy: [а-яіїє]/u);
+    assert.match(single.en, /^Jobicy: [a-z]/);
+    assert.equal(syncNotice({ jobicy }, null), null);
+    for (const a of outcomes) for (const b of outcomes) for (const c of outcomes) {
+      const native = summarizeSync(names, [a, b, c]);
+      const url = new URL(sourceSettingsHref({ ...native, jobicy, retryAt }), "https://local.invalid");
+      const receipt = syncNotice(Object.fromEntries(url.searchParams));
+      assert.equal(receipt.status === "success", native.status === "success" && jobicy === "updated");
+      assert.equal(receipt.status === "error", native.status === "error" && jobicy === "failed");
+      assert.equal(receipt.en, native.message + " · " + single.en);
+      assert.equal(receipt.uk, ukrainianSyncSummary(native.message) + " · " + single.uk);
+    }
+  }
+  const incomplete = syncNotice({ jobicy: "partial" }, "unavailable");
+  assert.equal(incomplete.en, "Jobicy: partial sync; the selection was not updated");
+  assert.equal(incomplete.uk, "Jobicy: синхронізацію завершено частково, добірку не оновлено");
+  assert.equal(syncNotice({ jobicy: "updated" }, "stale"), null);
+  assert.equal(syncNotice({ jobicy: "updated" }, "unavailable"), null);
+  assert.equal(syncNotice({ jobicy: "cached" }, "unavailable"), null);
+  assert.equal(syncNotice({ jobicy: "updated", status: "success", message: "DOU: sync failed" }), null);
+  assert.equal(syncNotice({ jobicy: "paused", retryAt: "2020-01-01T00:00:00.000Z" }).retryAt, null);
+  for (const bad of ["constructor", "toString", "__proto__", ["updated", "failed"], "private", ""]) {
+    assert.equal(sourceSettingsHref({ jobicy: bad, retryAt }), "/settings#sources");
+    assert.equal(syncNotice({ jobicy: bad }), null);
+  }
+  for (const bad of ["private", [retryAt], "2026-02-31T00:00:00.000Z", "0"]) {
+    assert.equal(sourceSettingsHref({ jobicy: "paused", retryAt: bad }), "/settings?jobicy=paused#sources");
+  }
+});

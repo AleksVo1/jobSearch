@@ -5,7 +5,7 @@ import { HistoryIcon, UserRoundIcon, XIcon } from "lucide-react";
 
 import { JobText } from "@/components/common/job-text";
 import { SourceSyncButton, SyncProgress } from "@/components/source-sync-button";
-import { SyncScheduleStatus } from "@/components/settings/sync-schedule-status";
+import { SyncScheduleStatus, SyncTime } from "@/components/settings/sync-schedule-status";
 import { buttonVariants } from "@/components/ui/button";
 import { formatVacancySource, vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getCurrentIdentity, resolveOwnerKey } from "@/lib/auth/identity";
@@ -14,9 +14,10 @@ import { isAutomaticSyncConfigured } from "@/server/cron/automatic-sync-schedule
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
+import { readJobicySourceStatus, requestJobicySourceSync, type JobicySyncResult } from "@/server/services/jobicy-source-sync";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { addSourceToPersonalFeed } from "@/server/services/vacancy-access";
-import { SourceCard } from "./source-card";
+import { JobicySourceCard, SourceCard } from "./source-card";
 import { sourceSettingsHref, summarizeSync, syncNotice, type SyncSearchParams } from "./sync-summary";
 
 export const maxDuration = 300;
@@ -38,25 +39,43 @@ function revalidateSyncPaths() {
   revalidatePath("/vacancies");
 }
 
-async function syncSelectedSources(sources: readonly VacancySource[]) {
+// Jobicy updates the shared feed, never a viewer's personal vacancy rows.
+// Check eligibility again on POST: the session or source mode may have changed.
+async function syncJobicy(batch: boolean): Promise<JobicySyncResult | null> {
+  try {
+    if (!(await getCurrentIdentity()).authenticated) return null;
+    if (batch && !(await readJobicySourceStatus())?.canSync) return null;
+    return await requestJobicySourceSync();
+  } catch {
+    return { outcome: "failed", retryAt: null };
+  }
+}
+
+async function syncSelectedSources(sources: readonly VacancySource[], includeJobicy = false) {
   const ownerKey = await resolveOwnerKey().catch(() => null);
   if (!ownerKey || ownerKey === "default") {
     redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
   }
 
-  const outcomes = await Promise.allSettled(
-    sources.map((source) => syncPersonalSource(source, ownerKey)),
-  );
+  const [outcomes, jobicy] = await Promise.all([
+    Promise.allSettled(sources.map((source) => syncPersonalSource(source, ownerKey))),
+    includeJobicy ? syncJobicy(sources.length > 0) : null,
+  ]);
+  if (!sources.length && !jobicy) {
+    redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
+  }
   revalidateSyncPaths();
-  const { status, message } = summarizeSync(sources.map(formatVacancySource), outcomes);
-  redirect(sourceSettingsHref({ status, message }));
+  const summary = sources.length ? summarizeSync(sources.map(formatVacancySource), outcomes) : {};
+  redirect(sourceSettingsHref({ ...summary, jobicy: jobicy?.outcome, retryAt: jobicy?.retryAt ?? undefined }));
 }
 
 async function runSourceAction(formData: FormData) {
   "use server";
 
-  const source = formData.get("source");
-  if (source === "all") return syncSelectedSources(vacancySources);
+  const fields = Array.from(formData.keys());
+  const source = fields.length === 1 && fields[0] === "source" ? formData.get("source") : null;
+  if (source === "all") return syncSelectedSources(vacancySources, true);
+  if (source === "jobicy") return syncSelectedSources([], true);
   const selected = vacancySources.find((item) => item === source);
   if (!selected) {
     redirect(sourceSettingsHref({ status: "error", message: "Source not specified" }));
@@ -65,13 +84,16 @@ async function runSourceAction(formData: FormData) {
 }
 
 export default async function SettingsPage({ searchParams }: { searchParams?: Promise<SyncSearchParams> }) {
-  // Both the cards and the schedule use the same read of the shared run log.
-  // Only the workspace counts are personal; the actions resolve the owner again.
-  const [{ statuses, runs }, identity, params] = await Promise.all([
-    getParserOverview(12), getCurrentIdentity(), searchParams,
+  // Only native parsers have workspace counts and run history.
+  const identityRequest = getCurrentIdentity();
+  const [{ statuses, runs }, identity, params, jobicy] = await Promise.all([
+    getParserOverview(12), identityRequest, searchParams,
+    identityRequest.then(viewer => viewer.authenticated ? readJobicySourceStatus() : null).catch(() => null),
   ]);
-  const notice = syncNotice(params);
+  const notice = syncNotice(params, jobicy?.freshness ?? null);
   const available = statuses.filter((s) => s.mode !== "planned" && s.configured);
+  const connected = available.length + (jobicy ? 1 : 0);
+  const total = statuses.length + (jobicy ? 1 : 0);
   const synced = available.filter((s) => s.latestRunStatus === "success").length;
   const anyRunning = available.some((s) => s.latestRunStatus === "running");
   const canSyncAll = available.length === vacancySources.length && !anyRunning;
@@ -98,10 +120,14 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
                 <JobText en="Vacancy sources" uk="Джерела вакансій" />
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                <JobText
-                  en={`Connected: ${available.length} of ${statuses.length} · Fully synced: ${synced}`}
-                  uk={`Підключено: ${available.length} із ${statuses.length} · Оновлено повністю: ${synced}`}
-                />
+                {jobicy ? (
+                  <JobText en={`Connected: ${connected} of ${total}`} uk={`Підключено: ${connected} із ${total}`} />
+                ) : (
+                  <JobText
+                    en={`Connected: ${connected} of ${total} · Fully synced: ${synced}`}
+                    uk={`Підключено: ${connected} із ${total} · Оновлено повністю: ${synced}`}
+                  />
+                )}
               </p>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -121,12 +147,19 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
                 "flex min-w-0 items-start justify-between gap-2 rounded-xl border p-2 pl-3 text-sm",
                 notice.status === "error" ? "border-destructive/40 bg-card text-card-foreground"
                   : notice.status === "partial" ? "border-transparent bg-warning text-warning-foreground"
+                  : notice.status === "info" ? "border-transparent bg-info text-info-foreground"
                   : "border-transparent bg-success text-success-foreground",
               )}
             >
               <p className="min-w-0 self-center">
-                {anyRunning ? <strong className="block"><JobText en="Previous request" uk="Попередній запит" /></strong> : null}
+                {anyRunning || (jobicy && params?.jobicy) ? <strong className="block"><JobText en="Previous request" uk="Попередній запит" /></strong> : null}
                 <JobText en={notice.en} uk={notice.uk} />
+                {notice.retryAt ? (
+                  <span className="block">
+                    <JobText en="Try Jobicy again after (Kyiv): " uk="Спробуйте оновити Jobicy після (за Києвом): " />
+                    <SyncTime date={notice.retryAt} />
+                  </span>
+                ) : null}
               </p>
               <Link href="/settings#sources" className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-ring">
                 <XIcon className="size-4" aria-hidden="true" />
@@ -134,9 +167,10 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               </Link>
             </div>
           ) : null}
-          {statuses.length > 0 ? (
-            <div className="grid min-w-0 grid-cols-1 items-start gap-3 @min-[54rem]:grid-cols-3">
+          {total > 0 ? (
+            <div className={cn("grid min-w-0 grid-cols-1 items-start gap-3", jobicy ? "@min-[40rem]:grid-cols-2" : "@min-[54rem]:grid-cols-3")}>
               {statuses.map((source) => <SourceCard key={source.source} source={source} />)}
+              {jobicy ? <JobicySourceCard source={jobicy} /> : null}
             </div>
           ) : (
             <p className="rounded-xl border border-border bg-card p-4 text-sm text-card-foreground">
