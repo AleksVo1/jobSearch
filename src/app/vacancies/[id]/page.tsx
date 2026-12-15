@@ -118,6 +118,10 @@ export default async function VacancyDetailsPage({
               responseDate: application.responseDate?.toISOString() ?? null,
               notes: application.notes,
             } : null} triggerLabel={applicationLabel} className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:w-auto" />
+            <Link href={`/hr-agent?vacancyId=${encodeURIComponent(vacancy.id)}`} prefetch={false}
+              className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:w-auto")}>
+              <JobText uk="Перевірити в HR Агенті" en="Review with HR Agent" />
+            </Link>
             <VacancyVisibilityButton vacancyId={id} initiallyHidden={isHidden} hideLabel="Не підходить" variant="outline" className="h-auto min-h-11 w-full whitespace-normal py-2 text-center lg:w-auto" />
           </div>
         </div>
