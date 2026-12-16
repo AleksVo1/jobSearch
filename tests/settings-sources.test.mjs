@@ -6,6 +6,7 @@ import ts from "typescript";
 import * as summaries from "../src/app/settings/sync-summary.ts";
 import * as domains from "../src/features/vacancies/domains.ts";
 import * as sources from "../src/features/vacancies/types.ts";
+import * as historyCopy from "../src/app/parser-runs/history-copy.ts";
 import * as display from "../src/server/services/displayed-run-status.ts";
 import { WORKSPACE_ROUTE_ROOTS } from "../src/lib/seo/indexing.ts";
 import { publicPagePaths } from "../src/lib/workspace-theme.ts";
@@ -71,14 +72,18 @@ function sourceFixture() {
     reads.push(table);
     return {
       orderBy: () => ({ limit: async n => table.slice(0, n) }),
-      where([owner, pattern]) {
+      where(condition) {
+        if (condition.allowed) {
+          return { orderBy: () => ({ limit: async n => table.filter(item => condition.allowed.includes(item.source)).slice(0, n) }) };
+        }
+        const [owner, pattern] = condition;
         assert.equal(owner, "workspace-A"); assert.equal(pattern, "manual-%");
         return { groupBy: async () => table };
       },
     };
   } }) };
   const service = load("server/services/source-monitoring-service.ts", {
-    "drizzle-orm": { desc: () => null, sql: () => null, and: (...v) => v, notLike: (_, pattern) => pattern },
+    "drizzle-orm": { desc: () => null, sql: () => null, inArray: (_, allowed) => ({ allowed }), and: (...v) => v, notLike: (_, pattern) => pattern },
     "@/lib/db": { getDb: () => db }, "@/lib/db/schema": tables, "@/lib/auth/identity": { resolveOwnerKey: async () => "workspace-A" },
     "@/features/vacancies/types": sources, "@/server/services/vacancy-access": { vacancyOwnedBy: owner => owner },
     "./displayed-run-status": display,
@@ -340,5 +345,82 @@ test("Settings separates the Jobicy check, retry and retained count from native 
     assert.match(html, uk ? /Спробуйте оновити Jobicy після/ : /Try Jobicy again after/);
     assert.match(html, /dateTime="2099-12-15T20:22:23.000Z"/u);
     assert.doesNotMatch(html, /2099-12-15T20:10:11/u);
+  }
+});
+
+test("history filters archived sources before limiting both logs", async () => {
+  const { service, tables } = sourceFixture();
+  const archived = Array.from({ length: 65 }, () => ({ source: "jooble" }));
+  tables.parserRuns.unshift(...archived);
+  tables.parserErrors.push(...archived, { source: "djinni" });
+  assert.equal((await service.listRecentParserRuns(4)).length, 4);
+  assert.equal((await service.listRecentParserErrors(20))[0].source, "djinni");
+});
+
+test("history preserves zero duration and localizes precision without exposing arbitrary text", () => {
+  assert.deepEqual(historyCopy.durationLabel(0), { en: "0 ms", uk: "0 мс" });
+  assert.deepEqual(historyCopy.durationLabel(1450), { en: "1.5 s", uk: "1,5 с" });
+  for (const value of [null, -1, NaN]) assert.equal(historyCopy.durationLabel(value), null);
+  for (const fn of [historyCopy.triggerLabel, historyCopy.errorReason, historyCopy.statusLabel]) {
+    assert.doesNotMatch(JSON.stringify(fn("private detail")), /private detail/);
+  }
+});
+
+test("History renders UK and EN measured, interrupted, empty and independently unavailable states", async () => {
+  const jsx = await import("react/jsx-runtime");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { service, tables, newest } = sourceFixture();
+  const base = { ...tables.parserRuns[0], status: "success", durationMs: 0, fetchedCount: 0, details: { keywords: ["private detail"] } };
+  const runs = Array.from({ length: 5 }, (_, i) => ({ ...base, id: String(i), triggerType: "manual" }));
+  Object.assign(runs[1], { status: "running", finishedAt: null, triggerType: "cron" });
+  Object.assign(runs[2], { status: "failed", details: { errorCode: "sync_stale_timeout" } });
+  const errors = [{ id: "e", source: "djinni", code: "djinni_timeout", message: "private detail", retryable: true, occurredAt: newest }];
+  for (const locale of ["uk", "en"]) {
+    const uk = locale === "uk";
+    const shared = {
+      "react/jsx-runtime": jsx,
+      "lucide-react": { ArrowLeftIcon: () => null, ChevronDownIcon: () => null },
+      "@/components/common/job-text": { JobText: props => props[locale] },
+    };
+    const schedule = load("components/settings/sync-schedule-status.tsx", {
+      ...shared, "@/server/cron/automatic-sync-schedule": { AUTOMATIC_SYNC_TIMEZONE: "Europe/Kyiv" },
+    });
+    async function render(rows, issues, params = {}) {
+      const readRows = value => async n => {
+        if (!value) throw Error("private detail");
+        return value.slice(0, n);
+      };
+      const { default: history } = load("app/parser-runs/page.tsx", {
+        ...shared, "next/link": { default: ({ href, children }) => jsx.jsx("a", { href, children }) },
+        "@/components/settings/sync-schedule-status": schedule,
+        "@/features/vacancies/types": sources, "@/components/ui/button": { buttonVariants: () => "" },
+        "@/lib/utils": { cn: (...values) => values.join(" ") }, "./history-copy": historyCopy,
+        "@/server/services/source-monitoring-service": {
+          hasRecordedStats: service.hasRecordedStats, listRecentParserRuns: readRows(rows), listRecentParserErrors: readRows(issues),
+        },
+      });
+      const html = renderToStaticMarkup(await history({ searchParams: Promise.resolve(params) }));
+      assert.doesNotMatch(html, /private detail|djinni_timeout|bg-white|bg-slate-/);
+      return html;
+    }
+    const compact = await render(runs, errors);
+    assert.equal(compact.match(/<article /g)?.length, 3);
+    assert.equal(compact.match(/<dl /g)?.length, 1, "only the completed run has metrics");
+    assert.match(compact, /href="\/parser-runs\?runs=all"/);
+    assert.match(compact, /11:04/); // 09:04 UTC in December
+    assert.match(compact, uk ? /0 мс/ : /0 ms/);
+    assert.match(compact, uk ? /Час очікування минув/ : /timed out/);
+    assert.match(compact, uk ? /За розкладом/ : /Scheduled/);
+    const expanded = await render(runs, null, { runs: "all" });
+    assert.equal(expanded.match(/<article /g)?.length, 5);
+    assert.match(expanded, /role="alert"/);
+    assert.match(expanded, /href="\/parser-runs\?runs=all"/);
+    assert.match(expanded, /href="\/parser-runs"/);
+    const noRuns = await render(null, errors);
+    assert.match(noRuns, /role="alert"/);
+    assert.match(noRuns, /<details/);
+    const empty = await render([], []);
+    assert.doesNotMatch(empty, /role="alert"|<details|<article |runs=all/);
+    assert.match(empty, uk ? /Оновлень ще не було/ : /No syncs yet/);
   }
 });

@@ -1,4 +1,4 @@
-import { and, desc, notLike, sql } from "drizzle-orm";
+import { and, desc, inArray, notLike, sql } from "drizzle-orm";
 
 import { vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
@@ -136,7 +136,9 @@ function deferredCount(details: unknown): number | null {
 
 // New rows start with database-default zeros. Only a completed parser writes
 // measured totals; expiring a run on read or via the stale sweep does not.
-function hasRecordedStats(run: typeof parserRuns.$inferSelect) {
+export function hasRecordedStats(run: Pick<ParserRunListItem,
+  "status" | "finishedAt" | "details" | "durationMs" | "errorCount" | "fetchedCount" | "acceptedCount"
+>) {
   if (run.status === "running" || !run.finishedAt) return false;
   const details = run.details;
   if (details && typeof details === "object" && "errorCode" in details && details.errorCode === "sync_stale_timeout") {
@@ -267,34 +269,28 @@ function visibleParserRuns(runs: (typeof parserRuns.$inferSelect)[], limit: numb
     .map((run) => ({ ...run, status: displayedRunStatus(run, now) })) as ParserRunListItem[];
 }
 
+// The history page handles the two reads independently. A failed read must
+// not look like an empty log. Filter before limiting so legacy sources cannot
+// displace newer supported runs or hide the "show more" action.
 export async function listRecentParserRuns(limit = 20): Promise<ParserRunListItem[]> {
-  const db = getDb();
-
-  try {
-    const runs = await db.select().from(parserRuns).orderBy(desc(parserRuns.startedAt)).limit(limit * 3);
-    return visibleParserRuns(runs, limit, Date.now());
-  } catch (error) {
-    if (isMissingOperationalTablesError(error)) {
-      return [];
-    }
-
-    throw error;
-  }
+  const runs = await getDb().select().from(parserRuns)
+    .where(inArray(parserRuns.source, [...vacancySources]))
+    .orderBy(desc(parserRuns.startedAt), desc(parserRuns.id))
+    .limit(limit);
+  return visibleParserRuns(runs, limit, Date.now());
 }
 
-export async function listRecentParserErrors(limit = 20): Promise<ParserErrorListItem[]> {
-  const db = getDb();
-
-  try {
-    const errors = await db.select().from(parserErrors).orderBy(desc(parserErrors.occurredAt)).limit(limit * 3);
-    return errors.filter((item) => isSupportedSource(String(item.source))).slice(0, limit) as ParserErrorListItem[];
-  } catch (error) {
-    if (isMissingOperationalTablesError(error)) {
-      return [];
-    }
-
-    throw error;
-  }
+export async function listRecentParserErrors(limit = 20) {
+  return getDb().select({
+    id: parserErrors.id,
+    source: parserErrors.source,
+    code: parserErrors.code,
+    retryable: parserErrors.retryable,
+    occurredAt: parserErrors.occurredAt,
+  }).from(parserErrors)
+    .where(inArray(parserErrors.source, [...vacancySources]))
+    .orderBy(desc(parserErrors.occurredAt), desc(parserErrors.id))
+    .limit(limit);
 }
 
 export async function getParserOverview(runLimit = 8) {
