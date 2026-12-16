@@ -489,7 +489,7 @@ export function buildAtsAnalysis(signals: AtsAnalysisSignals): AtsAnalysis {
       label: "Уважність до деталей (описки та пунктуація)",
       passed: typoOrPunctuationIssueCount === 0,
       passMessage: "Описок, подвійної пунктуації та проблем із крапками не виявлено.",
-      failMessage: `Виявлено ${typoOrPunctuationIssueCount} тип(ів) описок або проблем із пунктуацією — критично для QA-ролей.`,
+      failMessage: `Виявлено ${typoOrPunctuationIssueCount} тип(ів) описок або проблем із пунктуацією — критично для IT-ролей.`,
       recommendation:
         "Виправте подвійну пунктуацію (,,), регістр (iOS замість IOS), описки в назвах та уніфікуйте крапки в кінці булітів.",
       warning: true,

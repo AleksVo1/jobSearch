@@ -24,6 +24,7 @@ function translate(value: string, phrases: Phrase[] | undefined, language: Langu
 const summaries: Phrase[] = [
   // A compact report can also be projected from the resume builder.
   uk("Резюме має сильну ATS-сумісну структуру та добре покриває ключові QA-сигнали.", "The resume has an ATS-friendly structure and covers key QA skills."),
+  uk("Резюме має сильну ATS-сумісну структуру та добре покриває ключові сигнали цільової IT-ролі.", "The resume has an ATS-friendly structure and covers key target IT role skills."),
   [/^Резюме загалом сумісне з ATS, але (\d+) пунктів потребують доопрацювання\.$/,
     "The resume is generally ATS-friendly. Items to review: $1.", "Резюме загалом сумісне з ATS. Кількість пунктів, які варто доопрацювати: $1."],
   uk("Резюме сумісне з ATS: критичних структурних проблем не знайдено.", "The resume is ATS-friendly. No critical structural issues were found."),
@@ -251,6 +252,8 @@ const checks = new Map<string, Phrase[]>([
     uk("Описок, подвійної пунктуації та проблем із крапками не виявлено.", "No typos, repeated punctuation or inconsistent periods were detected.", "Не виявлено описок, подвійних розділових знаків або непослідовного вживання крапок."),
     [/^Виявлено (\d+) тип\(ів\) описок або проблем із пунктуацією — критично для QA-ролей\.$/,
       "Types of typos or punctuation issues found: $1. Attention to detail matters for QA roles.", "Кількість типів описок або пунктуаційних помилок: $1. Для посад у QA особливо важлива уважність до деталей."],
+    [/^Виявлено (\d+) тип\(ів\) описок або проблем із пунктуацією — критично для IT-ролей\.$/,
+      "Types of typos or punctuation issues found: $1. Attention to detail matters for IT roles.", "Кількість типів описок або пунктуаційних помилок: $1. Для посад в IT особливо важлива уважність до деталей."],
     uk("Виправте подвійну пунктуацію (,,), регістр (iOS замість IOS), описки в назвах та уніфікуйте крапки в кінці булітів.", "Check for repeated punctuation, incorrect capitalization (iOS, not IOS), misspelled names and inconsistent periods at the ends of bullets.", "Приберіть подвійні розділові знаки, перевірте написання назв (iOS замість IOS) й однаково оформте закінчення пунктів."),
   ]],
   ["action_verbs", [

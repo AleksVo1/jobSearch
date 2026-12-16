@@ -9,9 +9,9 @@ import type { JobicySourceStatus } from "@/server/services/jobicy-source-sync";
 import type { SourceStatusItem } from "@/server/services/source-monitoring-service";
 
 const descriptions = {
-  dou: { en: "Tech roles from DOU Jobs.", uk: "Вакансії у сфері IT з DOU Jobs." },
-  djinni: { en: "Job listings from Djinni.", uk: "Оголошення про роботу з Djinni." },
-  robota: { en: "QA roles from robota.ua.", uk: "Вакансії для QA з robota.ua." },
+  dou: { en: "IT & tech roles from DOU Jobs.", uk: "Вакансії у сфері IT з DOU Jobs." },
+  djinni: { en: "IT job listings from Djinni.", uk: "IT-оголошення про роботу з Djinni." },
+  robota: { en: "IT roles from robota.ua.", uk: "IT-вакансії з robota.ua." },
 } satisfies Record<VacancySource, { en: string; uk: string }>;
 
 function stateLabel({ state, latestRunStatus, configured, mode }: SourceStatusItem) {

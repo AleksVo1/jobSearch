@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { isCronAuthorized } from "@/server/cron/auth";
 import { runDjinniSync } from "@/server/cron/run-djinni-sync";
+import { resolveCronSearchPlan } from "@/server/services/user-search-preferences-service";
 
 
 export async function POST(request: NextRequest) {
@@ -10,8 +11,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const plan = await resolveCronSearchPlan();
     const result = await runDjinniSync({
       triggerType: "cron",
+      keywords: plan.djinniKeywords,
     });
 
     return NextResponse.json(result);

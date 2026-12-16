@@ -5,6 +5,7 @@ import { and, asc, desc, eq, ilike, inArray, notInArray, notLike, or, sql, type 
 import {
   vacancySources,
   type ExperienceLevel,
+  type ItDomain,
   type ManualVacancySource,
   type QaType,
   type VacancySort,
@@ -19,6 +20,8 @@ import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service"
 
 export interface VacancyListFilters {
   search?: string;
+  itDomain?: ItDomain | "all";
+  subSpecialization?: string | "all";
   qaType?: QaType | "all";
   experienceLevel?: ExperienceLevel | "all";
   workFormat?: WorkFormat | "all";
@@ -31,7 +34,7 @@ export interface VacancyListFilters {
   includeMatchDescription?: boolean;
 }
 
-export type VacancySummary = Pick<typeof vacancies.$inferSelect, "id" | "source" | "externalId" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "isRelevant" | "publishedAt" | "discoveredAt" | "updatedAt"> & {
+export type VacancySummary = Pick<typeof vacancies.$inferSelect, "id" | "source" | "externalId" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "itDomain" | "subSpecialization" | "qaType" | "experienceLevel" | "workFormat" | "isRelevant" | "publishedAt" | "discoveredAt" | "updatedAt"> & {
   description: string;
   matchDescription?: string;
   rawSalary: string | null;
@@ -77,6 +80,8 @@ export async function createManualVacancy(input: {
       .insert(vacancies)
       .values({
         source, externalId, title, companyName, description, vacancyUrl,
+        itDomain: "non_tech_it",
+        subSpecialization: null,
         qaType: "unknown",
         experienceLevel: "unknown",
         workFormat: input.workFormat ?? "unknown",
@@ -108,6 +113,8 @@ async function vacancyListConditions(filters: VacancyListFilters) {
     const searchCondition = or(ilike(vacancies.title, term), ilike(vacancies.companyName, term), ilike(vacancies.description, term), ilike(vacancies.locationNormalized, term));
     if (searchCondition) conditions.push(searchCondition);
   }
+  if (filters.itDomain && filters.itDomain !== "all") conditions.push(eq(vacancies.itDomain, filters.itDomain));
+  if (filters.subSpecialization && filters.subSpecialization !== "all") conditions.push(eq(vacancies.subSpecialization, filters.subSpecialization));
   if (filters.qaType && filters.qaType !== "all") conditions.push(eq(vacancies.qaType, filters.qaType));
   if (filters.experienceLevel && filters.experienceLevel !== "all") conditions.push(eq(vacancies.experienceLevel, filters.experienceLevel));
   if (filters.workFormat && filters.workFormat !== "all") conditions.push(eq(vacancies.workFormat, filters.workFormat));
@@ -163,6 +170,8 @@ export async function listVacancySummaries(filters: VacancyListFilters = {}): Pr
       salaryMin: vacancies.salaryMin,
       salaryMax: vacancies.salaryMax,
       salaryCurrency: vacancies.salaryCurrency,
+      itDomain: vacancies.itDomain,
+      subSpecialization: vacancies.subSpecialization,
       qaType: vacancies.qaType,
       experienceLevel: vacancies.experienceLevel,
       workFormat: vacancies.workFormat,
@@ -251,25 +260,27 @@ export async function getVacancyFacetCounts() {
       SELECT
         CASE
           WHEN GROUPING(source) = 0 THEN 'source'
+          WHEN GROUPING(it_domain) = 0 THEN 'itDomain'
           WHEN GROUPING(qa_type) = 0 THEN 'qaType'
           ELSE 'workFormat'
         END AS facet,
-        COALESCE(source::text, qa_type::text, work_format::text) AS value,
+        COALESCE(source::text, it_domain::text, qa_type::text, work_format::text) AS value,
         count(*)::int AS count
       FROM vacancies
       WHERE ${scope}
-      GROUP BY GROUPING SETS ((source), (qa_type), (work_format))
+      GROUP BY GROUPING SETS ((source), (it_domain), (qa_type), (work_format))
     `);
     const rows = result as unknown as Array<{ facet: string; value: string; count: number }>;
     const sort = (a: { count: number }, b: { count: number }) => b.count - a.count;
     return {
       sources: rows.filter((row) => row.facet === "source").map(({ value, count }) => ({ value: value as VacancySource, count })).sort(sort),
+      domains: rows.filter((row) => row.facet === "itDomain").map(({ value, count }) => ({ value: value as ItDomain, count })).sort(sort),
       qaTypes: rows.filter((row) => row.facet === "qaType").map(({ value, count }) => ({ value: value as QaType, count })).sort(sort),
       workFormats: rows.filter((row) => row.facet === "workFormat").map(({ value, count }) => ({ value: value as WorkFormat, count })).sort(sort),
     };
   } catch (error) {
     if (isMissingVacanciesTableError(error)) {
-      return { sources: [], qaTypes: [], workFormats: [] };
+      return { sources: [], domains: [], qaTypes: [], workFormats: [] };
     }
     throw error;
   }

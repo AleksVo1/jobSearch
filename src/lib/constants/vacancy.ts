@@ -116,3 +116,51 @@ export const QA_NEGATIVE_PATTERNS = [
   "crm",
   "seo",
 ] as const;
+
+export const QA_MANAGEMENT_PATTERNS = [
+  "qa manager",
+  "test manager",
+  "testing manager",
+  "quality assurance manager",
+  "quality manager",
+  "qa director",
+  "director of qa",
+  "director of quality",
+  "head of qa",
+  "head of quality",
+  "qa practice lead",
+  "qa lead",
+  "qa team lead",
+  "qa tech lead",
+  "quality governance",
+] as const;
+
+export const QA_EXTRA_PRIMARY_PATTERNS = [
+  "aqa",
+  "quality control",
+  "qc engineer",
+  "qc specialist",
+  "qc analyst",
+  "qa director",
+  "qa manager",
+  "test manager",
+  "quality assurance manager",
+] as const;
+
+export const NON_IT_NOISE_PATTERNS = [
+  "будівельн",
+  "будівництв",
+  "сонячних електростанцій",
+  "головний інженер проєкту",
+  "non food",
+  "супермаркет",
+  "торговельн",
+  "вантажник",
+  "водій",
+  "охоронець",
+  "кухар",
+  "прибиральн",
+  "фармацевт",
+  "швачка",
+  "побутової техніки",
+] as const;

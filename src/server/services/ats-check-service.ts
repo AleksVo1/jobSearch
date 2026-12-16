@@ -12,7 +12,7 @@ import type {
 import {
   formatQaKeyword,
   hasQuantifiedEvidence,
-  QA_KEYWORDS,
+  resolveAtsKeywordUniverse,
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
 import {
@@ -281,7 +281,7 @@ function extractTimeline(lines: string[]) {
   });
 }
 
-function buildBulletInspection(bulletLines: string[]) {
+function buildBulletInspection(bulletLines: string[], keywordUniverse: readonly string[]) {
   const normalizedCounts = new Map<string, number>();
   const cleaned = bulletLines.map((line) => line.replace(BULLET_EXPRESSION, "").trim());
   for (const line of cleaned) {
@@ -297,7 +297,7 @@ function buildBulletInspection(bulletLines: string[]) {
       wordCount: text.match(/[\p{L}\p{N}][\p{L}\p{N}+.#/-]*/gu)?.length ?? 0,
       hasActionVerb: startsWithActionVerb(text),
       hasMetric: hasQuantifiedEvidence(text),
-      contextKeywords: QA_KEYWORDS.filter((keyword) => normalized.includes(keyword)),
+      contextKeywords: keywordUniverse.filter((keyword) => normalized.includes(keyword)),
       weakPhrases: WEAK_PHRASES.filter((phrase) => normalized.includes(phrase)),
       isDuplicate: (normalizedCounts.get(normalized) ?? 0) > 1,
     };
@@ -307,6 +307,7 @@ function buildBulletInspection(bulletLines: string[]) {
 function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: string) {
   const text = extractedText.trim();
   const normalized = normalizeText(text);
+  const keywordUniverse = resolveAtsKeywordUniverse(text);
   const lines = text.split(/\n+/).map((line) => line.trim()).filter(Boolean);
   const summaryText = inferSummaryBlock(lines);
   const experienceLines = getExperienceSectionLines(lines);
@@ -347,7 +348,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
 
   const extractedLength = text.length;
   const words = text.match(/\b[\p{L}\p{N}][\p{L}\p{N}+.#/-]*\b/gu) ?? [];
-  const brokenSymbolCount = countRegexMatches(text, /�|□|■|▪/g);
+  const brokenSymbolCount = countRegexMatches(text, /\ufffd|□|■|▪/g);
   const suspiciousSpacing = countRegexMatches(text, /\b\w\s\w\s\w\b/g);
   const repeatedWhitespace = countRegexMatches(text, / {3,}/g);
   const dateFormats = detectExperienceDateFormats(experienceLines);
@@ -356,7 +357,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     lines.filter((line) => /\s{6,}/.test(line)).length >= 4 ||
     countRegexMatches(text, /\b[A-Z][a-z]+\s{5,}[A-Z][a-z]+/g) >= 3;
   const imageOnlyRisk = extractedLength < 200;
-  const keywordHits = QA_KEYWORDS.filter((keyword) => normalized.includes(keyword));
+  const keywordHits = keywordUniverse.filter((keyword) => normalized.includes(keyword));
   const bulletLines = experienceLines.filter((line) =>
     /^(?:[-•●▪◦*]|\d+[.)])\s+/.test(line)
   );
@@ -395,14 +396,14 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
       links: Array.from(text.matchAll(/(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in\/[^\s]+|github\.com\/[^\s]+)/gi)).map((match) => match[0]),
       timeline: extractTimeline(experienceLines),
     },
-    bulletInspection: buildBulletInspection(bulletLines),
+    bulletInspection: buildBulletInspection(bulletLines, keywordUniverse),
   };
 
   const detectedEmail = parsedDataPreview.profile?.email ?? null;
   const emailProfessional = isProfessionalEmail(detectedEmail);
   const hyphenatedBreakCount = countHyphenatedLineBreaks(extractedText);
   const timelineRoles = (parsedDataPreview.profile?.timeline ?? []).map((item) => {
-    const parts = item.period.split(/\s*(?:-|–|—|to)\s*/i);
+    const parts = item.period.split(/\s*(?:-|–|—| to )\s*/i);
     return {
       startDate: parts[0]?.trim() ?? "",
       endDate: parts[1]?.trim() ?? "",
@@ -465,7 +466,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
     actionVerbBulletCount,
     duplicateBulletCount,
     keywordCount: keywordHits.length,
-    keywordUniverseSize: QA_KEYWORDS.length,
+    keywordUniverseSize: keywordUniverse.length,
     evidencedSkillCount,
     firstPersonCount,
     buzzwordCount,
@@ -801,7 +802,7 @@ function buildAtsPayload(resume: typeof resumes.$inferSelect, extractedText: str
   const detectedSkills = keywordHits
     .map(formatQaKeyword)
     .sort((left, right) => left.localeCompare(right));
-  const missingRecommendedSkills = QA_KEYWORDS.filter(
+  const missingRecommendedSkills = keywordUniverse.filter(
     (keyword) => !keywordHits.includes(keyword)
   ).map(formatQaKeyword);
 

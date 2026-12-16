@@ -12,6 +12,26 @@ export const vacancySources = ["dou", "djinni", "robota"] as const;
 export const manualVacancySources = ["manual", ...vacancySources, "linkedin"] as const;
 export type ManualVacancySource = (typeof manualVacancySources)[number];
 
+export const itDomains = [
+  "qa",
+  "frontend",
+  "backend",
+  "fullstack",
+  "mobile",
+  "devops_security",
+  "data_ai",
+  "design",
+  "product_project",
+  "engineering_mgmt",
+  "gamedev",
+  "embedded_hardware",
+  "erp_nocode",
+  "support_docs",
+  "non_tech_it",
+] as const;
+
+export type ItDomain = (typeof itDomains)[number];
+
 export const qaTypes = ["manual", "automation", "mixed", "unknown"] as const;
 
 export const experienceLevels = [
@@ -49,6 +69,7 @@ export type WorkFormat = (typeof workFormats)[number];
 
 export interface RawVacancy<TPayload = unknown> {
   source: VacancySource;
+  sourceCategory?: string | null;
   externalId?: string | null;
   title?: string | null;
   companyName?: string | null;
@@ -85,6 +106,8 @@ export interface Vacancy {
   locationNormalized: string | null;
   salary: NormalizedSalary;
   employmentType: string | null;
+  itDomain: ItDomain;
+  subSpecialization: string | null;
   qaType: QaType;
   experienceLevel: ExperienceLevel;
   workFormat: WorkFormat;

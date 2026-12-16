@@ -13,6 +13,7 @@ import { externalFilterSource, externalSourceOptions, pilotProvider } from "@/fe
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import {
   experienceLevels,
+  itDomains,
   publicationSorts,
   qaTypes,
   resolveVacancySort,
@@ -24,6 +25,7 @@ import {
 
 interface VacancyFiltersProps {
   search?: string;
+  itDomain?: string;
   qaType?: string;
   experienceLevel?: string;
   workFormat?: string;
@@ -41,6 +43,7 @@ const filterControlClassName = "min-h-10 rounded-xl border border-input bg-backg
 
 export function VacancyFilters({
   search,
+  itDomain,
   qaType,
   experienceLevel,
   workFormat,
@@ -57,8 +60,11 @@ export function VacancyFilters({
   const sources = externalPilotEnabled
     ? [...vacancySources, ...(externalJobicyOnly ? ["external-jobicy"] : externalSourceOptions)]
     : vacancySources;
+  const resolvedDomain = vacancyFacet(itDomain, itDomains) ?? "all";
+  const showQaType = resolvedDomain === "all" || resolvedDomain === "qa";
   const filters = [
-    { name: "qaType", label: uk ? "Напрям" : "Type", values: qaTypes, value: qaType },
+    { name: "itDomain", label: uk ? "IT-напрям" : "IT Domain", values: itDomains, value: itDomain },
+    ...(showQaType ? [{ name: "qaType", label: uk ? "Тип QA" : "QA Type", values: qaTypes, value: qaType }] : []),
     { name: "experienceLevel", label: uk ? "Досвід" : "Experience", values: experienceLevels, value: experienceLevel },
     { name: "workFormat", label: uk ? "Формат роботи" : "Work Format", values: workFormats, value: workFormat },
     { name: "source", label: uk ? "Джерело" : "Source", values: sources, value: source },
@@ -135,7 +141,7 @@ export function VacancyFilters({
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 shrink-0 text-muted-foreground" />
       </summary>
-      <form key={JSON.stringify([basePath, search, qaType, experienceLevel, workFormat, source, sort, onlyRelevant, limit])} method="get" action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
+      <form key={JSON.stringify([basePath, search, itDomain, qaType, experienceLevel, workFormat, source, sort, onlyRelevant, limit])} method="get" action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
         {filterControls}
         {filterFooter}
       </form>

@@ -247,7 +247,7 @@ async function fetchDjinniPage(
     }
 
     return {
-      jobs,
+      jobs: jobs.map((job) => ({ ...job, category: keyword })),
       currentPage: page,
       ...(invalidJobCount ? { invalidJobCount } : {}),
       hasNextPage: hasNextPage(html, page),

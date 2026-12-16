@@ -502,6 +502,7 @@ test("an unrelated status, non-integer or untyped 5xx cannot trigger a partial a
 test("a relative detail link becomes usable without changing the source ID or content hash", async () => {
   const normalization = isolatedSource("server/services/vacancy-normalization", {
     "node:crypto": { createHash },
+    "@/features/vacancies/domains": isolatedSource("features/vacancies/domains"),
     "@/lib/constants/vacancy": isolatedSource("lib/constants/vacancy"),
     "@/lib/dates/normalize-date": isolatedSource("lib/dates/normalize-date"),
   });

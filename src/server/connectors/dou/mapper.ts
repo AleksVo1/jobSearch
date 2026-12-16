@@ -9,6 +9,7 @@ export interface DouVacancyPayload {
   link?: string;
   pubDate?: string;
   location?: string;
+  category?: string;
 }
 
 function parseDouTitleMeta(title: string | undefined) {
@@ -51,6 +52,7 @@ export function mapDouVacancy(payload: DouVacancyPayload) {
 
   const rawVacancy: RawVacancy<DouVacancyPayload> = {
     source: "dou",
+    sourceCategory: payload.category,
     externalId: payload.guid ?? payload.link,
     title: parsedTitle.vacancyTitle ?? payload.title,
     companyName: payload.company ?? parsedTitle.company,

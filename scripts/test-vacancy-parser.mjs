@@ -236,4 +236,99 @@ assert.equal(robotaJob.salary.max, 50000);
 assert.equal(isAutomaticSyncWindow(new Date("2026-12-09T07:04:00Z")), true);
 assert.equal(isAutomaticSyncWindow(new Date("2026-12-09T07:25:00Z")), false);
 
+// 9. QA Manager / QA Director / Test Manager / QC / AQA roles must remain relevant and get classified accurately
+for (const title of [
+  "QA Manager",
+  "Senior QA Manager",
+  "Test Manager",
+  "Quality Assurance Manager",
+  "QA Director",
+  "IT Quality Governance & Assurance Manager",
+  "QA Practice Lead",
+]) {
+  const normalized = normalizeVacancy({
+    source: "dou",
+    sourceCategory: "QA",
+    title,
+    description: "Manage QA processes, release readiness, mentoring, quality standards.",
+  });
+  assert.equal(normalized.isRelevant, true, `Expected ${title} to be relevant`);
+  assert.equal(normalized.itDomain, "qa", `Expected ${title} to map to qa domain`);
+  assert.equal(normalized.subSpecialization, "qa_management", `Expected ${title} subSpecialization qa_management`);
+}
+
+for (const [title, desc] of [
+  ["Quality Assurance Engineer", "Testing web products and release candidates."],
+  ["Quality Control Engineer", "Functional testing and defect verification."],
+  ["Junior QC Specialist (PC Requirements Team)", "Testing PC builds and verifying requirements."],
+  ["Інженер з автоматизованого тестування ПЗ (AQA)", "Автоматизоване тестування веб-сервісів та API."],
+  ["Middle QA (Embedded/Hardware)", "Firmware and embedded device testing."],
+]) {
+  const normalized = normalizeVacancy({
+    source: "dou",
+    sourceCategory: "QA",
+    title,
+    description: desc,
+  });
+  assert.equal(normalized.isRelevant, true, `Expected ${title} to be relevant`);
+  assert.equal(normalized.itDomain, "qa", `Expected ${title} itDomain qa`);
+}
+
+// QA Director appearing under DOU Engineering Manager category still classifies as QA Management
+const qaDirectorFromEm = normalizeVacancy({
+  source: "dou",
+  sourceCategory: "Engineering Manager",
+  title: "QA Director",
+  description: "Lead engineering quality organization and release governance.",
+});
+assert.equal(qaDirectorFromEm.itDomain, "qa");
+assert.equal(qaDirectorFromEm.subSpecialization, "qa_management");
+assert.equal(qaDirectorFromEm.isRelevant, true);
+
+// 10. Multi-IT domain classification & non-IT noise rejection
+const frontendJob = normalizeVacancy({
+  source: "dou",
+  sourceCategory: "Front End",
+  title: "Senior React Developer",
+  description: "React, TypeScript, Next.js web platform.",
+});
+assert.equal(frontendJob.itDomain, "frontend");
+assert.equal(frontendJob.subSpecialization, "nextjs");
+assert.equal(frontendJob.isRelevant, true);
+
+const pythonBackend = normalizeVacancy({
+  source: "djinni",
+  sourceCategory: "Python",
+  title: "Middle Python Engineer",
+  description: "FastAPI, PostgreSQL, Docker, AWS.",
+});
+assert.equal(pythonBackend.itDomain, "backend");
+assert.equal(pythonBackend.subSpecialization, "python");
+assert.equal(pythonBackend.isRelevant, true);
+
+const fullstackJob = normalizeVacancy({
+  source: "djinni",
+  sourceCategory: "Fullstack",
+  title: "Fullstack Developer (Node.js + React)",
+  description: "Building SaaS product with TypeScript and PostgreSQL.",
+});
+assert.equal(fullstackJob.itDomain, "fullstack");
+assert.equal(fullstackJob.isRelevant, true);
+
+const constructionPm = normalizeVacancy({
+  source: "robota",
+  title: "Менеджер будівельних проєктів",
+  description: "Будівництво сонячних електростанцій та контроль підрядників.",
+});
+assert.equal(constructionPm.isRelevant, false);
+
+const itPm = normalizeVacancy({
+  source: "robota",
+  title: "IT Project Manager",
+  description: "Managing agile software delivery teams in Jira and Scrum.",
+});
+assert.equal(itPm.itDomain, "product_project");
+assert.equal(itPm.subSpecialization, "project_manager");
+assert.equal(itPm.isRelevant, true);
+
 console.log("All vacancy parser & normalization checks passed!");

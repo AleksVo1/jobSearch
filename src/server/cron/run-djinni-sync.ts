@@ -13,6 +13,7 @@ import { refreshSubscribedVacancies } from "@/server/services/vacancy-access";
 
 export interface DjinniSyncOptions {
   keyword?: string;
+  keywords?: readonly string[];
   pages?: number;
   triggerType?: string;
 }
@@ -28,7 +29,11 @@ function canKeepPartialResult(error: DjinniHtmlError) {
 
 export async function runDjinniSync(options: DjinniSyncOptions = {}) {
   const deadline = Date.now() + RUN_BUDGET_MS;
-  const keywords = options.keyword?.trim() ? [options.keyword.trim()] : ["QA", "QA Automation"];
+  const keywords = options.keywords?.length
+    ? Array.from(new Set(options.keywords.map((item) => item.trim()).filter(Boolean)))
+    : options.keyword?.trim()
+      ? [options.keyword.trim()]
+      : ["QA", "QA Automation"];
   const seenIds = new Set<string>();
   const pages = Math.max(1, Math.min(options.pages ?? 20, 50));
   const run = await createParserRun("djinni", options.triggerType ?? "manual");

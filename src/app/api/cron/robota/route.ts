@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { isCronAuthorized } from "@/server/cron/auth";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
+import { resolveCronSearchPlan } from "@/server/services/user-search-preferences-service";
 
 
 export async function POST(request: NextRequest) {
@@ -10,8 +11,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const plan = await resolveCronSearchPlan();
     const result = await runRobotaSync({
       triggerType: "cron",
+      keywords: plan.robotaKeywords,
     });
 
     return NextResponse.json(result);

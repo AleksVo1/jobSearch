@@ -23,32 +23,76 @@ async function getKnownDouUrls() {
   }));
 }
 
-export async function runDouSync(options: { triggerType?: string } = {}) {
+export async function runDouSync(options: { triggerType?: string; categories?: readonly string[] } = {}) {
   const startedAt = Date.now();
+  const categories = options.categories?.length
+    ? Array.from(new Set(options.categories.map((c) => c.trim()).filter(Boolean)))
+    : ["QA"];
   const run = await createParserRun("dou", options.triggerType ?? "manual");
   const stats = { fetchedCount: 0, acceptedCount: 0, createdCount: 0, updatedCount: 0, duplicateCount: 0, errorCount: 0 };
 
   try {
-    const [feed, knownUrls] = await Promise.all([
-      searchDouRssVacancies().then((result) => result.jobs, () => []),
-      getKnownDouUrls(),
-    ]);
+    const knownUrls = await getKnownDouUrls();
+    const fetchDeadline = startedAt + FETCH_BUDGET_MS;
+    const allJobsMap = new Map<string, ReturnType<typeof mapDouVacancy> extends never ? never : Parameters<typeof mapDouVacancy>[0]>();
+    const allErrors: string[] = [];
+    const paginationErrors: string[] = [];
+    let totalRssCount = 0;
+    let totalPages = 0;
+    let totalUnchanged = 0;
+    let totalDeferred = 0;
+    let anyHasMore = false;
 
-    const response = await searchDouListings(knownUrls, feed, startedAt + FETCH_BUDGET_MS).catch((error: unknown) => {
-      if (!feed.length) throw error;
-      return {
-        jobs: feed, discoveredCount: feed.length, unchangedCount: 0, hasMore: true, deferred: 0, pages: 0, errors: [],
-        paginationError: error instanceof Error ? error.message : "DOU listings unavailable",
-      };
-    });
-    stats.fetchedCount = response.discoveredCount;
-    stats.duplicateCount = response.unchangedCount;
-    stats.acceptedCount = response.unchangedCount;
+    for (let idx = 0; idx < categories.length; idx++) {
+      const category = categories[idx];
+      if (Date.now() >= fetchDeadline) {
+        anyHasMore = true;
+        break;
+      }
+      const perCatRemaining = Math.max(8_000, Math.floor((fetchDeadline - Date.now()) / (categories.length - idx)));
+      const catDeadline = Math.min(fetchDeadline, Date.now() + perCatRemaining);
+      const feed = await searchDouRssVacancies(category).then((result) => result.jobs, () => []);
+      totalRssCount += feed.length;
+
+      const response = await searchDouListings(knownUrls, feed, catDeadline, category).catch((error: unknown) => {
+        if (!feed.length) {
+          if (categories.length === 1) throw error;
+          paginationErrors.push(`${category}: ${error instanceof Error ? error.message : "DOU listings unavailable"}`);
+          return null;
+        }
+        return {
+          jobs: feed, discoveredCount: feed.length, unchangedCount: 0, hasMore: true, deferred: 0, pages: 0, errors: [],
+          paginationError: error instanceof Error ? error.message : "DOU listings unavailable",
+        };
+      });
+      if (!response) continue;
+
+      stats.fetchedCount += response.discoveredCount;
+      totalUnchanged += response.unchangedCount;
+      totalPages += response.pages;
+      totalDeferred += response.deferred;
+      anyHasMore ||= response.hasMore;
+      allErrors.push(...response.errors);
+      if (response.paginationError) paginationErrors.push(response.paginationError);
+      for (const job of response.jobs) {
+        if (job.link && !allJobsMap.has(job.link)) {
+          allJobsMap.set(job.link, job);
+        }
+      }
+    }
+
+    stats.duplicateCount = totalUnchanged;
+    stats.acceptedCount = totalUnchanged;
+
+    const mergedJobs = [...allJobsMap.values()];
+    if (!mergedJobs.length && !totalUnchanged && paginationErrors.length && !allErrors.length) {
+      throw new DouApiError(paginationErrors[0], "dou_listing_error");
+    }
 
     let deferredWrites = 0;
-    for (const [index, job] of response.jobs.entries()) {
+    for (const [index, job] of mergedJobs.entries()) {
       if (Date.now() >= startedAt + RUN_BUDGET_MS) {
-        deferredWrites = response.jobs.length - index;
+        deferredWrites = mergedJobs.length - index;
         break;
       }
       stats.acceptedCount++;
@@ -58,30 +102,31 @@ export async function runDouSync(options: { triggerType?: string } = {}) {
       else stats.duplicateCount++;
     }
 
-    if (!stats.acceptedCount && response.errors.length) {
-      throw new DouApiError("Could not load any DOU vacancy descriptions", "dou_detail_error", undefined, { urls: response.errors });
+    if (!stats.acceptedCount && allErrors.length) {
+      throw new DouApiError("Could not load any DOU vacancy descriptions", "dou_detail_error", undefined, { urls: allErrors });
     }
-    stats.errorCount = response.errors.length + Number(Boolean(response.paginationError));
+    stats.errorCount = allErrors.length + paginationErrors.length;
     if (stats.errorCount > 0) {
       await logParserError(run.id, {
         source: "dou",
-        code: response.paginationError ? "dou_listing_partial" : "dou_detail_error",
-        message: response.paginationError ?? `Could not load ${response.errors.length} vacancy descriptions`,
-        details: { urls: response.errors },
+        code: paginationErrors.length ? "dou_listing_partial" : "dou_detail_error",
+        message: paginationErrors[0] ?? `Could not load ${allErrors.length} vacancy descriptions`,
+        details: { urls: allErrors },
         retryable: true,
       });
     }
 
-    const status = response.hasMore || stats.errorCount || deferredWrites ? "partial" : "success";
+    const status = anyHasMore || stats.errorCount || deferredWrites ? "partial" : "success";
     if (options.triggerType === "cron") await refreshSubscribedVacancies("dou");
     await completeParserRun(run.id, {
       status, ...stats,
       details: {
-        source: response.pages ? "dou_listings_qa" : "dou_rss_qa",
-        rssCount: feed.length,
-        pages: response.pages,
-        hasMore: response.hasMore,
-        deferred: response.deferred + deferredWrites,
+        source: totalPages ? (categories.length === 1 && categories[0] === "QA" ? "dou_listings_qa" : "dou_listings") : "dou_rss",
+        categories,
+        rssCount: totalRssCount,
+        pages: totalPages,
+        hasMore: anyHasMore,
+        deferred: totalDeferred + deferredWrites,
       },
     });
     return { runId: run.id, status, ...stats };
