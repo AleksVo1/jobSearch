@@ -116,10 +116,22 @@ export default async function ApplicationsPage({
   ]);
   const initialDiagnostics = snapshot?.diagnostics ?? null;
 
+  const safeTime = (value: Date | string | null | undefined, fallback = 0) => {
+    if (!value) return fallback;
+    const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+    return Number.isFinite(ms) ? ms : fallback;
+  };
+
+  const safeIso = (value: Date | string | null | undefined) => {
+    if (!value) return null;
+    const date = value instanceof Date ? value : new Date(value);
+    return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+  };
+
   const filtered = allApplications.filter((item) => {
     if (
       search &&
-      !`${item.vacancy.title} ${item.vacancy.companyName} ${item.notes ?? ""}`
+      !`${item.vacancy?.title ?? ""} ${item.vacancy?.companyName ?? ""} ${item.notes ?? ""}`
         .toLowerCase()
         .includes(search)
     ) {
@@ -131,19 +143,19 @@ export default async function ApplicationsPage({
     }
 
     const manual =
-      !!item.vacancy.sourcePayload &&
+      !!item.vacancy?.sourcePayload &&
       typeof item.vacancy.sourcePayload === "object" &&
       "kind" in item.vacancy.sourcePayload &&
       item.vacancy.sourcePayload.kind === "manual_application";
-    if (source !== "all" && (source === "manual" ? !manual : manual || item.vacancy.source !== source)) {
+    if (source !== "all" && (source === "manual" ? !manual : manual || item.vacancy?.source !== source)) {
       return false;
     }
 
-    if (workFormat !== "all" && item.vacancy.workFormat !== workFormat) {
+    if (workFormat !== "all" && item.vacancy?.workFormat !== workFormat) {
       return false;
     }
 
-    if (itDomain !== "all" && item.vacancy.itDomain !== itDomain) {
+    if (itDomain !== "all" && (item.vacancy?.itDomain ?? "non_tech_it") !== itDomain) {
       return false;
     }
 
@@ -152,31 +164,33 @@ export default async function ApplicationsPage({
 
   const allFilteredMatches =
     sort === "match_desc"
-      ? await listCachedResumeMatchesForVacancies(filtered.map((item) => item.vacancy))
+      ? await listCachedResumeMatchesForVacancies(filtered.map((item) => item.vacancy)).catch(
+          () => new Map(),
+        )
       : null;
 
   const sorted = [...filtered].sort((a, b) => {
     if (sort === "application_asc") {
-      return a.applicationDate.getTime() - b.applicationDate.getTime();
+      return safeTime(a.applicationDate) - safeTime(b.applicationDate);
     }
     if (sort === "response_desc") {
-      const aTime = a.responseDate ? a.responseDate.getTime() : -1;
-      const bTime = b.responseDate ? b.responseDate.getTime() : -1;
-      return bTime - aTime || b.applicationDate.getTime() - a.applicationDate.getTime();
+      const aTime = safeTime(a.responseDate, -1);
+      const bTime = safeTime(b.responseDate, -1);
+      return bTime - aTime || safeTime(b.applicationDate) - safeTime(a.applicationDate);
     }
     if (sort === "followup_asc") {
       const aClosed = a.responseStatus === "rejected" || a.responseStatus === "offer" || a.responseStatus === "withdrawn";
       const bClosed = b.responseStatus === "rejected" || b.responseStatus === "offer" || b.responseStatus === "withdrawn";
-      const aTime = !aClosed && a.nextFollowUpAt ? a.nextFollowUpAt.getTime() : Number.MAX_SAFE_INTEGER;
-      const bTime = !bClosed && b.nextFollowUpAt ? b.nextFollowUpAt.getTime() : Number.MAX_SAFE_INTEGER;
-      return aTime - bTime || b.applicationDate.getTime() - a.applicationDate.getTime();
+      const aTime = !aClosed && a.nextFollowUpAt ? safeTime(a.nextFollowUpAt, Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+      const bTime = !bClosed && b.nextFollowUpAt ? safeTime(b.nextFollowUpAt, Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER;
+      return aTime - bTime || safeTime(b.applicationDate) - safeTime(a.applicationDate);
     }
     if (sort === "match_desc" && allFilteredMatches) {
       const aMatch = allFilteredMatches.get(a.vacancyId)?.matchPercentage ?? -1;
       const bMatch = allFilteredMatches.get(b.vacancyId)?.matchPercentage ?? -1;
-      return bMatch - aMatch || b.applicationDate.getTime() - a.applicationDate.getTime();
+      return bMatch - aMatch || safeTime(b.applicationDate) - safeTime(a.applicationDate);
     }
-    return b.applicationDate.getTime() - a.applicationDate.getTime();
+    return safeTime(b.applicationDate) - safeTime(a.applicationDate);
   });
 
   const progress = snapshot
@@ -186,7 +200,9 @@ export default async function ApplicationsPage({
   const hasMore = sorted.length > visibleLimit;
   const matches =
     allFilteredMatches ??
-    (await listCachedResumeMatchesForVacancies(visibleApplications.map((item) => item.vacancy)));
+    (await listCachedResumeMatchesForVacancies(visibleApplications.map((item) => item.vacancy)).catch(
+      () => new Map(),
+    ));
   const kpis = buildApplicationKpis(filtered);
   const weeklyActivity = buildSelectedWeekActivity(filtered, weekOffset);
   const maxWeekly = Math.max(...weeklyActivity.days.map((item) => item.count), 1);
@@ -370,15 +386,16 @@ export default async function ApplicationsPage({
                       {visibleApplications.map((item) => {
                         const match = matches.get(item.vacancyId);
                         const stages = progress?.byApplication.get(item.id);
+                        const vacancyUrl = item.vacancy?.vacancyUrl ?? "";
                         const isManual =
-                          !!item.vacancy.sourcePayload &&
+                          !!item.vacancy?.sourcePayload &&
                           typeof item.vacancy.sourcePayload === "object" &&
                           "kind" in item.vacancy.sourcePayload &&
                           item.vacancy.sourcePayload.kind === "manual_application";
-                        const isManualPlaceholder = item.vacancy.vacancyUrl.startsWith("https://manual.local/");
+                        const isManualPlaceholder = vacancyUrl.startsWith("https://manual.local/");
                         const safeHref = isManualPlaceholder
                           ? `/applications/${item.id}`
-                          : safeExternalHref(item.vacancy.vacancyUrl) ?? `/applications/${item.id}`;
+                          : safeExternalHref(vacancyUrl) ?? `/applications/${item.id}`;
                         const isExternal = !safeHref.startsWith("/");
                         const isClosed =
                           item.responseStatus === "rejected" ||
@@ -396,16 +413,16 @@ export default async function ApplicationsPage({
                                 rel={isExternal ? "noopener noreferrer" : undefined}
                                 className="transition hover:text-primary hover:underline"
                               >
-                                {item.vacancy.title}
+                                {item.vacancy?.title ?? "—"}
                               </a>
                               <p className="mt-1 font-normal text-muted-foreground">
-                                {item.vacancy.companyName} · <SourceLabel source={item.vacancy.source} manual={isManual} />
+                                {item.vacancy?.companyName ?? "—"} · <SourceLabel source={item.vacancy?.source ?? "manual"} manual={isManual} />
                               </p>
                               <div className="mt-1 flex flex-wrap gap-1">
                                 <Badge variant="outline" className="text-[0.65rem] font-normal">
                                   <JobText
-                                    uk={formatItDomainLabel(item.vacancy.itDomain, true, true)}
-                                    en={formatItDomainLabel(item.vacancy.itDomain, false, true)}
+                                    uk={formatItDomainLabel(item.vacancy?.itDomain, true, true)}
+                                    en={formatItDomainLabel(item.vacancy?.itDomain, false, true)}
                                   />
                                 </Badge>
                               </div>
@@ -419,7 +436,7 @@ export default async function ApplicationsPage({
                               <div>
                                 <JobDate date={item.applicationDate} />
                                 <span className="mt-0.5 block text-[0.68rem] text-muted-foreground">
-                                  <ChannelLabel channel={item.channel} />
+                                  <ChannelLabel channel={item.channel ?? "job_board"} />
                                 </span>
                               </div>
                             </td>
@@ -455,11 +472,11 @@ export default async function ApplicationsPage({
                                   className="justify-start"
                                   application={{
                                     vacancyId: item.vacancyId,
-                                    applicationDate: item.applicationDate.toISOString(),
+                                    applicationDate: safeIso(item.applicationDate) ?? new Date().toISOString(),
                                     responseStatus: item.responseStatus,
-                                    responseDate: item.responseDate?.toISOString() ?? null,
-                                    channel: item.channel,
-                                    nextFollowUpAt: item.nextFollowUpAt?.toISOString() ?? null,
+                                    responseDate: safeIso(item.responseDate),
+                                    channel: item.channel ?? "job_board",
+                                    nextFollowUpAt: safeIso(item.nextFollowUpAt),
                                     notes: item.notes,
                                   }}
                                 />

@@ -16,6 +16,12 @@ export function normalizeDate(
 
 /** Formats a date for `<input type="datetime-local">` in the user's local timezone. */
 export function toDateInputValue(value: Date) {
+  if (!Number.isFinite(value.getTime())) {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 16);
+  }
   return new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
     .toISOString()
     .slice(0, 16);

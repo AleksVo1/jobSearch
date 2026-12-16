@@ -182,11 +182,15 @@ export function ApplicationActionButton({
     }
   };
 
-  const formattedDate = currentApplication
-    ? format(new Date(currentApplication.applicationDate), "dd MMM yyyy", {
-        locale: language === "uk" ? ukrainianLocale : undefined,
-      })
-    : "";
+  const parsedApplicationDate = currentApplication
+    ? new Date(currentApplication.applicationDate)
+    : null;
+  const formattedDate =
+    parsedApplicationDate && Number.isFinite(parsedApplicationDate.getTime())
+      ? format(parsedApplicationDate, "dd MMM yyyy", {
+          locale: language === "uk" ? ukrainianLocale : undefined,
+        })
+      : "";
 
   const trigger = currentApplication ? (
     <Button

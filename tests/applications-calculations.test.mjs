@@ -7,6 +7,7 @@ import {
   kyivCalendarDaysBetween,
   toKyivDateKey,
 } from "../src/features/applications/metrics.ts";
+import { formatItDomainLabel } from "../src/features/vacancies/domains.ts";
 
 test("Kyiv timezone bucketing handles midnight boundaries accurately", () => {
   // 2026-12-14 00:30 Kyiv (UTC+2) == 2026-12-13 22:30Z (Sunday UTC, Monday Kyiv)
@@ -63,4 +64,11 @@ test("buildApplicationKpis handles withdrawn denominators and Kyiv response cale
   assert.equal(kpis.repliesReceived, 2);
   assert.equal(kpis.responseRate, 67); // 2 / 3
   assert.equal(kpis.averageResponseTime, "1.5"); // (0 + 3) / 2
+});
+
+test("formatItDomainLabel safely handles null, undefined, and unknown values", () => {
+  assert.equal(formatItDomainLabel(null, true, true), "Загальне IT");
+  assert.equal(formatItDomainLabel(undefined, false, true), "General IT");
+  assert.equal(formatItDomainLabel("", true), "Загальне IT");
+  assert.equal(formatItDomainLabel("qa", true, true), "QA");
 });

@@ -420,9 +420,19 @@ export function isItDomain(value: unknown): value is ItDomain {
   return typeof value === "string" && Object.hasOwn(IT_DOMAIN_MAP, value);
 }
 
-export function formatItDomainLabel(domain: string, uk: boolean, short = false) {
+export function formatItDomainLabel(
+  domain: string | null | undefined,
+  uk: boolean,
+  short = false,
+) {
+  if (typeof domain !== "string" || !domain.trim()) {
+    return uk ? "Загальне IT" : "General IT";
+  }
   if (!isItDomain(domain)) {
-    return domain.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+    return domain
+      .split("_")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
   }
   const def = IT_DOMAIN_MAP[domain];
   if (short) return uk ? def.shortUk : def.shortEn;

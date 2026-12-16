@@ -35,11 +35,12 @@ export function ApplicationStatusBadge({
   status: ApplicationResponseStatus;
 }) {
   const { language } = useLanguage();
-  const meta = applicationStatusMeta[status];
-  const [uk, en] = localizedStatusLabels[status];
+  const meta = applicationStatusMeta[status] ?? applicationStatusMeta.no_response;
+  const [uk, en] = localizedStatusLabels[status] ?? [String(status || "—"), String(status || "—")];
+  const darkTone = darkStatusTone[status] ?? darkStatusTone.no_response;
 
   return (
-    <Badge data-native-i18n className={`${meta.badgeClassName} ${darkStatusTone[status]}`}>
+    <Badge data-native-i18n className={`${meta.badgeClassName} ${darkTone}`}>
       {language === "uk" ? uk : en}
     </Badge>
   );
