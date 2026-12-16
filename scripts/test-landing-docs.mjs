@@ -81,6 +81,11 @@ test("marketing pages have no inherited loading UI; application routes keep thei
   for (const route of WORKSPACE_ROUTE_ROOTS) {
     if (!existsSync(new URL(route + "/page.tsx", app))) continue; // API handlers are not pages.
     const loader = readFileSync(new URL(route + "/loading.tsx", app), "utf8");
-    assert.equal(loader.trim(), 'export { default } from "@/components/layout/workspace-loading";');
+    if (route === "resume") {
+      assert.match(loader, /import WorkspaceLoading from "@\/components\/layout\/workspace-loading"/);
+      assert.match(loader, /<WorkspaceLoading label=\{atsUi\(language\)\("loading"\)\} \/>/);
+    } else {
+      assert.equal(loader.trim(), 'export { default } from "@/components/layout/workspace-loading";');
+    }
   }
 });

@@ -2,16 +2,17 @@ import { LoaderCircleIcon } from "lucide-react";
 
 // Mount only in application segments. A root loading.tsx lets React stream
 // public documents into a hidden segment that JS-disabled readers cannot reveal.
-export default function WorkspaceLoading() {
+export default function WorkspaceLoading({ label }: { label?: string } = {}) {
   return (
     <div
       className="mx-auto w-full min-w-0 max-w-[1280px] space-y-5 py-6"
       role="status"
       aria-live="polite"
-      aria-label="Loading page"
+      data-native-i18n={label ? true : undefined}
+      aria-label={label ?? "Loading page"}
       aria-busy="true"
     >
-      <span className="sr-only">Loading page…</span>
+      <span className="sr-only">{label ?? "Loading page…"}</span>
       <div className="pointer-events-none fixed inset-0 z-50 !m-0 flex items-center justify-center" aria-hidden="true">
         <LoaderCircleIcon className="size-8 animate-spin text-primary" />
       </div>
