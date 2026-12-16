@@ -415,6 +415,21 @@ export function ResumeBuilderWorkspace({
     className: "min-w-0 scroll-mt-16 sm:scroll-mt-64",
   });
 
+  // Wrapping controls and save/validation notices change the sticky bar's height.
+  // Update just the navigator's CSS offset, without rerendering the draft.
+  const toolbarRef = React.useRef<HTMLDivElement>(null);
+  const navigatorRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const toolbar = toolbarRef.current;
+    const navigation = navigatorRef.current;
+    if (!toolbar || !navigation || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      navigation.style.setProperty("--builder-bar-height", `${toolbar.offsetHeight}px`);
+    });
+    observer.observe(toolbar, { box: "border-box" });
+    return () => observer.disconnect();
+  }, []);
+
   const sectionsLabel = uk ? "Розділи резюме" : "Resume sections";
   const jumpToSection = (event: React.MouseEvent<HTMLAnchorElement>) => {
     const section = document.getElementById(event.currentTarget.hash.slice(1));
@@ -435,6 +450,7 @@ export function ResumeBuilderWorkspace({
   return (
     <div className="flex min-w-0 flex-col max-sm:-mx-1.5 sm:gap-6">
       <ResumeBuilderTopBar
+        toolbarRef={toolbarRef}
         {...appearance}
         {...actions}
         title={title}
@@ -499,7 +515,8 @@ export function ResumeBuilderWorkspace({
           {sectionLinks}
         </nav>
         <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <aside data-native-i18n className="sticky top-36 hidden max-h-[calc(100vh-10rem)] overflow-y-auto self-start rounded-xl border border-border bg-card lg:block">
+          <aside ref={navigatorRef} data-native-i18n
+            className="sticky top-[var(--nav-top)] hidden max-h-[calc(100vh-var(--nav-top)-1rem)] overflow-y-auto self-start rounded-xl border border-border bg-card [--nav-top:4.5rem] lg:block [@media(min-height:640px)]:[--nav-top:calc(var(--builder-bar-height,11rem)+1rem)]">
             <div className="border-b border-border px-4 py-3 text-sm font-semibold text-card-foreground">
               {uk ? sectionsLabel : "Section Navigator"}
             </div>

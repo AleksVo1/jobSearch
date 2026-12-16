@@ -39,7 +39,7 @@ const bundle = await build({
     const root = createRoot(document.getElementById('root'));
     root.render(<App />);
     window.replaceEditorDocument = () => root.render(<App editorDocument="33333333-3333-4333-8333-333333333333" />);
-    window.mountWorkspace = () => root.render(<ResumeBuilderWorkspace documentId="11111111-1111-4111-8111-111111111111" templateId="ats-classic" title="Test draft" resume={emptyResumeBuilderData} vacancyKeywords={[]} isComparisonSource={false} />);
+    window.mountWorkspace = (templateId = "ats-classic") => root.render(<ResumeBuilderWorkspace key={templateId} documentId="11111111-1111-4111-8111-111111111111" templateId={templateId} title="Test draft" resume={emptyResumeBuilderData} vacancyKeywords={[]} isComparisonSource={false} />);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
@@ -181,6 +181,23 @@ try {
   assert.deepEqual(errors, []);
   console.log("Photo checks passed: concurrent edits, latest selection, visibility, removal, cancel and document switch");
   workspace = true;
+  // Reading the ATS recommendation must not switch an existing two-column draft.
+  await page.evaluate(() => window.mountWorkspace("modern-two-column"));
+  const templateGroup = '[role="group"][aria-label="Template"]';
+  const info = templateGroup + ' button[aria-label="About ATS Classic"]';
+  await page.waitForSelector(info);
+  await page.focus(info);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(info + '[aria-expanded="true"]');
+  assert.match(await page.$eval('[role="dialog"]', dialog => dialog.innerText), /single-column/);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(selector => document.activeElement === document.querySelector(selector)
+    && !document.querySelector('[role="dialog"]'), {}, info);
+  assert.equal(await page.$eval(templateGroup + ' [aria-pressed="true"]', node => node.textContent), "Modern Two Column");
+  assert.equal(await page.$eval("[data-draft-state]", node => node.dataset.draftState), "loaded");
+  assert.equal(writes.length, 0);
+  console.log("Template help passed: keyboard open, Escape, focus return, no template change or save");
+
   await page.evaluate(() => window.mountWorkspace());
   const summary = 'textarea[placeholder^="Manual QA Engineer with experience"]';
   await page.waitForSelector(summary);
