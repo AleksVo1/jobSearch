@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as summaries from "../src/app/settings/sync-summary.ts";
+import * as domains from "../src/features/vacancies/domains.ts";
 import * as sources from "../src/features/vacancies/types.ts";
 import * as display from "../src/server/services/displayed-run-status.ts";
 import { WORKSPACE_ROUTE_ROOTS } from "../src/lib/seo/indexing.ts";
@@ -138,12 +139,19 @@ function settingsFixture(viewer, jobicy = {}, renderModules = {}) {
     "react/jsx-runtime": { jsx, jsxs: jsx }, "lucide-react": {}, "next/link": {}, "next/cache": { revalidatePath() {} },
     "next/navigation": { redirect(url) { throw new Error(url); } },
     "@/components/common/job-text": {}, "@/components/source-sync-button": {}, "@/components/settings/sync-schedule-status": {},
+    "@/components/vacancies/domain-preferences-card": { DomainPreferencesCard: () => null },
     "@/components/ui/button": { buttonVariants: () => "" }, "@/lib/utils": { cn: () => "" },
-    "@/features/vacancies/types": sources, "./sync-summary": summaries, "./source-card": {},
+    "@/features/vacancies/types": sources,
+    "@/features/vacancies/domains": domains,
+    "./sync-summary": summaries, "./source-card": {},
     "@/server/cron/automatic-sync-schedule": { isAutomaticSyncConfigured: () => false },
     "@/server/cron/run-dou-sync": { runDouSync: sync("dou") }, "@/server/cron/run-djinni-sync": { runDjinniSync: sync("djinni") },
     "@/server/cron/run-robota-sync": { runRobotaSync: sync("robota") },
     "@/server/services/source-monitoring-service": { getParserOverview: async () => ({ statuses: [], runs: [] }) },
+    "@/server/services/user-search-preferences-service": {
+      getUserSearchPreferences: async () => ({ selectedDomains: ["qa"], selectedStacks: [], customKeywords: [] }),
+      saveUserSearchPreferences: async () => ({ selectedDomains: ["qa"], selectedStacks: [], customKeywords: [] }),
+    },
     "@/lib/auth/identity": { resolveOwnerKey: async () => viewer.owner, getCurrentIdentity: async () => viewer },
     "@/server/services/jobicy-source-sync": jobicy,
     "@/server/services/vacancy-access": { addSourceToPersonalFeed: async (key, source) => writes.push([key, source]) },

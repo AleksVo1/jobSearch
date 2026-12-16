@@ -152,6 +152,8 @@ export async function listHiddenVacancySummaries(ownerKey?: string): Promise<Vac
         salaryMin: vacancies.salaryMin,
         salaryMax: vacancies.salaryMax,
         salaryCurrency: vacancies.salaryCurrency,
+        itDomain: vacancies.itDomain,
+        subSpecialization: vacancies.subSpecialization,
         qaType: vacancies.qaType,
         experienceLevel: vacancies.experienceLevel,
         workFormat: vacancies.workFormat,

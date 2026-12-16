@@ -207,6 +207,8 @@ export const vacancies = pgTable(
     salaryMax: numeric("salary_max", { precision: 12, scale: 2 }),
     salaryCurrency: text("salary_currency"),
     employmentType: text("employment_type"),
+    itDomain: text("it_domain").notNull().default("non_tech_it"),
+    subSpecialization: text("sub_specialization"),
     qaType: qaTypeEnum("qa_type").notNull().default("unknown"),
     experienceLevel: experienceLevelEnum("experience_level")
       .notNull()
@@ -238,8 +240,21 @@ export const vacancies = pgTable(
       table.experienceLevel,
       table.workFormat
     ),
+    index("vacancies_domain_filters_idx").on(
+      table.itDomain,
+      table.experienceLevel,
+      table.workFormat
+    ),
   ]
 );
+
+export const userSearchPreferences = pgTable("user_search_preferences", {
+  ownerKey: text("owner_key").primaryKey(),
+  selectedDomains: text("selected_domains").array().notNull().default(["qa"]),
+  selectedStacks: text("selected_stacks").array().notNull().default([]),
+  customKeywords: text("custom_keywords").array().notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const userVacancies = pgTable("user_vacancies", {
   ownerKey: text("owner_key").notNull(),

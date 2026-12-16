@@ -11,6 +11,7 @@ import {
 
 import { JobDate, JobText } from "@/components/common/job-text";
 import { useLanguage } from "@/components/providers/language-provider";
+import { formatItDomainLabel, formatSubSpecializationLabel } from "@/features/vacancies/domains";
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,7 +24,7 @@ import type { VacancySummary } from "@/server/services/vacancy-query-service";
 import { VacancyVisibilityButton, VacancyVisibilityError } from "@/components/vacancies/vacancy-visibility-button";
 
 type VacancyRecord = typeof vacancies.$inferSelect;
-type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "qaType" | "experienceLevel" | "workFormat" | "publishedAt" | "discoveredAt" | "description"> & {
+type VacancyCardRecord = Pick<VacancyRecord, "id" | "source" | "title" | "companyName" | "vacancyUrl" | "locationNormalized" | "salaryMin" | "salaryMax" | "salaryCurrency" | "itDomain" | "subSpecialization" | "qaType" | "experienceLevel" | "workFormat" | "publishedAt" | "discoveredAt" | "description"> & {
   sourcePayload?: VacancyRecord["sourcePayload"];
   rawSalary?: string | null;
   isNew?: boolean;
@@ -201,7 +202,12 @@ function VacancyCardBase({
           {application && <Badge className="rounded-full bg-success text-success-foreground"><JobText uk="Відгук" en="Applied" /> · <JobDate date={new Date(application.applicationDate)} /></Badge>}
           {relatedStatus?.applied && <Badge className="rounded-full bg-info text-info-foreground">{uk ? "Можливий дублікат: відгук" : "Possible duplicate: applied"}</Badge>}
           {relatedStatus?.hidden && <Badge className="rounded-full bg-warning text-warning-foreground">{uk ? "Дублікат приховано" : "Duplicate hidden"}</Badge>}
-          <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.qaType, uk)}</Badge>
+          <Badge variant="outline" className="rounded-full bg-secondary/70 text-secondary-foreground">{formatItDomainLabel(vacancy.itDomain, uk, true)}</Badge>
+          {vacancy.subSpecialization ? (
+            <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatSubSpecializationLabel(vacancy.subSpecialization, uk)}</Badge>
+          ) : vacancy.itDomain === "qa" ? (
+            <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.qaType, uk)}</Badge>
+          ) : null}
           <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.experienceLevel, uk)}</Badge>
           <Badge variant="outline" className="rounded-full bg-muted text-muted-foreground">{formatVacancyFacetLabel(vacancy.workFormat, uk)}</Badge>
         </div>

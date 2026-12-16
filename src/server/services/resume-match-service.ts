@@ -34,10 +34,10 @@ type ResolvedResumeMatchSource = ResumeMatchSource & {
 };
 
 function buildResumeMatchInputHash(input: {
-  vacancy: Pick<typeof vacancies.$inferSelect, "id" | "updatedAt" | "title" | "companyName" | "description"> & { matchDescription?: string };
+  vacancy: Pick<typeof vacancies.$inferSelect, "id" | "updatedAt" | "title" | "companyName" | "description"> & { itDomain?: string | null; matchDescription?: string };
   source: ResolvedResumeMatchSource;
 }) {
-  const promptVersion = "resume_match_v4";
+  const promptVersion = "resume_match_v5";
 
   return crypto
     .createHash("sha256")
@@ -49,6 +49,7 @@ function buildResumeMatchInputHash(input: {
         vacancyUpdatedAt: input.vacancy.updatedAt.toISOString(),
         vacancyTitle: input.vacancy.title,
         companyName: input.vacancy.companyName,
+        itDomain: input.vacancy.itDomain,
         vacancyDescription: input.vacancy.matchDescription ?? input.vacancy.description,
         source: {
           kind: input.source.kind,
@@ -150,6 +151,7 @@ async function getResumeMatchForVacancyUsingSource(
     vacancyTitle: vacancy.title,
     companyName: vacancy.companyName,
     vacancyDescription: vacancy.description,
+    itDomain: vacancy.itDomain,
   });
 
   await createAiOutput({
@@ -158,7 +160,7 @@ async function getResumeMatchForVacancyUsingSource(
     resumeId: source.storedResumeId,
     inputHash,
     model: generated.model,
-    promptVersion: "resume_match_v4",
+    promptVersion: "resume_match_v5",
     rawText: generated.rawText,
     output: generated.result as unknown as Record<string, unknown>,
   });
@@ -197,7 +199,7 @@ export async function getCachedResumeMatchForVacancy(vacancy: typeof vacancies.$
 }
 
 export async function listCachedResumeMatchesForVacancies(
-  vacancyList: Array<Pick<typeof vacancies.$inferSelect, "id" | "updatedAt" | "title" | "companyName" | "description"> & { matchDescription?: string }>
+  vacancyList: Array<Pick<typeof vacancies.$inferSelect, "id" | "updatedAt" | "title" | "companyName" | "description"> & { itDomain?: string | null; matchDescription?: string }>
 ) {
   if (vacancyList.length === 0) {
     return new Map<string, ResumeMatchResult>();

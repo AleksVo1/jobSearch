@@ -12,11 +12,13 @@ export interface DjinniVacancyPayload {
   url?: string;
   postedAt?: string;
   technologies?: string[];
+  category?: string;
 }
 
 export function mapDjinniVacancy(payload: DjinniVacancyPayload) {
   const rawVacancy: RawVacancy<DjinniVacancyPayload> = {
     source: "djinni",
+    sourceCategory: payload.category,
     externalId: payload.id ?? payload.url,
     title: payload.title,
     companyName: payload.company,

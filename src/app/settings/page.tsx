@@ -6,7 +6,9 @@ import { HistoryIcon, UserRoundIcon, XIcon } from "lucide-react";
 import { JobText } from "@/components/common/job-text";
 import { SourceSyncButton, SyncProgress } from "@/components/source-sync-button";
 import { SyncScheduleStatus, SyncTime } from "@/components/settings/sync-schedule-status";
+import { DomainPreferencesCard } from "@/components/vacancies/domain-preferences-card";
 import { buttonVariants } from "@/components/ui/button";
+import { resolveSyncPlanForPreferences } from "@/features/vacancies/domains";
 import { formatVacancySource, vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getCurrentIdentity, resolveOwnerKey } from "@/lib/auth/identity";
 import { cn } from "@/lib/utils";
@@ -16,6 +18,7 @@ import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
 import { readJobicySourceStatus, requestJobicySourceSync, type JobicySyncResult } from "@/server/services/jobicy-source-sync";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
+import { getUserSearchPreferences, saveUserSearchPreferences } from "@/server/services/user-search-preferences-service";
 import { addSourceToPersonalFeed } from "@/server/services/vacancy-access";
 import { JobicySourceCard, SourceCard } from "./source-card";
 import { parseSourceSyncForm, sourceSettingsHref, summarizeSync, syncNotice, type SyncSearchParams } from "./sync-summary";
@@ -24,8 +27,15 @@ export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 async function syncPersonalSource(source: VacancySource, ownerKey: string) {
-  const options = { triggerType: "manual" };
-  const result = await (source === "dou" ? runDouSync(options) : source === "djinni" ? runDjinniSync(options) : runRobotaSync(options));
+  const preferences = await getUserSearchPreferences(ownerKey);
+  const plan = resolveSyncPlanForPreferences(preferences);
+  const result = await (
+    source === "dou"
+      ? runDouSync({ triggerType: "manual", categories: plan.douCategories })
+      : source === "djinni"
+        ? runDjinniSync({ triggerType: "manual", keywords: plan.djinniKeywords })
+        : runRobotaSync({ triggerType: "manual", keywords: plan.robotaKeywords })
+  );
   if (result.status !== "failed") await addSourceToPersonalFeed(ownerKey, source);
   return result;
 }
@@ -81,12 +91,33 @@ async function runSourceAction(formData: FormData) {
   return syncSelectedSources([source]);
 }
 
-export default async function SettingsPage({ searchParams }: { searchParams?: Promise<SyncSearchParams> }) {
+async function savePreferencesAction(formData: FormData) {
+  "use server";
+
+  const ownerKey = await resolveOwnerKey().catch(() => null);
+  if (!ownerKey || ownerKey === "default") {
+    redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
+  }
+
+  const selectedDomains = formData.getAll("selectedDomains").filter((v): v is string => typeof v === "string");
+  const selectedStacks = formData.getAll("selectedStacks").filter((v): v is string => typeof v === "string");
+  const rawKeywords = formData.get("customKeywords");
+  const customKeywords = typeof rawKeywords === "string"
+    ? rawKeywords.split(",").map((item) => item.trim()).filter(Boolean)
+    : [];
+
+  await saveUserSearchPreferences({ selectedDomains, selectedStacks, customKeywords }, ownerKey);
+  revalidateSyncPaths();
+  redirect("/settings?prefs=saved#search-domains");
+}
+
+export default async function SettingsPage({ searchParams }: { searchParams?: Promise<SyncSearchParams & { prefs?: string }> }) {
   // Only native parsers have workspace counts and run history.
   const identityRequest = getCurrentIdentity();
-  const [{ statuses, runs }, identity, params, jobicy] = await Promise.all([
+  const [{ statuses, runs }, identity, params, jobicy, preferences] = await Promise.all([
     getParserOverview(12), identityRequest, searchParams,
     identityRequest.then(viewer => viewer.authenticated ? readJobicySourceStatus() : null).catch(() => null),
+    getUserSearchPreferences(),
   ]);
   const notice = syncNotice(params, jobicy);
   const available = statuses.filter((s) => s.mode !== "planned" && s.configured);
@@ -109,6 +140,16 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
           </Link>
         ) : null}
       </header>
+
+      <section id="search-domains" aria-label="IT search directions" className="scroll-mt-20">
+        <DomainPreferencesCard
+          initialDomains={preferences.selectedDomains}
+          initialStacks={preferences.selectedStacks}
+          initialCustomKeywords={preferences.customKeywords}
+          savedNotice={params?.prefs === "saved"}
+          saveAction={savePreferencesAction}
+        />
+      </section>
 
       <section id="sources" aria-labelledby="sources-title" tabIndex={-1} className="scroll-mt-20 space-y-4 rounded-xl">
         <form action={runSourceAction} className="space-y-4">

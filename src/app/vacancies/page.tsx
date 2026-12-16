@@ -15,11 +15,13 @@ import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { experienceLevels, qaTypes, resolveVacancySort, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
+import { experienceLevels, itDomains, qaTypes, resolveVacancySort, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
+import { formatItDomainLabel } from "@/features/vacancies/domains";
 import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
 import { JobText } from "@/components/common/job-text";
 import { VacancyFilters } from "@/components/vacancies/vacancy-filters";
+import { getUserSearchPreferences } from "@/server/services/user-search-preferences-service";
 import { getVacancyFacetCounts, getVacancyStats, listVacancySummaries } from "@/server/services/vacancy-query-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import { findRelatedVacancyStatuses } from "@/server/services/vacancy-duplicate-status";
@@ -53,6 +55,10 @@ async function renderVacanciesPage(
 ) {
   const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
   const search = typeof params.search === "string" ? params.search : undefined;
+  const itDomain = vacancyFacet(params.itDomain, itDomains);
+  const subSpecialization = typeof params.subSpecialization === "string" && params.subSpecialization !== "all"
+    ? params.subSpecialization.slice(0, 64)
+    : undefined;
   const qaType = vacancyFacet(params.qaType, qaTypes);
   const experienceLevel = vacancyFacet(params.experienceLevel, experienceLevels);
   const workFormat = vacancyFacet(params.workFormat, workFormats);
@@ -89,12 +95,13 @@ async function renderVacanciesPage(
     : []);
 
   const hiddenIdsPromise = listHiddenVacancyIds();
-  const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
-    externalSource ? Promise.resolve([]) : hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, qaType, experienceLevel, workFormat, source: nativeSource, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
+  const [vacancyItems, stats, facets, appliedIds, hiddenIds, preferences] = await Promise.all([
+    externalSource ? Promise.resolve([]) : hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, itDomain, subSpecialization, qaType, experienceLevel, workFormat, source: nativeSource, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
     getVacancyStats(),
     getVacancyFacetCounts(),
     listAppliedVacancyIds(),
     hiddenIdsPromise,
+    getUserSearchPreferences().catch(() => ({ selectedDomains: ["qa"] as const, selectedStacks: [], customKeywords: [] })),
   ]);
   const hasMore = vacancyItems.length > visibleLimit;
   const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
@@ -119,9 +126,13 @@ async function renderVacanciesPage(
     return <JobicyWindow key={key} positions={positions}>{cards}</JobicyWindow>;
   }
 
-  const buildVacanciesUrl = (nextPage: number) => {
+  const buildVacanciesUrl = (nextPage: number, overrides?: { itDomain?: string; subSpecialization?: string }) => {
     const query = new URLSearchParams();
+    const effectiveDomain = overrides?.itDomain !== undefined ? overrides.itDomain : itDomain;
+    const effectiveSub = overrides?.subSpecialization !== undefined ? overrides.subSpecialization : subSpecialization;
     if (search) query.set("search", search);
+    if (effectiveDomain && effectiveDomain !== "all") query.set("itDomain", effectiveDomain);
+    if (effectiveSub && effectiveSub !== "all") query.set("subSpecialization", effectiveSub);
     if (qaType && qaType !== "all") query.set("qaType", qaType);
     if (experienceLevel && experienceLevel !== "all") query.set("experienceLevel", experienceLevel);
     if (workFormat && workFormat !== "all") query.set("workFormat", workFormat);
@@ -133,20 +144,52 @@ async function renderVacanciesPage(
     return `/vacancies?${query.toString()}#vacancy-list`;
   };
 
+  const quickDomains = Array.from(new Set([...preferences.selectedDomains, ...facets.domains.map((d) => d.value)])).slice(0, 8);
+  const showQaDirectionCard = !itDomain || itDomain === "all" || itDomain === "qa";
+
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
         title={canShowExternal ? <JobText en="Vacancies" uk="Вакансії" /> : <JobText en="Relevant Vacancies" uk="Релевантні вакансії" />}
         description={canShowExternal
-          ? <JobText en="Browse and filter vacancies. Resume matching and application tracking are available only for listings in the database." uk="Переглядайте й фільтруйте вакансії. Порівняння з резюме та облік відгуків доступні лише для вакансій у базі." />
-          : <JobText en="Browse new vacancies, compare them with your resume, and save interesting opportunities." uk="Переглядайте нові вакансії, порівнюйте їх із резюме та зберігайте цікаві можливості." />}
+          ? <JobText en="Browse and filter IT vacancies across all selected roles. Resume matching and application tracking are available for listings in the database." uk="Переглядайте й фільтруйте IT-вакансії за всіма обраними напрямами. Порівняння з резюме та облік відгуків доступні для вакансій у базі." />
+          : <JobText en="Browse IT vacancies across your selected directions, compare them with your resume, and save interesting opportunities." uk="Переглядайте IT-вакансії за обраними напрямами, порівнюйте їх із резюме та зберігайте цікаві можливості." />}
         meta={<>{canShowExternal ? <span className="text-sm font-medium text-muted-foreground"><JobText en="Vacancies in the database:" uk="Вакансії в базі:" /></span> : null}<span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span></>}
       />
+
+      {!externalSource && quickDomains.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2" aria-label="IT domains quick switch">
+          <a
+            href={buildVacanciesUrl(1, { itDomain: "all", subSpecialization: "all" })}
+            className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${!itDomain || itDomain === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-card-foreground hover:bg-muted"}`}
+          >
+            <JobText en="All IT" uk="Усі IT" />
+          </a>
+          {quickDomains.map((domain) => {
+            const active = itDomain === domain && !subSpecialization;
+            return (
+              <a
+                key={domain}
+                href={buildVacanciesUrl(1, { itDomain: domain, subSpecialization: "all" })}
+                className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-card-foreground hover:bg-muted"}`}
+              >
+                <JobText en={formatItDomainLabel(domain, false, true)} uk={formatItDomainLabel(domain, true, true)} />
+              </a>
+            );
+          })}
+          <a
+            href={buildVacanciesUrl(1, { itDomain: "qa", subSpecialization: "qa_management" })}
+            className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${subSpecialization === "qa_management" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-card-foreground hover:bg-muted"}`}
+          >
+            <JobText en="QA Manager / Lead" uk="QA Manager / Lead" />
+          </a>
+        </div>
+      ) : null}
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="contents xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1 xl:grid xl:content-start xl:gap-4 xl:self-start">
           <div className="order-1 xl:order-none">
-            <VacancyFilters search={search} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} onlyRelevant={onlyRelevant} limit={visibleLimit} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
+            <VacancyFilters search={search} itDomain={itDomain} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} onlyRelevant={onlyRelevant} limit={visibleLimit} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
           </div>
           <aside className="order-3 grid content-start gap-4 xl:order-none">
             <Card size="sm">
@@ -155,9 +198,16 @@ async function renderVacanciesPage(
             </Card>
 
             <Card size="sm">
-              <CardHeader className="pb-2"><CardTitle><JobText en="QA direction" uk="Напрям QA" /></CardTitle><CardDescription><JobText en="Breakdown by testing type." uk="Розподіл за напрямами тестування." /></CardDescription></CardHeader>
-              <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+              <CardHeader className="pb-2"><CardTitle><JobText en="IT Domains" uk="IT-напрями" /></CardTitle><CardDescription><JobText en="Breakdown by direction." uk="Розподіл за напрямами." /></CardDescription></CardHeader>
+              <CardContent className="divide-y divide-border">{facets.domains.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
             </Card>
+
+            {showQaDirectionCard ? (
+              <Card size="sm">
+                <CardHeader className="pb-2"><CardTitle><JobText en="QA direction" uk="Напрям QA" /></CardTitle><CardDescription><JobText en="Breakdown by testing type." uk="Розподіл за напрямами тестування." /></CardDescription></CardHeader>
+                <CardContent className="divide-y divide-border">{facets.qaTypes.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+              </Card>
+            ) : null}
 
             <Card size="sm">
               <CardHeader className="pb-2"><CardTitle><JobText en="Work Format" uk="Формат роботи" /></CardTitle><CardDescription><JobText en="Remote, office or hybrid." uk="Віддалено, офіс або гібрид." /></CardDescription></CardHeader>
@@ -223,7 +273,7 @@ async function renderVacanciesPage(
             </Card>
           ) : (
             <VacancyFeedEmpty
-              mode={vacancyFeedEmptyMode(page, { search, qaType, experienceLevel, workFormat, source, onlyRelevant })}
+              mode={vacancyFeedEmptyMode(page, { search, itDomain, qaType, experienceLevel, workFormat, source, onlyRelevant })}
               firstPageHref={buildVacanciesUrl(1)}
             />
           )}

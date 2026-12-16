@@ -32,6 +32,8 @@ function mapVacancyToInsert(vacancy: Vacancy) {
       vacancy.salary.max !== null ? vacancy.salary.max.toFixed(2) : null,
     salaryCurrency: vacancy.salary.currency,
     employmentType: vacancy.employmentType,
+    itDomain: vacancy.itDomain,
+    subSpecialization: vacancy.subSpecialization,
     qaType: vacancy.qaType,
     experienceLevel: vacancy.experienceLevel,
     workFormat: vacancy.workFormat,

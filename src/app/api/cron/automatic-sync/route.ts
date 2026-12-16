@@ -5,6 +5,7 @@ import { runDjinniSync } from "@/server/cron/run-djinni-sync";
 import { runDouSync } from "@/server/cron/run-dou-sync";
 import { runRobotaSync } from "@/server/cron/run-robota-sync";
 import { requestScheduledJobicySourceSync } from "@/server/services/jobicy-source-sync";
+import { resolveCronSearchPlan } from "@/server/services/user-search-preferences-service";
 import {
   AUTOMATIC_SYNC_TIMEZONE,
   getAutomaticSyncTimes,
@@ -29,11 +30,13 @@ export async function GET(request: NextRequest) {
     });
   }
 
+  const plan = await resolveCronSearchPlan();
+
   const [results, jobicy] = await Promise.all([
     Promise.allSettled([
-      runDouSync({ triggerType: "cron" }),
-      runDjinniSync({ triggerType: "cron" }),
-      runRobotaSync({ triggerType: "cron" }),
+      runDouSync({ triggerType: "cron", categories: plan.douCategories }),
+      runDjinniSync({ triggerType: "cron", keywords: plan.djinniKeywords }),
+      runRobotaSync({ triggerType: "cron", keywords: plan.robotaKeywords }),
     ]),
     requestScheduledJobicySourceSync(request),
   ]);

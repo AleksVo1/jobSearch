@@ -1,3 +1,5 @@
+import { formatItDomainLabel, isItDomain } from "./domains";
+
 const translatedValues: Record<string, readonly [en: string, uk: string]> = {
   all: ["All", "Усі"],
   unknown: ["Not specified", "Не вказано"],
@@ -17,6 +19,7 @@ const translatedValues: Record<string, readonly [en: string, uk: string]> = {
 };
 
 export function formatVacancyFacetLabel(value: string, uk: boolean) {
+  if (isItDomain(value)) return formatItDomainLabel(value, uk);
   const localizedValue = Object.hasOwn(translatedValues, value) ? translatedValues[value] : undefined;
   if (localizedValue) return localizedValue[uk ? 1 : 0];
   return value.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");

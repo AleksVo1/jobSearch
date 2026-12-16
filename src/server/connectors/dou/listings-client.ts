@@ -3,7 +3,8 @@ import { vacancyDescriptionToText } from "@/lib/vacancy-description";
 import { canonicalDouVacancyUrl, DouApiError } from "./client";
 import type { DouVacancyPayload } from "./mapper";
 
-const listUrl = "https://jobs.dou.ua/vacancies/?category=QA";
+const DOU_VACANCIES_URL = "https://jobs.dou.ua/vacancies/";
+const DOU_XHR_LOAD_URL = "https://jobs.dou.ua/vacancies/xhr-load/";
 const REQUEST_TIMEOUT_MS = 6_000;
 const LISTINGS_BUDGET_MS = 24_000;
 const MAX_LISTING_PAGES = 12;
@@ -28,7 +29,7 @@ export function douDate(html: string, now = new Date()) {
   if (!match[3] && month > now.getUTCMonth()) year--;
   return new Date(Date.UTC(year, month, Number(match[1]))).toISOString();
 }
-export function parseDouListings(html: string): DouVacancyPayload[] {
+export function parseDouListings(html: string, category?: string): DouVacancyPayload[] {
   return [...html.matchAll(/<li\b[^>]*class="l-vacancy[^\"]*"[^>]*>([\s\S]*?)<\/li>/g)].flatMap(([, block]) => {
     const link = block.match(/<a\b[^>]*class="vt"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     if (!link) return [];
@@ -38,6 +39,7 @@ export function parseDouListings(html: string): DouVacancyPayload[] {
       company: text(block.match(/<a\b[^>]*class="company"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ""),
       location: text(block.match(/<span\b[^>]*class="cities[^\"]*"[^>]*>([\s\S]*?)<\/span>/)?.[1] ?? ""),
       pubDate: douDate(block.match(/<div class="date">([\s\S]*?)<\/div>/)?.[1] ?? ""),
+      ...(category ? { category } : {}),
     }];
   });
 }
@@ -68,14 +70,18 @@ async function request(url: string, deadline: number, init?: RequestInit) {
 export async function searchDouListings(
   knownUrls: ReadonlySet<string>,
   feed: readonly DouVacancyPayload[],
-  deadline: number
+  deadline: number,
+  category = "QA",
 ) {
+  const query = new URLSearchParams({ category }).toString();
+  const listUrl = `${DOU_VACANCIES_URL}?${query}`;
+  const xhrUrl = `${DOU_XHR_LOAD_URL}?${query}`;
   const listingDeadline = Math.min(deadline, Date.now() + LISTINGS_BUDGET_MS);
   const response = await request(listUrl, listingDeadline);
   const initial = await response.text();
   const token = initial.match(/window.CSRF_TOKEN\s*=\s*"([^"]+)"/)?.[1];
   const cookie = response.headers.getSetCookie().map(value => value.split(";")[0]).join("; ");
-  let jobs = parseDouListings(initial);
+  let jobs = parseDouListings(initial, category);
   if (!jobs.length) throw new DouApiError("DOU listing structure changed", "dou_structure_error");
   const firstPage = new Set(jobs.map((job) => job.link));
   let count = jobs.length;
@@ -85,13 +91,13 @@ export async function searchDouListings(
   while (hasMore && pages < MAX_LISTING_PAGES) {
     try {
       if (!token) throw new DouApiError("DOU pagination token missing", "dou_structure_error");
-      const next = await request("https://jobs.dou.ua/vacancies/xhr-load/?category=QA", listingDeadline, {
+      const next = await request(xhrUrl, listingDeadline, {
         method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Cookie: cookie, Referer: listUrl },
         body: new URLSearchParams({ csrfmiddlewaretoken: token, count: String(count) }),
       });
       const data = await next.json() as { html?: string; num?: number; last?: boolean; error?: unknown };
       if (data.error || typeof data.html !== "string" || typeof data.num !== "number") throw new DouApiError("Invalid DOU pagination response", "dou_structure_error");
-      const batch = parseDouListings(data.html);
+      const batch = parseDouListings(data.html, category);
       if (!batch.length && !data.last) throw new DouApiError("DOU pagination returned no vacancies", "dou_structure_error");
       jobs = jobs.concat(batch);
       count += data.num;

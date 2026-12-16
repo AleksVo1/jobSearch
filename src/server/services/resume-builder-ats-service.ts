@@ -14,7 +14,7 @@ import type {
 import {
   formatQaKeyword,
   hasQuantifiedEvidence,
-  QA_KEYWORDS,
+  resolveAtsKeywordUniverse,
   startsWithActionVerb,
 } from "@/features/ats/qa-keywords";
 import {
@@ -51,7 +51,7 @@ function createIssue(
 function buildSummary(status: AtsCheckResult["status"], issuesCount: number) {
   switch (status) {
     case "excellent":
-      return "Резюме має сильну ATS-сумісну структуру та добре покриває ключові QA-сигнали.";
+      return "Резюме має сильну ATS-сумісну структуру та добре покриває ключові сигнали цільової IT-ролі.";
     case "good":
       return issuesCount > 0
         ? `Резюме загалом сумісне з ATS, але ${issuesCount} пунктів потребують доопрацювання.`
@@ -102,6 +102,7 @@ export function runAtsCheckForResumeBuilder(input: {
   const data = resumeBuilderDataSchema.parse(input.data);
   const text = flattenResumeBuilderText(data);
   const normalized = text.toLowerCase();
+  const keywordUniverse = resolveAtsKeywordUniverse(text);
 
   const emailFound = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(
     data.personalInfo.email
@@ -117,7 +118,7 @@ export function runAtsCheckForResumeBuilder(input: {
   const experienceFound = data.workExperience.length > 0;
   const educationFound = data.education.length > 0;
 
-  const keywordHits = QA_KEYWORDS.filter((keyword) => normalized.includes(keyword));
+  const keywordHits = keywordUniverse.filter((keyword) => normalized.includes(keyword));
   const summaryLength = data.summary.trim().length;
   const summaryLongEnough = summaryLength >= 90;
   const summaryNotTooLong = summaryLength <= 420;
@@ -242,7 +243,7 @@ export function runAtsCheckForResumeBuilder(input: {
     actionVerbBulletCount,
     duplicateBulletCount,
     keywordCount: keywordHits.length,
-    keywordUniverseSize: QA_KEYWORDS.length,
+    keywordUniverseSize: keywordUniverse.length,
     evidencedSkillCount: skillsInExperience,
     firstPersonCount,
     buzzwordCount,
@@ -685,7 +686,7 @@ export function runAtsCheckForResumeBuilder(input: {
   const detectedSkills = unique(keywordHits.map(formatQaKeyword)).sort(
     (left, right) => left.localeCompare(right)
   );
-  const missingRecommendedSkills = QA_KEYWORDS.filter(
+  const missingRecommendedSkills = keywordUniverse.filter(
     (keyword) => !keywordHits.includes(keyword)
   ).map(formatQaKeyword);
 

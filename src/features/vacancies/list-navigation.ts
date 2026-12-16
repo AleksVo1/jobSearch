@@ -1,4 +1,4 @@
-const LIST_QUERY_KEYS = ["search", "qaType", "experienceLevel", "workFormat", "source", "sort", "onlyRelevant", "limit", "page"] as const;
+const LIST_QUERY_KEYS = ["search", "itDomain", "qaType", "experienceLevel", "workFormat", "source", "sort", "onlyRelevant", "limit", "page"] as const;
 
 export function vacancyDetailsHref(vacancyId: string, listHref: string) {
   return `/vacancies/${encodeURIComponent(vacancyId)}?${new URLSearchParams({ fromList: listHref })}`;
