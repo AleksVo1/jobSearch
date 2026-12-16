@@ -161,7 +161,8 @@ export async function updateResumeExtractedText(
 }
 
 export async function ensureResumeWithExtractedText(
-  resume: typeof resumes.$inferSelect
+  resume: typeof resumes.$inferSelect,
+  { requirePersisted = false } = {}
 ) {
   if (resume.extractedText?.trim()) {
     return { ...resume, extractedText: resume.extractedText };
@@ -182,6 +183,9 @@ export async function ensureResumeWithExtractedText(
   );
 
   const updated = await updateResumeExtractedText(resume.id, extractedText, resume.ownerKey);
+  if (!updated && requirePersisted) {
+    throw new Error("Could not save the extracted resume text.");
+  }
   return { ...(updated ?? resume), extractedText };
 }
 
