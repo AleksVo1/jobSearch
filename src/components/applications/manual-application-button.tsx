@@ -10,6 +10,7 @@ import {
   ApplicationTrackingFields,
   buildTrackingState,
 } from "@/components/applications/application-tracking-fields";
+import { useLanguage } from "@/components/providers/language-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,8 +21,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatItDomainLabel } from "@/features/vacancies/domains";
+import {
+  formatVacancySource,
+  itDomains,
+  manualVacancySources,
+  workFormats,
+  type ItDomain,
+  type ManualVacancySource,
+  type WorkFormat,
+} from "@/features/vacancies/types";
 import { toIsoDate } from "@/lib/dates/normalize-date";
-import { formatVacancySource, manualVacancySources, workFormats, type ManualVacancySource, type WorkFormat } from "@/features/vacancies/types";
 
 const initialState = () => ({
   title: "",
@@ -29,40 +39,49 @@ const initialState = () => ({
   vacancyUrl: "",
   source: "manual" as ManualVacancySource,
   workFormat: "unknown" as WorkFormat,
+  itDomain: "qa" as ItDomain,
   description: "",
   ...buildTrackingState(),
 });
 
-function formatWorkFormat(value: WorkFormat) {
+function formatWorkFormat(value: WorkFormat, uk: boolean) {
   switch (value) {
     case "remote":
-      return "Remote";
+      return uk ? "Віддалено" : "Remote";
     case "hybrid":
-      return "Hybrid";
+      return uk ? "Гібрид" : "Hybrid";
     case "office":
-      return "Office";
+      return uk ? "Офіс" : "Office";
     default:
-      return "Not specified";
+      return uk ? "Не вказано" : "Not specified";
   }
 }
 
-const sourceOptions = manualVacancySources.map((source) => ({
-  value: source,
-  label: formatVacancySource(source),
-}));
-
-const workFormatOptions = workFormats.map((workFormat) => ({
-  value: workFormat,
-  label: formatWorkFormat(workFormat),
-}));
-
 export function ManualApplicationButton() {
   const router = useRouter();
+  const { language } = useLanguage();
+  const uk = language === "uk";
+  const t = (ukText: string, enText: string) => (uk ? ukText : enText);
+
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [formState, setFormState] = React.useState(initialState);
 
+  const sourceOptions = manualVacancySources.map((source) => ({
+    value: source,
+    label: source === "manual" ? t("Додано вручну", "Manually added") : formatVacancySource(source),
+  }));
+
+  const workFormatOptions = workFormats.map((workFormat) => ({
+    value: workFormat,
+    label: formatWorkFormat(workFormat, uk),
+  }));
+
+  const domainOptions = itDomains.map((domain) => ({
+    value: domain,
+    label: formatItDomainLabel(domain, uk),
+  }));
 
   const resetForm = React.useCallback(() => {
     setFormState(initialState);
@@ -74,7 +93,7 @@ export function ManualApplicationButton() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/applications", {
+      const response = await fetch(`/api/applications?language=${language}`, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -83,6 +102,8 @@ export function ManualApplicationButton() {
           applicationDate: toIsoDate(formState.applicationDate),
           responseStatus: formState.responseStatus || undefined,
           responseDate: formState.responseDate ? toIsoDate(formState.responseDate) : null,
+          channel: formState.channel,
+          nextFollowUpAt: formState.nextFollowUpAt ? toIsoDate(formState.nextFollowUpAt) : null,
           notes: formState.notes || null,
           manualVacancy: {
             title: formState.title,
@@ -90,6 +111,7 @@ export function ManualApplicationButton() {
             vacancyUrl: formState.vacancyUrl || null,
             source: formState.source,
             workFormat: formState.workFormat,
+            itDomain: formState.itDomain,
             description: formState.description || null,
           },
         }),
@@ -98,14 +120,18 @@ export function ManualApplicationButton() {
       const payload = (await response.json().catch(() => null)) as { error?: string } | null;
 
       if (!response.ok) {
-        throw new Error(payload?.error ?? "Could not add application.");
+        throw new Error(payload?.error ?? t("Не вдалося додати відгук.", "Could not add application."));
       }
 
       resetForm();
       setOpen(false);
       router.refresh();
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Could not add application.");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : t("Не вдалося додати відгук.", "Could not add application.")
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -120,11 +146,16 @@ export function ManualApplicationButton() {
         setOpen(next);
       }}
     >
-      <DialogContent className={`max-w-2xl ${styles.content}`}>
+      <DialogContent data-native-i18n className={`max-w-2xl ${styles.content}`}>
         <DialogHeader className={styles.header}>
-          <DialogTitle className="text-card-foreground">Add Application</DialogTitle>
+          <DialogTitle className="text-card-foreground">
+            {t("Додати відгук вручну", "Add Manual Application")}
+          </DialogTitle>
           <DialogDescription className="text-muted-foreground">
-            Create a manual vacancy and add it to your applications table.
+            {t(
+              "Створіть ручну вакансію та додайте її до таблиці відгуків.",
+              "Create a manual vacancy and add it to your applications table.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -136,51 +167,62 @@ export function ManualApplicationButton() {
           ) : null}
 
           <label className={`md:col-span-2 ${styles.label}`}>
-            <span className="font-medium">Job Title</span>
+            <span className="font-medium">{t("Назва посади", "Job Title")}</span>
             <input
               type="text"
               value={formState.title}
               onChange={(event) => setFormState((current) => ({ ...current, title: event.target.value }))}
               className={styles.input}
-              placeholder="Manual QA Engineer"
+              placeholder={t("Наприклад: Senior Backend Engineer або QA Lead", "e.g. Senior Backend Engineer or QA Lead")}
             />
           </label>
 
           <label className={styles.label}>
-            <span className="font-medium">Company</span>
+            <span className="font-medium">{t("Компанія", "Company")}</span>
             <input
               type="text"
               value={formState.companyName}
               onChange={(event) => setFormState((current) => ({ ...current, companyName: event.target.value }))}
               className={styles.input}
-              placeholder="Company name"
+              placeholder={t("Назва компанії", "Company name")}
             />
           </label>
 
           <label className={styles.label}>
-            <span className="font-medium">Source</span>
+            <span className="font-medium">{t("Напрям у IT", "IT Domain")}</span>
+            <CustomSelect
+              value={formState.itDomain}
+              onValueChange={(value) => setFormState((current) => ({ ...current, itDomain: value as ItDomain }))}
+              options={domainOptions}
+              ariaLabel={t("Напрям у IT", "IT Domain")}
+              buttonClassName={styles.select}
+            />
+          </label>
+
+          <label className={styles.label}>
+            <span className="font-medium">{t("Джерело", "Source")}</span>
             <CustomSelect
               value={formState.source}
               onValueChange={(value) => setFormState((current) => ({ ...current, source: value as ManualVacancySource }))}
               options={sourceOptions}
-              ariaLabel="Source"
+              ariaLabel={t("Джерело", "Source")}
               buttonClassName={styles.select}
             />
           </label>
 
           <label className={styles.label}>
-            <span className="font-medium">Work Format</span>
+            <span className="font-medium">{t("Формат роботи", "Work Format")}</span>
             <CustomSelect
               value={formState.workFormat}
               onValueChange={(value) => setFormState((current) => ({ ...current, workFormat: value as WorkFormat }))}
               options={workFormatOptions}
-              ariaLabel="Work format"
+              ariaLabel={t("Формат роботи", "Work format")}
               buttonClassName={styles.select}
             />
           </label>
 
-          <label className={styles.label}>
-            <span className="font-medium">Vacancy URL</span>
+          <label className={`md:col-span-2 ${styles.label}`}>
+            <span className="font-medium">{t("URL вакансії", "Vacancy URL")}</span>
             <input
               type="url"
               value={formState.vacancyUrl}
@@ -191,13 +233,13 @@ export function ManualApplicationButton() {
           </label>
 
           <label className={`md:col-span-2 ${styles.label}`}>
-            <span className="font-medium">Description</span>
+            <span className="font-medium">{t("Опис вакансії", "Description")}</span>
             <textarea
               value={formState.description}
               onChange={(event) => setFormState((current) => ({ ...current, description: event.target.value }))}
               rows={3}
               className={styles.textarea}
-              placeholder="Optional vacancy notes or summary"
+              placeholder={t("Необов'язковий опис або ключові вимоги", "Optional vacancy notes or summary")}
             />
           </label>
 
@@ -205,7 +247,7 @@ export function ManualApplicationButton() {
             value={formState}
             onChange={(patch) => setFormState((current) => ({ ...current, ...patch }))}
             wideClassName="md:col-span-2"
-            notesPlaceholder="Recruiter updates, next steps, reminders..."
+            notesPlaceholder={t("Оновлення від рекрутера, наступні кроки, нагадування...", "Recruiter updates, next steps, reminders...")}
           />
         </DialogBody>
 
@@ -220,7 +262,7 @@ export function ManualApplicationButton() {
               setOpen(false);
             }}
           >
-            Cancel
+            {t("Скасувати", "Cancel")}
           </Button>
           <Button
             type="button"
@@ -232,7 +274,7 @@ export function ManualApplicationButton() {
             disabled={isSubmitting}
           >
             {isSubmitting ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : null}
-            Add Application
+            {t("Додати відгук", "Add Application")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -241,9 +283,9 @@ export function ManualApplicationButton() {
 
   return (
     <>
-      <Button type="button" size="sm" onClick={() => setOpen(true)}>
+      <Button data-native-i18n type="button" size="sm" onClick={() => setOpen(true)}>
         <PlusIcon data-icon="inline-start" />
-        Add Application
+        {t("Додати відгук", "Add Application")}
       </Button>
       {modal}
     </>

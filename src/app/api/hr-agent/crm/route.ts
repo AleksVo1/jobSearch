@@ -28,8 +28,11 @@ export async function GET(request: Request) {
     const offers = active.filter(item => item.responseStatus === "offer");
     const rejected = active.filter(item => item.responseStatus === "rejected");
 
-    const dueForFollowUp = items
+    const dueForFollowUp = active
       .filter((item) => {
+        if (item.responseStatus === "rejected" || item.responseStatus === "offer") {
+          return false;
+        }
         if (item.nextFollowUpAt && item.nextFollowUpAt.getTime() <= now) return true;
         return (
           item.responseStatus === "no_response"

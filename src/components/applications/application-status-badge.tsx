@@ -1,8 +1,22 @@
+"use client";
+
+import { useLanguage } from "@/components/providers/language-provider";
 import { Badge } from "@/components/ui/badge";
 import {
   applicationStatusMeta,
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
+
+const localizedStatusLabels: Record<ApplicationResponseStatus, [uk: string, en: string]> = {
+  no_response: ["Відповіді ще немає", "No response yet"],
+  recruiter_replied: ["Інше оновлення", "Other update"],
+  screening: ["Скринінг", "Screening"],
+  interview_scheduled: ["Співбесіду заплановано", "Interview scheduled"],
+  test_task: ["Тестове завдання", "Test task"],
+  offer: ["Офер", "Offer"],
+  rejected: ["Відмова", "Rejected"],
+  withdrawn: ["Відкликано", "Withdrawn"],
+};
 
 const darkStatusTone: Record<ApplicationResponseStatus, string> = {
   no_response: "dark:bg-muted dark:text-muted-foreground",
@@ -20,11 +34,13 @@ export function ApplicationStatusBadge({
 }: {
   status: ApplicationResponseStatus;
 }) {
+  const { language } = useLanguage();
   const meta = applicationStatusMeta[status];
+  const [uk, en] = localizedStatusLabels[status];
 
   return (
-    <Badge className={`${meta.badgeClassName} ${darkStatusTone[status]}`}>
-      {meta.label}
+    <Badge data-native-i18n className={`${meta.badgeClassName} ${darkStatusTone[status]}`}>
+      {language === "uk" ? uk : en}
     </Badge>
   );
 }

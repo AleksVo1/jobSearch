@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { applicationResponseStatuses, type ApplicationResponseStatus } from "@/features/applications/constants";
 import { applicationMilestoneInputSchema, buildApplicationPipelineDiagnostics, type ApplicationMilestoneInput, type ApplicationPipelineEvent } from "@/features/applications/pipeline";
@@ -73,30 +73,6 @@ export async function listApplicationPipelineEvents(applicationId: string, owner
   await ensureApplicationHistorySchema();
   const rows = await getDb().select().from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), eq(applicationPipelineEvents.applicationId, applicationId))).orderBy(asc(applicationPipelineEvents.occurredAt), asc(applicationPipelineEvents.recordedAt));
   return rows.map(mapEvent);
-}
-export async function getApplicationProgressCounts(applicationIds: string[], ownerKey?: string) {
-  if (!applicationIds.length) return { screenings: 0, interviews: 0, interviewInvitations: 0, testTasks: 0 };
-  ownerKey = await resolveOwnerKey(ownerKey);
-  await ensureApplicationHistorySchema();
-  const db = getDb();
-  const [trackedApplications, events] = await Promise.all([
-    db.select({ id: applications.id, responseStatus: applications.responseStatus }).from(applications).where(and(eq(applications.ownerKey, ownerKey), inArray(applications.id, applicationIds))),
-    db.select({ applicationId: applicationPipelineEvents.applicationId, kind: applicationPipelineEvents.kind, stage: applicationPipelineEvents.stage, toStatus: applicationPipelineEvents.toStatus }).from(applicationPipelineEvents).where(and(eq(applicationPipelineEvents.ownerKey, ownerKey), inArray(applicationPipelineEvents.applicationId, applicationIds))),
-  ]);
-  const eventsByApplication = new Map<string, typeof events>();
-  for (const event of events) eventsByApplication.set(event.applicationId, [...(eventsByApplication.get(event.applicationId) ?? []), event]);
-  return trackedApplications.reduce((counts, application) => {
-    const history = eventsByApplication.get(application.id) ?? [];
-    const hasReached = (status: string) => application.responseStatus === status || history.some(event => (event.kind === "created" || event.kind === "status") && event.toStatus === status);
-    const screeningEvents = history.filter(event => event.kind === "milestone" && event.stage === "screening").length;
-    const technicalEvents = history.filter(event => event.kind === "milestone" && event.stage === "technical").length;
-    const testTaskEvents = history.filter(event => event.kind === "milestone" && event.stage === "test_task").length;
-    counts.screenings += screeningEvents || (hasReached("screening") || hasReached("interview_scheduled") || hasReached("test_task") ? 1 : 0);
-    counts.interviews += technicalEvents;
-    counts.interviewInvitations += hasReached("interview_scheduled") ? 1 : 0;
-    counts.testTasks += testTaskEvents || (hasReached("test_task") ? 1 : 0);
-    return counts;
-  }, { screenings: 0, interviews: 0, interviewInvitations: 0, testTasks: 0 });
 }
 export async function recordApplicationMilestone(applicationId: string, raw: ApplicationMilestoneInput, ownerKey?: string) {
   ownerKey = await resolveOwnerKey(ownerKey);

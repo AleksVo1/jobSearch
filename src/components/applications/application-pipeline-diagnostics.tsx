@@ -167,6 +167,18 @@ export function ApplicationPipelineDiagnostics({
                   ? t("Історії замало для стійкого висновку. Фіксуйте завершені етапи у картці відгуку.", "There is not enough history for a reliable conclusion. Record completed stages in each application.")
                   : t("Порівнюйте підтверджені переходи з попередніми відгуками, щоб зрозуміти, що перевірити далі.", "Compare confirmed transitions with your earlier applications to see what to review next.")}
             </p>
+            {(state.data.totals.legacyExcluded > 0 || state.data.totals.withdrawnExcluded > 0) && (
+              <p className="text-[0.72rem] leading-4 text-muted-foreground">
+                {t(
+                  `У конверсії: ${state.data.totals.eligible} з ${state.data.totals.applications} відгуків` +
+                    (state.data.totals.legacyExcluded > 0 ? ` · старих без дати подачі виключено: ${state.data.totals.legacyExcluded}` : "") +
+                    (state.data.totals.withdrawnExcluded > 0 ? ` · відкликаних: ${state.data.totals.withdrawnExcluded}` : ""),
+                  `In conversion: ${state.data.totals.eligible} of ${state.data.totals.applications} applications` +
+                    (state.data.totals.legacyExcluded > 0 ? ` · legacy excluded: ${state.data.totals.legacyExcluded}` : "") +
+                    (state.data.totals.withdrawnExcluded > 0 ? ` · withdrawn: ${state.data.totals.withdrawnExcluded}` : ""),
+                )}
+              </p>
+            )}
           </>
         )}
       </CardContent>

@@ -18,5 +18,25 @@ export async function getApplicationWorkspace(id: string, language: "uk" | "en")
   if (ready) { try { cases = await listHrUserCases(); } catch { casesUnavailable = true; } }
   const prep = ready ? buildHrInterviewPrep({ description: row.vacancy.description, title: row.vacancy.title, language, cases }) : null;
   if (prep && casesUnavailable) prep.warnings.push(language === "uk" ? "Банк кейсів недоступний; підказки з історій не підібрано." : "The case bank is unavailable; story hints could not be selected.");
-  return { application: { id, vacancyId: row.application.vacancyId, applicationDate: row.application.applicationDate.toISOString(), responseStatus: row.application.responseStatus, responseDate: row.application.responseDate?.toISOString() ?? null, notes: row.application.notes }, vacancy: { title: row.vacancy.title, companyName: row.vacancy.companyName, description: row.vacancy.description }, snapshots, history, prep };
+  return {
+    application: {
+      id,
+      vacancyId: row.application.vacancyId,
+      applicationDate: row.application.applicationDate.toISOString(),
+      responseStatus: row.application.responseStatus,
+      responseDate: row.application.responseDate?.toISOString() ?? null,
+      notes: row.application.notes,
+      channel: row.application.channel,
+      nextFollowUpAt: row.application.nextFollowUpAt?.toISOString() ?? null,
+    },
+    vacancy: {
+      title: row.vacancy.title,
+      companyName: row.vacancy.companyName,
+      description: row.vacancy.description,
+      itDomain: row.vacancy.itDomain,
+    },
+    snapshots,
+    history,
+    prep,
+  };
 }

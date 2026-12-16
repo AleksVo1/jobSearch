@@ -60,6 +60,7 @@ export async function createManualVacancy(input: {
   vacancyUrl?: string | null;
   source?: ManualVacancySource;
   workFormat?: WorkFormat;
+  itDomain?: ItDomain;
   description?: string | null;
 }) {
   const ownerKey = await resolveOwnerKey();
@@ -81,7 +82,7 @@ export async function createManualVacancy(input: {
       .insert(vacancies)
       .values({
         source, externalId, title, companyName, description, vacancyUrl,
-        itDomain: "non_tech_it",
+        itDomain: input.itDomain ?? "non_tech_it",
         subSpecialization: null,
         qaType: "unknown",
         experienceLevel: "unknown",

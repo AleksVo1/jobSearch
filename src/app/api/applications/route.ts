@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { applicationResponseStatuses } from "@/features/applications/constants";
-import { manualVacancySources, workFormats } from "@/features/vacancies/types";
+import { itDomains, manualVacancySources, workFormats } from "@/features/vacancies/types";
 import { guardApiRoute } from "@/lib/security/api-guard";
 import {
   removeApplication,
@@ -24,6 +24,7 @@ const manualVacancySchema = z.object({
     .nullable(),
   source: z.enum(manualVacancySources).optional(),
   workFormat: z.enum(workFormats).optional(),
+  itDomain: z.enum(itDomains).optional(),
   description: z.string().trim().max(4000).optional().or(z.literal("")).nullable(),
 });
 
@@ -58,6 +59,7 @@ function revalidateApplicationPaths(vacancyId: string) {
 }
 
 async function saveApplicationRequest(request: NextRequest) {
+  const uk = new URL(request.url).searchParams.get("language") === "uk";
   const guardResponse = await guardApiRoute(request, {
     bucket: "applications:write",
     limit: 60,
@@ -70,11 +72,17 @@ async function saveApplicationRequest(request: NextRequest) {
   const parsed = applicationSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return NextResponse.json(
+      { error: uk ? "Перевірте заповнені поля форми." : "Invalid request body." },
+      { status: 400 },
+    );
   }
 
   if (parsed.data.vacancyId && !await getVacancyById(parsed.data.vacancyId)) {
-    return NextResponse.json({ error: "Vacancy not found." }, { status: 404 });
+    return NextResponse.json(
+      { error: uk ? "Вакансію не знайдено." : "Vacancy not found." },
+      { status: 404 },
+    );
   }
 
   const vacancyId = parsed.data.vacancyId
@@ -84,12 +92,17 @@ async function saveApplicationRequest(request: NextRequest) {
       vacancyUrl: parsed.data.manualVacancy?.vacancyUrl || null,
       source: parsed.data.manualVacancy?.source,
       workFormat: parsed.data.manualVacancy?.workFormat,
+      itDomain: parsed.data.manualVacancy?.itDomain,
       description: parsed.data.manualVacancy?.description || null,
     }))?.id;
 
   if (!vacancyId) {
     return NextResponse.json(
-      { error: "Could not create the vacancy for this application." },
+      {
+        error: uk
+          ? "Не вдалося створити вакансію для цього відгуку."
+          : "Could not create the vacancy for this application.",
+      },
       { status: 503 }
     );
   }
@@ -107,8 +120,9 @@ async function saveApplicationRequest(request: NextRequest) {
   if (!result) {
     return NextResponse.json(
       {
-        error:
-          "Could not save the application yet. Check that the database migration is applied and try again.",
+        error: uk
+          ? "Не вдалося зберегти відгук. Перевірте стан бази даних і повторіть спробу."
+          : "Could not save the application yet. Check that the database migration is applied and try again.",
       },
       { status: 503 }
     );
@@ -119,6 +133,7 @@ async function saveApplicationRequest(request: NextRequest) {
 }
 
 async function removeApplicationRequest(request: NextRequest) {
+  const uk = new URL(request.url).searchParams.get("language") === "uk";
   const guardResponse = await guardApiRoute(request, {
     bucket: "applications:delete",
     limit: 60,
@@ -131,7 +146,10 @@ async function removeApplicationRequest(request: NextRequest) {
   const parsed = deleteSchema.safeParse(body);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    return NextResponse.json(
+      { error: uk ? "Некоректний запит на видалення." : "Invalid request body." },
+      { status: 400 },
+    );
   }
 
   await removeApplication(parsed.data.vacancyId);
