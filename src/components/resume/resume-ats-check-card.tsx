@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   FileSearch2Icon,
   FileTextIcon,
@@ -14,6 +15,7 @@ import {
 import type { AtsCheckResult } from "@/features/ats/types";
 import type { ResumeMatchResult } from "@/features/ai/resume-match";
 import type { ResumeFileType } from "@/features/resume/types";
+import { JobText } from "@/components/common/job-text";
 import { AtsAnalysisReport } from "@/components/resume/ats-analysis-report";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -82,6 +84,7 @@ function MatchReadiness({ percentage }: { percentage: number }) {
 }
 
 export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }: { initialResume: ResumeSummary | null; initialAtsCheck: AtsCheckResult | null; vacancies: VacancyOption[]; }) {
+  const router = useRouter();
   const [resume, setResume] = React.useState(initialResume);
   const [atsCheck, setAtsCheck] = React.useState(initialAtsCheck);
   const [matchResult, setMatchResult] = React.useState<ResumeMatchResult | null>(null);
@@ -115,6 +118,8 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         setAtsCheck(null);
         setMatchResult(null);
         setIsUploadOpen(false);
+        // The previous Workspace can still be in the client's Back/Forward cache.
+        router.refresh();
       } catch (uploadError) {
         setError(uploadError instanceof Error ? uploadError.message : "Resume upload failed.");
       }
@@ -139,6 +144,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
         const payload = (await response.json().catch(() => null)) as { error?: string; atsCheck?: AtsCheckResult; checkedAt?: string } | null;
         if (!response.ok || !payload?.atsCheck) throw new Error(payload?.error ?? "ATS check failed.");
         setAtsCheck(payload.atsCheck);
+        router.refresh();
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "ATS check failed.");
       }
@@ -179,19 +185,19 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
           {resume ? <div className="mt-2 flex min-w-0 items-center gap-2 text-sm text-muted-foreground"><FileTextIcon className="size-4 shrink-0" /><a href={resume.fileUrl} target="_blank" rel="noreferrer" className="min-w-0 max-w-[420px] flex-1 truncate font-medium text-primary hover:underline">{resume.fileName}</a><span className="shrink-0">· {formatBytes(resume.fileSizeBytes)}</span></div> : <p className="mt-1 text-sm text-muted-foreground">Завантажте резюме для ATS-аналізу.</p>}
         </div>
         <div className="grid min-w-0 grid-cols-2 gap-2 lg:flex lg:shrink-0">
-          {resume ? <Button variant="outline" onClick={openUpload} className="h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center"><UploadIcon data-icon="inline-start" />Замінити PDF</Button> : null}
-          {resume ? <Button variant="outline" onClick={handleRunCheck} disabled={isChecking} className="h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center">{isChecking ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}Перевірити ще раз</Button> : <Button onClick={openUpload} className="col-span-2 h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center"><UploadIcon data-icon="inline-start" />Завантажити резюме</Button>}
+          {resume ? <Button variant="outline" onClick={openUpload} className="h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center"><UploadIcon data-icon="inline-start" /><JobText uk="Замінити резюме" en="Replace resume" /></Button> : null}
+          {resume ? <Button variant="outline" onClick={handleRunCheck} disabled={isChecking} className="h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center">{isChecking ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <FileSearch2Icon data-icon="inline-start" />}<JobText uk={atsCheck ? "Перевірити ще раз" : "Перевірити резюме"} en={atsCheck ? "Check again" : "Check resume"} /></Button> : <Button onClick={openUpload} className="col-span-2 h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center"><UploadIcon data-icon="inline-start" /><JobText uk="Завантажити резюме" en="Upload resume" /></Button>}
           {atsCheck ? <Link href="/resume-builder" className={`${buttonVariants()} col-span-2 h-auto min-h-10 min-w-0 whitespace-normal px-2 text-center lg:col-span-1`}>Покращити в Resume Builder <span aria-hidden="true">→</span></Link> : null}
         </div>
       </header>
 
       <Sheet open={isUploadOpen} onOpenChange={setIsUploadOpen}>
         <SheetContent side="bottom" className="mx-auto max-h-[85dvh] w-full max-w-xl rounded-t-2xl">
-          <SheetHeader><SheetTitle>Замінити резюме</SheetTitle><SheetDescription>Оберіть PDF, DOCX або TXT. Після завантаження попередній аналіз буде скинуто.</SheetDescription></SheetHeader>
+          <SheetHeader><SheetTitle><JobText uk={resume ? "Замінити резюме" : "Завантажити резюме"} en={resume ? "Replace resume" : "Upload resume"} /></SheetTitle><SheetDescription><JobText uk="Оберіть PDF, DOCX або TXT. Після завантаження запустіть перевірку резюме." en="Choose PDF, DOCX, or TXT. After uploading, run the resume check." /></SheetDescription></SheetHeader>
           <div className="space-y-4 p-4">
             <label htmlFor="resume-upload-input" className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm hover:border-ring"><UploadIcon className="size-4 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{selectedFileName}</span><span className="shrink-0 text-primary">Обрати файл</span></label>
             <input id="resume-upload-input" ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" className="sr-only" onChange={(event) => setSelectedFileName(event.target.files?.[0]?.name ?? "Файл не вибрано")} />
-            <Button onClick={handleUpload} disabled={isUploading} className="h-11 w-full">{isUploading ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}Завантажити й перевірити</Button>
+            <Button onClick={handleUpload} disabled={isUploading} className="h-11 w-full">{isUploading ? <LoaderCircleIcon className="animate-spin" data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}<JobText uk="Підтвердити завантаження" en="Confirm upload" /></Button>
           </div>
         </SheetContent>
       </Sheet>
@@ -225,7 +231,7 @@ export function ResumeAtsCheckCard({ initialResume, initialAtsCheck, vacancies }
 
           <Card className="bg-card"><CardHeader className="pb-2"><CardTitle className="text-base">Як покращити результат</CardTitle></CardHeader><CardContent className="space-y-3">{atsCheck.improvements.length ? <ol className="space-y-2 text-sm text-foreground">{atsCheck.improvements.slice(0, 3).map((item, index) => <li key={`${item.title}-${index}`} className="flex gap-2"><TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning-foreground" /><span>{item.title}</span></li>)}</ol> : <p className="text-sm text-muted-foreground">Критичних покращень не знайдено.</p>}<Link href="/resume-builder" className={`${buttonVariants()} h-auto min-h-10 w-full min-w-0 whitespace-normal px-2 py-1.5 text-center`}>Виправити в конструкторі <span aria-hidden="true">→</span></Link></CardContent></Card>
         </aside>
-      </div> : <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-6 text-sm text-muted-foreground">Завантажте резюме, щоб побачити ATS-оцінку, аналіз структури й рекомендації.</div>}
+      </div> : <div className="rounded-2xl border border-dashed border-border bg-card px-5 py-6 text-sm text-muted-foreground"><JobText uk={resume ? "Запустіть перевірку, щоб побачити ATS-оцінку й рекомендації." : "Завантажте резюме, щоб перевірити його сумісність з ATS."} en={resume ? "Run a check to see the ATS score and recommendations." : "Upload a resume to check its ATS compatibility."} /></div>}
     </div>
   );
 }

@@ -25,7 +25,7 @@ function texts(el) {
   return el && typeof el === "object" ? texts(el.props?.children) : typeof el === "string" || typeof el === "number" ? String(el) : "";
 }
 
-function component(path, { language = "en", initialTab, reportState, focused } = {}) {
+function component(path, { language = "en", initialTab, reportState, focused, mutations } = {}) {
   if (!transformed.has(path)) transformed.set(path, ts.transpileModule(read(path), { fileName: path, compilerOptions: {
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
   } }).outputText);
@@ -37,19 +37,22 @@ function component(path, { language = "en", initialTab, reportState, focused } =
   const react = {
     useState(initial) { return [initial === "categories" && initialTab ? initialTab : initial, reportState ?? (() => {})]; },
     useId: () => "mock-ats",
-    useRef: current => ({ current }),
-    useTransition: () => [false, () => assert.fail("No network transition")],
+    useRef: current => ({ current: mutations?.file ? { files: [mutations.file] } : current }),
+    useTransition: () => [false, mutations?.transition ?? (() => assert.fail("No network transition"))],
     useEffect: () => {},
     useLayoutEffect: () => {},
   };
   const context = createContext({
-    fetch() { throw Error("This fixture has no network"); },
+    fetch: mutations?.fetch ?? (() => assert.fail("This fixture has no network")),
+    FormData,
     document: { getElementById: id => ({ focus: () => focused?.push(id) }) },
   });
   runInContext(`(function(exports,require){${transformed.get(path)}\n})`, context)(exports, name => {
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
     if (name === "next/link") return props => node("link", props);
+    if (name === "next/navigation") return { useRouter: () => ({ refresh: mutations?.refresh ?? (() => assert.fail("Unexpected refresh")) }) };
+    if (name === "@/components/common/job-text") return { JobText: props => props[language] };
     if (name === "@/components/providers/language-provider") return { useLanguage: () => ({
       language, t: key => language === "uk" ? uk[key] ?? key : key,
     }) };
@@ -186,6 +189,54 @@ test("ATS heading, controls, upload and populated cards use semantic surfaces; s
   assert(texts(markup).includes("Synthetic summary") || texts(markup).includes("Synthetic ATS summary"));
   assert(texts(markup).includes("Synthetic recommendation"));
   assert(!find(markup, el => /\bbg-white\b/.test(el.props.className ?? "")).length);
+});
+
+test("upload and ATS recheck invalidate client navigation only after a successful response", async () => {
+  for (const language of ["en", "uk"]) {
+    const uk = language === "uk";
+    const initialResume = { id: "synthetic", fileName: "test.txt", fileSizeBytes: 10, fileUrl: "/synthetic.txt" };
+    const calls = [];
+    let receipt, pending;
+    const { ResumeAtsCheckCard } = component(resume + "resume-ats-check-card.tsx", {
+      language,
+      mutations: {
+        file: new File(["synthetic"], "test.txt"),
+        transition: callback => { pending = callback(); },
+        async fetch(url, request) {
+          calls.push(url);
+          assert.equal(request.method, "POST");
+          if (url === "/api/resume/upload") assert.equal(request.body.get("resume").name, "test.txt");
+          return receipt;
+        },
+        refresh: () => calls.push("refresh"),
+      },
+    });
+    const render = (file, check) => ResumeAtsCheckCard({ initialResume: file, initialAtsCheck: check, vacancies: [] });
+    const button = (markup, label) => find(markup, item => item.type === "Button" && texts(item) === label)[0];
+    const first = render(initialResume, null);
+    const checked = render(initialResume, atsCheck);
+    const empty = render(null, null);
+    assert.ok(button(first, uk ? "Перевірити резюме" : "Check resume"));
+    assert.ok(button(checked, uk ? "Перевірити ще раз" : "Check again"));
+    assert.ok(button(empty, uk ? "Завантажити резюме" : "Upload resume"));
+    assert.match(texts(first), uk ? /Запустіть перевірку/ : /Run a check/);
+
+    for (const [control, url, payload] of [
+      [button(first, uk ? "Перевірити резюме" : "Check resume"), "/api/resume/synthetic/ats-check?force=1", { atsCheck }],
+      [button(empty, uk ? "Підтвердити завантаження" : "Confirm upload"), "/api/resume/upload", { resume: initialResume }],
+    ]) {
+      for (const unsuccessful of [new Response(JSON.stringify(payload), { status: 500 }), new Response("{}"), new Response("not JSON")]) {
+        receipt = unsuccessful;
+        control.props.onClick();
+        await pending;
+        assert.deepEqual(calls.splice(0), [url]);
+      }
+      receipt = new Response(JSON.stringify(payload));
+      control.props.onClick();
+      await pending;
+      assert.deepEqual(calls.splice(0), [url, "refresh"]);
+    }
+  }
 });
 
 test("paired theme tokens meet 4.5:1 for core text in both modes; paper alone keeps light surface", () => {

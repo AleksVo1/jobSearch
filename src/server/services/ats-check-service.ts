@@ -33,7 +33,8 @@ import {
 } from "@/server/services/ats-analysis-engine";
 import { getAtsStatus } from "@/server/services/ats-score-service";
 import {
-  ensureResumeExtractedText,
+  ensureResumeWithExtractedText,
+  getActiveResume,
   getResumeById,
 } from "@/server/services/resume-service";
 import { getErrorChain } from "@/lib/db/errors";
@@ -241,25 +242,18 @@ function mapStoredAtsCheck(row: typeof atsChecks.$inferSelect): AtsCheckResult |
   });
 }
 
-function buildInputHash(input: {
-  resumeId: string;
-  fileName: string;
-  fileType: string;
-  fileSizeBytes: number;
-  updatedAt: Date;
-  extractedText: string;
-}) {
+function buildInputHash(resume: typeof resumes.$inferSelect, extractedText: string) {
   return crypto
     .createHash("sha256")
     .update(
       JSON.stringify({
         atsCheckVersion: ATS_CHECK_VERSION,
-        resumeId: input.resumeId,
-        fileName: input.fileName,
-        fileType: input.fileType,
-        fileSizeBytes: input.fileSizeBytes,
-        updatedAt: input.updatedAt.toISOString(),
-        extractedText: input.extractedText,
+        resumeId: resume.id,
+        fileName: resume.fileName,
+        fileType: resume.fileType,
+        fileSizeBytes: resume.fileSizeBytes,
+        updatedAt: resume.updatedAt.toISOString(),
+        extractedText,
       })
     )
     .digest("hex");
@@ -932,6 +926,23 @@ export async function getLatestAtsCheckForResume(
   }
 }
 
+// Dashboard reads only: never download, extract, or rerun ATS to display a metric.
+// A present file with no current score must not fall through to a builder score.
+export async function getStoredActiveResumeAtsScore() {
+  const ownerKey = await resolveOwnerKey();
+  if (!ownerKey || ownerKey === "default") throw new Error("A personal workspace is required.");
+  const resume = await getActiveResume(ownerKey);
+  if (!resume) return null;
+  if (!resume.extractedText?.trim()) return { score: null };
+
+  const cached = await getLatestAtsCheckForResume(resume.id, ownerKey);
+  return {
+    score: cached && cached.inputHash === buildInputHash(resume, resume.extractedText)
+      ? cached.score
+      : null,
+  };
+}
+
 export async function getCurrentAtsCheckForResume(
   resumeId: string,
   ownerKey?: string
@@ -949,15 +960,8 @@ export async function getCurrentAtsCheckForResume(
     return null;
   }
 
-  const extractedText = await ensureResumeExtractedText(resume);
-  const inputHash = buildInputHash({
-    resumeId: resume.id,
-    fileName: resume.fileName,
-    fileType: resume.fileType,
-    fileSizeBytes: resume.fileSizeBytes,
-    updatedAt: resume.updatedAt,
-    extractedText,
-  });
+  const stored = await ensureResumeWithExtractedText(resume, { requirePersisted: true });
+  const inputHash = buildInputHash(stored, stored.extractedText);
 
   return cached.inputHash === inputHash ? cached : null;
 }
@@ -974,15 +978,8 @@ export async function runAtsCheckForResume(
     throw new Error("Resume not found.");
   }
 
-  const extractedText = await ensureResumeExtractedText(resume);
-  const inputHash = buildInputHash({
-    resumeId: resume.id,
-    fileName: resume.fileName,
-    fileType: resume.fileType,
-    fileSizeBytes: resume.fileSizeBytes,
-    updatedAt: resume.updatedAt,
-    extractedText,
-  });
+  const stored = await ensureResumeWithExtractedText(resume, { requirePersisted: true });
+  const inputHash = buildInputHash(stored, stored.extractedText);
 
   const cached = await getLatestAtsCheckForResume(resume.id, ownerKey);
 
@@ -990,7 +987,7 @@ export async function runAtsCheckForResume(
     return cached;
   }
 
-  const payload = buildAtsPayload(resume, extractedText);
+  const payload = buildAtsPayload(stored, stored.extractedText);
 
   return saveAtsCheck({
     resumeId: resume.id,

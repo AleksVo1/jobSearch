@@ -8,7 +8,7 @@ import { getVacancyStats, listVacancySummaries } from "@/server/services/vacancy
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { getActiveResumeBuilderSummary } from "@/server/services/resume-builder-service";
-import { hasActiveResume } from "@/server/services/resume-service";
+import { getStoredActiveResumeAtsScore } from "@/server/services/ats-check-service";
 import { LearningProgress } from "@/components/dashboard/learning-progress";
 import { JobDate, JobText } from "@/components/common/job-text";
 import { safeExternalHref } from "@/lib/utils";
@@ -26,20 +26,45 @@ async function dashboardData<T>(name: string, load: () => Promise<T>, fallback: 
       }),
     ]);
   } catch (error) {
-    console.error(`Dashboard data unavailable: ${name}`, error);
+    console.error(`Dashboard data unavailable: ${name}`, error instanceof Error ? error.name : "Unknown error");
     return fallback;
   } finally {
     if (timeout) clearTimeout(timeout);
   }
 }
 
+async function loadAtsMetric() {
+  const upload = await getStoredActiveResumeAtsScore();
+  if (upload) {
+    return {
+      score: upload.score,
+      ukDetail: upload.score === null ? "Перевірити резюме" : "Завантажене резюме",
+      enDetail: upload.score === null ? "Check resume" : "Uploaded resume",
+      href: "/resume",
+    };
+  }
+
+  const builder = await getActiveResumeBuilderSummary();
+  if (builder) {
+    return {
+      score: builder.atsScore,
+      ukDetail: builder.atsScore === null ? "Перевірити в конструкторі" : "Резюме в конструкторі",
+      enDetail: builder.atsScore === null ? "Check in Resume Builder" : "Resume Builder",
+      href: `/resume-builder?documentId=${builder.id}`,
+    };
+  }
+
+  return { score: null, ukDetail: "Додати резюме", enDetail: "Add a resume", href: "/resume" };
+}
+
 export default async function DashboardPage() {
-  const [stats, applications, parser, activeResume, builder, vacancies] = await Promise.all([
+  const [stats, applications, parser, ats, vacancies] = await Promise.all([
     dashboardData("vacancy stats", () => getVacancyStats(), { total: 0, relevant: 0, remote: 0, fresh24h: 0 }),
     dashboardData("applications", () => listApplications(), []),
     dashboardData("source status", () => getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
-    dashboardData("active resume status", () => hasActiveResume(), false),
-    dashboardData("resume builder", () => getActiveResumeBuilderSummary(), null),
+    dashboardData("resume ATS", loadAtsMetric, {
+      score: null, ukDetail: "Дані недоступні", enDetail: "Data unavailable", href: "/resume",
+    }),
     dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, limit: 12 }), []),
   ]);
   const matches = await dashboardData("resume matches", () => listCachedResumeMatchesForVacancies(vacancies), new Map());
@@ -51,7 +76,6 @@ export default async function DashboardPage() {
     .sort((a, b) => b.score - a.score).slice(0, 3);
   const active = applications.filter((item) => ["no_response", "screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).slice(0, 4);
   const activeCount = applications.filter((item) => ["screening", "interview_scheduled", "test_task"].includes(item.responseStatus)).length;
-  const atsScore = builder?.atsScore ?? null;
   const lastSync = parser.runs[0]?.startedAt;
   const now = new Date();
   const ago = lastSync ? Math.max(1, Math.round((now.getTime() - lastSync.getTime()) / 60000)) : null;
@@ -139,11 +163,11 @@ export default async function DashboardPage() {
             key: "ats-score",
             ukLabel: "ATS-оцінка резюме",
             enLabel: "Resume ATS score",
-            value: atsScore == null ? "—" : `${atsScore}/100`,
-            ukDetail: activeResume ? "Активне резюме" : builder ? "Чернетка конструктора" : "Додайте резюме для оцінки",
-            enDetail: activeResume ? "Active resume" : builder ? "Builder draft" : "Add a resume to score",
+            value: ats.score === null ? "—" : `${ats.score}/100`,
+            ukDetail: ats.ukDetail,
+            enDetail: ats.enDetail,
             icon: FileCheck2Icon,
-            href: "/resume",
+            href: ats.href,
           },
         ].map((kpi) => (
           <Link href={kpi.href} key={kpi.key} className="block min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" data-dashboard-metric={kpi.key}>
