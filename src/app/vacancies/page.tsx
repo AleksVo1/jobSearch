@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { VacancyFeedEmpty } from "@/components/vacancies/vacancy-feed-empty";
 import { ExternalPilotFeedNotice } from "@/components/vacancies/external-pilot-feed-notice";
@@ -94,14 +95,38 @@ async function renderVacanciesPage(
     ? visiblePilotRows(previews, externalFilters, fixture.pilotFixtureAsOf)
     : []);
 
+  const preferences = await getUserSearchPreferences().catch(() => ({
+    selectedDomains: ["qa"] as const,
+    selectedStacks: [],
+    customKeywords: [],
+  }));
+  const allowedDomains = preferences.selectedDomains;
+
   const hiddenIdsPromise = listHiddenVacancyIds();
-  const [vacancyItems, stats, facets, appliedIds, hiddenIds, preferences] = await Promise.all([
-    externalSource ? Promise.resolve([]) : hiddenIdsPromise.then((hiddenVacancyIds) => listVacancySummaries({ search, itDomain, subSpecialization, qaType, experienceLevel, workFormat, source: nativeSource, onlyRelevant, sort, limit: visibleLimit + 1, offset: (page - 1) * visibleLimit, hiddenVacancyIds })),
-    getVacancyStats(),
-    getVacancyFacetCounts(),
+  const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
+    externalSource
+      ? Promise.resolve([])
+      : hiddenIdsPromise.then((hiddenVacancyIds) =>
+          listVacancySummaries({
+            search,
+            itDomain,
+            allowedDomains,
+            subSpecialization,
+            qaType,
+            experienceLevel,
+            workFormat,
+            source: nativeSource,
+            onlyRelevant,
+            sort,
+            limit: visibleLimit + 1,
+            offset: (page - 1) * visibleLimit,
+            hiddenVacancyIds,
+          }),
+        ),
+    getVacancyStats(allowedDomains),
+    getVacancyFacetCounts(allowedDomains),
     listAppliedVacancyIds(),
     hiddenIdsPromise,
-    getUserSearchPreferences().catch(() => ({ selectedDomains: ["qa"] as const, selectedStacks: [], customKeywords: [] })),
   ]);
   const hasMore = vacancyItems.length > visibleLimit;
   const visibleVacancies = hasMore ? vacancyItems.slice(0, visibleLimit) : vacancyItems;
@@ -144,52 +169,46 @@ async function renderVacanciesPage(
     return `/vacancies?${query.toString()}#vacancy-list`;
   };
 
-  const quickDomains = Array.from(new Set([...preferences.selectedDomains, ...facets.domains.map((d) => d.value)])).slice(0, 8);
-  const showQaDirectionCard = !itDomain || itDomain === "all" || itDomain === "qa";
+  const showMultiDomainSwitch = !externalSource && allowedDomains.length > 1;
+  const showQaDirectionCard = itDomain === "qa" || ((!itDomain || itDomain === "all") && allowedDomains.includes("qa"));
 
   return (
     <div className="flex flex-col gap-6">
       <PageIntro
         title={canShowExternal ? <JobText en="Vacancies" uk="Вакансії" /> : <JobText en="Relevant Vacancies" uk="Релевантні вакансії" />}
         description={canShowExternal
-          ? <JobText en="Browse and filter IT vacancies across all selected roles. Resume matching and application tracking are available for listings in the database." uk="Переглядайте й фільтруйте IT-вакансії за всіма обраними напрямами. Порівняння з резюме та облік відгуків доступні для вакансій у базі." />
-          : <JobText en="Browse IT vacancies across your selected directions, compare them with your resume, and save interesting opportunities." uk="Переглядайте IT-вакансії за обраними напрямами, порівнюйте їх із резюме та зберігайте цікаві можливості." />}
-        meta={<>{canShowExternal ? <span className="text-sm font-medium text-muted-foreground"><JobText en="Vacancies in the database:" uk="Вакансії в базі:" /></span> : null}<span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span></>}
+          ? <JobText en="Vacancies filtered by your selected IT directions in Settings. Resume matching and application tracking are available for listings in the database." uk="Вакансії за напрямами, обраними у Налаштуваннях. Порівняння з резюме та облік відгуків доступні для вакансій у базі." />
+          : <JobText en="Vacancies filtered by your selected IT directions in Settings. Compare them with your resume and save interesting opportunities." uk="Вакансії за напрямами, обраними у Налаштуваннях. Порівнюйте їх із резюме та зберігайте цікаві можливості." />}
+        meta={<>{canShowExternal ? <span className="text-sm font-medium text-muted-foreground"><JobText en="Vacancies in the database:" uk="Вакансії в базі:" /></span> : null}<span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{stats.relevant}</strong> <JobText uk="релевантних" en="relevant" /></span><span className="text-border">·</span><span className="inline-flex items-center gap-2 text-sm text-muted-foreground"><strong className="text-lg font-medium text-foreground">{hiddenIds.length}</strong> <JobText uk="приховано" en="hidden" /></span><span className="text-border">·</span><Link href="/settings#search-domains" className="text-sm font-medium text-primary underline underline-offset-4"><JobText uk={`Напрями (${allowedDomains.map((d) => formatItDomainLabel(d, true, true)).join(", ")})`} en={`Directions (${allowedDomains.map((d) => formatItDomainLabel(d, false, true)).join(", ")})`} /></Link></>}
       />
 
-      {!externalSource && quickDomains.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2" aria-label="IT domains quick switch">
-          <a
+      {showMultiDomainSwitch ? (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Selected IT domains switcher">
+          <Link
             href={buildVacanciesUrl(1, { itDomain: "all", subSpecialization: "all" })}
             className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${!itDomain || itDomain === "all" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-card-foreground hover:bg-muted"}`}
           >
-            <JobText en="All IT" uk="Усі IT" />
-          </a>
-          {quickDomains.map((domain) => {
+            <JobText en="All selected" uk="Усі обрані" />
+          </Link>
+          {allowedDomains.map((domain) => {
             const active = itDomain === domain && !subSpecialization;
             return (
-              <a
+              <Link
                 key={domain}
                 href={buildVacanciesUrl(1, { itDomain: domain, subSpecialization: "all" })}
                 className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-card-foreground hover:bg-muted"}`}
               >
                 <JobText en={formatItDomainLabel(domain, false, true)} uk={formatItDomainLabel(domain, true, true)} />
-              </a>
+              </Link>
             );
           })}
-          <a
-            href={buildVacanciesUrl(1, { itDomain: "qa", subSpecialization: "qa_management" })}
-            className={`inline-flex min-h-9 items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${subSpecialization === "qa_management" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-card-foreground hover:bg-muted"}`}
-          >
-            <JobText en="QA Manager / Lead" uk="QA Manager / Lead" />
-          </a>
         </div>
       ) : null}
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div className="contents xl:sticky xl:top-24 xl:col-start-2 xl:row-start-1 xl:grid xl:content-start xl:gap-4 xl:self-start">
           <div className="order-1 xl:order-none">
-            <VacancyFilters search={search} itDomain={itDomain} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} onlyRelevant={onlyRelevant} limit={visibleLimit} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
+            <VacancyFilters search={search} itDomain={itDomain} selectedDomains={allowedDomains} subSpecialization={subSpecialization} qaType={qaType} experienceLevel={experienceLevel} workFormat={workFormat} source={source} sort={sort} onlyRelevant={onlyRelevant} limit={visibleLimit} externalPilotEnabled={externalEnabled} externalJobicyOnly={jobicyEnabled} />
           </div>
           <aside className="order-3 grid content-start gap-4 xl:order-none">
             <Card size="sm">
@@ -197,10 +216,12 @@ async function renderVacanciesPage(
               <CardContent className="divide-y divide-border">{facets.sources.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
             </Card>
 
-            <Card size="sm">
-              <CardHeader className="pb-2"><CardTitle><JobText en="IT Domains" uk="IT-напрями" /></CardTitle><CardDescription><JobText en="Breakdown by direction." uk="Розподіл за напрямами." /></CardDescription></CardHeader>
-              <CardContent className="divide-y divide-border">{facets.domains.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
-            </Card>
+            {allowedDomains.length > 1 ? (
+              <Card size="sm">
+                <CardHeader className="pb-2"><CardTitle><JobText en="IT Domains" uk="IT-напрями" /></CardTitle><CardDescription><JobText en="Breakdown by selected direction." uk="Розподіл за обраними напрямами." /></CardDescription></CardHeader>
+                <CardContent className="divide-y divide-border">{facets.domains.map((item) => <div key={item.value} className="flex min-h-10 items-center justify-between py-2 text-sm"><FacetLabel value={item.value} /><Badge variant="outline">{item.count}</Badge></div>)}</CardContent>
+              </Card>
+            ) : null}
 
             {showQaDirectionCard ? (
               <Card size="sm">
@@ -273,7 +294,7 @@ async function renderVacanciesPage(
             </Card>
           ) : (
             <VacancyFeedEmpty
-              mode={vacancyFeedEmptyMode(page, { search, itDomain, qaType, experienceLevel, workFormat, source, onlyRelevant })}
+              mode={vacancyFeedEmptyMode(page, { search, itDomain, subSpecialization, qaType, experienceLevel, workFormat, source, onlyRelevant })}
               firstPageHref={buildVacanciesUrl(1)}
             />
           )}

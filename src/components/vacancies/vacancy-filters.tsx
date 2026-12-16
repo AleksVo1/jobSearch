@@ -21,11 +21,14 @@ import {
   vacancySorts,
   vacancySources,
   workFormats,
+  type ItDomain,
 } from "@/features/vacancies/types";
 
 interface VacancyFiltersProps {
   search?: string;
   itDomain?: string;
+  selectedDomains?: readonly ItDomain[];
+  subSpecialization?: string;
   qaType?: string;
   experienceLevel?: string;
   workFormat?: string;
@@ -41,9 +44,27 @@ interface VacancyFiltersProps {
 const filterLabelClassName = "text-xs font-medium text-muted-foreground";
 const filterControlClassName = "min-h-10 rounded-xl border border-input bg-background text-base text-foreground shadow-sm pointer-coarse:min-h-11 sm:text-sm";
 
+const QA_SUB_SPECS = [
+  "qa_management",
+  "manual_qa",
+  "automation_qa",
+  "mixed_qa",
+  "qa_hardware",
+] as const;
+
+const QA_SUB_SPEC_LABELS: Record<(typeof QA_SUB_SPECS)[number], readonly [en: string, uk: string]> = {
+  qa_management: ["QA Manager / Lead / Director", "QA Manager / Lead / Director"],
+  manual_qa: ["Manual QA", "Manual QA"],
+  automation_qa: ["Automation QA / SDET", "Automation QA / SDET"],
+  mixed_qa: ["Manual + AQA", "Manual + AQA"],
+  qa_hardware: ["QA Hardware / Embedded", "QA Hardware / Embedded"],
+};
+
 export function VacancyFilters({
   search,
   itDomain,
+  selectedDomains,
+  subSpecialization,
   qaType,
   experienceLevel,
   workFormat,
@@ -60,11 +81,17 @@ export function VacancyFilters({
   const sources = externalPilotEnabled
     ? [...vacancySources, ...(externalJobicyOnly ? ["external-jobicy"] : externalSourceOptions)]
     : vacancySources;
+  const activeConfiguredDomains = selectedDomains?.length ? selectedDomains : undefined;
+  const domainChoices = activeConfiguredDomains ?? itDomains;
   const resolvedDomain = vacancyFacet(itDomain, itDomains) ?? "all";
-  const showQaType = resolvedDomain === "all" || resolvedDomain === "qa";
+  const showDomainSelect = (domainChoices.length > 1) || (resolvedDomain !== "all");
+  const isQaActive = resolvedDomain === "qa"
+    || (resolvedDomain === "all" && (!activeConfiguredDomains || activeConfiguredDomains.includes("qa")));
+
   const filters = [
-    { name: "itDomain", label: uk ? "IT-напрям" : "IT Domain", values: itDomains, value: itDomain },
-    ...(showQaType ? [{ name: "qaType", label: uk ? "Тип QA" : "QA Type", values: qaTypes, value: qaType }] : []),
+    ...(showDomainSelect ? [{ name: "itDomain", label: uk ? "IT-напрям" : "IT Domain", values: domainChoices, value: itDomain }] : []),
+    ...(isQaActive ? [{ name: "qaType", label: uk ? "Тип QA" : "QA Type", values: qaTypes, value: qaType }] : []),
+    ...(isQaActive ? [{ name: "subSpecialization", label: uk ? "Роль QA" : "QA Role", values: QA_SUB_SPECS, value: subSpecialization }] : []),
     { name: "experienceLevel", label: uk ? "Досвід" : "Experience", values: experienceLevels, value: experienceLevel },
     { name: "workFormat", label: uk ? "Формат роботи" : "Work Format", values: workFormats, value: workFormat },
     { name: "source", label: uk ? "Джерело" : "Source", values: sources, value: source },
@@ -75,6 +102,13 @@ export function VacancyFilters({
       label,
       defaultValue: vacancyFacet(value, values) ?? "all",
       options: choices.map(option => {
+        if (option === "all" && name === "itDomain" && activeConfiguredDomains) {
+          return { value: option, label: uk ? "Усі обрані" : "All selected" };
+        }
+        if (name === "subSpecialization" && option in QA_SUB_SPEC_LABELS) {
+          const pair = QA_SUB_SPEC_LABELS[option as (typeof QA_SUB_SPECS)[number]];
+          return { value: option, label: uk ? pair[1] : pair[0] };
+        }
         const provider = name === "source" ? externalFilterSource(option) : null;
         return {
           value: option,
@@ -141,7 +175,7 @@ export function VacancyFilters({
         <span>{mobileSummaryLabel}</span>
         <SlidersHorizontalIcon className="size-4 shrink-0 text-muted-foreground" />
       </summary>
-      <form key={JSON.stringify([basePath, search, itDomain, qaType, experienceLevel, workFormat, source, sort, onlyRelevant, limit])} method="get" action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
+      <form key={JSON.stringify([basePath, search, itDomain, selectedDomains, subSpecialization, qaType, experienceLevel, workFormat, source, sort, onlyRelevant, limit])} method="get" action={basePath} className="mt-4 grid min-w-0 grid-cols-1 gap-3">
         {filterControls}
         {filterFooter}
       </form>

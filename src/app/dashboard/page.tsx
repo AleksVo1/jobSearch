@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listApplications } from "@/server/services/application-service";
+import { getUserSearchPreferences } from "@/server/services/user-search-preferences-service";
 import { getVacancyStats, listVacancySummaries } from "@/server/services/vacancy-query-service";
 import { listCachedResumeMatchesForVacancies } from "@/server/services/resume-match-service";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
@@ -58,14 +59,19 @@ async function loadAtsMetric() {
 }
 
 export default async function DashboardPage() {
+  const preferences = await dashboardData(
+    "preferences",
+    () => getUserSearchPreferences(),
+    { selectedDomains: ["qa"], selectedStacks: [], customKeywords: [] },
+  );
   const [stats, applications, parser, ats, vacancies] = await Promise.all([
-    dashboardData("vacancy stats", () => getVacancyStats(), { total: 0, relevant: 0, remote: 0, fresh24h: 0 }),
+    dashboardData("vacancy stats", () => getVacancyStats(preferences.selectedDomains), { total: 0, relevant: 0, remote: 0, fresh24h: 0 }),
     dashboardData("applications", () => listApplications(), []),
     dashboardData("source status", () => getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
     dashboardData("resume ATS", loadAtsMetric, {
       score: null, ukDetail: "Дані недоступні", enDetail: "Data unavailable", href: "/resume",
     }),
-    dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, limit: 12 }), []),
+    dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, allowedDomains: preferences.selectedDomains, limit: 12 }), []),
   ]);
   const matches = await dashboardData("resume matches", () => listCachedResumeMatchesForVacancies(vacancies), new Map());
   const topJobs = vacancies.map((vacancy) => {
