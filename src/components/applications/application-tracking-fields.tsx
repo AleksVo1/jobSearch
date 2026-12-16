@@ -6,26 +6,16 @@ import { applicationDialog as styles } from "@/components/applications/applicati
 import { CustomSelect } from "@/components/common/custom-select";
 import { useLanguage } from "@/components/providers/language-provider";
 import {
+  APPLICATION_CHANNELS,
+  applicationChannelLabels,
   selectableApplicationResponseStatuses,
+  type ApplicationChannel,
   type ApplicationResponseStatus,
 } from "@/features/applications/constants";
 import { toDateInputValue } from "@/lib/dates/normalize-date";
 import { cn } from "@/lib/utils";
 
-export const APPLICATION_CHANNELS = [
-  "job_board",
-  "direct_outreach",
-  "referral",
-  "inbound",
-] as const;
-export type ApplicationChannel = (typeof APPLICATION_CHANNELS)[number];
-
-export const applicationChannelLabels: Record<ApplicationChannel, [uk: string, en: string]> = {
-  job_board: ["Джобборд / форма сайту", "Job board"],
-  direct_outreach: ["Прямий контакт (HR / HM)", "Direct outreach"],
-  referral: ["Рекомендація / реферал", "Referral"],
-  inbound: ["Вхідний контакт", "Inbound"],
-};
+export { APPLICATION_CHANNELS, applicationChannelLabels, type ApplicationChannel };
 
 const statusLabels: Record<ApplicationResponseStatus, [uk: string, en: string]> = {
   no_response: ["Відповіді ще немає", "No response yet"],

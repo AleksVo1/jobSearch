@@ -75,3 +75,19 @@ export const applicationStatusMeta: Record<
 export function getApplicationStatusLabel(status: ApplicationResponseStatus) {
   return applicationStatusMeta[status].label;
 }
+
+export const APPLICATION_CHANNELS = [
+  "job_board",
+  "direct_outreach",
+  "referral",
+  "inbound",
+] as const;
+
+export type ApplicationChannel = (typeof APPLICATION_CHANNELS)[number];
+
+export const applicationChannelLabels: Record<ApplicationChannel, [uk: string, en: string]> = {
+  job_board: ["Джобборд / форма сайту", "Job board"],
+  direct_outreach: ["Прямий контакт (HR / HM)", "Direct outreach"],
+  referral: ["Рекомендація / реферал", "Referral"],
+  inbound: ["Вхідний контакт", "Inbound"],
+};

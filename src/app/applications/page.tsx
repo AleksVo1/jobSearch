@@ -8,10 +8,6 @@ import { ApplicationOutcomes } from "@/components/applications/application-outco
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { ApplicationsFilters } from "@/components/applications/applications-filters";
 import { ApplicationKpiMetrics } from "@/components/applications/application-kpi-metrics";
-import {
-  applicationChannelLabels,
-  type ApplicationChannel,
-} from "@/components/applications/application-tracking-fields";
 import { ManualApplicationButton } from "@/components/applications/manual-application-button";
 import { ApplicationStatusBadge } from "@/components/applications/application-status-badge";
 import { EmptyState } from "@/components/common/empty-state";
@@ -21,6 +17,10 @@ import { PageIntro } from "@/components/common/page-intro";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  applicationChannelLabels,
+  type ApplicationChannel,
+} from "@/features/applications/constants";
 import {
   buildApplicationKpis,
   buildSelectedWeekActivity,

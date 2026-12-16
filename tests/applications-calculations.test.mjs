@@ -7,7 +7,9 @@ import {
   kyivCalendarDaysBetween,
   toKyivDateKey,
 } from "../src/features/applications/metrics.ts";
+import { readFileSync } from "node:fs";
 import { formatItDomainLabel } from "../src/features/vacancies/domains.ts";
+import { APPLICATION_CHANNELS, applicationChannelLabels } from "../src/features/applications/constants.ts";
 
 test("Kyiv timezone bucketing handles midnight boundaries accurately", () => {
   // 2026-12-14 00:30 Kyiv (UTC+2) == 2026-12-13 22:30Z (Sunday UTC, Monday Kyiv)
@@ -71,4 +73,14 @@ test("formatItDomainLabel safely handles null, undefined, and unknown values", (
   assert.equal(formatItDomainLabel(undefined, false, true), "General IT");
   assert.equal(formatItDomainLabel("", true), "Загальне IT");
   assert.equal(formatItDomainLabel("qa", true, true), "QA");
+});
+
+test("ApplicationsPage reads channel labels from server-safe constants module", () => {
+  for (const ch of APPLICATION_CHANNELS) {
+    assert.ok(Array.isArray(applicationChannelLabels[ch]));
+    assert.equal(applicationChannelLabels[ch].length, 2);
+  }
+  const pageSource = readFileSync(new URL("../src/app/applications/page.tsx", import.meta.url), "utf8");
+  assert.ok(!pageSource.includes('from "@/components/applications/application-tracking-fields"'));
+  assert.ok(pageSource.includes('from "@/features/applications/constants"'));
 });
