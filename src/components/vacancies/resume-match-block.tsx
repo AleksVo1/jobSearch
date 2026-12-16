@@ -6,6 +6,7 @@ import Link from "next/link";
 import { FileSearch2Icon, LoaderCircleIcon } from "lucide-react";
 
 import type { ResumeMatchResult } from "@/features/ai/resume-match";
+import { cn } from "@/lib/utils";
 import type { ResumeMatchSource } from "@/server/services/resume-match-service";
 import { Dialog } from "@base-ui/react/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,18 @@ const recommendationStyles = {
   maybe_apply: "bg-warning text-warning-foreground",
   not_relevant: "bg-muted text-muted-foreground",
 };
+
+function MatchTags({ items }: { items: string[] }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-start gap-2">
+      {items.map((item) => (
+        <Badge key={item} variant="outline" className="min-w-0 max-w-full shrink whitespace-normal wrap-anywhere">
+          {item}
+        </Badge>
+      ))}
+    </div>
+  );
+}
 
 export function ResumeMatchBlock({
   vacancyId,
@@ -127,7 +140,7 @@ export function ResumeMatchBlock({
             </div>
 
             <Card size="sm">
-              <CardContent className="grid min-w-0 gap-4 text-sm leading-relaxed">
+              <CardContent className="grid min-w-0 grid-cols-1 gap-4 text-sm leading-relaxed">
                 <div>
                   <h3 className="mb-2 font-semibold">{copy("Strong matches", "Сильні збіги")}</h3>
                   {result.strongMatches.length > 0 ? (
@@ -151,11 +164,7 @@ export function ResumeMatchBlock({
                 {result.usefulResumeSkills.length > 0 ? (
                   <div className="border-t pt-3">
                     <h3 className="mb-2 font-semibold">{copy("Useful resume skills", "Релевантні навички з резюме")}</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {result.usefulResumeSkills.map((item) => (
-                        <Badge key={item} variant="outline">{item}</Badge>
-                      ))}
-                    </div>
+                    <MatchTags items={result.usefulResumeSkills} />
                   </div>
                 ) : null}
               </CardContent>
@@ -165,7 +174,7 @@ export function ResumeMatchBlock({
               <CardHeader>
                 <CardTitle>{copy("Resume adaptation", "Адаптація резюме")}</CardTitle>
               </CardHeader>
-              <CardContent className="grid min-w-0 gap-4 text-sm leading-relaxed">
+              <CardContent className="grid min-w-0 grid-cols-1 gap-4 text-sm leading-relaxed">
                 <div>
                   <h3 className="mb-1 font-semibold">{copy("Tailored summary", "Адаптований опис")}</h3>
                   <p className="wrap-anywhere">{result.tailoredResume.summary}</p>
@@ -181,21 +190,13 @@ export function ResumeMatchBlock({
                 {result.tailoredResume.skillsToHighlight.length > 0 ? (
                   <div>
                     <h3 className="mb-2 font-semibold">{copy("Skills to highlight", "Які навички підкреслити")}</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {result.tailoredResume.skillsToHighlight.map((item) => (
-                        <Badge key={item} variant="outline">{item}</Badge>
-                      ))}
-                    </div>
+                    <MatchTags items={result.tailoredResume.skillsToHighlight} />
                   </div>
                 ) : null}
                 {result.tailoredResume.keywordsToAddIfTrue.length > 0 ? (
                   <div className="space-y-2 border-t pt-3">
                     <h3 className="font-semibold">{copy("Keywords to add if true", "Що додати, якщо це відповідає вашому досвіду")}</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {result.tailoredResume.keywordsToAddIfTrue.map((item) => (
-                        <Badge key={item} variant="outline">{item}</Badge>
-                      ))}
-                    </div>
+                    <MatchTags items={result.tailoredResume.keywordsToAddIfTrue} />
                     <p className="text-muted-foreground">
                       {copy("Open the builder to add only the keywords you can confirm from real experience.", "Додавайте в конструкторі лише те, що можете підтвердити власним досвідом.")}
                     </p>
@@ -207,7 +208,10 @@ export function ResumeMatchBlock({
                           keyword: result.tailoredResume.keywordsToAddIfTrue,
                         },
                       }}
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                      className={cn(
+                        buttonVariants({ variant: "outline", size: "sm" }),
+                        "h-auto min-h-11 max-w-full py-1.5 text-center whitespace-normal wrap-anywhere sm:min-h-9",
+                      )}
                     >
                       {copy("Verify and add in Resume Builder", "Перевірити й додати в конструкторі")}
                     </Link>

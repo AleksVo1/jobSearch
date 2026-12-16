@@ -27,12 +27,22 @@ const letter = `Hello! This is a synthetic cover letter used solely for local br
 const letterResult = {
   language: "en", subject: "Fixture cover letter", summary: "Only test data.", keyPoints: ["Fixture quality"], content: letter,
 };
+const longSkill = "Автоматизація регресійного тестування вебзастосунків і мобільних додатків з інтеграцією в CI/CD";
+const longToken = "SyntheticUnbrokenAutomationFramework".repeat(5);
+const longUrl = `https://example.invalid/portfolio/${longToken}`;
 const matchResult = {
-  matchPercentage: 82, strongMatches: ["Synthetic Java smoke experience"], possibleGaps: ["Synthetic tooling gap"],
-  usefulResumeSkills: ["Java"], recommendation: "maybe_apply",
-  tailoredResume: { summary: "Synthetic summary", skillsToHighlight: ["Java"], experiencePointsToHighlight: [], keywordsToAddIfTrue: [] },
+  matchPercentage: 82,
+  strongMatches: [`Досвід роботи з інструментами автоматизації: ${longToken}`],
+  possibleGaps: [`Confirm project details in your portfolio: ${longUrl}`],
+  usefulResumeSkills: ["Java", longSkill], recommendation: "maybe_apply",
+  tailoredResume: {
+    summary: `Testing mobile and web applications. Приклади проєктів: ${longUrl}`,
+    skillsToHighlight: ["Java", longToken],
+    experiencePointsToHighlight: [`Досвід впровадження ${longToken}`],
+    keywordsToAddIfTrue: [longSkill, longToken],
+  },
 };
-const matchSource = { kind: "builder", id: "fixture-builder", title: "Synthetic CV" };
+const matchSource = { kind: "builder", id: "fixture-builder", title: `Synthetic CV ${longToken}.pdf` };
 const translation = {
   language: "uk",
   summary: "Тестовий переклад", translatedSubject: "Тестовий лист",
@@ -256,12 +266,36 @@ async function runScenario(origin, width, theme, language) {
   await (await getDialogButton(l.compare)).click();
   await waitCopy(page, dialog, "82%");
   await assertReadable(page, dialog + " .bg-warning");
-  assert(await page.$eval(dialog, el => {
-    const skills = [...el.querySelectorAll('[data-slot="badge"]')].filter(badge => badge.textContent === "Java");
-    return skills.length >= 2 && skills.every(badge =>
-      badge.getBoundingClientRect().bottom <= badge.closest('[data-slot="card"]').getBoundingClientRect().bottom);
-  }), "Match cards keep their natural height instead of clipping skill badges.");
+  const layout = await page.$eval(dialog, el => {
+    const body = el.querySelector('[data-slot="vacancy-analysis-content"]');
+    const link = body.querySelector('a[href^="/resume-builder"]');
+    const close = el.querySelector("header button");
+    const badges = [...body.querySelectorAll('[data-slot="card"] [data-slot="badge"]')];
+    // Outer dialog width alone misses text clipped by a card or a badge.
+    const clipped = [body, ...body.querySelectorAll('[data-slot="card"], [data-slot="badge"], h3, p, li, strong, a')]
+      .filter(node => {
+        const box = node.getBoundingClientRect();
+        const card = node.closest('[data-slot="card"]');
+        const bounds = (card || el).getBoundingClientRect();
+        return node.scrollWidth > node.clientWidth + 1 || box.left < bounds.left - 1 || box.right > bounds.right + 1 ||
+          (card && box.bottom > bounds.bottom + 1) || (node !== body && node.scrollHeight > node.clientHeight + 1);
+      }).map(node => [node.tagName, node.textContent.slice(0, 40), node.scrollWidth, node.clientWidth]);
+    return { clipped, badges: badges.map(badge => badge.textContent), href: link.href, closeTop: close.getBoundingClientRect().top };
+  });
+  assert.deepEqual(layout.clipped, [], "Comparison text, badges and actions fit without clipping.");
+  assert.deepEqual(layout.badges, [...matchResult.usefulResumeSkills, ...matchResult.tailoredResume.skillsToHighlight, ...matchResult.tailoredResume.keywordsToAddIfTrue]);
+  assert.deepEqual(new URL(layout.href).searchParams.getAll("keyword"), matchResult.tailoredResume.keywordsToAddIfTrue);
   await screenshot("resume-match");
+  await page.focus(dialog + ' a[href^="/resume-builder"]');
+  assert(await page.$eval(dialog, (el, closeTop) => {
+    const body = el.querySelector('[data-slot="vacancy-analysis-content"]');
+    const close = el.querySelector("header button").getBoundingClientRect();
+    const action = document.activeElement.getBoundingClientRect();
+    const bounds = body.getBoundingClientRect();
+    return close.top === closeTop && close.top >= 0 && close.right <= innerWidth &&
+      action.top >= bounds.top - 1 && action.bottom <= bounds.bottom + 1 && body.scrollLeft === 0;
+  }, layout.closeTop), "Builder action is reachable by focus while the close button stays visible.");
+  await screenshot("resume-match-builder");
   await page.keyboard.press("Escape");
   await returnedTo(match);
 
