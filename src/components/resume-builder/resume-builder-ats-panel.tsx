@@ -1,6 +1,9 @@
+import { useMemo } from "react";
 import { CheckCircle2Icon, CircleAlertIcon, TriangleAlertIcon } from "lucide-react";
 
+import { hasOriginalAtsFeedback, localizeAtsFeedback } from "@/features/ats/localize-feedback";
 import type { AtsCheckResult } from "@/features/ats/types";
+import { atsUi } from "@/features/ats/ui-copy";
 import { useLanguage } from "@/components/providers/language-provider";
 import { AtsAnalysisReport } from "@/components/resume/ats-analysis-report";
 import { Badge } from "@/components/ui/badge";
@@ -33,31 +36,35 @@ function statusTone(status: AtsCheckResult["status"]) {
 }
 
 export function ResumeBuilderAtsPanel({
-  result,
+  result: rawResult,
   isChecking,
 }: {
   result: AtsCheckResult | null;
   isChecking: boolean;
 }) {
-  const uk = useLanguage().language === "uk";
+  const { language } = useLanguage();
+  const uk = language === "uk";
+  const t = atsUi(language);
+  const result = useMemo(() => rawResult ? localizeAtsFeedback(rawResult, language) : null, [rawResult, language]);
+  const originalFeedback = useMemo(() => rawResult ? hasOriginalAtsFeedback(rawResult, { mode: "builder" }) : false, [rawResult]);
   return (
-    <Card className="bg-card">
-      <CardHeader data-native-i18n>
+    <Card data-native-i18n className="bg-card">
+      <CardHeader>
         <CardTitle>{uk ? "Перевірка ATS" : "ATS check"}</CardTitle>
         <CardDescription>
-          {uk ? "Оцінюємо структуру й вміст поточної чернетки." : "This check looks at the structure and content of your current draft."}
+          {uk ? "Оцінюємо структуру та зміст поточної чернетки." : "This check looks at the structure and content of your current draft."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {!result ? (
-          <div role="status" data-native-i18n className="rounded-xl border border-dashed border-border bg-muted px-4 py-6 text-sm text-muted-foreground">
+          <div role="status" className="rounded-xl border border-dashed border-border bg-muted px-4 py-6 text-sm text-muted-foreground">
             {isChecking
               ? (uk ? "Перевіряємо резюме…" : "Checking the resume…")
               : (uk ? "Запустіть перевірку, щоб побачити оцінку та поради." : "Run the check to see your score and suggestions.")}
           </div>
         ) : (
           <>
-            <div role="status" data-native-i18n className="flex flex-wrap items-center gap-3">
+            <div role="status" className="flex flex-wrap items-center gap-3">
               <Badge className={statusTone(result.status)}>
                 {statusLabel(result.status, uk)}
               </Badge>
@@ -65,6 +72,7 @@ export function ResumeBuilderAtsPanel({
             </div>
 
             <p className="text-sm text-foreground">{result.summary}</p>
+            {originalFeedback && <p className="text-sm text-muted-foreground">{t("originalFeedback")}</p>}
 
             <AtsAnalysisReport atsCheck={result} compact />
 
@@ -72,21 +80,21 @@ export function ResumeBuilderAtsPanel({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <CheckCircle2Icon className="size-4 text-success-foreground" />
-                  <span data-native-i18n>{uk ? "Що добре" : "Strengths"}</span>
+                  <span>{t("strengths")}</span>
                 </div>
-                <ul className="space-y-2 text-sm text-foreground">
-                  {result.goodPoints.map((item) => (
-                    <li key={item} className="rounded-lg bg-success px-3 py-2">
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+                {result.goodPoints.length ? (
+                  <ul className="space-y-2 text-sm text-foreground">
+                    {result.goodPoints.map((item) => (
+                      <li key={item} className="rounded-lg bg-success px-3 py-2">{item}</li>
+                    ))}
+                  </ul>
+                ) : <p className="text-sm text-muted-foreground">{t("noStrengths")}</p>}
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <CircleAlertIcon className="size-4 text-info-foreground" />
-                  <span data-native-i18n>{uk ? "Виявлені навички" : "Detected skills"}</span>
+                  <span>{uk ? "Виявлені навички" : "Detected skills"}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {result.detectedSkills.length > 0 ? (
@@ -96,7 +104,7 @@ export function ResumeBuilderAtsPanel({
                       </Badge>
                     ))
                   ) : (
-                    <span data-native-i18n className="text-sm text-muted-foreground">{uk ? "Ключових слів із QA ще не знайдено." : "No QA keywords found yet."}</span>
+                    <span className="text-sm text-muted-foreground">{uk ? "Ключових слів із QA ще не знайдено." : "No QA keywords found yet."}</span>
                   )}
                 </div>
               </div>
@@ -105,10 +113,10 @@ export function ResumeBuilderAtsPanel({
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <TriangleAlertIcon className="size-4 text-warning-foreground" />
-                <span data-native-i18n>{uk ? "Що варто покращити" : "What to improve"}</span>
+                <span>{t("improvements")}</span>
               </div>
               <div className="space-y-3">
-                {result.improvements.map((item) => {
+                {result.improvements.length ? result.improvements.map((item) => {
                   const issue = result.issues.find(
                     (candidate) => candidate.code === item.issueCode
                   );
@@ -122,7 +130,7 @@ export function ResumeBuilderAtsPanel({
                       <p className="mt-1 text-foreground">
                         {issue?.description ?? item.howToFix}
                       </p>
-                      <p className="mt-2 text-foreground">{item.howToFix}</p>
+                      {issue?.description && issue.description !== item.howToFix && <p className="mt-2 text-foreground">{item.howToFix}</p>}
                       {item.example ? (
                         <p className="mt-2 rounded-lg bg-card px-3 py-2 text-foreground">
                           {uk ? "Приклад:" : "Example:"} {item.example}
@@ -130,7 +138,7 @@ export function ResumeBuilderAtsPanel({
                       ) : null}
                     </div>
                   );
-                })}
+                }) : <p className="text-sm text-muted-foreground">{uk ? "Порад щодо покращення поки немає." : "No improvement tips were provided."}</p>}
               </div>
             </div>
           </>
