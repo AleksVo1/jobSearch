@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { applicationDialog as styles } from "@/components/applications/application-dialog-styles";
 import { CustomSelect } from "@/components/common/custom-select";
 import {
   selectableApplicationResponseStatuses,
@@ -41,11 +42,6 @@ export function buildTrackingState(
   };
 }
 
-const inputClass =
-  "h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400";
-const selectClass =
-  "h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400";
-
 /**
  * Shared "application tracking" form fields (date, status, response date, notes)
  * used by both the vacancy application dialog and the manual application dialog.
@@ -66,48 +62,48 @@ export function ApplicationTrackingFields({
 }) {
   return (
     <>
-      <label className="grid gap-2 text-sm">
-        <span className="font-medium text-slate-800">Application Date</span>
+      <label className={styles.label}>
+        <span className="font-medium">Application Date</span>
         <input
           type="datetime-local"
           value={value.applicationDate}
           onChange={(event) => onChange({ applicationDate: event.target.value })}
-          className={inputClass}
+          className={styles.input}
         />
       </label>
 
-      <label className="grid gap-2 text-sm">
-        <span className="font-medium text-slate-800">Response Status</span>
+      <label className={styles.label}>
+        <span className="font-medium">Response Status</span>
         <CustomSelect
           value={value.responseStatus}
           onValueChange={(next) => onChange({ responseStatus: next as ApplicationResponseStatus })}
           options={applicationStatusOptions}
           ariaLabel="Response status"
-          buttonClassName={selectClass}
+          buttonClassName={styles.select}
         />
         {showHints ? (
-          <span className="text-xs text-slate-500">Optional. Default: No response yet.</span>
+          <span className="text-xs text-muted-foreground">Optional. Default: No response yet.</span>
         ) : null}
       </label>
 
-      <label className="grid gap-2 text-sm">
-        <span className="font-medium text-slate-800">Response Date</span>
+      <label className={styles.label}>
+        <span className="font-medium">Response Date</span>
         <input
           type="date"
           value={value.responseDate}
           onChange={(event) => onChange({ responseDate: event.target.value })}
-          className={inputClass}
+          className={styles.input}
         />
-        {showHints ? <span className="text-xs text-slate-500">Optional.</span> : null}
+        {showHints ? <span className="text-xs text-muted-foreground">Optional.</span> : null}
       </label>
 
-      <label className={cn("grid gap-2 text-sm", wideClassName)}>
-        <span className="font-medium text-slate-800">Notes</span>
+      <label className={cn(styles.label, wideClassName)}>
+        <span className="font-medium">Notes</span>
         <textarea
           value={value.notes}
           onChange={(event) => onChange({ notes: event.target.value })}
           rows={4}
-          className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
+          className={styles.textarea}
           placeholder={notesPlaceholder}
         />
       </label>

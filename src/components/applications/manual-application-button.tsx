@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircleIcon, PlusIcon } from "lucide-react";
 
+import { applicationDialog as styles } from "@/components/applications/application-dialog-styles";
 import { CustomSelect } from "@/components/common/custom-select";
 import {
   ApplicationTrackingFields,
@@ -119,83 +120,83 @@ export function ManualApplicationButton() {
         setOpen(next);
       }}
     >
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Add Application</DialogTitle>
-          <DialogDescription>
+      <DialogContent className={`max-w-2xl ${styles.content}`}>
+        <DialogHeader className={styles.header}>
+          <DialogTitle className="text-card-foreground">Add Application</DialogTitle>
+          <DialogDescription className="text-muted-foreground">
             Create a manual vacancy and add it to your applications table.
           </DialogDescription>
         </DialogHeader>
 
-        <DialogBody className="md:grid-cols-2">
+        <DialogBody className={`md:grid-cols-2 ${styles.body}`}>
           {error ? (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 md:col-span-2">
+            <div role="alert" className={`md:col-span-2 ${styles.error}`}>
               {error}
             </div>
           ) : null}
 
-          <label className="grid gap-2 text-sm md:col-span-2">
-            <span className="font-medium text-slate-800">Job Title</span>
+          <label className={`md:col-span-2 ${styles.label}`}>
+            <span className="font-medium">Job Title</span>
             <input
               type="text"
               value={formState.title}
               onChange={(event) => setFormState((current) => ({ ...current, title: event.target.value }))}
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
+              className={styles.input}
               placeholder="Manual QA Engineer"
             />
           </label>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Company</span>
+          <label className={styles.label}>
+            <span className="font-medium">Company</span>
             <input
               type="text"
               value={formState.companyName}
               onChange={(event) => setFormState((current) => ({ ...current, companyName: event.target.value }))}
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
+              className={styles.input}
               placeholder="Company name"
             />
           </label>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Source</span>
+          <label className={styles.label}>
+            <span className="font-medium">Source</span>
             <CustomSelect
               value={formState.source}
               onValueChange={(value) => setFormState((current) => ({ ...current, source: value as ManualVacancySource }))}
               options={sourceOptions}
               ariaLabel="Source"
-              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+              buttonClassName={styles.select}
             />
           </label>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Work Format</span>
+          <label className={styles.label}>
+            <span className="font-medium">Work Format</span>
             <CustomSelect
               value={formState.workFormat}
               onValueChange={(value) => setFormState((current) => ({ ...current, workFormat: value as WorkFormat }))}
               options={workFormatOptions}
               ariaLabel="Work format"
-              buttonClassName="h-10 rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-slate-400"
+              buttonClassName={styles.select}
             />
           </label>
 
-          <label className="grid gap-2 text-sm">
-            <span className="font-medium text-slate-800">Vacancy URL</span>
+          <label className={styles.label}>
+            <span className="font-medium">Vacancy URL</span>
             <input
               type="url"
               value={formState.vacancyUrl}
               onChange={(event) => setFormState((current) => ({ ...current, vacancyUrl: event.target.value }))}
-              className="h-10 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400"
+              className={styles.input}
               placeholder="https://..."
             />
           </label>
 
-          <label className="grid gap-2 text-sm md:col-span-2">
-            <span className="font-medium text-slate-800">Description</span>
+          <label className={`md:col-span-2 ${styles.label}`}>
+            <span className="font-medium">Description</span>
             <textarea
               value={formState.description}
               onChange={(event) => setFormState((current) => ({ ...current, description: event.target.value }))}
               rows={3}
-              className="rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-slate-400"
+              className={styles.textarea}
               placeholder="Optional vacancy notes or summary"
             />
           </label>
@@ -208,11 +209,12 @@ export function ManualApplicationButton() {
           />
         </DialogBody>
 
-        <DialogFooter className="justify-end">
+        <DialogFooter className={`justify-end ${styles.footer}`}>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className={styles.action}
             onClick={() => {
               resetForm();
               setOpen(false);
@@ -223,6 +225,7 @@ export function ManualApplicationButton() {
           <Button
             type="button"
             size="sm"
+            className={styles.action}
             onClick={() => {
               void handleSave();
             }}

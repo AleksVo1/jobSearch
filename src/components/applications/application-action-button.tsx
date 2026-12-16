@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { BriefcaseBusinessIcon, LoaderCircleIcon, PencilLineIcon, Trash2Icon } from "lucide-react";
 
+import { applicationDialog as styles } from "@/components/applications/application-dialog-styles";
 import {
   ApplicationTrackingFields,
   buildTrackingState,
@@ -203,17 +204,17 @@ export function ApplicationActionButton({
 
   const modal = (
     <Dialog open={open} onOpenChange={(next) => !isSubmitting && !isRemoving && setOpen(next)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{currentApplication ? "Edit Application" : "Add Application"}</DialogTitle>
-          <DialogDescription>
+      <DialogContent className={styles.content}>
+        <DialogHeader className={styles.header}>
+          <DialogTitle className="text-card-foreground">{currentApplication ? "Edit Application" : "Add Application"}</DialogTitle>
+          <DialogDescription className="text-muted-foreground">
             Add an application with a date first, then update status, response date, or notes later.
           </DialogDescription>
         </DialogHeader>
 
-        <DialogBody>
+        <DialogBody className={styles.body}>
           {error ? (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <div role="alert" className={styles.error}>
               {error}
             </div>
           ) : null}
@@ -225,7 +226,7 @@ export function ApplicationActionButton({
           />
         </DialogBody>
 
-        <DialogFooter>
+        <DialogFooter className={styles.footer}>
           <div>
             {currentApplication ? (
               <Button
@@ -236,7 +237,7 @@ export function ApplicationActionButton({
                   void handleRemove();
                 }}
                 disabled={isRemoving || isSubmitting}
-                className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                className={cn(styles.action, "text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/45 dark:hover:text-rose-200")}
               >
                 {isRemoving ? (
                   <LoaderCircleIcon className="animate-spin" data-icon="inline-start" />
@@ -248,12 +249,13 @@ export function ApplicationActionButton({
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+            <Button type="button" variant="outline" size="sm" className={styles.action} onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button
               type="button"
               size="sm"
+              className={styles.action}
               onClick={() => {
                 void handleSave();
               }}
