@@ -1,94 +1,35 @@
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { HistoryIcon, UserRoundIcon, XIcon } from "lucide-react";
 
 import { JobText } from "@/components/common/job-text";
-import { SourceSyncButton, SyncProgress } from "@/components/source-sync-button";
+import { SourceSyncButton, SourceSyncForm, SyncProgress } from "@/components/source-sync-button";
+import { SearchPreferencesDraft, UnsavedSearchPreferencesNotice } from "@/components/settings/search-preferences-draft";
 import { SyncScheduleStatus, SyncTime } from "@/components/settings/sync-schedule-status";
 import { DomainPreferencesCard } from "@/components/vacancies/domain-preferences-card";
 import { buttonVariants } from "@/components/ui/button";
-import { isItDomain, resolveSyncPlanForPreferences } from "@/features/vacancies/domains";
-import { formatVacancySource, vacancySources, type VacancySource } from "@/features/vacancies/types";
+import { isItDomain } from "@/features/vacancies/domains";
+import { vacancySources } from "@/features/vacancies/types";
 import { getCurrentIdentity, resolveOwnerKey } from "@/lib/auth/identity";
 import { cn } from "@/lib/utils";
 import { isAutomaticSyncConfigured } from "@/server/cron/automatic-sync-schedule";
-import { runDjinniSync } from "@/server/cron/run-djinni-sync";
-import { runDouSync } from "@/server/cron/run-dou-sync";
-import { runRobotaSync } from "@/server/cron/run-robota-sync";
-import { readJobicySourceStatus, requestJobicySourceSync, type JobicySyncResult } from "@/server/services/jobicy-source-sync";
+import { readJobicySourceStatus } from "@/server/services/jobicy-source-sync";
 import { getParserOverview } from "@/server/services/source-monitoring-service";
 import { getUserSearchPreferences, saveUserSearchPreferences } from "@/server/services/user-search-preferences-service";
-import { addSourceToPersonalFeed } from "@/server/services/vacancy-access";
 import { JobicySourceCard, SourceCard } from "./source-card";
-import { parseSourceSyncForm, sourceSettingsHref, summarizeSync, syncNotice, type SyncSearchParams } from "./sync-summary";
+import { parseSourceSyncForm, sourceSettingsHref, syncNotice, type SyncSearchParams } from "./sync-summary";
+
+import { revalidateSyncPaths, runSettingsSourceSync } from "./source-sync-service";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
-
-async function syncPersonalSource(source: VacancySource, ownerKey: string) {
-  const preferences = await getUserSearchPreferences(ownerKey);
-  const plan = resolveSyncPlanForPreferences(preferences);
-  const result = await (
-    source === "dou"
-      ? runDouSync({ triggerType: "manual", categories: plan.douCategories })
-      : source === "djinni"
-        ? runDjinniSync({ triggerType: "manual", keywords: plan.djinniKeywords })
-        : runRobotaSync({ triggerType: "manual", keywords: plan.robotaKeywords })
-  );
-  if (result.status === "success" || result.status === "partial") await addSourceToPersonalFeed(ownerKey, source);
-  return result;
-}
-
-function revalidateSyncPaths() {
-  revalidatePath("/settings");
-  revalidatePath("/hidden");
-  revalidatePath("/sources");
-  revalidatePath("/parser-runs");
-  revalidatePath("/dashboard");
-  revalidatePath("/vacancies");
-}
-
-// Jobicy updates the shared feed, never a viewer's personal vacancy rows.
-// Check eligibility again on POST: the session or source mode may have changed.
-async function syncJobicy(batch: boolean): Promise<JobicySyncResult | null> {
-  try {
-    if (!(await getCurrentIdentity()).authenticated) return null;
-    if (batch && !(await readJobicySourceStatus())?.canSync) return null;
-    return await requestJobicySourceSync();
-  } catch {
-    return { outcome: "failed", retryAt: null };
-  }
-}
-
-async function syncSelectedSources(sources: readonly VacancySource[], includeJobicy = false) {
-  const ownerKey = await resolveOwnerKey().catch(() => null);
-  if (!ownerKey || ownerKey === "default") {
-    redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
-  }
-
-  const [outcomes, jobicy] = await Promise.all([
-    Promise.allSettled(sources.map((source) => syncPersonalSource(source, ownerKey))),
-    includeJobicy ? syncJobicy(sources.length > 0) : null,
-  ]);
-  if (!sources.length && !jobicy) {
-    redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
-  }
-  revalidateSyncPaths();
-  const summary = sources.length ? summarizeSync(sources.map(formatVacancySource), outcomes) : {};
-  redirect(sourceSettingsHref({ ...summary, jobicy: jobicy?.outcome, retryAt: jobicy?.retryAt ?? undefined }));
-}
 
 async function runSourceAction(formData: FormData) {
   "use server";
 
   const source = parseSourceSyncForm(formData, vacancySources);
-  if (source === null) {
-    redirect(sourceSettingsHref({ status: "error", message: "Source not specified" }));
-  }
-  if (source === "all") return syncSelectedSources(vacancySources, true);
-  if (source === "jobicy") return syncSelectedSources([], true);
-  return syncSelectedSources([source]);
+  if (!source) redirect(sourceSettingsHref({ status: "error", message: "Source not specified" }));
+  redirect(await runSettingsSourceSync(source));
 }
 
 async function savePreferencesAction(formData: FormData) {
@@ -107,7 +48,12 @@ async function savePreferencesAction(formData: FormData) {
     ? rawKeywords.split(",").map((item) => item.trim()).filter(Boolean)
     : [];
 
-  await saveUserSearchPreferences({ selectedDomains, selectedStacks, customKeywords }, ownerKey);
+  try {
+    await saveUserSearchPreferences({ selectedDomains, selectedStacks, customKeywords }, ownerKey);
+  } catch {
+    // A rejected DB write must never be shown as a successful saved receipt.
+    redirect("/settings?prefs=error#search-domains");
+  }
   revalidateSyncPaths();
   redirect("/settings?prefs=saved#search-domains");
 }
@@ -118,7 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const [{ statuses, runs }, identity, params, jobicy, preferences] = await Promise.all([
     getParserOverview(12), identityRequest, searchParams,
     identityRequest.then(viewer => viewer.authenticated ? readJobicySourceStatus() : null).catch(() => null),
-    getUserSearchPreferences(),
+    getUserSearchPreferences().catch(() => null),
   ]);
   const notice = syncNotice(params, jobicy);
   const available = statuses.filter((s) => s.mode !== "planned" && s.configured);
@@ -142,18 +88,23 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
         ) : null}
       </header>
 
+      <SearchPreferencesDraft unavailable={!preferences}>
       <section id="search-domains" aria-label="IT search directions" className="scroll-mt-20">
-        <DomainPreferencesCard
+        {preferences ? <DomainPreferencesCard
+          key={JSON.stringify(preferences)}
           initialDomains={preferences.selectedDomains}
           initialStacks={preferences.selectedStacks}
           initialCustomKeywords={preferences.customKeywords}
           savedNotice={params?.prefs === "saved"}
+          saveError={params?.prefs === "error"}
           saveAction={savePreferencesAction}
-        />
+        /> : <p role="alert" className="rounded-lg border border-border bg-card p-3 text-sm">
+          <JobText uk="Не вдалося завантажити напрями пошуку. Оновіть сторінку." en="Could not load your search directions. Reload the page." />
+        </p>}
       </section>
 
       <section id="sources" aria-labelledby="sources-title" tabIndex={-1} className="scroll-mt-20 space-y-4 rounded-xl">
-        <form action={runSourceAction} className="space-y-4">
+        <SourceSyncForm action={runSourceAction}>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 id="sources-title" className="text-xl font-semibold tracking-tight">
@@ -179,6 +130,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               </Link>
             </div>
           </div>
+          <UnsavedSearchPreferencesNotice />
           <SyncProgress monitorRunning={anyRunning} />
           {notice ? (
             <div
@@ -217,8 +169,10 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               <JobText en="No sources are available right now." uk="Зараз немає доступних джерел." />
             </p>
           )}
-        </form>
+        </SourceSyncForm>
       </section>
+
+      </SearchPreferencesDraft>
 
       <SyncScheduleStatus
         automaticSyncConfigured={isAutomaticSyncConfigured()}

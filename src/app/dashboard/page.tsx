@@ -65,13 +65,13 @@ export default async function DashboardPage() {
     null,
   );
   const [stats, applications, parser, ats, vacancies] = await Promise.all([
-    preferences ? dashboardData("vacancy stats", () => getVacancyStats(preferences.selectedDomains), null) : null,
+    preferences ? dashboardData("vacancy stats", () => getVacancyStats(preferences.selectedDomains, preferences.selectedStacks), null) : null,
     dashboardData("applications", () => listApplications(), []),
     dashboardData("source status", () => getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
     dashboardData("resume ATS", loadAtsMetric, {
       score: null, ukDetail: "Дані недоступні", enDetail: "Data unavailable", href: "/resume",
     }),
-    preferences ? dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, allowedDomains: preferences.selectedDomains, limit: 12 }), []) : [],
+    preferences ? dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, allowedDomains: preferences.selectedDomains, selectedStacks: preferences.selectedStacks, limit: 12 }), []) : [],
   ]);
   const matches = await dashboardData("resume matches", () => listCachedResumeMatchesForVacancies(vacancies), new Map());
   const topJobs = vacancies.map((vacancy) => {

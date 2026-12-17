@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import {
   normalizeSearchPreferences,
@@ -8,6 +8,7 @@ import {
 } from "@/features/vacancies/domains";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { getDb } from "@/lib/db";
+import { getErrorChain } from "@/lib/db/errors";
 import { userSearchPreferences } from "@/lib/db/schema";
 
 export interface UserSearchPreferences {
@@ -16,25 +17,45 @@ export interface UserSearchPreferences {
   customKeywords: string[];
 }
 
+export class SearchPreferencesStorageError extends Error {
+  constructor(public readonly kind: "schema" | "busy" | "unavailable", cause: unknown) {
+    super("Could not access search preferences storage", { cause });
+    this.name = "SearchPreferencesStorageError";
+  }
+}
+
+function preferenceStorageError(error: unknown) {
+  const codes = getErrorChain(error).flatMap(item =>
+    item && typeof item === "object" && "code" in item ? [item.code] : []);
+  return new SearchPreferencesStorageError(
+    codes.some(code => code === "42P01" || code === "42703" || code === "42P10") ? "schema"
+      : codes.some(code => code === "55P03" || code === "57014" || code === "40P01") ? "busy"
+        : "unavailable",
+    error,
+  );
+}
+
 export async function getUserSearchPreferences(ownerKey?: string): Promise<UserSearchPreferences> {
   const resolvedOwner = await resolveOwnerKey(ownerKey);
   if (resolvedOwner === "default") {
     return normalizeSearchPreferences();
   }
 
-  const [row] = await getDb()
-    .select()
-    .from(userSearchPreferences)
-    .where(eq(userSearchPreferences.ownerKey, resolvedOwner))
-    .limit(1);
+  try {
+    const [row] = await getDb()
+      .select({
+        selectedDomains: userSearchPreferences.selectedDomains,
+        selectedStacks: userSearchPreferences.selectedStacks,
+        customKeywords: userSearchPreferences.customKeywords,
+      })
+      .from(userSearchPreferences)
+      .where(eq(userSearchPreferences.ownerKey, resolvedOwner))
+      .limit(1);
 
-  if (!row) return normalizeSearchPreferences();
-
-  return normalizeSearchPreferences({
-    selectedDomains: row.selectedDomains,
-    selectedStacks: row.selectedStacks,
-    customKeywords: row.customKeywords,
-  });
+    return normalizeSearchPreferences(row);
+  } catch (error) {
+    throw preferenceStorageError(error);
+  }
 }
 
 export async function saveUserSearchPreferences(
@@ -47,24 +68,22 @@ export async function saveUserSearchPreferences(
   }
 
   const normalized = normalizeSearchPreferences(input);
-  await getDb()
-    .insert(userSearchPreferences)
-    .values({
-      ownerKey: resolvedOwner,
-      selectedDomains: normalized.selectedDomains,
-      selectedStacks: normalized.selectedStacks,
-      customKeywords: normalized.customKeywords,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: userSearchPreferences.ownerKey,
-      set: {
-        selectedDomains: normalized.selectedDomains,
-        selectedStacks: normalized.selectedStacks,
-        customKeywords: normalized.customKeywords,
-        updatedAt: new Date(),
-      },
+  try {
+    await getDb().transaction(async (tx) => {
+      // This path only saves preferences. Never wait behind another writer
+      // until the Settings route's much longer manual-refresh deadline.
+      await tx.execute(sql`set local lock_timeout = '3s'`);
+      await tx.execute(sql`set local statement_timeout = '5s'`);
+      await tx.insert(userSearchPreferences)
+        .values({ ownerKey: resolvedOwner, ...normalized, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: userSearchPreferences.ownerKey,
+          set: { ...normalized, updatedAt: new Date() },
+        });
     });
+  } catch (error) {
+    throw preferenceStorageError(error);
+  }
 
   return normalized;
 }

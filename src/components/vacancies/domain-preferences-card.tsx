@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { CheckIcon, ChevronDownIcon, SparklesIcon } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { CheckIcon, ChevronDownIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react";
 
 import { useLanguage } from "@/components/providers/language-provider";
+import { useSearchPreferencesDraft } from "@/components/settings/search-preferences-draft";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +22,7 @@ interface DomainPreferencesCardProps {
   initialStacks: string[];
   initialCustomKeywords: string[];
   savedNotice?: boolean;
+  saveError?: boolean;
   saveAction: (formData: FormData) => void | Promise<void>;
 }
 
@@ -27,6 +31,7 @@ export function DomainPreferencesCard({
   initialStacks,
   initialCustomKeywords,
   savedNotice = false,
+  saveError = false,
   saveAction,
 }: DomainPreferencesCardProps) {
   const { language } = useLanguage();
@@ -42,6 +47,17 @@ export function DomainPreferencesCard({
   const [showNonTech, setShowNonTech] = useState(
     initialDomains.includes("non_tech_it"),
   );
+
+  const setDirty = useSearchPreferencesDraft()?.setDirty;
+  const appliedStacks = selectedStacks.filter((stack) =>
+    itStackOptions.some((opt) => opt.id === stack && selectedDomains.includes(opt.domain)),
+  );
+  const dirty = !sameChoices(selectedDomains, initialDomains)
+    || !sameChoices(appliedStacks, initialStacks)
+    || customKeywordsInput.trim() !== initialCustomKeywords.join(", ");
+  useEffect(() => {
+    setDirty?.(dirty);
+  }, [dirty, setDirty]);
 
   const coreDomains = itDomainDefinitions.filter((d) => d.group === "core");
   const nonTechDomains = itDomainDefinitions.filter((d) => d.group === "non_tech");
@@ -81,7 +97,7 @@ export function DomainPreferencesCard({
                 : "Select roles and stacks to sync from DOU, Djinni, and robota.ua. Keeping 1–3 domains or specific stacks keeps sync fast."}
             </CardDescription>
           </div>
-          {savedNotice ? (
+          {savedNotice && !dirty ? (
             <span
               role="status"
               className="inline-flex items-center gap-1.5 rounded-full bg-success px-3 py-1 text-xs font-medium text-success-foreground"
@@ -91,6 +107,11 @@ export function DomainPreferencesCard({
             </span>
           ) : null}
         </div>
+        {saveError ? (
+          <p role="alert" className="text-sm text-destructive">
+            {uk ? "Не вдалося зберегти напрями. Спробуйте ще раз." : "Could not save directions. Please try again."}
+          </p>
+        ) : null}
       </CardHeader>
 
       <CardContent>
@@ -98,11 +119,7 @@ export function DomainPreferencesCard({
           {selectedDomains.map((domain) => (
             <input key={domain} type="hidden" name="selectedDomains" value={domain} />
           ))}
-          {selectedStacks
-            .filter((stack) =>
-              itStackOptions.some((opt) => opt.id === stack && selectedDomains.includes(opt.domain)),
-            )
-            .map((stack) => (
+          {appliedStacks.map((stack) => (
               <input key={stack} type="hidden" name="selectedStacks" value={stack} />
             ))}
 
@@ -223,12 +240,29 @@ export function DomainPreferencesCard({
                 className="min-h-10 rounded-xl"
               />
             </label>
-            <Button type="submit" disabled={!selectedDomains.length} className="min-h-10 rounded-xl px-5">
-              {uk ? "Зберегти напрями" : "Save directions"}
-            </Button>
+            <SaveDirectionsButton uk={uk} disabled={!selectedDomains.length} />
           </div>
+          {savedNotice && !dirty ? (
+            <Link href="/vacancies" className="inline-block text-sm font-medium text-primary underline underline-offset-4">
+              {uk ? "Переглянути вакансії" : "Browse vacancies"}
+            </Link>
+          ) : null}
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+function sameChoices(left: readonly string[], right: readonly string[]) {
+  return left.length === right.length && left.every((choice) => right.includes(choice));
+}
+
+function SaveDirectionsButton({ uk, disabled }: { uk: boolean; disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={disabled || pending} aria-busy={pending} className="min-h-10 rounded-xl px-5">
+      {pending ? <LoaderCircleIcon className="size-4 motion-safe:animate-spin" aria-hidden="true" /> : null}
+      {pending ? (uk ? "Зберігаємо…" : "Saving…") : (uk ? "Зберегти напрями" : "Save directions")}
+    </Button>
   );
 }

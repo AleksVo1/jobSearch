@@ -49,7 +49,7 @@ async function readJobicyForFeed() {
 export default async function VacanciesPage({ searchParams }: VacanciesPageProps) {
   // The personal selection is authoritative. A failed preference read must not
   // silently show a QA feed for an account that chose a different direction.
-  const [{ selectedDomains: allowedDomains }, query] = await Promise.all([getUserSearchPreferences(), searchParams]);
+  const [{ selectedDomains: allowedDomains, selectedStacks }, query] = await Promise.all([getUserSearchPreferences(), searchParams]);
   const params = query ?? {};
   const search = typeof params.search === "string" ? params.search : undefined;
   const itDomain = vacancyFacet(params.itDomain, allowedDomains);
@@ -108,6 +108,7 @@ export default async function VacanciesPage({ searchParams }: VacanciesPageProps
             search,
             itDomain,
             allowedDomains,
+            selectedStacks,
             subSpecialization,
             qaType,
             experienceLevel,
@@ -120,8 +121,8 @@ export default async function VacanciesPage({ searchParams }: VacanciesPageProps
             hiddenVacancyIds,
           }),
         ),
-    getVacancyStats(allowedDomains),
-    getVacancyFacetCounts(allowedDomains),
+    getVacancyStats(allowedDomains, selectedStacks),
+    getVacancyFacetCounts(allowedDomains, selectedStacks),
     listAppliedVacancyIds(),
     hiddenIdsPromise,
   ]);

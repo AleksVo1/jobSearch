@@ -140,10 +140,11 @@ function settingsFixture(viewer, jobicy = {}, renderModules = {}) {
     return { status: source === "dou" ? "success" : "partial", createdCount: 1, updatedCount: 2, errorCount: 0 };
   };
   const jsx = (type, props) => ({ type, props });
-  const { default: settings } = load("app/settings/page.tsx", {
+  const modules = {
     "react/jsx-runtime": { jsx, jsxs: jsx }, "lucide-react": {}, "next/link": {}, "next/cache": { revalidatePath() {} },
     "next/navigation": { redirect(url) { throw new Error(url); } },
-    "@/components/common/job-text": {}, "@/components/source-sync-button": {}, "@/components/settings/sync-schedule-status": {},
+    "@/components/common/job-text": {}, "@/components/source-sync-button": { SourceSyncForm: "form" }, "@/components/settings/sync-schedule-status": {},
+    "@/components/settings/search-preferences-draft": { SearchPreferencesDraft: "section", UnsavedSearchPreferencesNotice: "p" },
     "@/components/vacancies/domain-preferences-card": { DomainPreferencesCard: () => null },
     "@/components/ui/button": { buttonVariants: () => "" }, "@/lib/utils": { cn: () => "" },
     "@/features/vacancies/types": sources,
@@ -161,7 +162,10 @@ function settingsFixture(viewer, jobicy = {}, renderModules = {}) {
     "@/server/services/jobicy-source-sync": jobicy,
     "@/server/services/vacancy-access": { addSourceToPersonalFeed: async (key, source) => writes.push([key, source]) },
     ...renderModules,
-  });
+  };
+  modules["@/components/source-sync-button"].SourceSyncForm ??= "form";
+  modules["./source-sync-service"] = load("app/settings/source-sync-service.ts", modules);
+  const { default: settings } = load("app/settings/page.tsx", modules);
   function form(node) {
     if (node?.type === "form") return node.props.action;
     return [node?.props?.children].flat().filter(Boolean).map(form).find(Boolean);
@@ -205,10 +209,16 @@ test("only visible Settings with an active native run polls status and never sub
   };
   const { SyncProgress } = load("components/source-sync-button.tsx", {
     "react/jsx-runtime": { jsx: () => null },
-    "react": { useEffect(effect) { cleanup = effect(); } },
+    "react": {
+      useEffect(effect) { cleanup = effect(); },
+      createContext(value) { return value; }, useContext(value) { return value; },
+    },
+    "@/components/settings/search-preferences-draft": { useSearchPreferencesDraft: () => null },
+    "@/features/vacancies/settings-source-sync-request": {},
     "react-dom": { useFormStatus: () => ({ pending }) },
     "next/navigation": { useRouter: () => ({ refresh: () => reads++ }) },
     "lucide-react": {}, "@/components/ui/button": {}, "@/components/providers/language-provider": { useLanguage: () => ({ t: () => "" }) },
+    "@/components/settings/search-preferences-draft": { useSearchPreferencesDraft: () => null },
   }, { document: browser, window: {
     setInterval(cb, delay) { assert.equal(delay, 15000); tick = cb; return 1; },
     clearInterval(id) { assert.equal(id, 1); tick = null; },
@@ -475,11 +485,15 @@ test("saving only new directions never appends the previous default QA, and an e
   const owner = "synthetic-personal-workspace";
   const saved = [];
   const invalidated = [];
+  let failWrite = true;
   const { page } = settingsFixture({ authenticated: true, owner }, { readJobicySourceStatus: async () => null }, {
     "next/cache": { revalidatePath(path) { invalidated.push(path); } },
     "@/server/services/user-search-preferences-service": {
       getUserSearchPreferences: async () => ({ selectedDomains: ["qa"], selectedStacks: [], customKeywords: [] }),
-      saveUserSearchPreferences: async (prefs, key) => saved.push({ key, prefs: JSON.parse(JSON.stringify(prefs)) }),
+      saveUserSearchPreferences: async (prefs, key) => {
+        if (failWrite) throw new Error("private fixture write failure");
+        saved.push({ key, prefs: JSON.parse(JSON.stringify(prefs)) });
+      },
     },
   });
   function findSave(node) {
@@ -494,9 +508,39 @@ test("saving only new directions never appends the previous default QA, and an e
     assert.equal(saved.length, 0);
   }
   const form = new FormData();
-  for (const direction of ["backend", "design"]) form.append("selectedDomains", direction);
-  form.append("selectedStacks", "python");
+  form.append("selectedDomains", "mobile");
+  form.append("selectedStacks", "flutter");
+  await assert.rejects(save(form), { message: "/settings?prefs=error#search-domains" });
+  assert.equal(saved.length, 0);
+  assert.equal(invalidated.length, 0, "do not refresh a stale preference result after a rejected write");
+  failWrite = false;
   await assert.rejects(save(form), { message: "/settings?prefs=saved#search-domains" });
-  assert.deepEqual(saved, [{ key: owner, prefs: { selectedDomains: ["backend", "design"], selectedStacks: ["python"], customKeywords: [] } }]);
+  assert.deepEqual(saved, [{ key: owner, prefs: { selectedDomains: ["mobile"], selectedStacks: ["flutter"], customKeywords: [] } }]);
   for (const path of ["/settings", "/vacancies", "/dashboard"]) assert.ok(invalidated.includes(path));
+});
+
+test("manual source API uses the same server operation and responds with an uncached local receipt", async () => {
+  const calls = [];
+  const { POST } = load("app/api/sources/sync/route.ts", {
+    "@/features/vacancies/types": sources,
+    "@/app/settings/sync-summary": summaries,
+    "@/app/settings/source-sync-service": { runSettingsSourceSync: async source => {
+      calls.push(source);
+      if (source === "dou") throw new Error("internal restriction");
+      return "/settings?status=info&message=robota.ua%3A+sync+already+in+progress#sources";
+    } },
+  }, { Response, URL });
+  const request = (suffix, origin = "http://fixture.invalid", site = "same-origin") =>
+    new Request("http://fixture.invalid/api/sources/sync?" + suffix, { method: "POST", headers: { Origin: origin, "Sec-Fetch-Site": site } });
+  const receipt = await POST(request("source=robota"));
+  assert.equal(receipt.status, 200);
+  assert.equal(receipt.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await receipt.json(), { href: "/settings?status=info&message=robota.ua%3A+sync+already+in+progress#sources" });
+  assert.equal((await POST(request("source=all&source=dou"))).status, 400);
+  assert.equal((await POST(request("source=all", "http://unverified.invalid"))).status, 403);
+  assert.equal((await POST(request("source=all", "http://fixture.invalid", "same-site"))).status, 403);
+  const error = await POST(request("source=dou"));
+  assert.equal(error.status, 503);
+  assert.deepEqual(await error.json(), { code: "unconfirmed" });
+  assert.deepEqual(calls, ["robota", "dou"]);
 });

@@ -482,6 +482,14 @@ export function classifyItDomain(raw: Pick<RawVacancy, "title" | "description" |
   return "non_tech_it";
 }
 
+function mobileStack(text: string) {
+  if (/\bflutter\b/u.test(text)) return "flutter";
+  if (/\breact[ -]native\b/u.test(text)) return "react_native";
+  if (/\b(?:ios|macos|swift|objective-c)\b/u.test(text)) return "ios";
+  if (/\b(?:android|kotlin)\b/u.test(text)) return "android";
+  return null;
+}
+
 export function inferSubSpecialization(
   itDomain: ItDomain,
   qaType: QaType,
@@ -521,11 +529,7 @@ export function inferSubSpecialization(
   }
 
   if (itDomain === "mobile") {
-    if (/flutter|dart/u.test(text)) return "flutter";
-    if (/react native/u.test(text)) return "react_native";
-    if (/\bios\b|swift|objective-c/u.test(text)) return "ios";
-    if (/android|kotlin/u.test(text)) return "android";
-    return null;
+    return mobileStack(title) ?? mobileStack(cleanText(raw.sourceCategory).toLowerCase()) ?? mobileStack(text);
   }
 
   if (itDomain === "devops_security") {
@@ -584,7 +588,8 @@ function calculateItDomainRelevance(
 
   // Reject clear non-IT industry noise (e.g. construction / retail PMs on robota.ua)
   const noiseMatches = countPatternMatches(haystack, NON_IT_NOISE_PATTERNS);
-  const itContextMatches = countPatternMatches(haystack, IT_CONTEXT_PATTERNS);
+  const itContextMatches = countPatternMatches(haystack, IT_CONTEXT_PATTERNS)
+    + Number(itDomain === "mobile" && mobileStack(title) !== null);
   if (noiseMatches > 0 && itContextMatches < 2) {
     return { score: 10, isRelevant: false };
   }

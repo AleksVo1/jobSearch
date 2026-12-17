@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { JobText } from "@/components/common/job-text";
@@ -21,10 +21,9 @@ export function JobicyRefreshControl() {
   const router = useRouter();
   const [control] = useState(createJobicyManualRefresh);
   const [state, update] = useState<JobicyRefreshState>({ kind: "idle" });
-  const [reading, startReading] = useTransition();
   useEffect(() => () => control.cancel(), [control]);
 
-  const pending = state.kind === "loading" || reading;
+  const pending = state.kind === "loading";
   const retry = state.kind === "backoff" && state.retryAt !== null ? new Date(state.retryAt) : null;
   const text = state.kind === "idle" ? null : retry
     ? ["Too many Jobicy refresh requests. Try again after", "Забагато запитів на оновлення Jobicy. Спробуйте після"]
@@ -41,7 +40,7 @@ export function JobicyRefreshControl() {
         aria-disabled={pending || undefined}
         onClick={() => {
           if (pending) return;
-          void control.run({ update, reread: () => startReading(() => router.refresh()) });
+          void control.run({ update, reread: () => router.refresh() });
         }}
         className="h-auto min-h-10 max-w-full justify-self-start whitespace-normal text-start focus-visible:ring-2">
         <JobText en="Refresh Jobicy" uk="Оновити Jobicy" />

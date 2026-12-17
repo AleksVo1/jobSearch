@@ -12,6 +12,7 @@ import {
   type VacancySource,
   type WorkFormat,
 } from "@/features/vacancies/types";
+import { IT_STACK_MAP } from "@/features/vacancies/domains";
 import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { userVacancies, vacancies } from "@/lib/db/schema";
@@ -22,6 +23,7 @@ export interface VacancyListFilters {
   search?: string;
   itDomain?: ItDomain | "all";
   allowedDomains?: readonly ItDomain[];
+  selectedStacks?: readonly string[];
   subSpecialization?: string | "all";
   qaType?: QaType | "all";
   experienceLevel?: ExperienceLevel | "all";
@@ -107,6 +109,21 @@ async function vacancyFeedScope(): Promise<SQL> {
   return sql`(${vacancyOwnedBy(await resolveOwnerKey())} and ${inArray(vacancies.source, [...vacancySources])} and ${notLike(vacancies.externalId, "manual-%")})`;
 }
 
+/** OR between directions, OR between stacks in the same direction. */
+function vacancyDirectionScope(domains?: readonly ItDomain[], stacks: readonly string[] = []): SQL | undefined {
+  if (domains === undefined) return undefined;
+  if (!domains.length) return sql`false`;
+  if (!stacks.length) return inArray(vacancies.itDomain, [...domains]);
+  const clauses = domains.map((domain) => {
+    const domainStacks = stacks.filter(stack => Object.hasOwn(IT_STACK_MAP, stack) && IT_STACK_MAP[stack].domain === domain);
+    const direction = eq(vacancies.itDomain, domain);
+    return domainStacks.length
+      ? and(direction, inArray(vacancies.subSpecialization, domainStacks))
+      : direction;
+  });
+  return or(...clauses);
+}
+
 async function vacancyListConditions(filters: VacancyListFilters) {
   const conditions: SQL<unknown>[] = [await vacancyFeedScope()];
   const hiddenVacancyIds = filters.hiddenVacancyIds ?? await listHiddenVacancyIds();
@@ -118,10 +135,9 @@ async function vacancyListConditions(filters: VacancyListFilters) {
   if (filters.itDomain && filters.itDomain !== "all") {
     conditions.push(eq(vacancies.itDomain, filters.itDomain));
   }
-  if (filters.allowedDomains !== undefined) {
-    // Saved scope is an intersection, not a fallback for stale/bookmarked query parameters.
-    conditions.push(inArray(vacancies.itDomain, [...filters.allowedDomains]));
-  }
+  // Saved scope is an intersection, not a fallback for stale/bookmarked query parameters.
+  const directionScope = vacancyDirectionScope(filters.allowedDomains, filters.selectedStacks);
+  if (directionScope) conditions.push(directionScope);
   if (filters.subSpecialization && filters.subSpecialization !== "all") conditions.push(eq(vacancies.subSpecialization, filters.subSpecialization));
   if (filters.qaType && filters.qaType !== "all") conditions.push(eq(vacancies.qaType, filters.qaType));
   if (filters.experienceLevel && filters.experienceLevel !== "all") conditions.push(eq(vacancies.experienceLevel, filters.experienceLevel));
@@ -232,12 +248,10 @@ export async function getVacancyById(id: string, ownerKey?: string) {
   }
 }
 
-export async function getVacancyStats(allowedDomains?: readonly ItDomain[]) {
+export async function getVacancyStats(allowedDomains?: readonly ItDomain[], selectedStacks?: readonly string[]) {
   const db = getDb();
   const baseScope = await vacancyFeedScope();
-  const scope = allowedDomains !== undefined
-    ? and(baseScope, inArray(vacancies.itDomain, [...allowedDomains]))
-    : baseScope;
+  const scope = and(baseScope, vacancyDirectionScope(allowedDomains, selectedStacks));
   try {
     const [stats] = await db
       .select({
@@ -263,12 +277,10 @@ export async function getVacancyStats(allowedDomains?: readonly ItDomain[]) {
   }
 }
 
-export async function getVacancyFacetCounts(allowedDomains?: readonly ItDomain[]) {
+export async function getVacancyFacetCounts(allowedDomains?: readonly ItDomain[], selectedStacks?: readonly string[]) {
   const db = getDb();
   const baseScope = await vacancyFeedScope();
-  const domainFilter = allowedDomains !== undefined
-    ? sql` and ${inArray(vacancies.itDomain, [...allowedDomains])}`
-    : sql``;
+  const scope = and(baseScope, vacancyDirectionScope(allowedDomains, selectedStacks));
   try {
     const result = await db.execute(sql`
       SELECT
@@ -281,7 +293,7 @@ export async function getVacancyFacetCounts(allowedDomains?: readonly ItDomain[]
         COALESCE(source::text, it_domain::text, qa_type::text, work_format::text) AS value,
         count(*)::int AS count
       FROM vacancies
-      WHERE ${baseScope}${domainFilter}
+      WHERE ${scope}
       GROUP BY GROUPING SETS ((source), (it_domain), (qa_type), (work_format))
     `);
     const rows = result as unknown as Array<{ facet: string; value: string; count: number }>;

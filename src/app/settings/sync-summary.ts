@@ -11,7 +11,7 @@ interface SourceSyncResult {
 const ACTION_ID_FIELD = /^\$ACTION_ID_[0-9a-f]{42}$/u;
 
 export function parseSourceSyncForm<Source extends string>(
-  form: Pick<FormData, "entries">,
+  form: { entries(): Iterable<[string, FormDataEntryValue]> },
   sources: readonly Source[],
 ): Source | "jobicy" | "all" | null {
   let source: Source | "jobicy" | "all" | null = null;

@@ -110,3 +110,16 @@ test("competing profiles do not lose default stacks, union is fairly bounded ove
   assert.ok(small.douCategories.includes("Node.js"));
   assert.ok(small.douCategories.includes("Python"));
 });
+
+
+test("Mobile → Flutter is the exact native query plan, with no QA fallback", () => {
+  const plan = resolveSyncPlanForPreferences({
+    selectedDomains: ["mobile"],
+    selectedStacks: ["flutter", "python"],
+  });
+  assert.deepEqual(plan.selectedDomains, ["mobile"]);
+  assert.deepEqual(plan.selectedStacks, ["flutter"]);
+  assert.deepEqual(plan.douCategories, ["Flutter"]);
+  assert.deepEqual(plan.djinniKeywords, ["Flutter"]);
+  assert.deepEqual(plan.robotaKeywords, ["Flutter Developer"]);
+});

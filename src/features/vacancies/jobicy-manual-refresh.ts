@@ -1,3 +1,5 @@
+import { withSyncResponseTimeout } from "./sync-response-timeout.mjs";
+
 const refreshPath = "/api/sources/pilot/jobicy/refresh";
 const maxRetrySeconds = 31 * 24 * 60 * 60; // Stage3 publishes finite cooldowns up to 31 days.
 
@@ -39,6 +41,7 @@ type RefreshCallbacks = { update: (value: JobicyRefreshState) => void; reread: (
 export function createJobicyManualRefresh(
   request: typeof fetch = (input, init) => fetch(input, init),
   now = Date.now,
+  timeoutMs = 30_000,
 ) {
   let active: AbortController | null = null;
   let notBefore = 0;
@@ -54,20 +57,16 @@ export function createJobicyManualRefresh(
       active = attempt;
       update({ kind: "loading" });
       if (active !== attempt || attempt.signal.aborted) return;
-      let result: JobicyRefreshState;
-      try {
-        result = await readOutcome(await request(refreshPath, {
-          method: "POST",
-          credentials: "same-origin",
-          mode: "same-origin",
-          cache: "no-store",
-          redirect: "error",
-          signal: attempt.signal,
-        }), now);
-      } catch {
-        result = { kind: "unconfirmed" };
-      }
-      if (active !== attempt || attempt.signal.aborted) return;
+      const response = await withSyncResponseTimeout(attempt, timeoutMs, async () => readOutcome(await request(refreshPath, {
+        method: "POST",
+        credentials: "same-origin",
+        mode: "same-origin",
+        cache: "no-store",
+        redirect: "error",
+        signal: attempt.signal,
+      }), now));
+      if (active !== attempt) return;
+      const result: JobicyRefreshState = response ?? { kind: "unconfirmed" };
       active = null;
       if (result.kind === "backoff") {
         // With no valid server timing, do not guess when another POST is safe.

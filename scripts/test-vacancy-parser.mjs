@@ -342,4 +342,18 @@ for (const [title, domain] of [
   assert.equal(job.qaType, "unknown", title + " is not a testing position");
 }
 
+// Keep a selected Mobile stack tied to primary role evidence, not incidental mentions.
+for (const [source, title, description, sourceCategory, domain, stack] of [
+  ["robota", "Middle Flutter Developer", "", null, "mobile", "flutter"],
+  ["dou", "Mobile Developer", "Build apps for Android and iOS", "Flutter", "mobile", "flutter"],
+  ["robota", "Android Developer", "Kotlin; some exposure to Flutter and Dart", null, "mobile", "android"],
+  ["robota", "Mobile Developer", "Dart tools only", null, "mobile", null],
+  ["djinni", "QA Engineer", "Testing Flutter apps", "Flutter", "qa", null],
+]) {
+  const normalized = normalizeVacancy({ source, title, description, sourceCategory });
+  assert.equal(normalized.itDomain, domain, title);
+  if (domain === "mobile") assert.equal(normalized.subSpecialization, stack, title);
+  if (title === "Middle Flutter Developer") assert.equal(normalized.isRelevant, true);
+}
+
 console.log("All vacancy parser & normalization checks passed!");
