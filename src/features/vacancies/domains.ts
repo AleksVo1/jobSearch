@@ -512,46 +512,81 @@ export function normalizeSearchPreferences(input: SearchPreferencesInput = {}) {
   return { selectedDomains, selectedStacks, customKeywords };
 }
 
-export function resolveSyncPlanForPreferences(
-  input: SearchPreferencesInput = {},
-): ResolvedSourceSyncPlan {
-  const { selectedDomains, selectedStacks, customKeywords } = normalizeSearchPreferences(input);
-  const douSet = new Set<string>();
-  const djinniSet = new Set<string>();
-  const robotaSet = new Set<string>();
+type SourceTerms = Pick<ResolvedSourceSyncPlan, "douCategories" | "djinniKeywords" | "robotaKeywords">;
+const maxSourceQueries = 8;
 
-  for (const domainId of selectedDomains) {
-    const def = IT_DOMAIN_MAP[domainId];
-    const domainStacks = selectedStacks
-      .map((id) => IT_STACK_MAP[id])
-      .filter((stack): stack is ItStackOption => Boolean(stack && stack.domain === domainId));
-
-    if (domainStacks.length > 0) {
-      for (const stack of domainStacks) {
-        stack.douCategories.forEach((cat) => douSet.add(cat));
-        stack.djinniKeywords.forEach((kw) => djinniSet.add(kw));
-        stack.robotaKeywords.forEach((kw) => robotaSet.add(kw));
-      }
-    } else {
-      def.defaultDouCategories.forEach((cat) => douSet.add(cat));
-      def.defaultDjinniKeywords.forEach((kw) => djinniSet.add(kw));
-      def.defaultRobotaKeywords.forEach((kw) => robotaSet.add(kw));
+// Keep provider budgets; never permanently drop the ninth category/stack.
+// One term per direction first, then further terms. Rotate overloaded groups
+// between bounded windows; repeated calls in one window stay deterministic.
+function boundedSourceTerms(groups: string[][], window: number) {
+  const all = [...new Set(groups.flat())];
+  if (all.length <= maxSourceQueries) return all;
+  const rotate = <T,>(items: T[], by: number) => {
+    const start = by % items.length;
+    return [...items.slice(start), ...items.slice(0, start)];
+  };
+  const active = groups.filter(group => group.length);
+  const day = Math.floor(window / 2);
+  // The afternoon run advances an extra batch. A once-daily run at the
+  // same hour still walks every batch (including an exact multiple of 8).
+  const round = day + window % 2;
+  const overloaded = active.length > maxSourceQueries;
+  const ordered = overloaded ? active : active.map(group => rotate(group, round));
+  const chosen = new Set<string>();
+  for (let index = 0; index < Math.max(...ordered.map(group => group.length)); index++) {
+    for (const group of ordered) {
+      if (group[index]) chosen.add(group[index]);
+      if (!overloaded && chosen.size === maxSourceQueries) return [...chosen];
     }
   }
+  return rotate([...chosen], round * maxSourceQueries).slice(0, maxSourceQueries);
+}
 
-  for (const kw of customKeywords) {
-    robotaSet.add(kw);
-  }
-
-  // Bound per-run queries to protect Vercel 100-110s budgets & Djinni 429 limits.
-  return {
-    selectedDomains,
-    selectedStacks,
-    customKeywords,
-    douCategories: Array.from(douSet).slice(0, 8),
-    djinniKeywords: Array.from(djinniSet).slice(0, 8),
-    robotaKeywords: Array.from(robotaSet).slice(0, 8),
+export function resolveSyncPlanForProfiles(
+  profiles: readonly SearchPreferencesInput[],
+  now = Date.now(),
+): ResolvedSourceSyncPlan {
+  const groups = new Map<ItDomain | "custom", SourceTerms>();
+  const selectedDomains = new Set<ItDomain>();
+  const selectedStacks = new Set<string>();
+  const customKeywords = new Set<string>();
+  const add = (id: ItDomain | "custom", terms: SourceTerms) => {
+    const group = groups.get(id) ?? { douCategories: [], djinniKeywords: [], robotaKeywords: [] };
+    for (const key of ["douCategories", "djinniKeywords", "robotaKeywords"] as const) {
+      group[key] = [...new Set([...group[key], ...terms[key]])];
+    }
+    groups.set(id, group);
   };
+  // Expand each profile before merging: a Python-only subscriber must not
+  // narrow the plan of a different subscriber who chose all Backend stacks.
+  for (const input of profiles.length ? profiles : [{}]) {
+    const prefs = normalizeSearchPreferences(input);
+    for (const id of prefs.selectedDomains) {
+      selectedDomains.add(id);
+      const def = IT_DOMAIN_MAP[id];
+      const stacks = prefs.selectedStacks.map(key => IT_STACK_MAP[key]).filter(s => s.domain === id);
+      add(id, {
+        douCategories: stacks.length ? stacks.flatMap(s => s.douCategories) : [...def.defaultDouCategories],
+        djinniKeywords: stacks.length ? stacks.flatMap(s => s.djinniKeywords) : [...def.defaultDjinniKeywords],
+        robotaKeywords: stacks.length ? stacks.flatMap(s => s.robotaKeywords) : [...def.defaultRobotaKeywords],
+      });
+    }
+    prefs.selectedStacks.forEach(s => selectedStacks.add(s));
+    prefs.customKeywords.forEach(k => customKeywords.add(k));
+  }
+  if (customKeywords.size) add("custom", { douCategories: [], djinniKeywords: [], robotaKeywords: [...customKeywords] });
+  // The 09:00/12:00 Kyiv cron slots straddle 08:00 UTC in both winter and summer.
+  const day = Math.max(0, Math.floor(now / 86_400_000));
+  const window = 2 * day + (new Date(now).getUTCHours() >= 8 ? 1 : 0);
+  const terms = (key: keyof SourceTerms) => boundedSourceTerms([...groups.values()].map(group => group[key]), window);
+  return {
+    selectedDomains: [...selectedDomains], selectedStacks: [...selectedStacks], customKeywords: [...customKeywords],
+    douCategories: terms("douCategories"), djinniKeywords: terms("djinniKeywords"), robotaKeywords: terms("robotaKeywords"),
+  };
+}
+
+export function resolveSyncPlanForPreferences(input: SearchPreferencesInput = {}, now = Date.now()) {
+  return resolveSyncPlanForProfiles([input], now);
 }
 
 export function resolveDomainFromSourceCategory(sourceCategory: string | null | undefined): ItDomain | null {

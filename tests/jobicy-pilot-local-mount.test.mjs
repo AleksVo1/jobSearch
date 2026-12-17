@@ -193,6 +193,7 @@ test("failed holder attestation blocks the writer before it can run",async()=>{
 test("actual mounted page calls the shared cache port instead of a provider or legacy real DB shortcut",()=>{
   const page=readFileSync(ref("src/app/vacancies/page.tsx"),"utf8");
   assert.match(page,/await getJobicyPilotVacancies\(\)/u);
-  assert.match(page,/renderVacanciesPage\(props, pilot\.snapshot, pilot\.allowRefresh, pilot\.allowDetails\)/u);
+  assert.match(page,/pilot\?\.allowRefresh === true/u);
+  assert.match(page,/pilot\?\.allowDetails === true/u);
   assert.doesNotMatch(page,/composeJobicyPilotRuntime|createJobicyTransport|withJobicyDisposableRequest/);
 });

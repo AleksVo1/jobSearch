@@ -119,3 +119,17 @@ test("shared Jobicy receipts join native outcomes in both languages without pers
     assert.equal(sourceSettingsHref({ jobicy: "paused", retryAt: bad }), "/settings?jobicy=paused#sources");
   }
 });
+
+test("a concurrent native run is not a failed fetch or a successful zero-row sync in either language", async () => {
+  const { syncNotice, sourceSettingsHref } = await import("../src/app/settings/sync-summary.ts");
+  const busy = done("busy");
+  for (const [results, status] of [[[busy, busy, busy], "info"], [[busy, ok, failed], "partial"]]) {
+    const result = summarizeSync(names, results);
+    assert.equal(result.status, status);
+    const notice = syncNotice(Object.fromEntries(new URL(sourceSettingsHref(result), "https://local.invalid").searchParams));
+    assert.equal(notice.status, status);
+    assert.match(notice.en, /DOU: sync already in progress/);
+    assert.match(notice.uk, /DOU: оновлення вже триває/);
+    assert.equal(syncNotice({ ...result, status: "success" }), null);
+  }
+});

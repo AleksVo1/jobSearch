@@ -52,7 +52,6 @@ export function DomainPreferencesCard({
   function toggleDomain(domain: ItDomain) {
     setSelectedDomains((prev) => {
       if (prev.includes(domain)) {
-        if (prev.length === 1) return prev;
         return prev.filter((item) => item !== domain);
       }
       return [...prev, domain];
@@ -224,7 +223,7 @@ export function DomainPreferencesCard({
                 className="min-h-10 rounded-xl"
               />
             </label>
-            <Button type="submit" className="min-h-10 rounded-xl px-5">
+            <Button type="submit" disabled={!selectedDomains.length} className="min-h-10 rounded-xl px-5">
               {uk ? "Зберегти напрями" : "Save directions"}
             </Button>
           </div>

@@ -32,6 +32,8 @@ const detail = (row, changes = {}) => ({
 const json = value => JSON.parse(JSON.stringify(value));
 const file = name => new URL(`../${name}`, import.meta.url);
 const dependencies = {
+  "@/features/vacancies/domains": "src/features/vacancies/domains.ts",
+  "./domains": "src/features/vacancies/domains.ts",
   "@/features/vacancies/types": "src/features/vacancies/types.ts",
   "./external-pilot-feed": "src/features/vacancies/external-pilot-feed.ts",
   "@/features/vacancies/external-pilot-feed": "src/features/vacancies/external-pilot-feed.ts",
@@ -55,8 +57,7 @@ function load(path, { services, env = {}, modules = {} } = {}) {
       fileName: name, compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
     }).outputText);
     const productionCode = transpiled.get(name);
-    const whiteBoxPort = name === "src/app/vacancies/page.tsx" ? "\nexports.renderVacanciesPage = renderVacanciesPage;" : "";
-    const fn = runInContext(`(function(exports,require){${productionCode}${whiteBoxPort}\n})`, context, { filename: name });
+    const fn = runInContext(`(function(exports,require){${productionCode}\n})`, context, { filename: name });
     fn(exports, specifier => {
       if (Object.hasOwn(modules, specifier)) return modules[specifier];
       if (specifier === "react/jsx-runtime") return { jsx: component, jsxs: component, Fragment: "Fragment" };
@@ -174,21 +175,26 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     publishedAt: new Date(Date.parse("2026-12-14T13:00:00Z") - idx * 30 * 60_000), discoveredAt: null }));
   const snapshotJob = job("1");
   const snapshot = ready([snapshotJob], { details: [detail(snapshotJob)] });
-  async function render(search, supply = null, env = { NODE_ENV: "production" }, actualEntry = false, mayRefresh = false, mayReadDetail = false) {
+  async function render(search, supply = null, env = { NODE_ENV: "production" }, mayRefresh = false, mayReadDetail = false, selectedDomains = ["qa"]) {
     const calls = [];
     const services = {
+      async getUserSearchPreferences() { return { selectedDomains, selectedStacks: [], customKeywords: [] }; },
       async listVacancySummaries(params) { calls.push(json(params)); return rows.slice(params.offset, params.offset + params.limit); },
       async getVacancyStats() { return { relevant: 13 }; },
-      async getVacancyFacetCounts() { return { sources: [], qaTypes: [], workFormats: [] }; },
+      async getVacancyFacetCounts() { return { sources: [], domains: [], qaTypes: [], workFormats: [] }; },
       async listHiddenVacancyIds() { return ["synthetic-hidden"]; },
       async listAppliedVacancyIds() { return []; },
       async listCachedResumeMatchesForVacancies() { return new Map(); },
       async listApplicationsByVacancyIds() { return new Map(); },
       async findRelatedVacancyStatuses() { return new Map(); },
     };
-    const view = load("src/app/vacancies/page.tsx", { services, env });
+    const view = load("src/app/vacancies/page.tsx", { services, env, modules: {
+      "@/server/connectors/external-source-stage3/jobicy-pilot-runtime": {
+        getJobicyPilotVacancies: async () => ({ snapshot: supply, allowRefresh: mayRefresh, allowDetails: mayReadDetail }),
+      },
+    } });
     const props = { searchParams: Promise.resolve(search) };
-    const root = actualEntry ? await view.default(props) : await view.renderVacanciesPage(props, supply, mayRefresh, mayReadDetail);
+    const root = await view.default(props);
     const all = [];
     function walk(el) {
       if (Array.isArray(el)) { el.forEach(walk); return; }
@@ -197,7 +203,7 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     walk(root);
     const match = type => all.filter(el => el.type === type);
     const window = match("JobicyWindow")[0];
-    return { calls, window: window && { key: window.key, positions: json(window.props.positions) },
+    return { calls, chips: match("Link").map(el => el.props.href), window: window && { key: window.key, positions: json(window.props.positions) },
       cards: match("VacancyCardWithActions").map(el => [el.props.vacancy.id, el.props.detailsHref]),
       dates: match("VacancyCardWithActions").map(el => el.props.showDiscoveryDate),
       nativeCount: match("PageIntro")[0].props.meta.props.children[1].props.children[0].props.children,
@@ -209,7 +215,7 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
       pager: json(match("VacancyFeedPagination").map(el => el.props)), filters: json(match("VacancyFilters")[0].props) };
   }
   for (const params of [{}, { page: "2" }, { source: "djinni", workFormat: "remote", sort: "oldest" }]) {
-    const off = await render(params, null, { NODE_ENV: "production", JOB_SEARCH_EXTERNAL_FEED_FIXTURE: "synthetic" }, true);
+    const off = await render(params, null, { NODE_ENV: "production", JOB_SEARCH_EXTERNAL_FEED_FIXTURE: "synthetic" });
     const enabled = await render(params, snapshot);
     for (const field of ["calls", "cards", "nativeCount", "pager"]) assert.deepEqual(enabled[field], off[field]);
     assert.equal(off.external.length, 0);
@@ -218,6 +224,30 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     assert.equal(enabled.filters.externalJobicyOnly, true);
     assert.equal(enabled.external.length, Object.keys(params).length === 0 ? 1 : 0);
   }
+  await t.test("shared QA cards follow the saved directions and the selected tab, including stale links", async () => {
+    for (const [selected, query, expected] of [
+      [["backend"], {}, 0], [["frontend"], { itDomain: "qa" }, 0],
+      [["backend", "qa"], { itDomain: "backend" }, 0],
+      [["backend", "qa"], { itDomain: "qa" }, 1],
+      [["backend", "qa"], {}, 1], [["qa"], {}, 1],
+      [["backend"], { source: "external-jobicy" }, 0],
+    ]) {
+      const result = await render(query, snapshot, undefined, true, true, selected);
+      assert.equal(result.external.length, expected, JSON.stringify({selected, query}));
+      if (result.calls.length) {
+        assert.deepEqual(result.calls[0].allowedDomains, selected);
+        assert.ok(!result.calls[0].itDomain || result.calls[0].itDomain === "all" ||
+          selected.includes(result.calls[0].itDomain), "foreign-domain URL must not expand native results");
+      }
+    }
+  });
+  await t.test("switching from a QA role to a different selected tab drops stale QA filters", async () => {
+    const result = await render({ itDomain: "qa", qaType: "manual", subSpecialization: "manual_qa" }, snapshot,
+      undefined, true, true, ["qa", "backend"]);
+    const link = result.chips.find(href => href?.includes("itDomain=backend"));
+    assert.ok(link);
+    assert.doesNotMatch(link, /qaType=|subSpecialization=/);
+  });
   // Facets must agree in the server call, selected values, cards and return URLs.
   const defaults = await render({});
   const withSnapshot = json(await render({}, snapshot));
@@ -272,7 +302,7 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
       title: "Manual QA", publishedAt: new Date(now - (i + 2) * 30 * 60_000).toISOString(),
     }));
     const selected = ready(jobs, { coverage: "bounded" });
-    const mixed = await render({}, selected, undefined, false, false, true);
+    const mixed = await render({}, selected, undefined, false, true);
     for (const field of ["calls", "cards", "nativeCount", "pager"]) assert.deepEqual(mixed[field], defaults[field]);
     const keys = jobs.map(item => "external:jobicy:" + item.externalId);
     assert.deepEqual(mixed.window.positions.map(index => mixed.order[index]), keys);
@@ -315,7 +345,7 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
     for (const change of [{ source: "dou" }, { page: "2" }, { onlyRelevant: "true" }, { qaType: "automation" }]) {
       assert.equal(await key(change), undefined);
     }
-    const stale = await render({}, { ...selected, freshness: "stale" }, undefined, false, false, true);
+    const stale = await render({}, { ...selected, freshness: "stale" }, undefined, false, true);
     assert.equal(stale.notice, "stale");
     assert(stale.external.every(card => card.detailFence === null && card.row.job.availability === "unknown"));
     for (const value of [null, { kind: "off" }, { kind: "denied" }, { kind: "unavailable" }, ready(jobs.slice(0, 6))]) {
@@ -332,30 +362,30 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
   assert.equal(yes.showRefresh, false, "read readiness alone does not authorize refresh");
   assert.equal(yes.external[0].detailFence, null, "read readiness alone does not mount lazy detail");
   const cachedSnapshot = ready([snapshotJob]);
-  const detailOnly = await render({}, cachedSnapshot, undefined, false, false, true);
+  const detailOnly = await render({}, cachedSnapshot, undefined, false, true);
   assert.equal(detailOnly.showRefresh, false, "detail capability is independent of writes");
   assert.equal(detailOnly.external[0].detailFence, cachedSnapshot.fence);
   assert.equal(detailOnly.external[0].description, null);
-  const preloaded = await render({}, snapshot, undefined, false, true, true);
+  const preloaded = await render({}, snapshot, undefined, true, true);
   assert.equal(preloaded.external[0].description.state, "complete");
   assert.equal(preloaded.external[0].detailFence, null, "preloaded details do not carry a request fence");
-  const aged = await render({}, { ...cachedSnapshot, freshness: "stale" }, undefined, false, true, true);
+  const aged = await render({}, { ...cachedSnapshot, freshness: "stale" }, undefined, true, true);
   assert.equal(aged.notice, "stale");
   assert.equal(aged.external[0].detailFence, null, "stale rows don't start a lazy request");
-  assert.equal((await render({ page: "2" }, cachedSnapshot, undefined, false, true, true)).external.length, 0);
-  assert.equal((await render({}, { kind: "denied" }, undefined, false, true, true)).external.length, 0);
-  const writable = params => render(params, snapshot, undefined, false, true);
+  assert.equal((await render({ page: "2" }, cachedSnapshot, undefined, true, true)).external.length, 0);
+  assert.equal((await render({}, { kind: "denied" }, undefined, true, true)).external.length, 0);
+  const writable = params => render(params, snapshot, undefined, true);
   assert.equal((await writable({})).showRefresh, true);
   assert.equal((await writable({ source: "external-jobicy" })).showRefresh, true);
   assert.equal((await writable({ source: "djinni" })).showRefresh, false);
   assert.equal((await writable({ page: "2" })).showRefresh, false);
   for (const value of [null, { kind: "off" }, { kind: "denied" }]) {
-    assert.equal((await render({}, value, undefined, false, true)).showRefresh, false);
+    assert.equal((await render({}, value, undefined, true)).showRefresh, false);
   }
-  const stale = await render({}, { ...snapshot, freshness: "stale" }, undefined, false, true);
+  const stale = await render({}, { ...snapshot, freshness: "stale" }, undefined, true);
   assert.equal(stale.notice, "stale");
   assert.equal(stale.showRefresh, true);
-  const unavailable = await render({}, { kind: "unavailable" }, undefined, false, true);
+  const unavailable = await render({}, { kind: "unavailable" }, undefined, true);
   assert.equal(unavailable.notice, "unavailable");
   assert.equal(unavailable.showRefresh, true);
   assert.deepEqual(unavailable.cards, yes.cards);
@@ -370,7 +400,7 @@ test("actual /vacancies view defaults off, preserves synthetic old fixtures, and
   assert.deepEqual(ext.calls, []);
   assert.deepEqual(ext.pager, []);
   assert.equal(ext.cards.length, 0);
-  const dev = await render({}, null, { NODE_ENV: "development", JOB_SEARCH_EXTERNAL_FEED_FIXTURE: "synthetic" }, true);
+  const dev = await render({}, null, { NODE_ENV: "development", JOB_SEARCH_EXTERNAL_FEED_FIXTURE: "synthetic" });
   assert.deepEqual(dev.synthetic, ["jobicy", "himalayas"]);
   assert.equal(dev.filters.externalJobicyOnly, false);
 });

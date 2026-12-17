@@ -76,3 +76,37 @@ test("list navigation and feed-empty handle itDomain query parameter", () => {
   assert.equal(back.href, "/vacancies?itDomain=backend&page=2#vacancy-list");
   assert.equal(vacancyFeedEmptyMode(1, { onlyRelevant: false, itDomain: "frontend" }), "clear-filters");
 });
+
+test("non-QA-only sync sends no default QA queries to any native provider", () => {
+  for (const domain of itDomains.filter(d => d !== "qa")) {
+    const plan = resolveSyncPlanForPreferences({selectedDomains: [domain]});
+    for (const key of ["douCategories","djinniKeywords","robotaKeywords"]) {
+      assert.ok(plan[key].length, domain + " / " + key);
+      assert.ok(plan[key].every(term => !/\b(?:qa|sdet)\b/i.test(term)), domain + " / " + key);
+    }
+  }
+});
+
+test("competing profiles do not lose default stacks, union is fairly bounded over time", async () => {
+  const {resolveSyncPlanForProfiles, IT_DOMAIN_MAP} = await import("../src/features/vacancies/domains.ts");
+  const profiles = itDomains.map(domain => ({selectedDomains:[domain]}));
+  profiles.push({selectedDomains:["backend"], selectedStacks:["golang"]});
+  const seen = {douCategories:new Set(), djinniKeywords:new Set(), robotaKeywords:new Set()};
+  for (let day=0; day<8; day++) {
+    const now = day * 86400000;
+    const plan = resolveSyncPlanForProfiles(profiles, now);
+    for (const key of Object.keys(seen)) {
+      assert.ok(plan[key].length <= 8);
+      plan[key].forEach(k=>seen[key].add(k));
+    }
+  }
+  for (const domain of itDomains) {
+    for (const [key, defaults] of Object.entries({douCategories:"defaultDouCategories",djinniKeywords:"defaultDjinniKeywords",robotaKeywords:"defaultRobotaKeywords"})) {
+      for (const term of IT_DOMAIN_MAP[domain][defaults]) assert.ok(seen[key].has(term), key + " lost " + term);
+    }
+  }
+  assert.ok(seen.douCategories.has("Golang"));
+  const small = resolveSyncPlanForProfiles([{selectedDomains:["backend"],selectedStacks:["python"]},{selectedDomains:["backend"]}]);
+  assert.ok(small.douCategories.includes("Node.js"));
+  assert.ok(small.douCategories.includes("Python"));
+});

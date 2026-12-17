@@ -8,7 +8,7 @@ import { ExternalPilotFixtureCard, JobicySnapshotCard } from "@/components/vacan
 import { externalFilterSource, externalIdentity, isExternalFixtureEnabled, mixVisibleVacancies, visiblePilotRows } from "@/features/vacancies/external-pilot-feed";
 import { JobicySnapshotNotice } from "@/components/vacancies/jobicy-snapshot-notice";
 import { JobicyWindow } from "@/components/vacancies/jobicy-window";
-import { hasJobicySnapshotSlot, jobicyFilterSource, jobicyWindowSize, projectJobicySelection, type JobicySnapshotView } from "@/features/vacancies/jobicy-snapshot-view";
+import { hasJobicySnapshotSlot, jobicyFilterSource, jobicyWindowSize, projectJobicySelection } from "@/features/vacancies/jobicy-snapshot-view";
 import { VacancyFeedPagination } from "@/components/vacancies/vacancy-feed-pagination";
 import { formatVacancyFacetLabel } from "@/features/vacancies/labels";
 import { vacancyFeedEmptyMode } from "@/features/vacancies/feed-empty";
@@ -16,7 +16,7 @@ import { PageIntro } from "@/components/common/page-intro";
 import { ApplicationActionButton } from "@/components/applications/application-action-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { experienceLevels, itDomains, qaTypes, resolveVacancySort, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
+import { experienceLevels, qaTypes, resolveVacancySort, vacancyFacet, vacancySources, workFormats } from "@/features/vacancies/types";
 import { formatItDomainLabel } from "@/features/vacancies/domains";
 import { vacancyDetailsHref } from "@/features/vacancies/list-navigation";
 import { VacancyCardWithActions } from "@/components/vacancies/vacancy-card";
@@ -41,32 +41,36 @@ function FacetLabel({ value }: { value: string }) {
 
 type VacanciesPageProps = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
-export default async function VacanciesPage(props: VacanciesPageProps) {
+async function readJobicyForFeed() {
   const pilot = await getJobicyPilotVacancies();
-  return renderVacanciesPage(props, pilot.snapshot, pilot.allowRefresh, pilot.allowDetails);
+  return { ...pilot, readAt: Date.now() };
 }
 
-async function renderVacanciesPage(
-  { searchParams }: VacanciesPageProps,
-  jobicySnapshot: JobicySnapshotView | null,
-  // Independent server capability: verified owner + mounted explicit write pilot.
-  jobicyRefreshAllowed = false,
-  // An authorized, mounted cache-only GET capability; independent of writes.
-  jobicyDetailsAllowed = false,
-) {
-  const params = ((await searchParams) ?? {}) as Record<string, string | string[] | undefined>;
+export default async function VacanciesPage({ searchParams }: VacanciesPageProps) {
+  // The personal selection is authoritative. A failed preference read must not
+  // silently show a QA feed for an account that chose a different direction.
+  const [{ selectedDomains: allowedDomains }, query] = await Promise.all([getUserSearchPreferences(), searchParams]);
+  const params = query ?? {};
   const search = typeof params.search === "string" ? params.search : undefined;
-  const itDomain = vacancyFacet(params.itDomain, itDomains);
-  const subSpecialization = typeof params.subSpecialization === "string" && params.subSpecialization !== "all"
+  const itDomain = vacancyFacet(params.itDomain, allowedDomains);
+  const includesQa = itDomain && itDomain !== "all" ? itDomain === "qa" : allowedDomains.includes("qa");
+  const subSpecialization = includesQa && typeof params.subSpecialization === "string" && params.subSpecialization !== "all"
     ? params.subSpecialization.slice(0, 64)
     : undefined;
-  const qaType = vacancyFacet(params.qaType, qaTypes);
+  const qaType = includesQa ? vacancyFacet(params.qaType, qaTypes) : undefined;
+  // Jobicy and the fixture currently expose QA-only scopes and cannot prove a
+  // sub-specialization. Don't even read the shared QA cache for other scopes.
+  const allowQaPilot = includesQa && !subSpecialization;
+  const pilot = allowQaPilot ? await readJobicyForFeed() : null;
+  const jobicySnapshot = pilot?.snapshot ?? null;
+  const jobicyRefreshAllowed = pilot?.allowRefresh === true;
+  const jobicyDetailsAllowed = pilot?.allowDetails === true;
   const experienceLevel = vacancyFacet(params.experienceLevel, experienceLevels);
   const workFormat = vacancyFacet(params.workFormat, workFormats);
   const incomingSource = typeof params.source === "string" ? params.source : undefined;
   const jobicyEnabled = hasJobicySnapshotSlot(jobicySnapshot);
   const requestedSource = jobicyEnabled ? jobicyFilterSource(incomingSource) : incomingSource;
-  const externalFixtureEnabled = !jobicyEnabled && isExternalFixtureEnabled(process.env);
+  const externalFixtureEnabled = allowQaPilot && !jobicyEnabled && isExternalFixtureEnabled(process.env);
   const externalEnabled = jobicyEnabled || externalFixtureEnabled;
   const requestedExternal = externalFilterSource(requestedSource);
   const externalSource = externalEnabled ? requestedExternal : null;
@@ -87,20 +91,13 @@ async function renderVacanciesPage(
   const previews = fixture ? fixture.makePilotFixturePreviews(qaType)
     .filter((preview) => !externalSource || preview.scope.source === externalSource) : [];
   const externalFilters = { source, search, qaType, experienceLevel, workFormat, onlyRelevant };
-  const jobicySlice = jobicyEnabled && canShowExternal && page === 1
-    ? projectJobicySelection(jobicySnapshot, externalFilters, Date.now()) : null;
+  const jobicySlice = pilot && jobicyEnabled && canShowExternal && page === 1
+    ? projectJobicySelection(jobicySnapshot, externalFilters, pilot.readAt) : null;
   const jobicyDetailFence = jobicyDetailsAllowed === true && jobicySnapshot?.kind === "ready" && jobicySlice?.state === "ready"
     ? jobicySnapshot.fence : null;
   const externalRows = jobicySlice?.rows ?? (fixture
     ? visiblePilotRows(previews, externalFilters, fixture.pilotFixtureAsOf)
     : []);
-
-  const preferences = await getUserSearchPreferences().catch(() => ({
-    selectedDomains: ["qa"] as const,
-    selectedStacks: [],
-    customKeywords: [],
-  }));
-  const allowedDomains = preferences.selectedDomains;
 
   const hiddenIdsPromise = listHiddenVacancyIds();
   const [vacancyItems, stats, facets, appliedIds, hiddenIds] = await Promise.all([
@@ -158,7 +155,7 @@ async function renderVacanciesPage(
     if (search) query.set("search", search);
     if (effectiveDomain && effectiveDomain !== "all") query.set("itDomain", effectiveDomain);
     if (effectiveSub && effectiveSub !== "all") query.set("subSpecialization", effectiveSub);
-    if (qaType && qaType !== "all") query.set("qaType", qaType);
+    if ((!effectiveDomain || effectiveDomain === "all" || effectiveDomain === "qa") && qaType && qaType !== "all") query.set("qaType", qaType);
     if (experienceLevel && experienceLevel !== "all") query.set("experienceLevel", experienceLevel);
     if (workFormat && workFormat !== "all") query.set("workFormat", workFormat);
     if (source && source !== "all") query.set("source", source);
@@ -170,7 +167,7 @@ async function renderVacanciesPage(
   };
 
   const showMultiDomainSwitch = !externalSource && allowedDomains.length > 1;
-  const showQaDirectionCard = itDomain === "qa" || ((!itDomain || itDomain === "all") && allowedDomains.includes("qa"));
+  const showQaDirectionCard = includesQa;
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { LoaderCircleIcon, RefreshCwIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,8 +38,21 @@ export function SourceSyncButton({ source, name, disabled = false }: SyncTarget 
   );
 }
 
-export function SyncProgress() {
+export function SyncProgress({ monitorRunning = false }: { monitorRunning?: boolean }) {
   const { pending } = useFormStatus();
+  const router = useRouter();
+  // Another tab or cron can complete a run after this page has rendered.
+  // Re-read status only; never submit a form or initiate a provider request.
+  useEffect(() => {
+    if (!monitorRunning || pending) return;
+    const refresh = () => { if (document.visibilityState === "visible") router.refresh(); };
+    const timer = window.setInterval(refresh, 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [monitorRunning, pending, router]);
   const { t } = useLanguage();
   return <p role="status" className={pending ? "rounded-lg bg-info p-3 text-sm text-info-foreground" : "sr-only"}>
     {pending ? t("sync.parsing") : ""}

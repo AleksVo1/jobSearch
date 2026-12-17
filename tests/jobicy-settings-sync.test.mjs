@@ -95,10 +95,13 @@ test("the server-only wrapper accepts no caller identity, and reuses the protect
 test("protected automatic route keeps native outcomes and adds only configured Jobicy result", async () => {
   let configured=false, authorized=false, inWindow=false, jobicy=null;
   const calls=[];
+  const plan={douCategories:["Python"],djinniKeywords:["JavaScript"],robotaKeywords:["React Developer"]};
   const native = name => async options => {
+    assert.deepEqual(clean(options), {triggerType:"cron", ...(name==="dou" ? {categories:plan.douCategories} : {keywords:name==="djinni"?plan.djinniKeywords:plan.robotaKeywords})});
     assert.equal(options.triggerType,"cron");calls.push(name);return {status:"success"};
   };
   const { GET }=load(cronPath,{
+    "@/server/services/user-search-preferences-service":{resolveCronSearchPlan:async()=>plan},
     "next/server":{NextResponse:{json:Response.json}},
     "@/server/cron/auth":{isCronAuthorized:req=>req===request&&authorized},
     "@/server/cron/run-djinni-sync":{runDjinniSync:native("djinni")},

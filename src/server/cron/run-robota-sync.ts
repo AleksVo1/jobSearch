@@ -16,6 +16,7 @@ export async function runRobotaSync(options: { triggerType?: string; keywords?: 
     ? Array.from(new Set(options.keywords.map((k) => k.trim()).filter(Boolean)))
     : undefined;
   const run = await createParserRun("robota", options.triggerType ?? "manual");
+  if (!run) return { status: "busy" as const, createdCount: 0, updatedCount: 0, errorCount: 0 };
   const stats = { fetchedCount: 0, acceptedCount: 0, createdCount: 0, updatedCount: 0, duplicateCount: 0, errorCount: 0 };
 
   let progress: RobotaProgress | undefined;

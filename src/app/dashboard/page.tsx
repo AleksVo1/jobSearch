@@ -62,16 +62,16 @@ export default async function DashboardPage() {
   const preferences = await dashboardData(
     "preferences",
     () => getUserSearchPreferences(),
-    { selectedDomains: ["qa"], selectedStacks: [], customKeywords: [] },
+    null,
   );
   const [stats, applications, parser, ats, vacancies] = await Promise.all([
-    dashboardData("vacancy stats", () => getVacancyStats(preferences.selectedDomains), { total: 0, relevant: 0, remote: 0, fresh24h: 0 }),
+    preferences ? dashboardData("vacancy stats", () => getVacancyStats(preferences.selectedDomains), null) : null,
     dashboardData("applications", () => listApplications(), []),
     dashboardData("source status", () => getParserOverview(), { statuses: [], runs: [], errors: [], totalSources: 3, healthySources: 0 }),
     dashboardData("resume ATS", loadAtsMetric, {
       score: null, ukDetail: "Дані недоступні", enDetail: "Data unavailable", href: "/resume",
     }),
-    dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, allowedDomains: preferences.selectedDomains, limit: 12 }), []),
+    preferences ? dashboardData("vacancies", () => listVacancySummaries({ onlyRelevant: true, allowedDomains: preferences.selectedDomains, limit: 12 }), []) : [],
   ]);
   const matches = await dashboardData("resume matches", () => listCachedResumeMatchesForVacancies(vacancies), new Map());
   const topJobs = vacancies.map((vacancy) => {
@@ -139,9 +139,9 @@ export default async function DashboardPage() {
             key: "new-vacancies",
             ukLabel: "Нові вакансії",
             enLabel: "New vacancies",
-            value: stats.fresh24h,
-            ukDetail: `разом ${stats.relevant} релевантних`,
-            enDetail: `${stats.relevant} relevant total`,
+            value: stats?.fresh24h ?? "—",
+            ukDetail: stats ? `разом ${stats.relevant} релевантних` : "Дані недоступні",
+            enDetail: stats ? `${stats.relevant} relevant total` : "Data unavailable",
             icon: BriefcaseBusinessIcon,
             href: "/vacancies",
           },
@@ -203,7 +203,7 @@ export default async function DashboardPage() {
                 <JobText uk="Топ релевантних вакансій" en="Top relevant vacancies" />
               </CardTitle>
               <Link href="/vacancies" className="shrink-0 whitespace-nowrap text-sm font-medium text-primary">
-                <JobText uk={`Усі ${stats.relevant}`} en={`All ${stats.relevant}`} /> <ArrowRightIcon className="inline size-4" />
+                <JobText uk={stats ? `Усі ${stats.relevant}` : "Усі"} en={stats ? `All ${stats.relevant}` : "All"} /> <ArrowRightIcon className="inline size-4" />
               </Link>
             </CardHeader>
             <CardContent className="divide-y px-4 sm:px-5">

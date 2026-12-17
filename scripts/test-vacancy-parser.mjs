@@ -331,4 +331,15 @@ assert.equal(itPm.itDomain, "product_project");
 assert.equal(itPm.subSpecialization, "project_manager");
 assert.equal(itPm.isRelevant, true);
 
+
+for (const [title, domain] of [
+  ["Дизайнер", "design"], ["Аналітик даних", "data_ai"], ["Проєктний менеджер", "product_project"],
+  ["Фронтенд-розробник", "frontend"], ["Техпідтримка", "support_docs"], ["Рекрутер", "non_tech_it"],
+  ["Мобільний розробник", "mobile"], ["Бекенд-розробниця", "backend"], ["Фулстек-розробник", "fullstack"],
+]) {
+  const job = normalizeVacancy({source:"robota", title, description:"Робота з продуктовою командою. QA, Postman, Selenium."});
+  assert.equal(job.itDomain, domain, title);
+  assert.equal(job.qaType, "unknown", title + " is not a testing position");
+}
+
 console.log("All vacancy parser & normalization checks passed!");

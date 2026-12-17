@@ -37,6 +37,8 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
   const seenIds = new Set<string>();
   const pages = Math.max(1, Math.min(options.pages ?? 20, 50));
   const run = await createParserRun("djinni", options.triggerType ?? "manual");
+  if (!run) return { status: "busy" as const, createdCount: 0, updatedCount: 0, errorCount: 0 };
+  const runId = run.id;
 
   const stats = {
     fetchedCount: 0,
@@ -57,7 +59,7 @@ export async function runDjinniSync(options: DjinniSyncOptions = {}) {
   async function recordError(error: DjinniHtmlError) {
     stats.errorCount += 1;
 
-    await logParserError(run.id, {
+    await logParserError(runId, {
       source: "djinni",
       code: error.code,
       message: error.message,

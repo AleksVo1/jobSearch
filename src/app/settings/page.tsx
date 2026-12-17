@@ -8,7 +8,7 @@ import { SourceSyncButton, SyncProgress } from "@/components/source-sync-button"
 import { SyncScheduleStatus, SyncTime } from "@/components/settings/sync-schedule-status";
 import { DomainPreferencesCard } from "@/components/vacancies/domain-preferences-card";
 import { buttonVariants } from "@/components/ui/button";
-import { resolveSyncPlanForPreferences } from "@/features/vacancies/domains";
+import { isItDomain, resolveSyncPlanForPreferences } from "@/features/vacancies/domains";
 import { formatVacancySource, vacancySources, type VacancySource } from "@/features/vacancies/types";
 import { getCurrentIdentity, resolveOwnerKey } from "@/lib/auth/identity";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,7 @@ async function syncPersonalSource(source: VacancySource, ownerKey: string) {
         ? runDjinniSync({ triggerType: "manual", keywords: plan.djinniKeywords })
         : runRobotaSync({ triggerType: "manual", keywords: plan.robotaKeywords })
   );
-  if (result.status !== "failed") await addSourceToPersonalFeed(ownerKey, source);
+  if (result.status === "success" || result.status === "partial") await addSourceToPersonalFeed(ownerKey, source);
   return result;
 }
 
@@ -99,7 +99,8 @@ async function savePreferencesAction(formData: FormData) {
     redirect(sourceSettingsHref({ status: "error", message: "A personal workspace is required" }));
   }
 
-  const selectedDomains = formData.getAll("selectedDomains").filter((v): v is string => typeof v === "string");
+  const selectedDomains = formData.getAll("selectedDomains").filter(isItDomain);
+  if (!selectedDomains.length) redirect("/settings#search-domains");
   const selectedStacks = formData.getAll("selectedStacks").filter((v): v is string => typeof v === "string");
   const rawKeywords = formData.get("customKeywords");
   const customKeywords = typeof rawKeywords === "string"
@@ -125,7 +126,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
   const total = statuses.length + (jobicy ? 1 : 0);
   const synced = available.filter((s) => s.latestRunStatus === "success").length;
   const anyRunning = available.some((s) => s.latestRunStatus === "running");
-  const canSyncAll = available.length === vacancySources.length && !anyRunning;
+  const canSyncAll = available.some((s) => s.latestRunStatus !== "running") || !!jobicy?.canSync;
 
   return (
     <div className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 wrap-anywhere" data-native-i18n>
@@ -178,7 +179,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               </Link>
             </div>
           </div>
-          <SyncProgress />
+          <SyncProgress monitorRunning={anyRunning} />
           {notice ? (
             <div
               role={notice.status === "error" ? "alert" : "status"}

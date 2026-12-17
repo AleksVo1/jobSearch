@@ -393,63 +393,63 @@ export function hasNewQaEvidence(before: RoleEvidence, after: RoleEvidence) {
 const TITLE_DOMAIN_RULES: Array<{ domain: ItDomain; pattern: RegExp }> = [
   {
     domain: "qa",
-    pattern: /\b(?:qa|aqa|sdet|quality assurance|quality control|qc engineer|qc specialist|test manager|qa manager|qa director|head of qa|test engineer|software tester)\b|тестувальни[кц]|інженер з (?:автоматизованого |ручного )?тестування/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:qa|aqa|sdet|quality assurance|quality control|qc engineer|qc specialist|test manager|qa manager|qa director|head of qa|test engineer|software tester|software (?:development )?engineer in test)\b|тестувальни[кц]|інженер з (?:автоматизованого |ручного )?тестування/iu,
   },
   {
     domain: "fullstack",
-    pattern: /\bfull[-\s]?stack\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:full[-\s]?stack|фулстек\p{L}*)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "engineering_mgmt",
-    pattern: /\b(?:engineering manager|vp of engineering|head of engineering|cto|chief technology officer|software architect|solution(?:s)? architect|enterprise architect|system architect)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:engineering manager|vp of engineering|head of engineering|cto|chief technology officer|software architect|solution(?:s)? architect|enterprise architect|system architect)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "devops_security",
-    pattern: /\b(?:devops|devsecops|sre|site reliability|platform engineer|cloud engineer|kubernetes|cybersecurity|information security|infosec|penetration tester|pentester|soc analyst|sysadmin|system administrator|сисадмін|кібербезпек\p{L}*)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:devops|devsecops|sre|site reliability|platform engineer|cloud engineer|kubernetes|cybersecurity|information security|infosec|penetration tester|pentester|soc analyst|sysadmin|system administrator|сисадмін|кібербезпек\p{L}*)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "data_ai",
-    pattern: /\b(?:data scientist|machine learning|ml engineer|ai engineer|llm engineer|nlp engineer|computer vision|data engineer|big data|data analyst|bi analyst|web analyst|database administrator|dba|аналітик даних)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:data scientist|machine learning|ml engineer|ai engineer|llm engineer|nlp engineer|computer vision|data engineer|big data|data analyst|bi analyst|web analyst|database administrator|dba|аналітик даних)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "gamedev",
-    pattern: /\b(?:unity|unreal engine|game designer|game developer|level designer|3d artist|2d artist)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:unity|unreal engine|game designer|game developer|level designer|3d artist|2d artist)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "design",
-    pattern: /\b(?:ui\/ux|ux\/ui|product designer|ui designer|ux designer|ux researcher|web designer|graphic designer|motion designer|дизайнер)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:ui\/ux|ux\/ui|product designer|ui designer|ux designer|ux researcher|web designer|graphic designer|motion designer|дизайнер)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "product_project",
-    pattern: /\b(?:product manager|product owner|project manager|delivery manager|scrum master|agile coach|business analyst|system analyst|бізнес[- ]аналітик|проєктний менеджер|продакт[- ]менеджер)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:product manager|product owner|project manager|delivery manager|scrum master|agile coach|business analyst|system analyst|бізнес[- ]аналітик|проєктний менеджер|продакт[- ]менеджер)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "mobile",
-    pattern: /\b(?:ios|android|flutter|react native|kotlin multiplatform|mobile developer|mobile engineer)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:ios|android|flutter|react native|kotlin multiplatform|mobile developer|mobile engineer|мобільн[а-яіїєґ]* розробни[а-яіїєґ]*|розробни[а-яіїєґ]* мобільних)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "frontend",
-    pattern: /\b(?:front[-\s]?end|react(?:\.js)? developer|vue(?:\.js)? developer|angular developer|next\.js|markup developer|html\/css)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:front[-\s]?end|фронтенд[а-яіїєґ]*|react(?:\.js)? developer|vue(?:\.js)? developer|angular developer|next\.js|markup developer|html\/css)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "embedded_hardware",
-    pattern: /\b(?:embedded|firmware|fpga|asic|pcb|hardware engineer|rf engineer|avionics|robotics engineer|uav)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:embedded|firmware|fpga|asic|pcb|hardware engineer|rf engineer|avionics|robotics engineer|uav)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "erp_nocode",
-    pattern: /\b(?:salesforce|sap\b|odoo|ms dynamics|business central|no[-\s]?code|bubble|webflow|blockchain|solidity|web3)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:salesforce|sap\b|odoo|ms dynamics|business central|no[-\s]?code|bubble|webflow|blockchain|solidity|web3)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "support_docs",
-    pattern: /\b(?:technical writer|tech writer|technical support|customer support|support engineer|helpdesk|service desk|технічний письменник|техпідтримк\p{L}*)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:technical writer|tech writer|technical support|customer support|support engineer|helpdesk|service desk|технічний письменник|техпідтримк\p{L}*)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "backend",
-    pattern: /\b(?:back[-\s]?end|node\.?js|python developer|python engineer|java developer|java engineer|\.net|c# developer|golang|go developer|php developer|laravel|symfony|ruby developer|rust developer|scala developer|c\+\+ developer)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:back[-\s]?end|бекенд[а-яіїєґ]*|бэкенд[а-яіїєґ]*|node\.?js|python developer|python engineer|java developer|java engineer|\.net|c# developer|golang|go developer|php developer|laravel|symfony|ruby developer|rust developer|scala developer|c\+\+ developer)(?![\p{L}\p{N}])/iu,
   },
   {
     domain: "non_tech_it",
-    pattern: /\b(?:recruiter|talent acquisition|hr manager|hrbp|people partner|seo specialist|ppc|media buyer|affiliate manager|copywriter|content manager|sales manager|account manager|business development|lead generation|рекрутер)\b/iu,
+    pattern: /(?<![\p{L}\p{N}])(?:recruiter|talent acquisition|hr manager|hrbp|people partner|seo specialist|ppc|media buyer|affiliate manager|copywriter|content manager|sales manager|account manager|business development|lead generation|рекрутер)(?![\p{L}\p{N}])/iu,
   },
 ];
 
@@ -624,7 +624,6 @@ export function normalizeVacancy(raw: RawVacancy): Vacancy {
   const companyName = cleanText(raw.companyName) || "Unknown company";
   const description = raw.description?.trim() ?? "";
   const vacancyUrl = cleanText(raw.vacancyUrl);
-  const qaType = inferQaType(title, description);
   const experienceLevel = inferExperienceLevel(title, description);
   const workFormat = normalizeWorkFormat(raw.location, title, description);
   const qaRelevance = scoreQaRole([
@@ -641,6 +640,7 @@ export function normalizeVacancy(raw: RawVacancy): Vacancy {
     technologies: raw.technologies,
     sourceCategory: raw.sourceCategory,
   });
+  const qaType = itDomain === "qa" ? inferQaType(title, description) : "unknown";
   const subSpecialization = inferSubSpecialization(itDomain, qaType, {
     title,
     description,

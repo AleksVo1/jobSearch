@@ -546,7 +546,8 @@ function recordingLifecycle() {
     update: () => ({ set: (report) => ({ where: async () => reports.push(report) }) }),
   };
   const service = isolatedSource("server/services/parser-run-service", {
-    "drizzle-orm": { eq: () => true },
+    "drizzle-orm": { and: () => true, eq: () => true },
+    "./displayed-run-status": { NATIVE_RUN_TIMEOUT_MS: 300_000 },
     "@/lib/db": { getDb: () => db },
     "@/lib/db/schema": { parserRuns: {} },
     "@/server/services/vacancy-retention-service": { deleteExpiredVacancies: async () => ++purges },

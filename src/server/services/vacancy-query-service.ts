@@ -117,7 +117,9 @@ async function vacancyListConditions(filters: VacancyListFilters) {
   }
   if (filters.itDomain && filters.itDomain !== "all") {
     conditions.push(eq(vacancies.itDomain, filters.itDomain));
-  } else if (filters.allowedDomains?.length) {
+  }
+  if (filters.allowedDomains !== undefined) {
+    // Saved scope is an intersection, not a fallback for stale/bookmarked query parameters.
     conditions.push(inArray(vacancies.itDomain, [...filters.allowedDomains]));
   }
   if (filters.subSpecialization && filters.subSpecialization !== "all") conditions.push(eq(vacancies.subSpecialization, filters.subSpecialization));
@@ -233,7 +235,7 @@ export async function getVacancyById(id: string, ownerKey?: string) {
 export async function getVacancyStats(allowedDomains?: readonly ItDomain[]) {
   const db = getDb();
   const baseScope = await vacancyFeedScope();
-  const scope = allowedDomains?.length
+  const scope = allowedDomains !== undefined
     ? and(baseScope, inArray(vacancies.itDomain, [...allowedDomains]))
     : baseScope;
   try {
@@ -264,7 +266,7 @@ export async function getVacancyStats(allowedDomains?: readonly ItDomain[]) {
 export async function getVacancyFacetCounts(allowedDomains?: readonly ItDomain[]) {
   const db = getDb();
   const baseScope = await vacancyFeedScope();
-  const domainFilter = allowedDomains?.length
+  const domainFilter = allowedDomains !== undefined
     ? sql` and ${inArray(vacancies.itDomain, [...allowedDomains])}`
     : sql``;
   try {

@@ -1,5 +1,6 @@
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
+import { NATIVE_RUN_TIMEOUT_MS } from "./displayed-run-status";
 import type { VacancySource } from "@/features/vacancies/types";
 import { getDb } from "@/lib/db";
 import { deleteExpiredVacancies } from "@/server/services/vacancy-retention-service";
@@ -9,18 +10,23 @@ export async function createParserRun(
   source: VacancySource,
   triggerType: string
 ) {
-  await markStaleParserRunsFailed().catch(() => undefined);
-  const db = getDb();
-  const [run] = await db
-    .insert(parserRuns)
-    .values({
-      source,
-      triggerType,
-      status: "running",
-    })
-    .returning();
-
-  return run;
+  // All native entry points, including cron, reserve before any provider call.
+  // Release the transaction/pooled connection immediately after reservation.
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(1846211897, hashtext(${source}::text))`);
+    const running = and(eq(parserRuns.source, source), eq(parserRuns.status, "running"));
+    await tx.update(parserRuns).set({
+      status: "failed",
+      finishedAt: sql`clock_timestamp()`,
+      details: { errorCode: "sync_stale_timeout" },
+    }).where(and(running, sql`${parserRuns.startedAt} <= clock_timestamp() - ${NATIVE_RUN_TIMEOUT_MS} * interval '1 millisecond'`));
+    const [active] = await tx.select({ id: parserRuns.id }).from(parserRuns).where(running).limit(1);
+    if (active) return null;
+    const [run] = await tx.insert(parserRuns).values({
+      source, triggerType, status: "running", startedAt: sql`clock_timestamp()`,
+    }).returning();
+    return run;
+  });
 }
 
 export async function completeParserRun(
@@ -66,7 +72,7 @@ export async function completeParserRun(
       durationMs,
       details: { ...payload.details, removedExpiredCount },
     })
-    .where(eq(parserRuns.id, runId));
+    .where(and(eq(parserRuns.id, runId), eq(parserRuns.status, "running")));
 }
 
 export async function logParserError(
@@ -105,18 +111,4 @@ export async function getLatestParserRun(source: VacancySource) {
     .limit(1);
 
   return run ?? null;
-}
-
-export async function markStaleParserRunsFailed(staleAfterMs = 10 * 60 * 1000) {
-  const db = getDb();
-  const cutoff = new Date(Date.now() - staleAfterMs);
-  const now = new Date();
-  await db
-    .update(parserRuns)
-    .set({
-      status: "failed",
-      finishedAt: now,
-      details: { errorCode: "sync_stale_timeout", reason: "Sync exceeded maximum runtime and was marked failed automatically." },
-    })
-    .where(and(eq(parserRuns.status, "running"), lt(parserRuns.startedAt, cutoff)));
 }

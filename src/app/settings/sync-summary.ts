@@ -35,10 +35,15 @@ export function summarizeSync(
   outcomes: readonly PromiseSettledResult<SourceSyncResult>[],
 ) {
   let failures = 0;
+  let busy = 0;
   let hasPartial = false;
   const messages = names.map((name, index) => {
     const outcome = outcomes[index];
     const result = outcome?.status === "fulfilled" ? outcome.value : null;
+    if (result?.status === "busy") {
+      busy++;
+      return `${name}: sync already in progress`;
+    }
     if (!result || (result.status !== "success" && result.status !== "partial")) {
       failures++;
       // Don't place raw provider or database errors in the redirect URL.
@@ -54,7 +59,7 @@ export function summarizeSync(
     return `${name}: ${counts}`;
   });
 
-  const status = failures === names.length ? "error" : failures || hasPartial ? "partial" : "success";
+  const status = failures === names.length ? "error" : busy === names.length ? "info" : failures || hasPartial || busy ? "partial" : "success";
   return { status, message: messages.join(" · ") };
 }
 
@@ -74,6 +79,8 @@ export function ukrainianSyncSummary(message: string) {
       translated.push(`${name}: синхронізацію завершено частково (додано: ${partial[1]}, оновлено: ${partial[2]}, помилок: ${partial[3]})`);
     } else if (success) {
       translated.push(`${name}: додано: ${success[1]}, оновлено: ${success[2]}`);
+    } else if (body === "sync already in progress") {
+      translated.push(`${name}: оновлення вже триває`);
     } else if (body === "sync failed") {
       translated.push(`${name}: не вдалося синхронізувати`);
     } else return null;
@@ -82,10 +89,10 @@ export function ukrainianSyncSummary(message: string) {
 }
 
 export type SyncSearchParams = Record<string, string | string[] | undefined>;
-type SyncStatus = "success" | "partial" | "error";
+type SyncStatus = "success" | "partial" | "error" | "info";
 
 function isSyncStatus(value: SyncSearchParams[string]): value is SyncStatus {
-  return value === "success" || value === "partial" || value === "error";
+  return value === "success" || value === "partial" || value === "error" || value === "info";
 }
 
 // Do not reflect unrecognised provider messages, URL parameters or raw errors.
@@ -98,6 +105,7 @@ function nativeNotice({ status, message }: SyncSearchParams = {}) {
   // A mismatched or stale link must not present a failed run as a green success.
   const rows = message.split(" · ");
   const expected = rows.every(row => row.endsWith(": sync failed") || !row.includes(": ")) ? "error"
+    : rows.every(row => row.endsWith(": sync already in progress")) ? "info"
     : rows.every(row => row.includes(": +")) ? "success" : "partial";
   if (status !== expected) return null;
   return { status, en: message, uk };

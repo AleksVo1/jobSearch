@@ -14,12 +14,12 @@ import { publicPagePaths } from "../src/lib/workspace-theme.ts";
 const read = path => readFileSync(new URL("../src/" + path, import.meta.url), "utf8");
 
 // Exercise the real query projection and server actions without credentials, network or writes.
-function load(path, modules) {
+function load(path, modules, globals = {}) {
   const { outputText } = ts.transpileModule(read(path), { fileName: path, compilerOptions: {
     module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
   } });
   const exports = {};
-  runInNewContext(outputText, { exports, require: key => {
+  runInNewContext(outputText, { exports, ...globals, require: key => {
     assert.ok(Object.hasOwn(modules, key), "Unexpected dependency: " + key);
     return modules[key];
   } });
@@ -194,6 +194,52 @@ test("source picker accepts only one allowed source and at most one exact option
     "$ACTION_ID_" + "a".repeat(40), "$ACTION_ID_" + "A".repeat(42), "$ACTION_ID_" + "g".repeat(42), actionField + "\n", "ownerKey", "Source", "0"]) {
     assert.equal(put([["source", "jobicy"], [key, ""]]), null, key);
   }
+});
+
+test("only visible Settings with an active native run polls status and never submits an update", () => {
+  let pending = false, cleanup, tick, listener, reads = 0;
+  const browser = {
+    visibilityState: "visible",
+    addEventListener(event, cb) { assert.equal(event, "visibilitychange"); listener = cb; },
+    removeEventListener(event, cb) { assert.equal(event, "visibilitychange"); assert.equal(cb, listener); listener = null; },
+  };
+  const { SyncProgress } = load("components/source-sync-button.tsx", {
+    "react/jsx-runtime": { jsx: () => null },
+    "react": { useEffect(effect) { cleanup = effect(); } },
+    "react-dom": { useFormStatus: () => ({ pending }) },
+    "next/navigation": { useRouter: () => ({ refresh: () => reads++ }) },
+    "lucide-react": {}, "@/components/ui/button": {}, "@/components/providers/language-provider": { useLanguage: () => ({ t: () => "" }) },
+  }, { document: browser, window: {
+    setInterval(cb, delay) { assert.equal(delay, 15000); tick = cb; return 1; },
+    clearInterval(id) { assert.equal(id, 1); tick = null; },
+  } });
+  SyncProgress({ monitorRunning: false }); assert.equal(tick, undefined);
+  pending = true; SyncProgress({ monitorRunning: true }); assert.equal(tick, undefined);
+  pending = false; SyncProgress({ monitorRunning: true }); assert.equal(reads, 0);
+  tick(); assert.equal(reads, 1);
+  browser.visibilityState = "hidden"; tick(); listener(); assert.equal(reads, 1);
+  browser.visibilityState = "visible"; listener(); assert.equal(reads, 2);
+  cleanup(); assert.equal(tick, null); assert.equal(listener, null);
+});
+
+test("a busy parser does not prevent other native sources from refreshing; busy rows aren't attached", async () => {
+  // Identify the actual submit control in the server-rendered tree.
+  const SyncButton = () => null;
+  let statuses = sources.vacancySources.map(source => ({ source, configured: true, mode: "direct", latestRunStatus: "running" }));
+  const { action, page, writes, called } = settingsFixture({ owner: "workspace-A", authenticated: true }, {}, {
+    "@/components/source-sync-button": { SourceSyncButton: SyncButton },
+    "@/server/services/source-monitoring-service": { getParserOverview: async () => ({ statuses, runs: [] }) },
+    "@/server/cron/run-dou-sync": { runDouSync: async () => ({ status: "busy", createdCount: 0, updatedCount: 0, errorCount: 0 }) },
+  });
+  const find = (node, predicate) => predicate(node) ? node : [node?.props?.children].flat(2).filter(Boolean).map(n => find(n, predicate)).find(Boolean);
+  const button = async () => find(await page(), n => n?.type === SyncButton && n.props.source === "all");
+  assert.equal((await button()).props.disabled, true);
+  statuses = statuses.map(s => s.source === "dou" ? s : { ...s, latestRunStatus: "success" });
+  assert.equal((await button()).props.disabled, false);
+  const run = await action();
+  await assert.rejects(run(new URLSearchParams({ source: "all" })), /DOU%3A\+sync\+already\+in\+progress/);
+  assert.deepEqual(called, ["djinni", "robota"]);
+  assert.deepEqual(writes, [["workspace-A", "djinni"]]);
 });
 
 test("all and individual actions re-check ownership; only success or partial may update this workspace", async () => {
@@ -423,4 +469,34 @@ test("History renders UK and EN measured, interrupted, empty and independently u
     assert.doesNotMatch(empty, /role="alert"|<details|<article |runs=all/);
     assert.match(empty, uk ? /Оновлень ще не було/ : /No syncs yet/);
   }
+});
+
+test("saving only new directions never appends the previous default QA, and an empty selection cannot overwrite it", async () => {
+  const owner = "synthetic-personal-workspace";
+  const saved = [];
+  const invalidated = [];
+  const { page } = settingsFixture({ authenticated: true, owner }, { readJobicySourceStatus: async () => null }, {
+    "next/cache": { revalidatePath(path) { invalidated.push(path); } },
+    "@/server/services/user-search-preferences-service": {
+      getUserSearchPreferences: async () => ({ selectedDomains: ["qa"], selectedStacks: [], customKeywords: [] }),
+      saveUserSearchPreferences: async (prefs, key) => saved.push({ key, prefs: JSON.parse(JSON.stringify(prefs)) }),
+    },
+  });
+  function findSave(node) {
+    if (node?.props?.saveAction) return node.props.saveAction;
+    return [node?.props?.children].flat().filter(Boolean).map(findSave).find(Boolean);
+  }
+  const save = findSave(await page({}));
+  for (const invalid of [null, "retired"]) {
+    const form = new FormData();
+    if (invalid) form.append("selectedDomains", invalid);
+    await assert.rejects(save(form), { message: "/settings#search-domains" });
+    assert.equal(saved.length, 0);
+  }
+  const form = new FormData();
+  for (const direction of ["backend", "design"]) form.append("selectedDomains", direction);
+  form.append("selectedStacks", "python");
+  await assert.rejects(save(form), { message: "/settings?prefs=saved#search-domains" });
+  assert.deepEqual(saved, [{ key: owner, prefs: { selectedDomains: ["backend", "design"], selectedStacks: ["python"], customKeywords: [] } }]);
+  for (const path of ["/settings", "/vacancies", "/dashboard"]) assert.ok(invalidated.includes(path));
 });

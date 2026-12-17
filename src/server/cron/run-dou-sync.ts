@@ -29,6 +29,7 @@ export async function runDouSync(options: { triggerType?: string; categories?: r
     ? Array.from(new Set(options.categories.map((c) => c.trim()).filter(Boolean)))
     : ["QA"];
   const run = await createParserRun("dou", options.triggerType ?? "manual");
+  if (!run) return { status: "busy" as const, createdCount: 0, updatedCount: 0, errorCount: 0 };
   const stats = { fetchedCount: 0, acceptedCount: 0, createdCount: 0, updatedCount: 0, duplicateCount: 0, errorCount: 0 };
 
   try {
