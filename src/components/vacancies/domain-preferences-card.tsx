@@ -38,7 +38,7 @@ export function DomainPreferencesCard({
   const uk = language === "uk";
 
   const [selectedDomains, setSelectedDomains] = useState<ItDomain[]>(
-    initialDomains.length ? initialDomains : ["qa"],
+    initialDomains, // empty for a new account: no pre-selected direction
   );
   const [selectedStacks, setSelectedStacks] = useState<string[]>(initialStacks);
   const [customKeywordsInput, setCustomKeywordsInput] = useState(

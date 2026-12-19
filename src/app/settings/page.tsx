@@ -92,7 +92,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
       <section id="search-domains" aria-label="IT search directions" className="scroll-mt-20">
         {preferences ? <DomainPreferencesCard
           key={JSON.stringify(preferences)}
-          initialDomains={preferences.selectedDomains}
+          initialDomains={preferences.isConfigured ? preferences.selectedDomains : []}
           initialStacks={preferences.selectedStacks}
           initialCustomKeywords={preferences.customKeywords}
           savedNotice={params?.prefs === "saved"}
