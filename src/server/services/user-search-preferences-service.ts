@@ -15,6 +15,8 @@ export interface UserSearchPreferences {
   selectedDomains: ItDomain[];
   selectedStacks: string[];
   customKeywords: string[];
+  /** False until the account has explicitly saved its directions in Settings. */
+  isConfigured: boolean;
 }
 
 export class SearchPreferencesStorageError extends Error {
@@ -38,7 +40,7 @@ function preferenceStorageError(error: unknown) {
 export async function getUserSearchPreferences(ownerKey?: string): Promise<UserSearchPreferences> {
   const resolvedOwner = await resolveOwnerKey(ownerKey);
   if (resolvedOwner === "default") {
-    return normalizeSearchPreferences();
+    return { ...normalizeSearchPreferences(), isConfigured: false };
   }
 
   try {
@@ -52,7 +54,7 @@ export async function getUserSearchPreferences(ownerKey?: string): Promise<UserS
       .where(eq(userSearchPreferences.ownerKey, resolvedOwner))
       .limit(1);
 
-    return normalizeSearchPreferences(row);
+    return { ...normalizeSearchPreferences(row), isConfigured: Boolean(row?.selectedDomains?.length) };
   } catch (error) {
     throw preferenceStorageError(error);
   }
@@ -85,7 +87,7 @@ export async function saveUserSearchPreferences(
     throw preferenceStorageError(error);
   }
 
-  return normalized;
+  return { ...normalized, isConfigured: true };
 }
 
 export async function resolveCronSearchPlan() {

@@ -49,7 +49,29 @@ async function readJobicyForFeed() {
 export default async function VacanciesPage({ searchParams }: VacanciesPageProps) {
   // The personal selection is authoritative. A failed preference read must not
   // silently show a QA feed for an account that chose a different direction.
-  const [{ selectedDomains: allowedDomains, selectedStacks }, query] = await Promise.all([getUserSearchPreferences(), searchParams]);
+  const [{ selectedDomains: allowedDomains, selectedStacks, isConfigured }, query] = await Promise.all([getUserSearchPreferences(), searchParams]);
+  // A new account has not chosen a direction yet: never fall back to QA, send them to Settings.
+  if (!isConfigured) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageIntro
+          title={<JobText en="Vacancies" uk="Вакансії" />}
+          description={<JobText en="Choose the IT directions you want to search for first." uk="Спершу оберіть IT-напрями, за якими шукати вакансії." />}
+        />
+        <Card>
+          <CardHeader>
+            <CardTitle><JobText en="Pick your direction to see vacancies" uk="Оберіть напрям, щоб побачити вакансії" /></CardTitle>
+            <CardDescription><JobText en="Your vacancy feed is built from the directions you choose in Settings (QA, Frontend, Backend, Data and others)." uk="Стрічка вакансій формується з напрямів, які ви обираєте в Налаштуваннях (QA, Frontend, Backend, Data та інші)." /></CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/settings#search-domains" className="inline-flex min-h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              <JobText en="Choose directions in Settings" uk="Обрати напрями в Налаштуваннях" />
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
   const params = query ?? {};
   const search = typeof params.search === "string" ? params.search : undefined;
   const itDomain = vacancyFacet(params.itDomain, allowedDomains);
