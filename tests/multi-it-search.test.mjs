@@ -123,3 +123,30 @@ test("Mobile → Flutter is the exact native query plan, with no QA fallback", (
   assert.deepEqual(plan.djinniKeywords, ["Flutter"]);
   assert.deepEqual(plan.robotaKeywords, ["Flutter Developer"]);
 });
+
+test("classifyItDomain handles .NET, Cyrillic titles and description fallback", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { createHash } = await import("node:crypto");
+  const { runInNewContext } = await import("node:vm");
+  const ts = (await import("typescript")).default;
+  const iso = (path, modules = {}) => {
+    const code = ts.transpileModule(readFileSync(new URL("../src/" + path + ".ts", import.meta.url), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const exports = {};
+    runInNewContext(code, { exports, URL, URLSearchParams, require: (n) => modules[n] });
+    return exports;
+  };
+  const { classifyItDomain } = iso("server/services/vacancy-normalization", {
+    "node:crypto": { createHash },
+    "@/features/vacancies/domains": iso("features/vacancies/domains"),
+    "@/lib/constants/vacancy": iso("lib/constants/vacancy"),
+    "@/lib/dates/normalize-date": iso("lib/dates/normalize-date"),
+  });
+  const c = (title, description = "", sourceCategory = null) => classifyItDomain({ title, description, technologies: [], sourceCategory });
+  assert.equal(c("Senior .NET Developer"), "backend");
+  assert.equal(c("UI дизайнер"), "design");
+  assert.equal(c("Бізнес-аналітик"), "product_project");
+  assert.equal(c("Рекрутер IT"), "non_tech_it");
+  assert.equal(c("Software Engineer", "Kubernetes once. Node.js node.js node.js backend"), "backend");
+});

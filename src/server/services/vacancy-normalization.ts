@@ -473,11 +473,20 @@ export function classifyItDomain(raw: Pick<RawVacancy, "title" | "description" |
 
   if (hintDomain) return hintDomain;
 
+  // Description fallback: count evidence per domain instead of first-rule-wins,
+  // so a mention of "kubernetes" in a backend ad cannot hijack the domain.
   const fullText = buildHaystack(title, raw.description, ...(raw.technologies ?? []));
+  let best: ItDomain | null = null;
+  let bestHits = 0;
   for (const rule of TITLE_DOMAIN_RULES) {
     if (rule.domain === "qa" || rule.domain === "non_tech_it") continue;
-    if (rule.pattern.test(fullText)) return rule.domain;
+    const hits = fullText.match(new RegExp(rule.pattern.source, "giu"))?.length ?? 0;
+    if (hits > bestHits) {
+      best = rule.domain;
+      bestHits = hits;
+    }
   }
+  if (best) return best;
 
   return "non_tech_it";
 }
