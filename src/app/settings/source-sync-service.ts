@@ -18,7 +18,7 @@ async function syncPersonalSource(source: VacancySource, ownerKey: string, plan:
         ? runDjinniSync({ triggerType: "manual", keywords: plan.djinniKeywords })
         : runRobotaSync({ triggerType: "manual", keywords: plan.robotaKeywords })
   );
-  if (result.status === "success" || result.status === "partial") await addSourceToPersonalFeed(ownerKey, source);
+  if (result.status === "success" || result.status === "partial") await addSourceToPersonalFeed(ownerKey, source, { domains: plan.selectedDomains, stacks: plan.selectedStacks });
   return result;
 }
 

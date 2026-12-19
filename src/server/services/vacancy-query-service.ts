@@ -12,11 +12,10 @@ import {
   type VacancySource,
   type WorkFormat,
 } from "@/features/vacancies/types";
-import { IT_STACK_MAP } from "@/features/vacancies/domains";
 import { getDb } from "@/lib/db";
 import { resolveOwnerKey } from "@/lib/auth/identity";
 import { userVacancies, vacancies } from "@/lib/db/schema";
-import { vacancyOwnedBy } from "@/server/services/vacancy-access";
+import { vacancyDirectionScope, vacancyOwnedBy } from "@/server/services/vacancy-access";
 import { listHiddenVacancyIds } from "@/server/services/vacancy-library-service";
 
 export interface VacancyListFilters {
@@ -109,20 +108,6 @@ async function vacancyFeedScope(): Promise<SQL> {
   return sql`(${vacancyOwnedBy(await resolveOwnerKey())} and ${inArray(vacancies.source, [...vacancySources])} and ${notLike(vacancies.externalId, "manual-%")})`;
 }
 
-/** OR between directions, OR between stacks in the same direction. */
-function vacancyDirectionScope(domains?: readonly ItDomain[], stacks: readonly string[] = []): SQL | undefined {
-  if (domains === undefined) return undefined;
-  if (!domains.length) return sql`false`;
-  if (!stacks.length) return inArray(vacancies.itDomain, [...domains]);
-  const clauses = domains.map((domain) => {
-    const domainStacks = stacks.filter(stack => Object.hasOwn(IT_STACK_MAP, stack) && IT_STACK_MAP[stack].domain === domain);
-    const direction = eq(vacancies.itDomain, domain);
-    return domainStacks.length
-      ? and(direction, inArray(vacancies.subSpecialization, domainStacks))
-      : direction;
-  });
-  return or(...clauses);
-}
 
 async function vacancyListConditions(filters: VacancyListFilters) {
   const conditions: SQL<unknown>[] = [await vacancyFeedScope()];
